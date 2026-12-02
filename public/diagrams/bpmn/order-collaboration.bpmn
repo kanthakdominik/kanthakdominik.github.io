@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_OrderCollab"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:collaboration id="Collab_OrderCollab">
+    <bpmn:participant id="Customer" name="Customer" />
+    <bpmn:participant id="Shop" name="Online shop" processRef="ShopProcess" />
+    <bpmn:messageFlow id="M1" name="Order" sourceRef="Customer" targetRef="OrderReceived" />
+    <bpmn:messageFlow id="M2" name="Confirmation" sourceRef="SendConfirmation" targetRef="Customer" />
+    <bpmn:messageFlow id="M3" name="Refusal" sourceRef="OrderRefused" targetRef="Customer" />
+  </bpmn:collaboration>
+  <bpmn:process id="ShopProcess" isExecutable="false">
+    <bpmn:startEvent id="OrderReceived" name="Order received">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="OrderReceived_def" />
+    </bpmn:startEvent>
+    <bpmn:task id="CheckStock" name="Check stock">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="InStock" name="In stock?">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="SendConfirmation" name="Send confirmation">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:task id="ShipGoods" name="Ship goods">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="OrderShipped" name="Order shipped">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="OrderRefused" name="Order refused">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:messageEventDefinition id="OrderRefused_def" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="OrderReceived" targetRef="CheckStock" />
+    <bpmn:sequenceFlow id="F2" sourceRef="CheckStock" targetRef="InStock" />
+    <bpmn:sequenceFlow id="F3" name="yes" sourceRef="InStock" targetRef="SendConfirmation" />
+    <bpmn:sequenceFlow id="F4" sourceRef="SendConfirmation" targetRef="ShipGoods" />
+    <bpmn:sequenceFlow id="F5" sourceRef="ShipGoods" targetRef="OrderShipped" />
+    <bpmn:sequenceFlow id="F6" name="no" sourceRef="InStock" targetRef="OrderRefused" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_OrderCollab">
+    <bpmndi:BPMNPlane id="Plane_OrderCollab" bpmnElement="Collab_OrderCollab">
+      <bpmndi:BPMNShape id="Customer_di" bpmnElement="Customer" isHorizontal="true">
+        <dc:Bounds x="100" y="60" width="840" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shop_di" bpmnElement="Shop" isHorizontal="true">
+        <dc:Bounds x="100" y="200" width="840" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderReceived_di" bpmnElement="OrderReceived">
+        <dc:Bounds x="170" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="138" y="304" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckStock_di" bpmnElement="CheckStock">
+        <dc:Bounds x="240" y="240" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InStock_di" bpmnElement="InStock" isMarkerVisible="true">
+        <dc:Bounds x="390" y="255" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="365" y="233" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendConfirmation_di" bpmnElement="SendConfirmation">
+        <dc:Bounds x="480" y="240" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShipGoods_di" bpmnElement="ShipGoods">
+        <dc:Bounds x="630" y="240" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
+        <dc:Bounds x="792" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="760" y="304" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderRefused_di" bpmnElement="OrderRefused">
+        <dc:Bounds x="862" y="352" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="830" y="394" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="206" y="280" />
+        <di:waypoint x="240" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="340" y="280" />
+        <di:waypoint x="390" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="440" y="280" />
+        <di:waypoint x="480" y="280" />
+        <bpmndi:BPMNLabel><dc:Bounds x="447" y="262" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="580" y="280" />
+        <di:waypoint x="630" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="730" y="280" />
+        <di:waypoint x="792" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="415" y="305" />
+        <di:waypoint x="415" y="370" />
+        <di:waypoint x="862" y="370" />
+        <bpmndi:BPMNLabel><dc:Bounds x="424" y="340" width="24" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M1_di" bpmnElement="M1">
+        <di:waypoint x="188" y="140" />
+        <di:waypoint x="188" y="262" />
+        <bpmndi:BPMNLabel><dc:Bounds x="196" y="165" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M2_di" bpmnElement="M2">
+        <di:waypoint x="530" y="240" />
+        <di:waypoint x="530" y="140" />
+        <bpmndi:BPMNLabel><dc:Bounds x="538" y="165" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M3_di" bpmnElement="M3">
+        <di:waypoint x="880" y="352" />
+        <di:waypoint x="880" y="140" />
+        <bpmndi:BPMNLabel><dc:Bounds x="888" y="165" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

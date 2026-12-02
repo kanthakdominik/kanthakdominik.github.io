@@ -1,0 +1,54 @@
+---
+title: "Słownik"
+description: "Terminy BPMN po angielsku i po polsku, z krótkim wyjaśnieniem i odnośnikiem do strony, która opisuje je dokładnie."
+sidebar:
+  order: 100
+---
+
+Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednikami, których używam w całej tej bazie wiedzy. Tam, gdzie polska nazwa nie przyjęła się w praktyce, zostawiam termin angielski. Słownik rośnie razem z kolejnymi rozdziałami, a odnośniki prowadzą do stron, które opisują dany termin szczegółowo.
+
+## Pojęcia ogólne
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| Business Process Model and Notation (BPMN) | BPMN | Standard OMG do modelowania procesów biznesowych; aktualna wersja to 2.0.2, zgodna z normą ISO/IEC 19510. Zob. [historia BPMN](/pl/knowledge/bpmn/introduction/history/). |
+| process | proces | Przebieg pracy jednego uczestnika: zdarzenia, czynności i bramki połączone przepływami sekwencji. |
+| process instance | instancja procesu | Jedno konkretne wykonanie procesu, na przykład obsługa jednej faktury. |
+| private process | proces prywatny | Proces wewnętrzny organizacji, wykonywalny albo niewykonywalny. Zob. [rodzaje diagramów](/pl/knowledge/bpmn/introduction/diagram-types/). |
+| public process | proces publiczny | Proces pokazujący tylko interakcje z innymi uczestnikami, bez kroków wewnętrznych. |
+| executable process | proces wykonywalny | Proces przeznaczony do uruchomienia w silniku, oznaczony atrybutem `isExecutable="true"`. |
+| orchestration | orkiestracja | Opis procesu z perspektywy jednego uczestnika, który steruje jego przebiegiem. |
+| choreography | choreografia | Opis wymiany komunikatów między uczestnikami bez centralnego sterowania. |
+| collaboration | współpraca | Diagram lub model pokazujący kilku uczestników i komunikaty, które wymieniają. |
+| conversation | konwersacja | Logicznie powiązana grupa komunikatów między uczestnikami, rysowana jako sześciokąt. |
+| conformance class | klasa zgodności | Zakres standardu, który narzędzie lub silnik musi obsługiwać. Zob. [poziomy modelowania i klasy zgodności](/pl/knowledge/bpmn/introduction/modelling-levels/). |
+| token | token | Pojęcie pomocnicze opisujące, w którym miejscu procesu znajduje się wykonanie. |
+
+## Elementy
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| flow object | obiekt przepływu | Wspólna nazwa zdarzeń, czynności i bramek. |
+| event | zdarzenie | Coś, co się dzieje i wpływa na przebieg procesu; rysowane jako okrąg. |
+| start event / intermediate event / end event | zdarzenie początkowe / pośrednie / końcowe | Zdarzenie rozpoczynające proces, występujące w jego trakcie albo go kończące. |
+| boundary event | zdarzenie brzegowe | Zdarzenie przyczepione do krawędzi czynności, reagujące na coś w trakcie jej wykonywania. |
+| activity | czynność | Praca wykonywana w procesie: zadanie, podproces albo wywołanie procesu. |
+| task | zadanie | Niepodzielna czynność, na przykład zadanie użytkownika (user task) albo zadanie usługi (service task). |
+| sub-process | podproces | Czynność złożona, która zawiera własny przebieg z elementów BPMN. |
+| call activity | wywołanie procesu (call activity) | Czynność uruchamiająca osobno zdefiniowany proces wielokrotnego użytku. |
+| gateway | bramka | Element sterujący rozgałęzianiem i scalaniem przepływu; rysowana jako romb. |
+| sequence flow | przepływ sekwencji | Linia ciągła ze strzałką, wyznaczająca kolejność wykonywania wewnątrz procesu. |
+| message flow | przepływ komunikatów | Linia przerywana pokazująca komunikat między dwoma uczestnikami. |
+| pool / participant | pula / uczestnik | Pula to graficzna reprezentacja uczestnika współpracy. |
+| lane | tor | Podział puli według ról, działów lub systemów odpowiedzialnych za czynności. |
+| data object | obiekt danych | Informacja tworzona lub używana przez proces w trakcie jednej instancji. |
+| data store | magazyn danych | Trwałe źródło danych, z którego proces czyta lub do którego zapisuje. |
+| artifact | artefakt | Element dodający informację bez wpływu na przebieg: adnotacja tekstowa, grupa. |
+
+## Format pliku
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| metamodel | metamodel | Formalny opis klas, z których składa się model BPMN. Zob. [metamodel i format XML](/pl/knowledge/bpmn/introduction/metamodel-xml/). |
+| BPMN Diagram Interchange (BPMN DI) | BPMN DI | Część standardu opisująca układ graficzny diagramu: położenie kształtów i przebieg linii. |
+| extension elements | rozszerzenia | Mechanizm dodawania do modelu informacji spoza standardu, używany przez silniki do konfiguracji technicznej. |

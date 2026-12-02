@@ -54,7 +54,8 @@ src/content/docs/
   index.mdx                     landing (splash)
   knowledge/
     index.md                    knowledge overview
-    bpmn/                       BPMN as a standard: basics, elements, patterns, dmn-feel, good-practices
+    bpmn/                       BPMN 2.0 as a standard, one subfolder per chapter (introduction/, then
+                                fundamentals, events, activities, gateways, ...), glossary, dmn-feel
     camunda/                    camunda-7, camunda-8/ (zeebe, operate, tasklist, connectors, job-workers),
                                 migration (7 → 8), advanced
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
@@ -63,7 +64,8 @@ src/content/docs/
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
-public/diagrams/                .bpmn / .dmn files shown on pages
+public/diagrams/                .bpmn / .dmn files shown on pages (BPMN section: public/diagrams/bpmn/,
+                                Polish-labelled variants end in -pl.bpmn)
 public/courses/<slug>/index.html standalone interactive courses, served as-is at /courses/<slug>/
 ```
 

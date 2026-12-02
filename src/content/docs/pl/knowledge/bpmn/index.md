@@ -1,17 +1,29 @@
 ---
 title: "BPMN"
-description: "BPMN 2.0 jako niezależny od dostawcy standard: czym jest, po co jest i jak dobrze modelować."
+description: "Baza wiedzy o BPMN 2.0 jako niezależnym od dostawcy standardzie: historia, elementy, semantyka wykonania, wzorce i dobre praktyki."
 sidebar:
   order: 0
   label: "Przegląd"
 ---
 
-:::note[W przygotowaniu]
-Ta strona to na razie zaślepka. Poniżej planowany zakres.
-:::
+Ta część strony to baza wiedzy o BPMN 2.0, czyli o notacji do modelowania procesów biznesowych opracowanej przez Object Management Group (OMG). Opisuję tu sam standard, a nie konkretny produkt. Jeśli coś działa w Camundzie, Flowable czy innym silniku inaczej, niż mówi specyfikacja, zaznaczam to w osobnej ramce, ale główny tekst zawsze dotyczy tego, co BPMN definiuje sam z siebie. Dzięki temu wiedza z tej sekcji przydaje się niezależnie od tego, w jakim narzędziu modelujesz i na jakim silniku uruchamiasz procesy.
 
-## Planowany zakres
+## Dla kogo jest ta sekcja
 
-- Po co standardowa notacja
-- Jak BPMN łączy się z DMN i CMMN
-- Jak czytać ten dział
+Piszę z myślą o dwóch grupach czytelników. Pierwsza to analitycy i osoby z biznesu, którzy rysują procesy po to, żeby je zrozumieć, opisać i poprawić. Dla nich najważniejsze jest to, co znaczy każdy symbol i jak zbudować diagram, który inni przeczytają tak samo. Druga grupa to programiści i architekci, którzy procesy automatyzują. Oni potrzebują dodatkowo dokładnej wiedzy o tym, jak model się zachowuje w trakcie wykonania: kiedy powstaje instancja, dokąd idzie token po bramce, co dzieje się z pracą w toku, gdy przyjdzie zdarzenie przerywające. Większość stron jest napisana tak, żeby obie grupy wyniosły z nich coś dla siebie: najpierw znaczenie biznesowe, potem semantyka wykonania.
+
+## Jak czytać tę bazę wiedzy
+
+Rozdziały ułożyłem w kolejności, w której najłatwiej się uczyć. Jeśli zaczynasz od zera, czytaj je po kolei. Jeśli znasz już BPMN i szukasz konkretnej odpowiedzi, każda strona jest napisana tak, żeby dało się ją przeczytać osobno, a powiązane pojęcia są podlinkowane.
+
+Rozdział **Wprowadzenie** wyjaśnia, skąd BPMN się wziął, jaki problem rozwiązuje, jakie rodzaje diagramów definiuje, jak wygląda plik `.bpmn` od środka i czym BPMN różni się od innych notacji. Zaczynasz od [historii BPMN](/pl/knowledge/bpmn/introduction/history/), a potem przechodzisz przez [cel notacji](/pl/knowledge/bpmn/introduction/purpose/), [poziomy modelowania i klasy zgodności](/pl/knowledge/bpmn/introduction/modelling-levels/), [rodzaje diagramów](/pl/knowledge/bpmn/introduction/diagram-types/), [metamodel i format XML](/pl/knowledge/bpmn/introduction/metamodel-xml/) oraz [porównanie z innymi notacjami](/pl/knowledge/bpmn/introduction/related-notations/).
+
+Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym. **Podstawy** wprowadzą pojęcie procesu i instancji, mapę rodzin elementów, przepływ sekwencji i pierwsze spotkanie z tokenem. Potem przyjdą rozdziały o poszczególnych rodzinach elementów: **Zdarzenia** (z osobną stroną dla każdego typu wyzwalacza), **Czynności** (zadania, podprocesy, pętle i wiele instancji), **Bramki**, **Uczestnicy i współpraca** (pule, tory i przepływ komunikatów) oraz **Dane i artefakty**. Rozdział **Semantyka wykonania** zbierze reguły ruchu tokenów, cykl życia czynności, propagację błędów i kompensację w jeden spójny obraz. Dalej będą **Choreografie i konwersacje**, **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
+
+Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
+
+## Kilka zasad, których się trzymam
+
+Wszystkie teksty piszę od zera, własnymi słowami. Fakty sprawdzam w specyfikacji OMG i w innych źródłach pierwotnych, a na końcu każdej strony podaję linki do tych źródeł, zamiast je przepisywać. Diagramy na stronach są rysowane specjalnie dla tej bazy wiedzy i można je powiększać, przesuwać oraz pobrać jako plik `.bpmn`, żeby otworzyć je we własnym modelerze.
+
+Przy nazwach elementów używam polskich terminów, które są przyjęte wśród praktyków, a przy pierwszym wystąpieniu podaję też termin angielski, bo to on występuje w specyfikacji, w narzędziach i w pliku XML. Tam, gdzie polski odpowiednik brzmiałby sztucznie albo nikt go nie używa, zostawiam angielską nazwę.

@@ -1,0 +1,54 @@
+---
+title: "Glossary"
+description: "BPMN terms in English and Polish, with a short explanation and a link to the page that covers each one in detail."
+sidebar:
+  order: 100
+---
+
+The glossary pairs the English terms from the BPMN specification with the Polish terms used in the Polish version of this knowledge base. Where no Polish name has caught on in practice, the Polish pages keep the English term. The glossary grows with each chapter, and the links point to the pages that cover each term in detail.
+
+## General concepts
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| Business Process Model and Notation (BPMN) | BPMN | The OMG standard for modelling business processes; the current version is 2.0.2, aligned with ISO/IEC 19510. See [history of BPMN](/knowledge/bpmn/introduction/history/). |
+| process | proces | The flow of work of one participant: events, activities and gateways connected by sequence flows. |
+| process instance | instancja procesu | One concrete execution of a process, for example the handling of one invoice. |
+| private process | proces prywatny | An organisation's internal process, executable or non-executable. See [diagram types](/knowledge/bpmn/introduction/diagram-types/). |
+| public process | proces publiczny | A process that shows only the interactions with other participants, without internal steps. |
+| executable process | proces wykonywalny | A process meant to run in an engine, marked with `isExecutable="true"`. |
+| orchestration | orkiestracja | A description of a process from the point of view of one participant that controls it. |
+| choreography | choreografia | A description of the message exchange between participants without central control. |
+| collaboration | współpraca | A diagram or model showing several participants and the messages they exchange. |
+| conversation | konwersacja | A logically related group of messages between participants, drawn as a hexagon. |
+| conformance class | klasa zgodności | The part of the standard a tool or engine must support. See [modelling levels and conformance classes](/knowledge/bpmn/introduction/modelling-levels/). |
+| token | token | A helper concept describing where in the process execution currently is. |
+
+## Elements
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| flow object | obiekt przepływu | The common name for events, activities and gateways. |
+| event | zdarzenie | Something that happens and affects the flow of a process; drawn as a circle. |
+| start event / intermediate event / end event | zdarzenie początkowe / pośrednie / końcowe | An event that starts a process, occurs during it or ends it. |
+| boundary event | zdarzenie brzegowe | An event attached to the border of an activity that reacts to something while the activity runs. |
+| activity | czynność | Work performed in a process: a task, a sub-process or a call activity. |
+| task | zadanie | An atomic activity, for example a user task or a service task. |
+| sub-process | podproces | A compound activity that contains its own flow of BPMN elements. |
+| call activity | wywołanie procesu (call activity) | An activity that starts a separately defined, reusable process. |
+| gateway | bramka | An element that controls the splitting and merging of flow; drawn as a diamond. |
+| sequence flow | przepływ sekwencji | A solid line with an arrowhead that defines the order of execution within a process. |
+| message flow | przepływ komunikatów | A dashed line showing a message between two participants. |
+| pool / participant | pula / uczestnik | A pool is the graphical representation of a participant in a collaboration. |
+| lane | tor | A subdivision of a pool by the roles, departments or systems responsible for activities. |
+| data object | obiekt danych | Information created or used by a process within one instance. |
+| data store | magazyn danych | A persistent data source the process reads from or writes to. |
+| artifact | artefakt | An element that adds information without affecting the flow: text annotation, group. |
+
+## File format
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| metamodel | metamodel | The formal description of the classes a BPMN model consists of. See [metamodel and XML format](/knowledge/bpmn/introduction/metamodel-xml/). |
+| BPMN Diagram Interchange (BPMN DI) | BPMN DI | The part of the standard that describes a diagram's graphical layout: shape positions and line routes. |
+| extension elements | rozszerzenia | The mechanism for adding information outside the standard to a model, used by engines for technical configuration. |

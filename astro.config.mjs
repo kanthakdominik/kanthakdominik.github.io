@@ -26,7 +26,16 @@ export default defineConfig({
 				{
 					label: 'BPMN',
 					translations: { pl: 'BPMN' },
-					items: [{ autogenerate: { directory: 'knowledge/bpmn' } }],
+					items: [
+						'knowledge/bpmn',
+						{
+							label: 'Introduction',
+							translations: { pl: 'Wprowadzenie' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/introduction' } }],
+						},
+						'knowledge/bpmn/glossary',
+						'knowledge/bpmn/dmn-feel',
+					],
 				},
 				{
 					label: 'Camunda',

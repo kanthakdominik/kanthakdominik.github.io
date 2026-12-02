@@ -1,0 +1,63 @@
+---
+title: "Rodzaje diagramów"
+description: "Diagram procesu, współpracy, choreografii i konwersacji w BPMN 2.0: czym się różnią, co pokazują i kiedy którego użyć."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Kiedy ktoś mówi „diagram BPMN”, prawie zawsze ma na myśli diagram procesu: zdarzenia, zadania i bramki połączone strzałkami. To jednak tylko jeden z czterech rodzajów diagramów, które definiuje BPMN 2.0. Pozostałe trzy opisują współpracę wielu uczestników, każdy z innej perspektywy. Ta strona pokazuje, czym te diagramy się różnią, jak wiążą się ze sobą i dlaczego w praktyce spotyka się głównie dwa z nich.
+
+## Orkiestracja i choreografia
+
+Żeby zrozumieć podział na rodzaje diagramów, warto zacząć od dwóch pojęć, które dobrze opisują różnicę w perspektywie. **Orkiestracja** to opis procesu z punktu widzenia jednego uczestnika, który kontroluje jego przebieg. Jak dyrygent orkiestry, który decyduje, kto i kiedy gra, uczestnik wie, co robi w każdej chwili, na co czeka i jakie decyzje podejmuje. Diagram procesu i diagram współpracy to diagramy orkiestracji.
+
+**Choreografia** to opis interakcji między uczestnikami, w którym nikt nie jest dyrygentem. Jak tancerze, którzy znają kolejność kroków i reagują na siebie nawzajem, uczestnicy wymieniają komunikaty według ustalonego scenariusza, ale żaden z nich nie steruje całością. Diagram choreografii opisuje właśnie taki scenariusz: jakie komunikaty i w jakiej kolejności przepływają między stronami, bez pokazywania, co każda z nich robi wewnątrz.
+
+## Diagram procesu
+
+Diagram procesu pokazuje przebieg pracy w ramach jednego uczestnika. Składa się ze zdarzeń, czynności i bramek połączonych przepływami sekwencji, może zawierać obiekty danych i artefakty, a czynności mogą być pogrupowane w tory. Jeśli na diagramie jest tylko jeden proces, pula wokół niego jest opcjonalna i często się ją pomija.
+
+Specyfikacja rozróżnia trzy rodzaje procesów. **Proces prywatny niewykonywalny** to proces wewnętrzny organizacji, modelowany w celach dokumentacyjnych lub analitycznych. Może być niekompletny pod względem technicznym, bo nikt nie zamierza go uruchamiać. **Proces prywatny wykonywalny** to proces wewnętrzny, który ma działać w silniku, więc musi być kompletny i precyzyjny. W pliku XML różnica między nimi sprowadza się do atrybutu `isExecutable` elementu `process`, ale w praktyce oznacza zupełnie inny poziom staranności. Trzeci rodzaj to **proces publiczny**, który pokazuje tylko te czynności i zdarzenia, które służą komunikacji z innymi uczestnikami. Wewnętrzne kroki są pominięte, a zostaje swego rodzaju interfejs procesu, który można pokazać partnerowi bez ujawniania szczegółów.
+
+Diagram procesu jest zdecydowanie najczęściej używanym rodzajem diagramu i to on jest tematem większości tej bazy wiedzy. Przykład procesu obsługi faktury, z pulą i torami, znajdziesz na stronie o [poziomach modelowania](/pl/knowledge/bpmn/introduction/modelling-levels/).
+
+## Diagram współpracy
+
+Diagram współpracy (collaboration) pokazuje dwóch lub więcej uczestników i komunikaty, które między sobą wymieniają. Każdy uczestnik jest przedstawiony jako osobna pula, a komunikaty jako przerywane linie przepływu komunikatów, które przecinają granice pul. Przepływ sekwencji nigdy nie wychodzi poza pulę, bo każda pula ma własny, niezależny proces. Jedyne, co łączy pule, to komunikaty.
+
+Pula może być rozwinięta i zawierać proces albo zwinięta, czyli być pustym prostokątem z nazwą uczestnika. Pula zwinięta, nazywana czarną skrzynką, przydaje się, gdy proces danego uczestnika nas nie interesuje albo go nie znamy. Wystarczy wiedzieć, jakie komunikaty od niego przychodzą i jakie do niego wysyłamy. Tak modeluje się zwykle klientów, urzędy, zewnętrznych dostawców i systemy, których wnętrza nie kontrolujemy.
+
+<BpmnViewer src="/diagrams/bpmn/order-collaboration-pl.bpmn" title="Współpraca sklepu z klientem" height="380px" />
+
+W tym przykładzie klient jest czarną skrzynką. Sklep otrzymuje od niego zamówienie, które uruchamia proces, sprawdza dostępność towaru i odpowiada jednym z dwóch komunikatów: potwierdzeniem albo odmową. Przepływy komunikatów pokazują, które elementy procesu sklepu wysyłają lub odbierają komunikaty. Diagram współpracy jest drugim najczęściej spotykanym rodzajem diagramu i świetnie nadaje się do pokazania granic odpowiedzialności oraz punktów integracji z innymi organizacjami lub systemami.
+
+## Diagram choreografii
+
+Diagram choreografii pokazuje tę samą współpracę z zupełnie innej perspektywy. Zamiast rysować proces każdego uczestnika i łączyć je komunikatami, rysuje się sam przebieg wymiany komunikatów. Głównym elementem jest **zadanie choreografii**: prostokąt z zaokrąglonymi rogami, w którym na górze i na dole są pasma z nazwami dwóch uczestników, a w środku nazwa interakcji. Jasne pasmo oznacza uczestnika, który inicjuje wymianę, a zacienione tego, który odpowiada. Zadania choreografii łączy się przepływami sekwencji i bramkami, podobnie jak zadania w diagramie procesu.
+
+W naszym przykładzie diagram choreografii zawierałby zadanie „Złożenie zamówienia” między klientem a sklepem, po nim bramkę wykluczającą, a za nią dwa zadania: „Potwierdzenie zamówienia” i „Odmowa”. Czytelnik widzi wtedy kontrakt między stronami, ale nie widzi, jak każda z nich ten kontrakt realizuje.
+
+Choreografie mają jedno ważne ograniczenie, które wynika z ich natury. Ponieważ nie ma centralnego dyrygenta, każda decyzja w choreografii musi być podjęta przez uczestnika, który ma potrzebne do niej informacje, a pozostali uczestnicy muszą się o niej dowiedzieć z komunikatu. Specyfikacja wprowadza dlatego szereg reguł dotyczących tego, kto może inicjować kolejne zadanie i jak można używać bramek. Szczegółowo omówię je w rozdziale o choreografiach i konwersacjach.
+
+:::note[Wsparcie w narzędziach]
+Diagramy choreografii są rzadko wspierane przez narzędzia. Biblioteka bpmn-js, której używa ta strona do wyświetlania diagramów, nie potrafi ich renderować, dlatego przykład opisuję tu słowami. Popularne silniki procesów nie wykonują choreografii, bo z definicji nie ma w nich jednego uczestnika, który mógłby nimi sterować.
+:::
+
+## Diagram konwersacji
+
+Diagram konwersacji to najbardziej ogólny widok współpracy. Pokazuje uczestników jako pule, a między nimi **węzły konwersacji**, rysowane jako sześciokąty. Każdy węzeł reprezentuje logicznie powiązaną grupę wymienianych komunikatów, na przykład całą wymianę dotyczącą jednego zamówienia. Linie łączące węzeł z pulami pokazują, którzy uczestnicy biorą udział w danej konwersacji.
+
+Taki diagram nie mówi nic o kolejności ani o treści komunikatów. Odpowiada tylko na pytanie, kto z kim rozmawia i o czym. Przydaje się, gdy uczestników jest wielu, na przykład w łańcuchu dostaw z producentem, dystrybutorem, przewoźnikiem, bankiem i klientem, i chcemy najpierw pokazać mapę relacji, zanim zaczniemy modelować szczegóły. Każdy węzeł konwersacji może być później rozwinięty w diagram współpracy albo choreografii.
+
+## Jak te diagramy się łączą
+
+Cztery rodzaje diagramów nie są niezależne. W metamodelu BPMN wszystkie opierają się na tych samych pojęciach: uczestnikach, komunikatach i procesach. Diagram konwersacji może być punktem wyjścia, z którego wynikają diagramy współpracy dla poszczególnych konwersacji. Diagram współpracy zawiera procesy uczestników. Diagram choreografii opisuje tę samą wymianę komunikatów co diagram współpracy, ale bez procesów. Specyfikacja pozwala nawet osadzić choreografię wewnątrz diagramu współpracy, pomiędzy pulami.
+
+W praktyce zdecydowana większość modeli to diagramy procesu i diagramy współpracy. Choreografie i konwersacje pojawiają się głównie w projektach integracyjnych między organizacjami i w środowisku akademickim. Warto je znać, bo czasem są najlepszym narzędziem do opisania kontraktu między stronami, ale nie warto zaczynać od nich nauki BPMN.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdziały o współpracy, procesach, choreografiach i konwersacjach
+- [bpmn.io: biblioteka bpmn-js](https://bpmn.io/toolkit/bpmn-js/), używana na tej stronie do wyświetlania diagramów

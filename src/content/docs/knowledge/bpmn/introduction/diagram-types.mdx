@@ -1,0 +1,63 @@
+---
+title: "Diagram types"
+description: "Process, collaboration, choreography and conversation diagrams in BPMN 2.0: how they differ, what they show and when to use each."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+When someone says "a BPMN diagram", they almost always mean a process diagram: events, tasks and gateways connected by arrows. But that is only one of the four kinds of diagram BPMN 2.0 defines. The other three describe the collaboration of several participants, each from a different angle. This page shows how these diagrams differ, how they relate to each other and why in practice you mostly meet two of them.
+
+## Orchestration and choreography
+
+To understand the split into diagram types, it helps to start with two terms that capture the difference in perspective. **Orchestration** describes a process from the point of view of one participant who controls how it runs. Like a conductor deciding who plays when, the participant knows what it is doing at every moment, what it is waiting for and which decisions it makes. Process diagrams and collaboration diagrams are orchestration diagrams.
+
+**Choreography** describes the interaction between participants with no conductor. Like dancers who know the sequence of steps and respond to each other, the participants exchange messages according to an agreed script, but none of them controls the whole. A choreography diagram describes exactly such a script: which messages flow between the parties and in what order, without showing what each party does internally.
+
+## Process diagram
+
+A process diagram shows the flow of work within one participant. It consists of events, activities and gateways connected by sequence flows, it can contain data objects and artifacts, and activities can be grouped into lanes. If there is only one process on the diagram, the pool around it is optional and often left out.
+
+The specification distinguishes three kinds of process. A **private non-executable process** is an organisation's internal process modelled for documentation or analysis. It may be technically incomplete, because nobody intends to run it. A **private executable process** is an internal process that is meant to run in an engine, so it must be complete and precise. In the XML the difference comes down to the `isExecutable` attribute of the `process` element, but in practice it means a completely different level of care. The third kind is a **public process**, which shows only the activities and events used to communicate with other participants. Internal steps are left out, and what remains is a kind of interface to the process that can be shown to a partner without revealing the details.
+
+The process diagram is by far the most used kind, and it is the subject of most of this knowledge base. An example process for invoice handling, with a pool and lanes, is on the page about [modelling levels](/knowledge/bpmn/introduction/modelling-levels/).
+
+## Collaboration diagram
+
+A collaboration diagram shows two or more participants and the messages they exchange. Each participant is shown as its own pool, and messages as dashed message flow lines that cross the pool boundaries. A sequence flow never leaves a pool, because each pool has its own independent process. The only thing connecting pools is messages.
+
+A pool can be expanded and contain a process, or collapsed, an empty rectangle with the participant's name. A collapsed pool, called a black box, is useful when we are not interested in that participant's process or do not know it. It is enough to know which messages come from it and which we send to it. Customers, public authorities, external suppliers and systems whose internals we do not control are usually modelled this way.
+
+<BpmnViewer src="/diagrams/bpmn/order-collaboration.bpmn" title="Collaboration between a shop and a customer" height="380px" />
+
+In this example the customer is a black box. The shop receives an order from the customer, which starts the process, checks stock and replies with one of two messages: a confirmation or a refusal. The message flows show which elements of the shop's process send or receive messages. The collaboration diagram is the second most common kind and is very good at showing boundaries of responsibility and points of integration with other organisations or systems.
+
+## Choreography diagram
+
+A choreography diagram shows the same collaboration from a completely different angle. Instead of drawing each participant's process and connecting them with messages, you draw the message exchange itself. The main element is the **choreography task**: a rounded rectangle with bands at the top and bottom naming two participants, and the name of the interaction in the middle. The unshaded band marks the participant that initiates the exchange, and the shaded band marks the one that responds. Choreography tasks are connected with sequence flows and gateways, much like tasks in a process diagram.
+
+In our example, a choreography diagram would contain a "Place order" task between the customer and the shop, followed by an exclusive gateway and then two tasks: "Confirm order" and "Refuse order". The reader sees the contract between the parties but not how each of them fulfils it.
+
+Choreographies have one important limitation that follows from their nature. Because there is no central conductor, every decision in a choreography must be made by a participant that has the information needed for it, and the other participants must learn about it from a message. The specification therefore has a number of rules about who may initiate the next task and how gateways may be used. I cover them in detail in the chapter on choreographies and conversations.
+
+:::note[Tool support]
+Choreography diagrams are rarely supported by tools. The bpmn-js library this site uses to display diagrams cannot render them, which is why the example is described in words here. Popular process engines do not execute choreographies, because by definition there is no single participant that could control them.
+:::
+
+## Conversation diagram
+
+The conversation diagram is the most general view of a collaboration. It shows the participants as pools and, between them, **conversation nodes** drawn as hexagons. Each node stands for a logically related group of exchanged messages, for example the whole exchange about one order. The lines connecting a node to the pools show which participants take part in that conversation.
+
+Such a diagram says nothing about the order or the content of the messages. It only answers the question of who talks to whom and about what. It is useful when there are many participants, for example a supply chain with a manufacturer, a distributor, a carrier, a bank and a customer, and we want to show the map of relationships before modelling the details. Each conversation node can later be expanded into a collaboration or a choreography diagram.
+
+## How the diagrams fit together
+
+The four kinds of diagram are not independent. In the BPMN metamodel they all rest on the same concepts: participants, messages and processes. A conversation diagram can be the starting point from which collaboration diagrams for individual conversations follow. A collaboration diagram contains the participants' processes. A choreography diagram describes the same message exchange as a collaboration diagram, but without the processes. The specification even allows a choreography to be shown inside a collaboration diagram, between the pools.
+
+In practice the vast majority of models are process and collaboration diagrams. Choreographies and conversations appear mainly in integration projects between organisations and in academia. They are worth knowing, because sometimes they are the best tool for describing a contract between parties, but they are not where to start learning BPMN.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), clauses on collaboration, process, choreography and conversation
+- [bpmn.io: the bpmn-js library](https://bpmn.io/toolkit/bpmn-js/), used on this site to display diagrams
