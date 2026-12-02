@@ -59,10 +59,12 @@ src/content/docs/
                                 migration (7 → 8), advanced
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
+  courses/                      courses landing (lists the standalone courses in public/courses/)
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
 public/diagrams/                .bpmn / .dmn files shown on pages
+public/courses/<slug>/index.html standalone interactive courses, served as-is at /courses/<slug>/
 ```
 
 Each section is meant to be developed in its own thread/PR. Keep changes scoped to one section.
@@ -101,6 +103,27 @@ page can be built from them:
 Posts go in `src/content/docs/blog/YYYY-MM-DD-slug.md` (and the PL counterpart under `pl/blog/`),
 with `sidebar.order` set so that newer posts come first. If the blog grows, consider the
 `starlight-blog` plugin (check compatibility with the installed Starlight version first).
+
+### Courses
+
+Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
+`localStorage`) and are **not** built by Starlight:
+
+- The course file lives at `public/courses/<slug>/index.html` and is served unchanged at
+  `/courses/<slug>/`. Keep it one file; external dependencies are limited to CDN assets
+  (e.g. highlight.js from cdnjs, Google Fonts) and must load over https from any path.
+- One file per course, shared by both languages. Course slugs are English
+  (`camunda-7`), like all paths. Write `<slug>-en/` or a language switch inside the file only
+  when a second language version actually exists.
+- `src/content/docs/courses/index.mdx` and `pl/courses/index.mdx` list the courses with a
+  `LinkCard` and state the course language. Add each course there and as a link item in the
+  "Courses" sidebar group in `astro.config.mjs`.
+- Each course's `localStorage` key must be unique (e.g. `c7course.v1`), since all courses
+  share the site origin.
+- Same authorship rule as the rest of the site: own material, not copied from Camunda Academy
+  or docs. Practical exercises, if added later, go to a separate repo with runnable code and
+  are linked from the course.
+- Current courses: `camunda-7` (Polish, 20 modules).
 
 ### Playground
 
