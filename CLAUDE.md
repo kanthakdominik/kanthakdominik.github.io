@@ -14,7 +14,8 @@ working examples.
 - Runnable code lives in **separate repos** (e.g. `camunda8-examples`) and is linked from the
   site. This repo holds only the site and small embedded assets (e.g. `.bpmn` files to view).
 - The personal knowledge bases (EiT, Fizyka, Elektryka, FPGA) are **not** part of this site.
-  They are indexed by the separate `bazy-wiedzy` repo (served at `/bazy-wiedzy/`).
+  They are indexed by the separate `bazy-wiedzy` repo (served at `/bazy-wiedzy/`), a plain
+  static page deployed by its own Pages workflow.
 
 ## Stack
 
@@ -37,6 +38,14 @@ Commands: `npm install`, `npm run dev`, `npm run build`, `npm run preview`.
 - Sidebar group labels are in `astro.config.mjs` with a `translations: { pl: ... }` entry.
 - Use the standard technical terms that Polish practitioners use (job worker, connector,
   token, gateway / bramka). Keep product names unchanged.
+
+## Backlog and ideas
+
+`backlog/ideas/*.md` holds article ideas and raw notes. It is outside `src/`, so it is never
+built or published. Each file has frontmatter with `status`, `verified` and `source`. Anything
+with `verified: false` must be fact-checked against primary sources and rewritten in Dominik's
+own words before it goes on the site. When a section thread starts, check this folder for
+notes that belong to it.
 
 ## Structure
 
