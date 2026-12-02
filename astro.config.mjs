@@ -54,6 +54,18 @@ export default defineConfig({
 					items: [{ autogenerate: { directory: 'playground' } }],
 				},
 				{
+					label: 'Courses',
+					translations: { pl: 'Kursy' },
+					items: [
+						'courses',
+						{
+							label: 'Camunda 7 (PL)',
+							translations: { pl: 'Camunda 7' },
+							link: '/courses/camunda-7/',
+						},
+					],
+				},
+				{
 					label: 'Blog',
 					translations: { pl: 'Blog' },
 					items: [{ autogenerate: { directory: 'blog' } }],

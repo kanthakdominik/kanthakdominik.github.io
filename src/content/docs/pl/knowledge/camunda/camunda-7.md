@@ -5,6 +5,10 @@ sidebar:
   order: 1
 ---
 
+:::tip[Kurs]
+Szukasz uporządkowanej ścieżki nauki? Zobacz [kurs Camunda 7](/courses/camunda-7/): 20 modułów z quizami i porównaniami z Camundą 8.
+:::
+
 :::note[W przygotowaniu]
 Ta strona to na razie zaślepka. Poniżej planowany zakres.
 :::
