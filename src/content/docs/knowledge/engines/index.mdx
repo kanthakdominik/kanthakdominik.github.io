@@ -1,0 +1,224 @@
+---
+title: "Engine landscape and family tree"
+description: "A big-picture map of BPMN and workflow engines: who forked whom, which ones lead the market, and which are niche, legacy or retired."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import EngineFamilyTree from '../../../../components/EngineFamilyTree.astro';
+
+Before going deep into any single engine, it helps to see the whole map. Most of the open-source
+BPMN engines you meet in Java projects are relatives: they share ancestors, people and sometimes
+whole chunks of code. Others were written from a blank page on purpose. Knowing which is which
+explains a lot, from why two engines have the same database tables to why a migration between
+them is easy or painful.
+
+This page is that map. Each engine gets a sentence or two here; the detailed pages follow the
+same template so they can be compared later.
+
+## Three kinds of "workflow engine"
+
+The term covers very different products. I split them into three groups, because the right
+question to ask depends on the group:
+
+- **BPMN engines.** The process is a BPMN 2.0 model (often with DMN for decisions) that the
+  engine executes directly. The diagram *is* the program. Camunda, Flowable, jBPM, Bonita and
+  the Camunda 7 forks live here.
+- **Workflow-as-code.** The process is ordinary code (Java, Go, TypeScript…) and the engine
+  makes it durable: it remembers where the code was, retries steps and survives crashes. There
+  is no diagram to show the business. Temporal, Cadence, Conductor and AWS Step Functions
+  are the usual names.
+- **Low-code / BPM suites.** Commercial platforms where the engine is one part of a bigger
+  package: forms, case management, RPA, data, analytics, often their own hosting. Pega, Appian,
+  IBM, Microsoft Power Automate and ServiceNow are examples. Some use BPMN, some only borrow its
+  shapes.
+
+Apache Airflow and similar tools orchestrate data pipelines, not business processes, so I leave
+them out.
+
+## The family tree
+
+<EngineFamilyTree lang="en" />
+
+### jBPM: where it started
+
+jBPM was created by Tom Baeyens and grew up at JBoss, which Red Hat later bought. Versions 3
+and 4 used their own process language (jPDL), because BPMN 2.0 did not exist yet in a usable
+form. Around 2010 two things happened at once:
+
+- Red Hat rebuilt jBPM from version 5 onwards on the same core as the Drools rule engine. That
+  line later produced **Kogito** (announced 2019, aimed at cloud-native and Quarkus) and in
+  January 2023 the whole KIE family (Drools, jBPM, Kogito) moved to the **Apache Incubator** as
+  Apache KIE.
+- Tom Baeyens and Joram Barrez left Red Hat, joined Alfresco and started **Activiti**
+  (announced May 2010). This is the dashed line in the tree: the same people, but a new,
+  Apache-licensed BPMN 2.0 engine, not a copy of jBPM code.
+
+### Activiti and its two big forks
+
+Activiti became the base for the two engines most Java teams know today:
+
+- **Camunda** had been a consultancy and an Activiti contributor. In March 2013 it forked the
+  Activiti code and launched its own platform, which became Camunda 7.
+- **Flowable** was founded in October 2016 by core Activiti developers (including Joram Barrez
+  and Tijs Rademakers) who left Alfresco and forked the engine again.
+
+Activiti itself continued at Alfresco, which Hyland bought in 2020. Its newer versions focus on
+running on Kubernetes, but its community is now much smaller than Flowable's or Camunda's.
+
+### After Camunda 7 Community Edition
+
+Camunda shipped the last Community Edition release, 7.24, on 14 October 2025. There are no more
+free patches, including security fixes; the Enterprise edition is supported until April 2030,
+with paid extended support after that. This created a new generation of forks of Camunda 7:
+
+- **Operaton** (started October 2024): community-run, no single vendor behind it, Apache 2.0.
+- **CIB seven** (2024): maintained by the German company CIB software, which also sells support.
+- **Fluxnova** (announced October 2025): a FINOS / Linux Foundation project backed by banks
+  such as Fidelity, NatWest, Deutsche Bank and Capital One, Apache 2.0.
+
+All three aim to run existing Camunda 7 models and code with little change.
+
+### Written from scratch
+
+Not everything is a fork:
+
+- **Camunda 8** is built around **Zeebe**, a distributed engine Camunda wrote from scratch. It
+  keeps its state in its own log-based storage instead of a relational database, and talks to
+  workers over gRPC/REST. Camunda Platform 8 was launched in April 2022. It speaks the same
+  BPMN, but it is a different engine with a different architecture, which is why going from 7
+  to 8 is a migration and not an upgrade.
+- **Temporal** is a fork of **Cadence**, the engine its founders (Maxim Fateev and Samar Abbas)
+  had built at Uber. Before that, Samar Abbas worked on the Durable Task Framework at
+  Microsoft, so the idea travelled with the people, not the code.
+- **Conductor** came out of Netflix (open-sourced in 2016). In December 2023 Netflix stopped
+  maintaining it, and Orkes, a company started by its original engineers, continues it as
+  Conductor OSS.
+
+## Why Activiti, Camunda 7 and Flowable feel the same
+
+If you have used one of them, the other two feel familiar, because they share their roots:
+
+- The database tables still carry the Activiti prefix `ACT_`: `ACT_RE_*` for deployed
+  definitions, `ACT_RU_*` for runtime state, `ACT_HI_*` for history, `ACT_GE_*` for general data.
+- The Java API has the same shape: a `ProcessEngine` built from a configuration object, and
+  services such as `RepositoryService`, `RuntimeService` and `TaskService`.
+- The engine runs inside your application, in the same transaction as your database code, and
+  uses the command pattern internally.
+
+Camunda 8 breaks with all of that. There is no shared database and no in-process engine; your
+code is a job worker that pulls work from the cluster. That is the main thing to understand
+before choosing between Camunda 7 (or its forks) and Camunda 8.
+
+## The landscape by category
+
+Status labels: **active** (developed and growing), **maintained** (patched, few new features),
+**legacy** (still in production, but you would not start a new project with it),
+**retired** (no longer developed).
+
+### Market leaders
+
+| Engine | What it is | Licence | Status |
+| --- | --- | --- | --- |
+| Camunda 8 | Distributed BPMN/DMN engine (Zeebe) with Operate, Tasklist, connectors | Source-available, commercial for production | active |
+| Camunda 7 | Embedded Java BPMN/DMN engine | Enterprise only since Oct 2025 | maintained until 2030 |
+| Flowable | Java BPMN, CMMN and DMN engine, open-source core plus commercial platform | Apache 2.0 + commercial | active |
+| Pega Platform | Low-code suite with case management and decisioning, strong in banks and insurers | Commercial | active |
+| Appian | Low-code process and data platform | Commercial | active |
+| IBM Business Automation Workflow | IBM's BPM suite, grown from the Lombardi acquisition (2010) | Commercial | active |
+| Microsoft Power Automate | Low-code automation and RPA in the Microsoft ecosystem | Commercial | active |
+| ServiceNow | Workflow built into the ITSM platform | Commercial | active |
+
+### Smaller, but alive
+
+| Engine | What it is | Licence | Status |
+| --- | --- | --- | --- |
+| Bonita | BPMN platform with a studio and UI builder, popular in Europe | GPL community + commercial | active |
+| jBPM / Apache KIE | Red Hat's line, now Kogito-based and incubating at Apache | Apache 2.0 | active, in transition |
+| Activiti | The original Alfresco engine, now under Hyland | Apache 2.0 | maintained |
+| Bizagi | Low-code BPM suite; its free BPMN modeller is widely used | Commercial | active |
+| ProcessMaker | BPMN-based low-code platform | Commercial | active |
+| Imixs-Workflow | Small open-source Java engine based on BPMN 2.0 | Open source | active, niche |
+
+### New Camunda 7 forks
+
+| Engine | What it is | Licence | Status |
+| --- | --- | --- | --- |
+| Operaton | Community fork of Camunda 7 | Apache 2.0 | active |
+| CIB seven | Vendor-backed fork of Camunda 7 | Open source + commercial support | active |
+| Fluxnova | FINOS fork of Camunda 7, backed by banks | Apache 2.0 | active, young |
+
+### Workflow-as-code
+
+| Engine | What it is | Licence | Status |
+| --- | --- | --- | --- |
+| Temporal | Durable execution for code in Go, Java, TypeScript, Python and more | MIT (server) | active |
+| Cadence | Temporal's predecessor from Uber | MIT | maintained |
+| Conductor OSS | JSON-defined workflows, from Netflix, now run by Orkes | Apache 2.0 | active |
+| AWS Step Functions | State machines as a managed AWS service | Cloud service | active |
+| Azure Logic Apps / Durable Functions | Microsoft's managed workflow options | Cloud service | active |
+| Dapr Workflow, Restate | Newer durable-execution runtimes | Open source | active, young |
+
+### Rarely chosen today
+
+These still run in many companies, but I rarely see them picked for new projects:
+
+| Engine | What it is | Status |
+| --- | --- | --- |
+| Oracle BPM Suite | BPM inside Oracle's SOA / Fusion Middleware stack | legacy |
+| SAP NetWeaver BPM | On-premise BPM in older SAP landscapes; SAP now pushes SAP Build Process Automation | legacy |
+| jBPM 5–7 on old Red Hat stacks | Many installations predate Kogito and Apache KIE | legacy |
+
+### Older and retired
+
+| Engine | What it was | Status |
+| --- | --- | --- |
+| jBPM 3 / 4 | jPDL-based engines from JBoss | retired |
+| Apache ODE | BPEL engine from the SOA era | retired |
+| Intalio BPMS | Early BPMN-oriented suite | retired |
+| Enhydra Shark | XPDL engine | retired |
+| ruote | Ruby workflow engine | retired |
+
+<Aside type="note">
+Status and licence notes reflect December 2026. Licences in particular change: check the
+vendor's current terms before you make a decision.
+</Aside>
+
+## How I would start choosing
+
+The family tree is history; the choice is about your situation. These are the questions I ask
+first:
+
+1. **Do the business people need to read the process?** If yes, you want a BPMN engine or a
+   suite. If only developers care, workflow-as-code is often simpler.
+2. **Is there a Camunda 7 system already?** Then the real options are Camunda 7 Enterprise,
+   moving to Camunda 8, or one of the forks (Operaton, CIB seven, Fluxnova). Each has a very
+   different cost and risk profile.
+3. **How much scale and availability do you need?** Thousands of instances a day are fine for an
+   embedded engine. Very high throughput or strict availability point to Camunda 8 or Temporal.
+4. **Who will run it?** A managed service, your own Kubernetes, or a single Spring Boot app
+   are three very different operational stories.
+5. **What does the licence allow?** Source-available is not the same as open source, and
+   production use is where the difference shows.
+
+Each engine gets its own page in this section, with the same headings, so they can be put side
+by side on the [comparison](/knowledge/engines/comparison/) page.
+
+## Sources
+
+- [Activiti announcement, InfoQ (May 2010)](https://www.infoq.com/news/2010/05/tom_baeyens_and_alfresco_activit)
+- [Camunda forks Activiti, Camunda blog (March 2013)](https://camunda.com/blog/2013/03/camunda-forks-activiti-and-launches/)
+- [Flowable and Activiti: what the fork, Flowable blog (October 2016)](https://flowable.com/blog/flowable-and-activiti-what-the-fork)
+- [Apache KIE history](https://kie.apache.org/about/history)
+- [Hyland completes acquisition of Alfresco (October 2020)](https://hyland.com/en/company/newsroom/hyland-completes-acquisition-of-alfresco)
+- [Camunda 7 Community Edition end of life, Camunda forum](https://forum.camunda.io/t/important-update-camunda-7-community-edition-end-of-life-announced/50921)
+- [Camunda 7 Enterprise end-of-life extension, Camunda blog](https://camunda.com/blog/2025/02/camunda-7-enterprise-end-of-life-extension/)
+- [Camunda Platform 8: a 10-year journey, Camunda blog (April 2022)](https://camunda.com/blog/2022/04/camunda-platform-8-a-10-year-journey/)
+- [Operaton on GitHub](https://github.com/operaton/operaton)
+- [CIB seven](https://cibseven.org/en)
+- [FINOS launches Fluxnova, Linux Foundation (October 2025)](https://www.linuxfoundation.org/press/finos-launches-fluxnova-with-fidelity-investments-natwest-group-deutsche-bank-and-capital-one-an-open-source-orchestration-platform-to-scale-process-automation)
+- [Temporal vs. Cadence, Temporal](https://temporal.io/temporal-versus/cadence)
+- [From Azure to Cadence to Temporal, Temporal blog](https://temporal.io/blog/building-resilient-workflows-from-azure-to-cadence-to-temporal)
+- [Orkes forks Conductor as Netflix steps back, TechCrunch (December 2023)](https://techcrunch.com/2023/12/13/orkes-forks-conductor-as-netflix-abandons-the-open-source-project/)

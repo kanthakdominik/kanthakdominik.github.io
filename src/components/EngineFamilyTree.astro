@@ -1,0 +1,186 @@
+---
+/**
+ * Family tree of BPMN / workflow engines, drawn as inline SVG.
+ * Colours come from Starlight's CSS variables, so it follows the light and dark theme.
+ *
+ * Usage (from an .mdx page): <EngineFamilyTree lang="en" /> or <EngineFamilyTree lang="pl" />
+ */
+interface Props {
+	lang?: 'en' | 'pl';
+}
+const { lang = 'en' } = Astro.props;
+
+type Text = { en: string; pl: string };
+type Node = { id: string; col: number; y: number; name: string; sub: Text; accent?: boolean };
+type Edge = { from: string; to: string; dashed?: boolean };
+
+const W = 186; // node width
+const H = 52; // node height
+const colX = [8, 214, 420, 626];
+
+const nodes: Node[] = [
+	// Java BPMN family
+	{ id: 'jbpm34', col: 0, y: 110, name: 'jBPM 3 / 4', sub: { en: 'JBoss → Red Hat, jPDL', pl: 'JBoss → Red Hat, jPDL' } },
+	{ id: 'jbpm5', col: 1, y: 20, name: 'jBPM 5+', sub: { en: '2010, rebuilt on Drools core', pl: '2010, na rdzeniu Drools' } },
+	{ id: 'kogito', col: 2, y: 20, name: 'Kogito', sub: { en: '2019, cloud-native', pl: '2019, cloud-native' } },
+	{ id: 'kie', col: 3, y: 20, name: 'Apache KIE', sub: { en: '2023, Apache Incubator', pl: '2023, Apache Incubator' } },
+	{ id: 'activiti', col: 1, y: 200, name: 'Activiti', sub: { en: '2010, Alfresco, new code', pl: '2010, Alfresco, nowy kod' } },
+	{ id: 'activiti7', col: 2, y: 110, name: 'Activiti 6 → 8', sub: { en: 'Alfresco, Hyland since 2020', pl: 'Alfresco, od 2020 Hyland' } },
+	{ id: 'flowable', col: 2, y: 200, name: 'Flowable', sub: { en: 'fork, Oct 2016', pl: 'fork, X 2016' } },
+	{ id: 'c7', col: 2, y: 300, name: 'Camunda 7', sub: { en: 'fork, Mar 2013; CE ended 2025', pl: 'fork, III 2013; CE do 2025' }, accent: true },
+	{ id: 'operaton', col: 3, y: 240, name: 'Operaton', sub: { en: 'fork, Oct 2024, community', pl: 'fork, X 2024, społeczność' } },
+	{ id: 'cib', col: 3, y: 300, name: 'CIB seven', sub: { en: 'fork, 2024, CIB software', pl: 'fork, 2024, CIB software' } },
+	{ id: 'fluxnova', col: 3, y: 360, name: 'Fluxnova', sub: { en: 'Oct 2025, FINOS', pl: 'X 2025, FINOS' } },
+	// New code bases
+	{ id: 'zeebe', col: 0, y: 480, name: 'Zeebe', sub: { en: 'Camunda R&D, new engine', pl: 'R&D Camundy, nowy silnik' } },
+	{ id: 'c8', col: 1, y: 480, name: 'Camunda 8', sub: { en: 'Apr 2022, Zeebe inside', pl: 'IV 2022, w środku Zeebe' }, accent: true },
+	{ id: 'dtf', col: 0, y: 550, name: 'Durable Task Fw.', sub: { en: 'Microsoft', pl: 'Microsoft' } },
+	{ id: 'cadence', col: 1, y: 550, name: 'Cadence', sub: { en: 'Uber', pl: 'Uber' } },
+	{ id: 'temporal', col: 2, y: 550, name: 'Temporal', sub: { en: 'fork of Cadence, 2019', pl: 'fork Cadence, 2019' } },
+	{ id: 'conductor', col: 0, y: 620, name: 'Conductor', sub: { en: 'Netflix, open source 2016', pl: 'Netflix, open source 2016' } },
+	{ id: 'conductoross', col: 1, y: 620, name: 'Conductor OSS', sub: { en: 'Orkes, Dec 2023', pl: 'Orkes, XII 2023' } },
+];
+
+const edges: Edge[] = [
+	{ from: 'jbpm34', to: 'jbpm5' },
+	{ from: 'jbpm5', to: 'kogito' },
+	{ from: 'kogito', to: 'kie' },
+	{ from: 'jbpm34', to: 'activiti', dashed: true },
+	{ from: 'activiti', to: 'activiti7' },
+	{ from: 'activiti', to: 'flowable' },
+	{ from: 'activiti', to: 'c7' },
+	{ from: 'c7', to: 'operaton' },
+	{ from: 'c7', to: 'cib' },
+	{ from: 'c7', to: 'fluxnova' },
+	{ from: 'zeebe', to: 'c8' },
+	{ from: 'dtf', to: 'cadence', dashed: true },
+	{ from: 'cadence', to: 'temporal' },
+	{ from: 'conductor', to: 'conductoross' },
+];
+
+const t = {
+	title: { en: 'Family tree of BPMN and workflow engines', pl: 'Drzewo genealogiczne silników BPMN i workflow' },
+	topLabel: { en: 'The Java BPMN family', pl: 'Rodzina silników BPMN w Javie' },
+	bottomLabel: {
+		en: 'Separate code bases, not forks of the tree above',
+		pl: 'Osobne bazy kodu, nie forki drzewa powyżej',
+	},
+	solid: { en: 'code fork or continuation', pl: 'fork lub kontynuacja kodu' },
+	dashed: { en: 'same people, new code', pl: 'ci sami ludzie, nowy kod' },
+};
+
+const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+const path = (e: Edge) => {
+	const a = byId[e.from];
+	const b = byId[e.to];
+	const x1 = colX[a.col] + W;
+	const y1 = a.y + H / 2;
+	const x2 = colX[b.col];
+	const y2 = b.y + H / 2;
+	const mx = (x1 + x2) / 2;
+	return `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2 - 6} ${y2}`;
+};
+---
+
+<figure class="engine-tree">
+	<div class="scroll">
+		<svg viewBox="0 0 820 730" role="img" aria-labelledby="engine-tree-title">
+			<title id="engine-tree-title">{t.title[lang]}</title>
+			<defs>
+				<marker id="engine-tree-arrow" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+					<path d="M 0 0 L 10 5 L 0 10 z" class="arrow"></path>
+				</marker>
+			</defs>
+
+			<text x="8" y="12" class="section">{t.topLabel[lang]}</text>
+			<line x1="8" y1="440" x2="812" y2="440" class="divider"></line>
+			<text x="8" y="466" class="section">{t.bottomLabel[lang]}</text>
+
+			{edges.map((e) => (
+				<path d={path(e)} class:list={['edge', { dashed: e.dashed }]} marker-end="url(#engine-tree-arrow)" />
+			))}
+
+			{nodes.map((n) => (
+				<g transform={`translate(${colX[n.col]} ${n.y})`} class:list={['node', { accent: n.accent }]}>
+					<rect width={W} height={H} rx="8"></rect>
+					<text x="12" y="22" class="name">{n.name}</text>
+					<text x="12" y="40" class="sub">{n.sub[lang]}</text>
+				</g>
+			))}
+
+			<g transform="translate(8 700)" class="legend">
+				<path d="M 0 0 L 40 0" class="edge" marker-end="url(#engine-tree-arrow)"></path>
+				<text x="52" y="4">{t.solid[lang]}</text>
+				<path d="M 300 0 L 340 0" class="edge dashed" marker-end="url(#engine-tree-arrow)"></path>
+				<text x="352" y="4">{t.dashed[lang]}</text>
+			</g>
+		</svg>
+	</div>
+	<figcaption>{t.title[lang]}</figcaption>
+</figure>
+
+<style>
+	.engine-tree {
+		margin-block: 1.5rem;
+	}
+	.scroll {
+		overflow-x: auto;
+	}
+	svg {
+		display: block;
+		width: 100%;
+		min-width: 560px;
+		height: auto;
+		font-family: var(--sl-font, system-ui, sans-serif);
+	}
+	.node rect {
+		fill: var(--sl-color-gray-6);
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1;
+	}
+	.node.accent rect {
+		fill: var(--sl-color-accent-low);
+		stroke: var(--sl-color-accent);
+		stroke-width: 1.5;
+	}
+	.name {
+		fill: var(--sl-color-white);
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.sub {
+		fill: var(--sl-color-gray-2);
+		font-size: 11.5px;
+	}
+	.section {
+		fill: var(--sl-color-gray-3);
+		font-size: 12px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.divider {
+		stroke: var(--sl-color-gray-5);
+		stroke-dasharray: 2 4;
+	}
+	.edge {
+		fill: none;
+		stroke: var(--sl-color-gray-3);
+		stroke-width: 1.5;
+	}
+	.edge.dashed {
+		stroke-dasharray: 6 5;
+	}
+	.arrow {
+		fill: var(--sl-color-gray-3);
+	}
+	.legend text {
+		fill: var(--sl-color-gray-2);
+		font-size: 12px;
+	}
+	figcaption {
+		margin-top: 0.5rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+</style>
