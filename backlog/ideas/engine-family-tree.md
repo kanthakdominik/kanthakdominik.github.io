@@ -1,6 +1,6 @@
 ---
-status: idea
-verified: false
+status: published (knowledge/engines/ overview, 2026-12-02)
+verified: partly (facts used on the site were checked; see its Sources list)
 target: knowledge/engines (history section) or a blog post
 source: Dominik's notes, based on an AI search overview (2026-12-02)
 ---
