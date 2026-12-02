@@ -1,0 +1,27 @@
+---
+title: BPMN i Camunda
+description: Automatyzacja procesów z BPMN, DMN i Camundą z perspektywy programisty.
+template: splash
+hero:
+  tagline: Automatyzacja procesów z BPMN, DMN i Camundą z perspektywy programisty. Notatki, wzorce, porównania silników i narzędzia do wypróbowania w przeglądarce.
+  actions:
+    - text: Przejdź do bazy wiedzy
+      link: /pl/knowledge/
+      icon: right-arrow
+    - text: Otwórz playground
+      link: /pl/playground/
+      icon: puzzle
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Działy
+
+<CardGrid>
+	<LinkCard title="BPMN" href="/pl/knowledge/bpmn/" description="Sam standard: podstawy, elementy, wzorce, DMN i FEEL, dobre praktyki." />
+	<LinkCard title="Camunda" href="/pl/knowledge/camunda/" description="Camunda 7, Camunda 8 (Zeebe, Operate, Tasklist, Connectors, job workers), migracja i tematy zaawansowane." />
+	<LinkCard title="Inne silniki" href="/pl/knowledge/engines/" description="Bonita, Flowable, jBPM, Activiti i Temporal, opisane według jednego szablonu i porównane." />
+	<LinkCard title="Playground" href="/pl/playground/" description="bpmn-js, dmn-js, playground FEEL i symulacja tokenów w przeglądarce." />
+	<LinkCard title="Blog" href="/pl/blog/" description="Artykuły, notatki z projektów i wnioski z praktyki." />
+</CardGrid>

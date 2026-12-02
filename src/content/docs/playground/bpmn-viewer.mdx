@@ -1,0 +1,29 @@
+---
+title: BPMN viewer
+description: A read-only BPMN viewer powered by bpmn-js. Pan, zoom and download the sample diagram.
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../components/BpmnViewer.astro';
+
+The diagram below is rendered in your browser by [bpmn-js](https://bpmn.io/toolkit/bpmn-js/).
+Drag to pan, use the mouse wheel (with Ctrl) or the buttons to zoom.
+
+<BpmnViewer src="/diagrams/order-approval.bpmn" title="Order approval" height="360px" />
+
+## What the model shows
+
+An order arrives, someone reviews it, and an exclusive gateway routes the token either to
+shipping or straight to the "rejected" end event. Only one outgoing path of an exclusive
+gateway is taken.
+
+## Using the viewer on other pages
+
+```mdx
+import BpmnViewer from '../../../components/BpmnViewer.astro';
+
+<BpmnViewer src="/diagrams/your-diagram.bpmn" title="Your title" height="420px" />
+```
+
+Put the `.bpmn` file in `public/diagrams/`. Adjust the relative import to the page's depth.

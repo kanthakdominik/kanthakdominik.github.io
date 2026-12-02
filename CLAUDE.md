@@ -1,0 +1,115 @@
+# CLAUDE.md
+
+Context for anyone (human or Claude) working on this repository.
+
+## Goal
+
+This is Dominik Kanthak's public showcase site about **process automation: BPMN, DMN and
+Camunda**. Dominik is a Camunda developer moving toward consulting, so the site should show
+real, practical expertise: clear explanations, opinionated good practices, comparisons and
+working examples.
+
+- All content is **written from scratch in Dominik's own words**. Never copy or closely
+  paraphrase Camunda docs, the BPMN spec, books or blog posts. Link to sources instead.
+- Runnable code lives in **separate repos** (e.g. `camunda8-examples`) and is linked from the
+  site. This repo holds only the site and small embedded assets (e.g. `.bpmn` files to view).
+- The personal knowledge bases (EiT, Fizyka, Elektryka, FPGA) are **not** part of this site.
+  They are indexed by the separate `bazy-wiedzy` repo (served at `/bazy-wiedzy/`), a plain
+  static page deployed by its own Pages workflow.
+
+## Stack
+
+- Astro + Starlight (`astro.config.mjs`), static output to `dist/`.
+- Deploy: `.github/workflows/deploy.yml` builds on push to `main` and publishes to GitHub
+  Pages (Pages source must be set to "GitHub Actions"). `check.yml` builds every PR.
+- User site, served from the domain root: no `base` in the Astro config. Internal links are
+  absolute from root (`/knowledge/bpmn/`, `/pl/knowledge/bpmn/`).
+
+Commands: `npm install`, `npm run dev`, `npm run build`, `npm run preview`.
+
+## Languages
+
+- **English is the default** and lives at the root: `src/content/docs/<path>`.
+- **Polish** mirrors it under `/pl/`: `src/content/docs/pl/<same path>`.
+- URL paths and file names are **English in both languages** (`/pl/knowledge/camunda/migration/`,
+  not `/pl/wiedza/...`). Only titles and content are translated.
+- Every page should exist in both languages with the same path. If a translation is not ready,
+  Starlight falls back to English, but add the PL page as soon as possible.
+- Sidebar group labels are in `astro.config.mjs` with a `translations: { pl: ... }` entry.
+- Use the standard technical terms that Polish practitioners use (job worker, connector,
+  token, gateway / bramka). Keep product names unchanged.
+
+## Backlog and ideas
+
+`backlog/ideas/*.md` holds article ideas and raw notes. It is outside `src/`, so it is never
+built or published. Each file has frontmatter with `status`, `verified` and `source`. Anything
+with `verified: false` must be fact-checked against primary sources and rewritten in Dominik's
+own words before it goes on the site. When a section thread starts, check this folder for
+notes that belong to it.
+
+## Structure
+
+```
+src/content/docs/
+  index.mdx                     landing (splash)
+  knowledge/
+    index.md                    knowledge overview
+    bpmn/                       BPMN as a standard: basics, elements, patterns, dmn-feel, good-practices
+    camunda/                    camunda-7, camunda-8/ (zeebe, operate, tasklist, connectors, job-workers),
+                                migration (7 → 8), advanced
+    engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
+  playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
+  blog/                         index + posts
+  pl/...                        Polish mirror of all of the above
+src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
+public/diagrams/                .bpmn / .dmn files shown on pages
+```
+
+Each section is meant to be developed in its own thread/PR. Keep changes scoped to one section.
+
+## Conventions
+
+- Frontmatter: `title`, `description` (one sentence, used for SEO), `sidebar.order`. Section
+  `index.md` files use `sidebar.label: Overview` / `Przegląd` and order 0.
+- Placeholder pages start with the "Work in progress" note and a "Planned scope" list. Remove
+  both once the page has real content.
+- Use `.md` by default; use `.mdx` only when the page needs components.
+- Starlight components: `import { Aside, Card, CardGrid, LinkCard, Tabs, TabItem, Steps } from '@astrojs/starlight/components';`
+  or the `:::note` / `:::tip` / `:::caution` directives in plain Markdown.
+- BPMN diagrams: put the file in `public/diagrams/<name>.bpmn` and embed with
+  `<BpmnViewer src="/diagrams/<name>.bpmn" title="..." />` (relative import of
+  `src/components/BpmnViewer.astro`). Diagrams must include DI (layout); model them in
+  Camunda Modeler or bpmn.io.
+- Code snippets: Java/Spring for Camunda examples, with the language on the fence.
+
+### Engine pages template
+
+Every page in `knowledge/engines/` uses the same headings, in this order, so the comparison
+page can be built from them:
+
+1. At a glance / W skrócie
+2. Architecture / Architektura
+3. Modelling and standards support (BPMN, DMN, CMMN) / Modelowanie i wsparcie standardów
+4. Running it: deployment and operations / Uruchomienie: wdrożenie i utrzymanie
+5. Developer experience / Praca programisty
+6. Licensing and ecosystem / Licencja i ekosystem
+7. When to choose it / Kiedy go wybrać
+8. Compared with Camunda / Porównanie z Camundą
+
+### Blog
+
+Posts go in `src/content/docs/blog/YYYY-MM-DD-slug.md` (and the PL counterpart under `pl/blog/`),
+with `sidebar.order` set so that newer posts come first. If the blog grows, consider the
+`starlight-blog` plugin (check compatibility with the installed Starlight version first).
+
+### Playground
+
+Interactive tools run client-side only (no backend):
+
+- BPMN viewer: bpmn-js (done, `BpmnViewer.astro`).
+- DMN viewer: dmn-js.
+- FEEL playground: `feelin` (evaluate expressions and unary tests against a JSON context).
+- Token simulation: `bpmn-js-token-simulation`.
+
+Wrap each tool in a component under `src/components/` using a custom element plus a
+`<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.
