@@ -1,8 +1,16 @@
 # kanthakdominik.github.io
 
-Strona startowa z odnośnikami do baz wiedzy: **https://kanthakdominik.github.io/**
+Source of **https://kanthakdominik.github.io/**, a bilingual (EN/PL) site about process
+automation with BPMN, DMN and Camunda. Built with [Astro](https://astro.build) and
+[Starlight](https://starlight.astro.build), deployed to GitHub Pages by GitHub Actions.
 
-- [Elektronika i Telekomunikacja](https://kanthakdominik.github.io/EiT/) — [repozytorium](https://github.com/kanthakdominik/EiT)
-- [Fizyka](https://kanthakdominik.github.io/Fizyka/) — [repozytorium](https://github.com/kanthakdominik/Fizyka)
-- [Elektryka](https://kanthakdominik.github.io/Elektryka/) — [repozytorium](https://github.com/kanthakdominik/Elektryka)
-- [FPGA](https://kanthakdominik.github.io/FPGA/) — [repozytorium](https://github.com/kanthakdominik/FPGA)
+```bash
+npm install
+npm run dev      # http://localhost:4321
+npm run build    # static output in dist/
+```
+
+See [CLAUDE.md](CLAUDE.md) for structure and conventions.
+
+The personal knowledge bases (EiT, Fizyka, Elektryka, FPGA) are listed separately at
+https://kanthakdominik.github.io/bazy-wiedzy/.

@@ -1,0 +1,119 @@
+---
+/**
+ * Read-only BPMN diagram viewer (bpmn-js NavigatedViewer: pan + zoom).
+ *
+ * Usage in .mdx:
+ *   import BpmnViewer from '../../../components/BpmnViewer.astro';
+ *   <BpmnViewer src="/diagrams/order-approval.bpmn" height="420px" />
+ *
+ * `src` is a path to a .bpmn file in /public. Several viewers per page are fine.
+ */
+interface Props {
+	src: string;
+	height?: string;
+	title?: string;
+}
+const { src, height = '420px', title } = Astro.props;
+---
+
+<bpmn-viewer data-src={src}>
+	<figure class="bpmn-figure not-content">
+		<div class="bpmn-canvas" style={`height: ${height}`} role="img" aria-label={title ?? 'BPMN diagram'}>
+		</div>
+		<figcaption class="bpmn-toolbar">
+			{title && <span class="bpmn-title">{title}</span>}
+			<span class="bpmn-actions">
+				<button type="button" data-action="fit">Fit</button>
+				<button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
+				<button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
+				<a href={src} download>.bpmn</a>
+			</span>
+		</figcaption>
+	</figure>
+</bpmn-viewer>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+
+	class BpmnViewerElement extends HTMLElement {
+		async connectedCallback() {
+			const container = this.querySelector<HTMLElement>('.bpmn-canvas');
+			const src = this.dataset.src;
+			if (!container || !src) return;
+
+			const viewer = new NavigatedViewer({ container });
+			const canvas = viewer.get('canvas') as any;
+
+			try {
+				const res = await fetch(src);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				await viewer.importXML(await res.text());
+				canvas.zoom('fit-viewport', 'auto');
+			} catch (err) {
+				container.textContent = `Could not load diagram (${src}): ${(err as Error).message}`;
+				container.classList.add('bpmn-error');
+				return;
+			}
+
+			this.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const action = btn.dataset.action;
+					if (action === 'fit') canvas.zoom('fit-viewport', 'auto');
+					if (action === 'zoom-in') canvas.zoom(canvas.zoom() * 1.2);
+					if (action === 'zoom-out') canvas.zoom(canvas.zoom() / 1.2);
+				});
+			});
+		}
+	}
+
+	if (!customElements.get('bpmn-viewer')) customElements.define('bpmn-viewer', BpmnViewerElement);
+</script>
+
+<style>
+	.bpmn-figure {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+	}
+	/* Diagrams are drawn black-on-white, so keep a light canvas in both themes. */
+	.bpmn-canvas {
+		background: #fff;
+		color: #000;
+	}
+	.bpmn-canvas.bpmn-error {
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		color: #b91c1c;
+	}
+	.bpmn-toolbar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		font-size: var(--sl-text-sm);
+	}
+	.bpmn-actions {
+		display: flex;
+		gap: 0.375rem;
+		margin-inline-start: auto;
+	}
+	.bpmn-actions button,
+	.bpmn-actions a {
+		min-width: 2rem;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+	}
+</style>

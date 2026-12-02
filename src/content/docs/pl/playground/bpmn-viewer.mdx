@@ -1,0 +1,19 @@
+---
+title: Podgląd BPMN
+description: Podgląd diagramów BPMN w bpmn-js, z przesuwaniem, powiększaniem i pobraniem przykładowego pliku.
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../components/BpmnViewer.astro';
+
+Diagram poniżej rysuje w przeglądarce biblioteka [bpmn-js](https://bpmn.io/toolkit/bpmn-js/).
+Przeciągnij, żeby przesunąć, a do powiększania użyj kółka myszy (z Ctrl) albo przycisków.
+
+<BpmnViewer src="/diagrams/order-approval.bpmn" title="Order approval" height="360px" />
+
+## Co pokazuje model
+
+Wpływa zamówienie, ktoś je sprawdza, a bramka wykluczająca kieruje token albo do wysyłki,
+albo prosto do zdarzenia końcowego „odrzucone”. Bramka wykluczająca wybiera dokładnie jedną
+ścieżkę wyjściową.
