@@ -1,17 +1,29 @@
 ---
 title: "BPMN"
-description: "BPMN 2.0 as a vendor-neutral standard: what it is, why it matters, how to model well."
+description: "A knowledge base on BPMN 2.0 as a vendor-neutral standard: history, elements, execution semantics, patterns and good practices."
 sidebar:
   order: 0
   label: "Overview"
 ---
 
-:::note[Work in progress]
-This page is a placeholder. The outline below is the planned scope.
-:::
+This part of the site is a knowledge base about BPMN 2.0, the notation for modelling business processes maintained by the Object Management Group (OMG). It describes the standard itself, not a particular product. Where Camunda, Flowable or another engine behaves differently from what the specification says, I point that out in a separate note, but the main text is always about what BPMN defines on its own. That way, what you learn here is useful whichever tool you model in and whichever engine runs your processes.
 
-## Planned scope
+## Who this section is for
 
-- Why a standard notation
-- How BPMN relates to DMN and CMMN
-- Reading guide for this section
+I write with two groups of readers in mind. The first are analysts and business people who draw processes to understand, document and improve them. For them the most important thing is what each symbol means and how to build a diagram that everyone else reads the same way. The second group are developers and architects who automate processes. They also need a precise understanding of how a model behaves at run time: when an instance is created, where the token goes after a gateway, and what happens to work in progress when an interrupting event arrives. Most pages are written so that both groups get something out of them: first the business meaning, then the execution semantics.
+
+## How to read this knowledge base
+
+The chapters are ordered the way that is easiest to learn. If you are starting from scratch, read them in order. If you already know BPMN and are looking for a specific answer, every page is written to stand on its own, and related concepts are linked.
+
+The **Introduction** chapter explains where BPMN came from, what problem it solves, which kinds of diagrams it defines, what a `.bpmn` file looks like inside, and how BPMN differs from other notations. Start with the [history of BPMN](/knowledge/bpmn/introduction/history/), then continue with [why BPMN exists](/knowledge/bpmn/introduction/purpose/), [modelling levels and conformance classes](/knowledge/bpmn/introduction/modelling-levels/), [diagram types](/knowledge/bpmn/introduction/diagram-types/), [the metamodel and XML format](/knowledge/bpmn/introduction/metamodel-xml/) and [the comparison with other notations](/knowledge/bpmn/introduction/related-notations/).
+
+The following chapters are being written and will appear one at a time. **Fundamentals** will introduce processes and instances, the map of element families, sequence flow and a first look at tokens. Then come the chapters on each family of elements: **Events** (with a separate page for every trigger type), **Activities** (tasks, sub-processes, loops and multi-instance), **Gateways**, **Participants and collaboration** (pools, lanes and message flow) and **Data and artifacts**. The **Execution semantics** chapter will bring token movement, the activity lifecycle, error propagation and compensation together into one coherent picture. After that come **Choreographies and conversations**, **Patterns**, **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
+
+At the end of the section there is a [glossary](/knowledge/bpmn/glossary/) that pairs the English terms from the specification with the Polish terms used in the Polish version of this site. It grows with each chapter.
+
+## A few rules I follow
+
+Everything here is written from scratch, in my own words. I check facts against the OMG specification and other primary sources, and each page ends with links to those sources instead of restating them. The diagrams are drawn specifically for this knowledge base; you can zoom and pan them and download them as `.bpmn` files to open in your own modeler.
+
+I use the element names from the specification, because those are the names you will find in tools and in the XML. In the Polish version I use the Polish terms that practitioners actually use and give the English term on first use.

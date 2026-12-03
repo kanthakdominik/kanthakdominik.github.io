@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_Invoice_descriptive"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:collaboration id="Collab_Invoice_descriptive">
+    <bpmn:participant id="AccountsPayable" name="Accounts payable" processRef="InvoiceProcess" />
+  </bpmn:collaboration>
+  <bpmn:process id="InvoiceProcess" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Invoice_descriptive">
+      <bpmn:lane id="LaneAcc" name="Accountant">
+        <bpmn:flowNodeRef>InvoiceReceived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>CheckInvoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>PayInvoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>InvoicePaid</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="LaneMgr" name="Manager">
+        <bpmn:flowNodeRef>ApproveInvoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Approved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>RejectInvoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>InvoiceRejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="InvoiceReceived" name="Invoice received">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="CheckInvoice" name="Check invoice">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="ApproveInvoice" name="Approve invoice">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Approved" name="Approved?">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="PayInvoice" name="Pay invoice">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="InvoicePaid" name="Invoice paid">
+      <bpmn:incoming>F6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="RejectInvoice" name="Reject invoice">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="InvoiceRejected" name="Invoice rejected">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="InvoiceReceived" targetRef="CheckInvoice" />
+    <bpmn:sequenceFlow id="F2" sourceRef="CheckInvoice" targetRef="ApproveInvoice" />
+    <bpmn:sequenceFlow id="F3" sourceRef="ApproveInvoice" targetRef="Approved" />
+    <bpmn:sequenceFlow id="F4" name="yes" sourceRef="Approved" targetRef="PayInvoice" />
+    <bpmn:sequenceFlow id="F5" name="no" sourceRef="Approved" targetRef="RejectInvoice" />
+    <bpmn:sequenceFlow id="F6" sourceRef="PayInvoice" targetRef="InvoicePaid" />
+    <bpmn:sequenceFlow id="F7" sourceRef="RejectInvoice" targetRef="InvoiceRejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Invoice_descriptive">
+    <bpmndi:BPMNPlane id="Plane_Invoice_descriptive" bpmnElement="Collab_Invoice_descriptive">
+      <bpmndi:BPMNShape id="AccountsPayable_di" bpmnElement="AccountsPayable" isHorizontal="true">
+        <dc:Bounds x="100" y="60" width="940" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="LaneAcc_di" bpmnElement="LaneAcc" isHorizontal="true">
+        <dc:Bounds x="130" y="60" width="910" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="LaneMgr_di" bpmnElement="LaneMgr" isHorizontal="true">
+        <dc:Bounds x="130" y="220" width="910" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InvoiceReceived_di" bpmnElement="InvoiceReceived">
+        <dc:Bounds x="210" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="178" y="164" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckInvoice_di" bpmnElement="CheckInvoice">
+        <dc:Bounds x="280" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ApproveInvoice_di" bpmnElement="ApproveInvoice">
+        <dc:Bounds x="440" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Approved_di" bpmnElement="Approved" isMarkerVisible="true">
+        <dc:Bounds x="600" y="275" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="575" y="331" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PayInvoice_di" bpmnElement="PayInvoice">
+        <dc:Bounds x="720" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InvoicePaid_di" bpmnElement="InvoicePaid">
+        <dc:Bounds x="882" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="850" y="164" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RejectInvoice_di" bpmnElement="RejectInvoice">
+        <dc:Bounds x="720" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InvoiceRejected_di" bpmnElement="InvoiceRejected">
+        <dc:Bounds x="882" y="282" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="850" y="324" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="246" y="140" />
+        <di:waypoint x="280" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="380" y="140" />
+        <di:waypoint x="490" y="140" />
+        <di:waypoint x="490" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="540" y="300" />
+        <di:waypoint x="600" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="625" y="275" />
+        <di:waypoint x="625" y="140" />
+        <di:waypoint x="720" y="140" />
+        <bpmndi:BPMNLabel><dc:Bounds x="632" y="207" width="30" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="650" y="300" />
+        <di:waypoint x="720" y="300" />
+        <bpmndi:BPMNLabel><dc:Bounds x="662" y="282" width="90" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="820" y="140" />
+        <di:waypoint x="882" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="820" y="300" />
+        <di:waypoint x="882" y="300" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
