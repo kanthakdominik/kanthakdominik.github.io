@@ -1,0 +1,50 @@
+---
+title: "Pętle"
+description: "Jak znacznik pętli standardowej powtarza czynność, dopóki spełniony jest warunek, jak wypada w porównaniu z pętlą zbudowaną z bramek i dlaczego wersja z bramkami jest często lepszym wyborem."
+sidebar:
+  order: 15
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Część pracy trzeba powtarzać, dopóki nie jest wystarczająco dobra: szkic poprawia się, dopóki nie zostanie przyjęty, pomiar powtarza się, dopóki nie będzie stabilny, dostawcę pyta się, dopóki nie odpowie. BPMN oferuje dwa sposoby pokazania takiego powtarzania. Pierwszy to **znacznik pętli**, mała okrągła strzałka na dole czynności. Drugi to pętla narysowana jawnie z bramek i przepływów sekwencji. Ta strona opisuje oba i pomaga wybrać.
+
+## Znacznik pętli standardowej
+
+Czynność ze znacznikiem pętli jest wykonywana wielokrotnie, dopóki spełniony jest jej warunek pętli. Specyfikacja nazywa to charakterystyką pętli standardowej (standard loop characteristics) i nadaje jej trzy atrybuty.
+
+**Warunek pętli** (loop condition) to wyrażenie obliczane przy każdym przebiegu. Atrybut **sprawdzania przed** (test before) mówi, kiedy jest obliczany. Jeśli ma wartość fałsz, co jest domyślne, czynność jest najpierw wykonywana, a warunek sprawdzany potem, więc czynność zawsze wykona się co najmniej raz; odpowiada to pętli do-while w programowaniu. Jeśli ma wartość prawda, warunek jest sprawdzany najpierw, a czynność może nie wykonać się wcale; odpowiada to pętli while. Opcjonalne **maksimum pętli** (loop maximum) ogranicza liczbę przebiegów, co chroni przed pętlami, które nigdy się nie kończą.
+
+Przebiegi pętli standardowej zawsze następują jeden po drugim. Jeśli czynność ma być wykonana kilka razy naraz, to czynność wielu instancji, opisana na [następnej stronie](/pl/knowledge/bpmn/activities/multi-instance/).
+
+## Ta sama pętla z bramek
+
+To samo zachowanie można narysować jawnie. Scalająca bramka wykluczająca przed czynnością, sama czynność i rozgałęziająca bramka wykluczająca za nią, z dwiema ścieżkami: jedną, która wychodzi z pętli, i drugą, która wraca do bramki scalającej.
+
+<BpmnViewer src="/diagrams/bpmn/loops-pl.bpmn" title="Poprawianie szkicu: znacznik pętli i pętla z bramek" height="420px" />
+
+Powyższy diagram pokazuje obie formy poprawiania szkicu. W górnej pętla jest ukryta w zadaniu: „Popraw szkic” powtarza się, dopóki jego warunek nie powie, że szkic został przyjęty. W dolnej pętla jest widoczna: po każdej poprawce bramka „Szkic przyjęty?” albo kończy proces, albo odsyła token z powrotem. Obie są równoważne dla pętli do-while z warunkiem sprawdzanym po czynności.
+
+## Którą wybrać
+
+Znacznik pętli jest zwięzły. Utrzymuje diagram małym i mówi jednym symbolem, że ten krok może zostać wykonany kilka razy. Sprawdza się w modelach opisowych, w których czytelnik musi tylko wiedzieć, że powtarzanie występuje.
+
+Pętla z bramek jest jawna. Czytelnik widzi warunek jako nazwę bramki, widzi, co dzieje się przy każdym wyniku, i może śledzić token. Pozwala też na rzeczy, których znacznik nie wyrazi: inne czynności wewnątrz pętli, różną obsługę różnych wyników albo ścieżkę, która wychodzi z pętli z innego powodu niż warunek pętli, na przykład eskalację po trzecim odrzuceniu.
+
+W praktyce pętli z bramek używa się znacznie częściej, a w modelach wykonywalnych niemal zawsze.
+
+:::note[Jak to obsługują silniki]
+Znacznik pętli standardowej jest słabo obsługiwany w wykonaniu. Ani Camunda 7, ani Camunda 8 go nie wykonuje; modele wykonywalne używają pętli zbudowanej z bramek albo, gdy liczba powtórzeń jest znana z góry, sekwencyjnej czynności wielu instancji.
+:::
+
+## Pętle i dane
+
+Niezależnie od formy pętla powtarza czynność w tym samym zakresie, więc każdy przebieg widzi dane pozostawione przez poprzedni. Zwykle o to chodzi, bo kolejna poprawka opiera się na poprzedniej, ale oznacza to, że każdy przebieg nadpisuje wyniki poprzedniego, chyba że model przechowuje je osobno. Jeśli ważna jest historia wszystkich przebiegów, na przykład wszystkie uwagi recenzentów, dane trzeba zbierać celowo, na przykład dopisując je do listy.
+
+## Częste błędy
+
+Pierwszym błędem jest pętla bez wyjścia, bo warunek nigdy nie może stać się fałszywy albo nie ustawiono maksimum dla pętli zależnej od strony zewnętrznej. Drugim jest pętla z bramek narysowana z bramką równoległą jako scalającą, która czeka na token, który nigdy nie przyjdzie. Trzecim jest użycie pętli tam, gdzie chodziło o wiele instancji, przez co praca, którą można wykonać naraz, jest wykonywana po jednym elemencie. Czwartym jest znacznik pętli w modelu wykonywalnym dla silnika, który go ignoruje.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o charakterystykach pętli (Loop Characteristics, Standard Loop Characteristics)

@@ -1,0 +1,54 @@
+---
+title: "Czynność kompensująca"
+description: "Jak czynność kompensująca cofa pracę innej czynności, jak się z nią łączy, czym może być i jak przebiega kompensacja zadań, podprocesów i czynności wielu instancji."
+sidebar:
+  order: 17
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Czynność kompensująca (compensation activity) to czynność oznaczona dwoma małymi trójkątami skierowanymi w lewo, tym samym symbolem przewijania, którego używają zdarzenia kompensacji. Opisuje, jak cofnąć pracę innej czynności po jej zakończeniu. Mechanizm, który ją uruchamia, opisuje strona o [zdarzeniach kompensacji](/pl/knowledge/bpmn/events/compensation-events/). Ta strona przygląda się samej czynności kompensującej.
+
+## Poza zwykłym przepływem
+
+Czynność kompensująca nie należy do zwykłego przepływu. Nie ma przychodzących ani wychodzących przepływów sekwencji i żaden token nie dociera do niej w zwykły sposób. W XML oznacza się ją atrybutem `isForCompensation`. Uruchamia się tylko wtedy, gdy zostanie uruchomiona kompensacja czynności, do której należy, a gdy się skończy, nic po niej w przepływie nie następuje; sterowanie wraca do tego, co uruchomiło kompensację.
+
+Z czynnością, którą cofa, łączy się przez zdarzenie brzegowe kompensacji na tej czynności i kropkowaną asocjację od zdarzenia do czynności kompensującej. Ta para, zdarzenie brzegowe i czynność kompensująca, nazywa się obsługą kompensacji czynności. Każda czynność może mieć co najwyżej jedną.
+
+## Czym może być
+
+Czynność kompensująca może być zadaniem dowolnego rodzaju: zadaniem usługi, które anuluje rezerwację przez interfejs, zadaniem użytkownika, w którym referent wycofuje wpis, zadaniem wysyłania, które informuje partnera. Może też być podprocesem, gdy cofnięcie wymaga kilku kroków. I może mieć inne znaczniki, na przykład być czynnością wielu instancji, która anuluje każdą z kilku rezerwacji.
+
+Dla podprocesu jest drugi sposób zdefiniowania kompensacji: podproces zdarzeniowy kompensacji w jego wnętrzu. Uruchamia się, gdy podproces jako całość jest kompensowany po zakończeniu, i widzi dane podprocesu w stanie, w jakim zostały. Może kompensować wewnętrzne czynności w określonej kolejności, pominąć niektóre albo zrobić coś zupełnie innego, na przykład jedno wywołanie anulujące, które cofa wszystko naraz.
+
+## Przykład
+
+Poniższy diagram, użyty także na stronie o zdarzeniach kompensacji, pokazuje dwie czynności kompensujące.
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja wycieczki: czynności kompensujące" height="420px" />
+
+„Anuluj lot” i „Anuluj hotel” to zadania usługi ze znacznikiem kompensacji. Każde jest połączone asocjacją ze zdarzeniem brzegowym kompensacji rezerwacji, którą cofa. Zwykły przepływ nigdy do nich nie dociera. Gdy płatność się nie uda i proces dotrze do zdarzenia końcowego kompensacji, silnik uruchamia „Anuluj hotel”, a potem „Anuluj lot”, w odwrotnej kolejności, niż kończyły się rezerwacje.
+
+## Co jest kompensowane
+
+Kompensowane są tylko czynności, które się **zakończyły**. Czynność, która się nie zaczęła albo została anulowana w trakcie, nie ma zakończonej pracy do cofnięcia, więc jej czynność kompensująca się nie uruchamia.
+
+Dla czynności, która zakończyła się **kilka razy**, na przykład w pętli albo jako czynność wielu instancji, specyfikacja przewiduje kompensację każdego zakończonego wykonania. Zadanie rezerwacji wielu instancji, które zakończyło się dla trzech hoteli, jest kompensowane trzy razy, raz dla każdego hotelu. Tu liczą się dane dostępne czynności kompensującej: każdy przebieg musi móc ustalić, którą rezerwację cofa.
+
+Dla zakończonego **podprocesu** kompensacja uruchamia albo jego podproces zdarzeniowy kompensacji, jeśli go ma, albo w przeciwnym razie obsługę kompensacji zakończonych czynności w jego wnętrzu, w odwrotnej kolejności.
+
+## Projektowanie kompensacji
+
+Dobre czynności kompensujące projektuje się razem z czynnościami, które cofają. Zadanie rezerwacji powinno zapisać to, czego będzie potrzebowało anulowanie, na przykład numer rezerwacji. Anulowanie powinno być bezpieczne nawet wtedy, gdy rezerwacja została już częściowo cofnięta przez kogoś innego. A biznes powinien uzgodnić, co w każdym przypadku znaczy „cofnąć”: pełny zwrot, zwrot pomniejszony o opłatę czy notę kredytową. To decyzje biznesowe, a czynność kompensująca to miejsce, w którym stają się widoczne w modelu.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 obsługuje czynności kompensujące na zadaniach i podprocesach, podprocesy zdarzeniowe kompensacji i kompensację czynności wielu instancji. Camunda 8 obsługuje obsługę kompensacji przypinaną przez zdarzenia brzegowe kompensacji od wersji 8.5; sprawdź w jej dokumentacji, które rodzaje czynności i funkcje kompensacji są dostępne w używanej wersji.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest łączenie czynności kompensującej przepływami sekwencji, co zamienia ją w zwykłą pracę. Drugim jest czynność kompensująca, która nie znajdzie potrzebnych danych, bo pierwotna czynność ich nie zapisała. Trzecim jest założenie, że kompensacja uruchamia się dla czynności, które zostały przerwane. Czwartym jest kompensacja, która po cichu zakłada, że zawsze się uda; nieudane anulowanie to prawdziwa sytuacja biznesowa, która wymaga własnej obsługi.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o kompensacji czynności i zdarzeń oraz obsługa kompensacji w rozdziale o semantyce wykonania (Execution Semantics)

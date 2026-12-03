@@ -1,0 +1,58 @@
+---
+title: "Call activity and global tasks"
+description: "How a call activity reuses a process or a global task defined elsewhere, how data passes between the caller and the called process, and how a call activity differs from an embedded sub-process."
+sidebar:
+  order: 14
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A call activity is an activity that calls something defined outside the current process: another process, or a global task. It is drawn like a task or a collapsed sub-process, but with a thick border. Where an embedded sub-process is like a block of code written inline, a call activity is like a function call: the called process has its own definition, and the same process can be called from many places.
+
+## What a call activity calls
+
+A call activity usually calls another **process**. That process is a complete, separately defined process with its own start event, flow and end events. When the token reaches the call activity, a new instance of the called process is created and started, and the call activity waits until that instance completes. Then the token in the calling process moves on.
+
+A call activity can also call a **global task**. The specification defines global versions of some task types, such as the global user task, global manual task, global script task and global business rule task, which are defined once, outside any process, and can be called from several processes. In practice, global tasks are rarely used and few tools support them; a small called process does the same job and is easier to manage.
+
+## Why call instead of embed
+
+The main reason is reuse. If several processes include the same piece of work, such as collecting a payment, checking a customer against a sanctions list or shipping an order, defining it once and calling it everywhere means it is described, changed and tested in one place.
+
+The second reason is independence. A called process is deployed and versioned on its own. It can be developed by a different team, released on a different schedule and monitored separately. This is how large process landscapes are usually organised: a small number of top-level processes calling a library of shared processes.
+
+The third reason is size. Even without reuse, splitting a very large process into a main process and called processes makes each of them easier to read and to work with.
+
+## Example
+
+The diagram below shows an order process that calls two shared processes.
+
+<BpmnViewer src="/diagrams/bpmn/call-activity.bpmn" title="Order: call activities" height="420px" />
+
+After the order is checked, the call activity "Collect payment" calls a separate payment process, which is also used by other processes of the company. If that process ends with an error end event "Payment failed", the error is passed to the call activity and caught by its error boundary event, and the order is cancelled. Otherwise, the call activity "Ship order" calls the shipping process. The order process does not know how payment or shipping are done; it only knows that they are done.
+
+## Data between caller and called
+
+A called process has its own data. Unlike an embedded sub-process, it does not automatically see the data of the process that called it. Data must be passed explicitly: the call activity defines what goes in and what comes out. The specification describes this with data inputs and outputs that are mapped to the inputs and outputs of the called process.
+
+This explicit interface is a strength, not a burden. It makes clear what the called process needs and what it returns, much like the parameters and return value of a function, and it prevents the called process from depending on details of whoever calls it. It is good practice to keep this interface small and stable.
+
+## Events between caller and called
+
+A call activity can have boundary events like any activity. A timer on a call activity limits how long the called process may run. An error boundary event catches an error that the called process throws with an error end event and does not handle itself, as in the example. An escalation boundary event catches an escalation raised in the called process. If the call activity is cancelled by an interrupting boundary event, the called instance is cancelled with it.
+
+## Versions
+
+Because the called process is deployed separately, there is a question that does not arise with embedded sub-processes: which version of it should be called? BPMN does not answer it; the call activity only names the process. Engines offer options, typically calling the latest deployed version, the version deployed together with the caller, or a specific version. The latest version is convenient but means that a new deployment of the called process changes the behaviour of every caller immediately.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 both create a separate child instance for each call, with its own variables, and both let the call activity define which variables are passed in and out, or pass all of them. Both let you choose how the version of the called process is resolved. Monitoring tools show the parent and child instances linked to each other.
+:::
+
+## Common mistakes
+
+The first mistake is passing all variables in both directions by default, which ties the called process to the internals of every caller. The second is a called process that throws errors nobody catches at the call activity. The third is extracting every small fragment into a called process, which spreads one coherent piece of work across many files and makes it hard to read. The fourth is forgetting that changing a shared called process changes all its callers.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Call Activity and Global Task sub-clauses

@@ -1,0 +1,54 @@
+---
+title: "Podproces zdarzeniowy"
+description: "Jak podproces zdarzeniowy reaguje na zdarzenie w trakcie trwania obejmującego go zakresu, czym różnią się podprocesy zdarzeniowe przerywające i nieprzerywające i kiedy używać ich zamiast zdarzenia brzegowego."
+sidebar:
+  order: 11
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Podproces zdarzeniowy (event sub-process) to podproces, który nie należy do zwykłego przepływu. Nie ma przychodzących ani wychodzących przepływów sekwencji. Zamiast tego leży wewnątrz procesu albo podprocesu i czeka na zdarzenie. Gdy zdarzenie nastąpi, podproces zdarzeniowy się zaczyna i wykonuje własny przepływ. Rysuje się go kropkowaną krawędzią, a jego zdarzenie początkowe, które zawsze ma wyzwalacz, mówi, na co reaguje.
+
+## Jak działa
+
+Podproces zdarzeniowy jest związany z zakresem, w którym leży. Dopóki ten zakres jest aktywny, podproces zdarzeniowy nasłuchuje swojego zdarzenia początkowego. Gdy zakres się kończy, przestaje nasłuchiwać. Podproces zdarzeniowy umieszczony bezpośrednio w procesie nasłuchuje więc przez całe życie instancji procesu, a umieszczony w podprocesie tylko wtedy, gdy ten podproces trwa.
+
+Zdarzenie początkowe może być **przerywające**, rysowane ciągłą krawędzią, albo **nieprzerywające**, rysowane przerywaną krawędzią, dokładnie tak jak zdarzenie brzegowe.
+
+Gdy zaczyna się **przerywający** podproces zdarzeniowy, cała inna praca w jego zakresie zostaje anulowana: każdy token w zakresie znika, a każda trwająca czynność zostaje przerwana. Trwa tylko podproces zdarzeniowy. Gdy się skończy, kończy się też zakres. Jeśli zakresem jest podproces, proces nadrzędny idzie zwykłym przepływem wychodzącym z podprocesu, tak jakby ten się zakończył. Jeśli zakresem jest sam proces, instancja się kończy.
+
+Gdy zaczyna się **nieprzerywający** podproces zdarzeniowy, inna praca w zakresie trwa dalej, a podproces zdarzeniowy biegnie obok niej. Jeśli zdarzenie wystąpi ponownie, zaczyna się kolejna instancja podprocesu zdarzeniowego, więc kilka może trwać jednocześnie. Zakres nie kończy się, dopóki wszystkie się nie skończą, razem ze zwykłą pracą.
+
+## Przykład
+
+Poniższy diagram pokazuje proces zamówienia z dwoma podprocesami zdarzeniowymi.
+
+<BpmnViewer src="/diagrams/bpmn/event-subprocess-pl.bpmn" title="Zamówienie: podprocesy zdarzeniowe" height="420px" />
+
+Zwykły przepływ przygotowuje i wysyła zamówienie. Pod nim nieprzerywający podproces zdarzeniowy „Zmiana adresu” zaczyna się za każdym razem, gdy klient przyśle nowy adres. Aktualizuje adres, podczas gdy zamówienie jest dalej przygotowywane, i może wykonać się kilka razy. Przerywający podproces zdarzeniowy „Anulowanie” zaczyna się, gdy klient anuluje zamówienie. Zatrzymuje to, co trwa, czy to przygotowanie, czy wysyłkę, zwraca płatność i kończy instancję. Oba podprocesy zdarzeniowe nasłuchują przez cały czas trwania instancji, bez żadnego zdarzenia brzegowego na konkretnej czynności.
+
+## Jakie wyzwalacze mogą go uruchomić
+
+Podproces zdarzeniowy może uruchomić zdarzenie komunikatu, czasowe, sygnału, warunkowe, eskalacji, błędu albo kompensacji oraz zdarzenie wielokrotne albo równoległe wielokrotne. Zdarzenia początkowe błędu i kompensacji są zawsze przerywające. Błąd, eskalacja i kompensacja to wyzwalacze, od których nie może zaczynać się proces najwyższego poziomu, bo powstają wewnątrz zakresu: podproces zdarzeniowy błędu łapie błąd rzucony w dowolnym miejscu swojego zakresu, podproces zdarzeniowy eskalacji łapie zgłoszoną tam eskalację, a podproces zdarzeniowy kompensacji opisuje, jak skompensować zakres po jego zakończeniu.
+
+## Podproces zdarzeniowy czy zdarzenie brzegowe
+
+Na podprocesie na to samo zdarzenie może reagować zdarzenie brzegowe i podproces zdarzeniowy w jego wnętrzu. Różnica polega na tym, gdzie odbywa się reakcja.
+
+**Zdarzenie brzegowe** wyprowadza reakcję poza zakres, do procesu nadrzędnego. Ścieżka obsługi należy do procesu nadrzędnego, widzi jego dane i biegnie dalej w jego przepływie. To właściwy wybór, gdy zdarzenie oznacza, że proces nadrzędny powinien obrać inny kurs.
+
+**Podproces zdarzeniowy** zatrzymuje reakcję wewnątrz zakresu. Widzi dane lokalne zakresu, a gdy jest przerywający i się skończy, zakres kończy się tak, jakby zakończył się normalnie, więc proces nadrzędny idzie zwykłym przepływem. To właściwy wybór, gdy reakcja jest wewnętrzną sprawą zakresu, na przykład sprzątaniem, zapisaniem przyczyny albo wytworzeniem wyniku zastępczego.
+
+Na poziomie całego procesu nie ma krawędzi, do której można przypiąć zdarzenia, więc podproces zdarzeniowy jest jedynym sposobem na reakcję na zdarzenie w dowolnym miejscu procesu. To w praktyce najczęstsze zastosowanie podprocesów zdarzeniowych: anulowania, zmiany i zapytania o status, które mogą przyjść w każdej chwili.
+
+:::note[Jak to obsługują silniki]
+Podprocesy zdarzeniowe obsługują Camunda 7 i Camunda 8 dla typowych wyzwalaczy: komunikatu, czasowego, sygnału, błędu i eskalacji w obu silnikach oraz warunkowego i kompensacji tam, gdzie silnik obsługuje te zdarzenia. Silniki pokazują aktywne podprocesy zdarzeniowe w narzędziach monitorujących jak każdy inny podproces.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest przerywający podproces zdarzeniowy tam, gdzie miał być nieprzerywający, przez co zwykła zmiana adresu anuluje zamówienie. Drugim jest rysowanie przepływu sekwencji do podprocesu zdarzeniowego albo z niego, co jest niedozwolone. Trzecim są zdarzenia brzegowe na każdej czynności procesu dla zdarzenia, które może przyjść w każdej chwili, gdzie jeden podproces zdarzeniowy powiedziałby to samo raz. Czwartym jest zapominanie, że nieprzerywający podproces zdarzeniowy może trwać kilka razy równolegle, a jego instancje mogą wchodzić w konflikt ze sobą albo ze zwykłym przepływem o te same dane.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o podprocesie zdarzeniowym (Event Sub-Process) i semantyka wykonania podprocesów zdarzeniowych

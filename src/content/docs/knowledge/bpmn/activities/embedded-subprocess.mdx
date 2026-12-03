@@ -1,0 +1,58 @@
+---
+title: "Embedded sub-process"
+description: "How an embedded sub-process groups part of a process into a scope of its own, how it starts and ends, why it is the natural place for shared boundary events, and how its data is scoped."
+sidebar:
+  order: 10
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+An embedded sub-process is an activity that contains a small process of its own: a start event, activities, gateways, flows and end events. It is defined inside the process that contains it and exists only there. This second part of the chapter on activities starts with it, because every other compound activity, the event sub-process, the transaction and the ad hoc sub-process, is a special case of it, and the call activity is best understood in contrast to it.
+
+## Expanded and collapsed
+
+An embedded sub-process can be drawn in two ways. **Expanded**, it is a large rounded rectangle with its inner flow visible inside. **Collapsed**, it looks like an ordinary task with a small plus sign in a square at the bottom, and its inner flow is either hidden or shown on a separate diagram that the tool lets you open.
+
+The choice is purely visual. A collapsed and an expanded sub-process with the same contents behave in exactly the same way, and in the XML file the difference is only one attribute in the layout information. This makes collapsing a tool for readability: a long process can be shown at a high level with collapsed sub-processes, and each of them can be opened by readers who need the detail.
+
+## A sub-process is a scope
+
+The most important property of a sub-process is that it creates a **scope**: an enclosed area of the process with its own beginning, its own end and its own data. Many rules of BPMN are defined in terms of scopes, and the sub-process is where scopes become visible.
+
+When a token reaches a sub-process, the sub-process starts, and a token appears at its inner start event. That start event must be a none start event, because the sub-process is started by the token that arrived, not by a trigger of its own. The inner flow then runs as in any process. It can split into parallel paths, wait for events and end in several end events. The sub-process completes when no token is left inside it, which is the same rule that ends a process instance. Only then does a token leave through the sub-process's outgoing flow.
+
+Because a sub-process is a scope, several things that act on "the scope" act on it. An error end event inside it ends the sub-process. A terminate end event inside it ends only the sub-process, not the whole process. A compensation event without a specific target compensates the completed activities inside it. And an event sub-process placed inside it is active only while the sub-process runs.
+
+## Boundary events on a sub-process
+
+A boundary event attached to a sub-process is active for the whole time the sub-process runs, regardless of which activity inside it is currently active. This makes the sub-process the natural tool for anything that should apply to a part of the process as a whole: a common deadline, a common cancellation, a common error handler.
+
+## Example
+
+The diagram below shows the checking of an application as a sub-process.
+
+<BpmnViewer src="/diagrams/bpmn/embedded-subprocess.bpmn" title="Application: embedded sub-process" height="500px" />
+
+Two activities, checking the documents and verifying the identity, are grouped into the sub-process "Check application". An interrupting timer of ten days is attached to the sub-process, not to either task. The deadline therefore applies to the whole check: whichever task is running when the ten days have passed is cancelled, and the incomplete application is closed. If the check finishes in time, the sub-process completes and the application goes on to a decision. Without the sub-process, the same rule would need a timer on each task and a way of counting the time already spent, which is much harder to express.
+
+## Data in a sub-process
+
+A sub-process can have its own data. A data object defined inside a sub-process is visible only inside it and exists only while it runs, much like a local variable in a function. The sub-process can also see the data of the scope around it. This lets a sub-process keep intermediate results to itself and hand only the final result to the rest of the process.
+
+Engines implement this in their own ways, usually with local variables of the sub-process and with input and output mappings at its border. The idea is the same: a sub-process is not only a visual group, but a boundary of visibility for data.
+
+## Sub-process or group
+
+BPMN also has a **group**, a dashed rounded rectangle drawn around elements. It looks similar to an expanded sub-process, but it is an artifact: it has no effect on execution, does not create a scope, cannot have boundary events and can even cross lanes and pools. Use a group to show the reader that some elements belong together for some reason. Use a sub-process when the elements form a unit of work that starts, ends and is handled as a whole.
+
+:::note[How engines handle it]
+Embedded sub-processes are supported by every engine. Camunda 7 and Camunda 8 both create a scope for each sub-process instance, in which local variables can be defined, and both show the inner activities of a sub-process in their monitoring tools. Collapsed sub-processes are shown by Camunda Modeler as a separate drill-down diagram.
+:::
+
+## Common mistakes
+
+The first mistake is a sub-process used only to draw a frame around activities that have nothing in common, where a group or nothing would do. The second is a start event with a trigger inside an embedded sub-process, which is not allowed. The third is a sequence flow crossing the border of a sub-process, from an activity inside to an activity outside. A sub-process is entered and left only through its own border. The fourth is a deadline attached to each task of a part of a process separately, when it really applies to the part as a whole.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Sub-Process sub-clause and the execution semantics of sub-processes

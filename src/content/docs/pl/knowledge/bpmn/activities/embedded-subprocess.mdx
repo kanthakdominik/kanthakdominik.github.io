@@ -1,0 +1,58 @@
+---
+title: "Podproces osadzony"
+description: "Jak podproces osadzony wydziela część procesu w osobny zakres, jak się zaczyna i kończy, dlaczego jest naturalnym miejscem na wspólne zdarzenia brzegowe i jak wygląda zasięg jego danych."
+sidebar:
+  order: 10
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Podproces osadzony (embedded sub-process) to czynność, która zawiera własny mały proces: zdarzenie początkowe, czynności, bramki, przepływy i zdarzenia końcowe. Jest zdefiniowany wewnątrz procesu, który go zawiera, i istnieje tylko tam. Od niego zaczyna się druga część rozdziału o czynnościach, bo każda inna czynność złożona, czyli podproces zdarzeniowy, transakcja i podproces ad hoc, jest jego szczególnym przypadkiem, a czynność wywołania najłatwiej zrozumieć w kontraście z nim.
+
+## Rozwinięty i zwinięty
+
+Podproces osadzony można narysować na dwa sposoby. **Rozwinięty** to duży zaokrąglony prostokąt z widocznym w środku przepływem wewnętrznym. **Zwinięty** wygląda jak zwykłe zadanie z małym plusem w kwadracie na dole, a jego przepływ wewnętrzny jest albo ukryty, albo pokazany na osobnym diagramie, który narzędzie pozwala otworzyć.
+
+Wybór jest czysto wizualny. Zwinięty i rozwinięty podproces o tej samej zawartości zachowują się dokładnie tak samo, a w pliku XML różnica sprowadza się do jednego atrybutu w informacjach o układzie. Dzięki temu zwijanie jest narzędziem czytelności: długi proces można pokazać na wysokim poziomie ze zwiniętymi podprocesami, a każdy z nich mogą otworzyć czytelnicy, którzy potrzebują szczegółów.
+
+## Podproces jest zakresem
+
+Najważniejszą właściwością podprocesu jest to, że tworzy **zakres** (scope): wydzielony obszar procesu z własnym początkiem, własnym końcem i własnymi danymi. Wiele reguł BPMN jest zdefiniowanych w kategoriach zakresów, a podproces to miejsce, w którym zakresy stają się widoczne.
+
+Gdy token dotrze do podprocesu, podproces się zaczyna, a token pojawia się na jego wewnętrznym zdarzeniu początkowym. To zdarzenie początkowe musi być puste, bo podproces uruchamia token, który przyszedł, a nie własny wyzwalacz. Przepływ wewnętrzny biegnie potem jak w każdym procesie. Może rozgałęziać się na ścieżki równoległe, czekać na zdarzenia i kończyć się w kilku zdarzeniach końcowych. Podproces kończy się, gdy nie zostaje w nim żaden token, czyli według tej samej reguły, która kończy instancję procesu. Dopiero wtedy token wychodzi przez przepływ wychodzący z podprocesu.
+
+Ponieważ podproces jest zakresem, działa na niego kilka rzeczy, które działają na „zakres”. Zdarzenie końcowe błędu w jego wnętrzu kończy podproces. Zdarzenie końcowe zakończenia w jego wnętrzu kończy tylko podproces, a nie cały proces. Zdarzenie kompensacji bez wskazanego celu kompensuje zakończone czynności w jego wnętrzu. A podproces zdarzeniowy umieszczony w jego środku jest aktywny tylko wtedy, gdy podproces trwa.
+
+## Zdarzenia brzegowe na podprocesie
+
+Zdarzenie brzegowe przypięte do podprocesu jest aktywne przez cały czas trwania podprocesu, niezależnie od tego, która czynność w jego wnętrzu jest akurat aktywna. Dzięki temu podproces jest naturalnym narzędziem do wszystkiego, co ma dotyczyć fragmentu procesu jako całości: wspólnego terminu, wspólnego anulowania, wspólnej obsługi błędu.
+
+## Przykład
+
+Poniższy diagram pokazuje sprawdzanie wniosku jako podproces.
+
+<BpmnViewer src="/diagrams/bpmn/embedded-subprocess-pl.bpmn" title="Wniosek: podproces osadzony" height="500px" />
+
+Dwie czynności, sprawdzenie dokumentów i weryfikacja tożsamości, są zgrupowane w podprocesie „Sprawdź wniosek”. Do podprocesu, a nie do któregokolwiek z zadań, przypięte jest przerywające zdarzenie czasowe na dziesięć dni. Termin dotyczy więc całego sprawdzenia: które zadanie by nie trwało, gdy minie dziesięć dni, zostaje anulowane, a niekompletny wniosek jest zamykany. Jeśli sprawdzenie skończy się na czas, podproces się kończy, a wniosek trafia do rozstrzygnięcia. Bez podprocesu ta sama reguła wymagałaby zdarzenia czasowego na każdym zadaniu i sposobu na liczenie już zużytego czasu, co jest znacznie trudniejsze do wyrażenia.
+
+## Dane w podprocesie
+
+Podproces może mieć własne dane. Obiekt danych zdefiniowany w podprocesie jest widoczny tylko w jego wnętrzu i istnieje tylko wtedy, gdy podproces trwa, podobnie jak zmienna lokalna w funkcji. Podproces widzi też dane zakresu, który go otacza. Pozwala to podprocesowi zachować wyniki pośrednie dla siebie i przekazać reszcie procesu tylko wynik końcowy.
+
+Silniki realizują to na swoje sposoby, zwykle zmiennymi lokalnymi podprocesu i mapowaniami wejścia i wyjścia na jego krawędzi. Idea jest ta sama: podproces to nie tylko wizualna grupa, ale granica widoczności danych.
+
+## Podproces czy grupa
+
+BPMN ma też **grupę**, przerywany zaokrąglony prostokąt rysowany wokół elementów. Wygląda podobnie do rozwiniętego podprocesu, ale jest artefaktem: nie wpływa na wykonanie, nie tworzy zakresu, nie może mieć zdarzeń brzegowych i może nawet przekraczać tory i pule. Grupy używaj, żeby pokazać czytelnikowi, że jakieś elementy z jakiegoś powodu do siebie należą. Podprocesu używaj, gdy elementy tworzą jednostkę pracy, która się zaczyna, kończy i jest obsługiwana jako całość.
+
+:::note[Jak to obsługują silniki]
+Podprocesy osadzone obsługuje każdy silnik. Camunda 7 i Camunda 8 tworzą zakres dla każdej instancji podprocesu, w którym można definiować zmienne lokalne, i obie pokazują wewnętrzne czynności podprocesu w swoich narzędziach monitorujących. Zwinięte podprocesy Camunda Modeler pokazuje jako osobny diagram, do którego można wejść.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest podproces użyty tylko do narysowania ramki wokół czynności, które nie mają ze sobą nic wspólnego, gdzie wystarczyłaby grupa albo nic. Drugim jest zdarzenie początkowe z wyzwalaczem wewnątrz podprocesu osadzonego, co jest niedozwolone. Trzecim jest przepływ sekwencji przecinający krawędź podprocesu, z czynności w środku do czynności na zewnątrz. Do podprocesu wchodzi się i wychodzi z niego tylko przez jego własną krawędź. Czwartym jest termin przypięty osobno do każdego zadania fragmentu procesu, gdy w rzeczywistości dotyczy fragmentu jako całości.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o podprocesie (Sub-Process) i semantyka wykonania podprocesów

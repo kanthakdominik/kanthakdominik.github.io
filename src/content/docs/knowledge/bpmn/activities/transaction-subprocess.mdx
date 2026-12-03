@@ -1,0 +1,52 @@
+---
+title: "Transaction sub-process"
+description: "How a transaction sub-process groups activities that must succeed or be undone together, its three possible outcomes, and how it relates to cancel events and compensation."
+sidebar:
+  order: 12
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A transaction sub-process is an embedded sub-process drawn with a double border. It groups activities that belong together in an all-or-nothing way: either all of them succeed, or the ones that have already been done are undone. Booking a trip, opening an account in several systems, or transferring goods between warehouses are typical examples. This page describes the transaction as an activity. The events that work with it are described on the pages about [cancel events](/knowledge/bpmn/events/cancel-events/) and [compensation events](/knowledge/bpmn/events/compensation-events/).
+
+## A business transaction, not a database transaction
+
+The word "transaction" invites a comparison with databases, and the comparison is misleading. A database transaction is short, isolated from other work and rolled back automatically: if it fails, it is as if nothing had happened. A BPMN transaction can last for days, it involves other people and other organisations, and what it did can be seen by others long before it finishes. It cannot be rolled back. It can only be undone by doing more work.
+
+That is why a BPMN transaction relies on compensation. For every activity inside it that may need undoing, the model defines a compensation activity. When the transaction is cancelled, the engine runs these compensation activities for every activity that has completed. The specification describes this with a `method` attribute of the transaction, whose default value is compensation.
+
+## Three outcomes
+
+The specification describes three ways a transaction can end.
+
+It can **complete successfully**. All paths inside reach their ends normally, and the process continues along the normal outgoing flow of the transaction. Nothing is undone.
+
+It can be **cancelled**. A token reaches a cancel end event inside the transaction, or the transaction is cancelled by a transaction protocol from outside. All running work inside is stopped, all completed activities with compensation handlers are compensated, and then the process continues along the path of the cancel boundary event attached to the transaction.
+
+It can end in a **hazard**. Something has gone wrong in a way that the transaction cannot handle cleanly, for example a failure during compensation itself, or an error for which undoing is not possible. The hazard is caught by an error boundary event on the transaction. No compensation is performed automatically, because the situation is, by definition, one in which normal undoing cannot be trusted. The path after the error boundary event usually involves people who sort out the situation by hand.
+
+## Example
+
+The diagram below, also used on the page about cancel events, shows the booking of a trip as a transaction.
+
+<BpmnViewer src="/diagrams/bpmn/cancel-events.bpmn" title="Trip booking: transaction sub-process" height="500px" />
+
+Inside the transaction, the flight is booked and the customer is charged. The flight booking has a compensation handler. If the charge succeeds, the transaction completes and the tickets are sent. If it fails, the cancel end event cancels the transaction: the completed flight booking is compensated, and the process continues from the cancel boundary event to inform the customer. An error boundary event for hazards could be added to the transaction in the same way, leading to manual handling.
+
+## When to use a transaction
+
+A transaction sub-process is worth using when three conditions hold: several activities form a unit that the business thinks of as all or nothing, some of them have effects that need to be undone if the unit fails, and those effects can be undone by known compensation activities. In such a case the double border communicates the intention very clearly, and the cancel and compensation machinery does the work without extra gateways and flows.
+
+If the engine does not support transactions, the same behaviour can be built from a plain sub-process, an error end event instead of the cancel end event, and an explicit compensation throw event on the error path. It is more to draw, but it behaves the same and is supported more widely.
+
+:::note[How engines handle it]
+Camunda 7 supports transaction sub-processes with cancel end events, cancel boundary events and compensation. Support in other engines varies, and many leave transactions out. Before using them in an executable model, check the BPMN coverage of the engine and version you run.
+:::
+
+## Common mistakes
+
+The first mistake is a transaction without any compensation handlers, which can be cancelled but undoes nothing. The second is expecting isolation: other processes can see and act on what a transaction has done before it completes. The third is using a transaction for work that cannot really be undone, such as sending a letter, and pretending that compensation solves it. The fourth is ignoring the hazard case and assuming that compensation always succeeds.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Transaction sub-clause and the handling of cancellation and compensation in the Execution Semantics clause

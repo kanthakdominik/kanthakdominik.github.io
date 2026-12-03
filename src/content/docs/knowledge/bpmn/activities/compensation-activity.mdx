@@ -1,0 +1,54 @@
+---
+title: "Compensation activity"
+description: "How a compensation activity undoes the work of another activity, how it is connected to it, what it can be, and how compensation of tasks, sub-processes and multi-instance activities behaves."
+sidebar:
+  order: 17
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A compensation activity is an activity marked with two small triangles pointing left, the same rewind symbol used by compensation events. It describes how to undo the work of another activity after that activity has completed. The mechanism that triggers it is described on the page about [compensation events](/knowledge/bpmn/events/compensation-events/). This page looks at the compensation activity itself.
+
+## Outside the normal flow
+
+A compensation activity is not part of the normal flow. It has no incoming and no outgoing sequence flows, and no token reaches it in the usual way. In the XML, it is marked with the attribute `isForCompensation`. It runs only when compensation is triggered for the activity it belongs to, and when it finishes, nothing follows it in the flow; control returns to whatever triggered the compensation.
+
+It is connected to the activity it undoes through a compensation boundary event on that activity and a dotted association from the event to the compensation activity. This pair, the boundary event and the compensation activity, is called the activity's compensation handler. Each activity can have at most one.
+
+## What it can be
+
+A compensation activity can be any kind of task: a service task that cancels a booking through an interface, a user task in which a clerk reverses an entry, a send task that informs a partner. It can also be a sub-process, when undoing involves several steps. And it can carry other markers, for example be a multi-instance activity that cancels each of several bookings.
+
+For a sub-process, there is a second way to define compensation: a compensation event sub-process inside the sub-process. It runs when the sub-process as a whole is compensated after completing, and it can see the sub-process's data as it was left. It can compensate the inner activities in a specific order, skip some of them, or do something completely different, such as one cancellation call that undoes everything at once.
+
+## Example
+
+The diagram below, also used on the page about compensation events, shows two compensation activities.
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="Trip booking: compensation activities" height="420px" />
+
+"Cancel flight" and "Cancel hotel" are service tasks with the compensation marker. Each is connected by an association to the compensation boundary event of the booking it undoes. They are never reached by the normal flow. When the payment fails and the compensation end event is reached, the engine runs "Cancel hotel" and then "Cancel flight", the reverse of the order in which the bookings completed.
+
+## What gets compensated
+
+Only activities that have **completed** are compensated. An activity that never started, or that was cancelled while it was running, has no completed work to undo, so its compensation activity does not run.
+
+For an activity that completed **several times**, for example in a loop or as a multi-instance activity, the specification has the compensation run for each completed execution. A multi-instance booking task that completed for three hotels is compensated three times, once for each hotel. This is where the data available to the compensation activity matters: each run must be able to find out which booking it is undoing.
+
+For a completed **sub-process**, compensation runs either its compensation event sub-process, if it has one, or otherwise the compensation handlers of the completed activities inside it, in reverse order.
+
+## Designing compensation
+
+Good compensation activities are designed together with the activities they undo. The booking task should store what the cancellation will need, such as a booking reference. The cancellation should be safe to run even if the booking has already been partly undone by someone else. And the business should agree on what "undo" means in each case: a full refund, a refund minus a fee, or a credit note. These are business decisions, and the compensation activity is where they become visible in the model.
+
+:::note[How engines handle it]
+Camunda 7 supports compensation activities on tasks and sub-processes, compensation event sub-processes, and compensation of multi-instance activities. Camunda 8 supports compensation handlers attached through compensation boundary events since version 8.5; check its documentation for which kinds of activity and which compensation features are available in the version you run.
+:::
+
+## Common mistakes
+
+The first mistake is connecting a compensation activity with sequence flows, which turns it into normal work. The second is a compensation activity that cannot find the data it needs, because the original activity did not store it. The third is assuming compensation runs for activities that were interrupted. The fourth is compensation that silently assumes it always succeeds; a failed cancellation is a real business situation that needs its own handling.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Compensation sub-clauses for activities and events and compensation handling in the Execution Semantics clause
