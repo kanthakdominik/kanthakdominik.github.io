@@ -1,0 +1,55 @@
+---
+title: "Bramka złożona"
+description: "Jak bramka złożona wyraża reguły scalania, których nie wyrazi żadna inna bramka, na przykład dalszy ciąg po dwóch z trzech ścieżek, jak działają jej aktywacja i reset i dlaczego używa się jej tak rzadko."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Bramka złożona to bramka dla reguł, których nie potrafią wyrazić pozostałe bramki. Rysuje się ją jako romb z gwiazdką w środku. Typowe zastosowanie to scalenie, które idzie dalej, zanim dotrą wszystkie ścieżki wejściowe, na przykład po dwóch z trzech recenzji, po pierwszej pozytywnej odpowiedzi albo gdy tylko jedna z dwóch kontroli zakończy się niepowodzeniem. Należy do standardu dla kompletności, ale w rzeczywistych modelach pojawia się rzadko, a w wykonywalnych jeszcze rzadziej. Ta strona wyjaśnia, jak działa i dlaczego zwykle zastępuje się ją czymś innym.
+
+## Problem, który rozwiązuje
+
+Scalenie równoległe czeka na wszystkie ścieżki wejściowe. Scalenie wykluczające nie czeka na żadną i przepuszcza każdy token. Scalenie włączające czeka na ścieżki, które są jeszcze w drodze. Żadne z nich nie potrafi powiedzieć „idź dalej, gdy wydarzy się wystarczająco dużo, a resztę zignoruj”. A takie reguły są w prawdziwej pracy częste: komisja decyduje większością głosów, zakup wymaga dowolnych dwóch z trzech akceptacji, wyszukiwanie kończy się przy pierwszym trafieniu.
+
+<BpmnViewer src="/diagrams/bpmn/complex-gateway-pl.bpmn" title="Recenzja artykułu: scalenie złożone po dwóch z trzech recenzji" height="400px" />
+
+W przykładzie zgłoszony artykuł trafia równolegle do trzech recenzentów. Redaktor nie chce czekać na najwolniejszego; gdy tylko są dwie recenzje, można zdecydować o artykule. Bramka złożona przed „Zdecyduj o artykule” wyraża tę regułę. Jej nazwa, „2 z 3 recenzji”, mówi czytelnikowi, jaka to reguła, bo sama gwiazdka mówi tylko, że jakaś reguła istnieje.
+
+## Aktywacja i reset
+
+Scalająca bramka złożona ma **warunek aktywacji**, wyrażenie obliczane za każdym razem, gdy dociera token. Wyrażenie może odwoływać się do liczby tokenów, które dotarły przepływami wejściowymi. Gdy warunek staje się prawdziwy, bramka się uruchamia: zużywa obecne tokeny i wysyła token przepływami wyjściowymi.
+
+Uruchomienie nie kończy pracy bramki. Ścieżki, które jeszcze nie dotarły, wciąż trwają, a ich tokeny w końcu dotrą do bramki. Specyfikacja opisuje więc drugą fazę, w której bramka czeka na pozostałe tokeny, żeby się **zresetować**. Te tokeny są zużywane, gdy dotrą, ale nie uruchamiają ponownie przepływów wyjściowych. Dopiero po resecie bramka może uruchomić się znowu, na przykład przy kolejnym przejściu przez pętlę.
+
+W przykładzie, gdy dotrze druga recenzja, warunek aktywacji „dotarły dwa tokeny” staje się prawdziwy i artykuł trafia do redaktora. Trzeci recenzent wciąż pracuje. Gdy skończy, jego token dociera do bramki, zostaje pochłonięty w ramach resetu, a decyzja nie zostaje uruchomiona drugi raz.
+
+Takie zachowanie ma konsekwencję, którą łatwo przeoczyć: trzecia recenzja i tak zostaje wykonana. Bramka złożona nie anuluje pozostałych ścieżek; przestaje tylko na nie czekać. Jeśli pozostała praca ma zostać zatrzymana, musi ją zatrzymać coś innego, na przykład [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/) z warunkiem zakończenia, która anuluje instancje wciąż trwające.
+
+## Rozgałęziająca bramka złożona
+
+Bramki złożonej można też użyć jako rozgałęzienia. Ma wtedy warunki na przepływach wyjściowych, tak jak bramka włączająca, a specyfikacja pozwala, żeby wyrażenia odwoływały się do stanu wejściowego bramki. W praktyce prawie nie ma sytuacji, którą rozgałęziająca bramka złożona wyraziłaby, a bramka włączająca nie, więc forma rozgałęziająca jest bardzo rzadka. Dopuszczalny jest przepływ domyślny, tak jak przy bramkach wykluczającej i włączającej.
+
+## Dlaczego używa się jej rzadko
+
+Bramka złożona ma trzy słabości. Pierwsza to czytelność: gwiazdka nic nie mówi czytelnikowi o regule, więc wszystko zależy od nazwy i dokumentacji bramki. Czytelnik biznesowy, który napotka gwiazdkę, zwykle musi zapytać, co ona znaczy. Druga to przenośność: warunek aktywacji to wyrażenie w języku modelu, a niewiele narzędzi i silników go realizuje, więc modelu, który na nim polega, w większości środowisk nie da się wykonać. Trzecia to fakt, że pozostałe ścieżki dalej trwają, a często nie o to chodziło modelującemu.
+
+Z tych powodów reguły typu „dwa z trzech” zwykle wyraża się inaczej. Najczęstsza alternatywa to czynność wielu instancji z warunkiem zakończenia, która liczy zakończone instancje i anuluje resztę. Inna to scalenie równoległe, po którym decyzja analizuje wyniki, jeśli czekanie na wszystkie ścieżki jest do przyjęcia. Trzecia to podproces zdarzeniowy albo zdarzenie brzegowe, które reaguje na licznik osiągający próg. Każda z tych alternatyw jest bardziej rozwlekła, ale każdą rozumie więcej czytelników i więcej silników.
+
+Bramka złożona pozostaje przydatna na diagramach opisowych, gdzie jej zadaniem jest powiedzieć czytelnikowi, że w tym miejscu obowiązuje szczególna reguła, zapisana w jej nazwie. Na diagramach wykonywalnych najlepiej jej unikać, chyba że silnik wprost ją obsługuje.
+
+:::note[Jak to obsługują silniki]
+Ani Camunda 7, ani Camunda 8 nie dokumentuje bramki złożonej jako elementu wykonywalnego; obie wymieniają ją w przeglądzie zgodności z BPMN bez osobnej strony referencyjnej. Zwykłym zamiennikiem w obu silnikach jest czynność wielu instancji z warunkiem zakończenia, na przykład takim, który kończy ją, gdy liczba zakończonych instancji osiągnie dwa.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to bramka złożona bez nazwy i bez opisanej reguły, przez co czytelnicy muszą zgadywać. Drugi to założenie, że pozostałe ścieżki są anulowane, gdy bramka się uruchomi, podczas gdy w rzeczywistości trwają dalej. Trzeci to użycie bramki złożonej w modelu wykonywalnym dla silnika, który jej nie obsługuje. Czwarty to użycie jej tam, gdzie wystarczyłaby zwykła bramka, co dodaje symbol, którego większość czytelników nie zna.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o bramce złożonej (Complex Gateway) i jej semantyka wykonania
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), wzorce discriminator i partial join
+- [Dokumentacja Camunda 8: zgodność z BPMN](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)
+- [Dokumentacja Camunda 7: referencja implementacji BPMN 2.0](https://docs.camunda.org/manual/latest/reference/bpmn20/)

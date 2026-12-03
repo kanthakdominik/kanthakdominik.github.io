@@ -1,0 +1,67 @@
+---
+title: "Inclusive gateway"
+description: "How the inclusive gateway starts one, several or all paths depending on conditions, how the inclusive merge decides which paths it still has to wait for, and why this is the hardest element of the standard."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The inclusive gateway combines the other two basic gateways. As a split, it starts every path whose condition is true: one, several or all of them. As a merge, it waits for exactly those paths that are still on their way, and no others. It is drawn as a diamond with a circle inside and is often called the OR gateway. The split is easy to understand. The merge is the most demanding element in the whole of BPMN, both for readers and for engines, and most of this page is about it.
+
+## Splitting: every path whose condition is true
+
+When a token arrives at a splitting inclusive gateway, the conditions on all outgoing flows are evaluated, and a token is placed on every flow whose condition is true. Unlike at an exclusive gateway, the evaluation does not stop at the first true condition, so the order of the flows does not matter. If the conditions on three flows are true, three paths start in parallel.
+
+If no condition is true, the token takes the default flow. If there is no default flow, the process cannot continue, and the specification treats this as an exception, as it does for the exclusive gateway. The default flow is taken only when nothing else is; it is not added to the other paths when some of them are taken.
+
+<BpmnViewer src="/diagrams/bpmn/inclusive-gateway.bpmn" title="Business trip: inclusive split and merge" height="400px" />
+
+In the example, a business trip is planned and then the necessary bookings are made. A trip may need a flight, a car, both or neither; a hotel is booked by default, when nothing else is needed, for example for a trip by one's own car with an overnight stay. Every combination of flight and car is possible, which is exactly what the inclusive gateway expresses. With exclusive and parallel gateways alone, the same behaviour would need either a separate path for each combination or a chain of yes/no questions, both of which are harder to read.
+
+## Merging: waiting for what is still coming
+
+The merging inclusive gateway has a hard job. It must wait for all paths that were started, but not for paths that were not. When a token arrives on one of its incoming flows, the gateway has to know whether any other token is still on its way to it.
+
+The specification defines this precisely. The merge activates when at least one incoming flow has a token, and for every incoming flow that does not have a token, there is no token anywhere else in the process that could still reach that flow by following sequence flows. In other words, the gateway looks upstream: if some token could still arrive, it waits; if none can, it continues with the tokens it has.
+
+In the example, if the trip needs a flight and a car, two tokens leave the split. When the flight is booked first, its token arrives at the merge. The gateway looks at the empty incoming flows. The car path still has a token on it, in "Rent car", and that token can reach the merge, so the gateway waits. The hotel path has no token anywhere, and no token can reach it any more, because the split is already behind, so the gateway does not wait for it. When the car is booked, its token arrives, nothing else can arrive, and the gateway sends one token on to "Send itinerary".
+
+This rule is elegant, but it has a consequence that is easy to overlook. The behaviour of the merge depends not on the split that belongs to it, but on the state of the whole process instance at the moment a token arrives. The gateway does not remember which paths the split started; it looks at where the tokens are now. As long as the split and merge form a clean pair with nothing else going on, the two views give the same result. When the model is more complicated, they may not.
+
+## When the merge becomes hard to predict
+
+Three situations make the inclusive merge difficult.
+
+The first is a token that is somewhere else in the process, but could reach the merge by a long route. Imagine a parallel path that runs alongside the whole inclusive section and, much later, could loop back to a point before the merge. Its token can, in principle, still reach one of the merge's incoming flows, so the merge keeps waiting, even though the modeller intended the two parts to be independent. The process does not hang for ever, but it waits much longer than anyone expected.
+
+The second is a loop that passes through the merge. When a token is sent back to a point before the split, the merge may be asked whether a token "can still arrive" while that same token is in the middle of the loop, and the answer depends on exactly where it is. The specification has precise rules for this, but they are not something a reader can check by looking at a diagram.
+
+The third is two inclusive merges that each wait for the other. If the paths into each merge pass through the other, each gateway sees that a token could still come from the other one, and neither moves. This situation, discussed in research literature under the name "vicious circle", is rare in practice, but it shows that the inclusive merge is not a purely local element.
+
+The practical advice is simple: use the inclusive merge only in block-structured form, as the closing partner of an inclusive split, with nothing jumping into or out of the section between them. Within such a pair, the merge behaves exactly as intuition suggests.
+
+## Inclusive split without inclusive merge
+
+An inclusive split does not have to be followed by an inclusive merge. If the started paths end separately, at their own end events, or if they lead into parts of the process that do not need to meet again, no merge is needed. What should be avoided is merging the paths after an inclusive split with a parallel merge, which deadlocks when not all paths were started, or with an exclusive merge, which lets the following steps run once for every path that was started.
+
+## When to use an inclusive gateway
+
+The inclusive gateway fits well where the real situation is "any combination of these": optional bookings, additional checks that depend on the characteristics of a case, notifications to several groups depending on the content. It is less suitable where the combinations are actually limited, for example where either A, or B and C together, is possible, but never B alone; then exclusive and parallel gateways describe the reality more precisely.
+
+Some teams avoid the inclusive merge entirely and replace the inclusive section with parallel paths, each of which starts with its own exclusive gateway that either does the work or skips it. Every path then always runs to the parallel merge, and the synchronisation is trivial. The diagram is a little larger, but the behaviour is obvious to anyone who reads it. This is a matter of taste and of the audience; for business readers, the inclusive gateway is often easier to grasp, while for technical teams the explicit form is easier to verify.
+
+:::note[How engines handle it]
+Camunda 7 supports both the splitting and the merging inclusive gateway. Its merge fires when it has received as many tokens as it has incoming flows, even if several of them came along the same flow, or when no further token can arrive; its documentation lists cases in which this counting differs from the specification, such as several tokens on one flow triggering the merge more than once. Camunda 8 also supports both roles. Its documentation describes the merge as completing when every incoming flow has been taken at least once, or when no path exists from any active element to the gateway, apart from paths through incoming flows already taken. Older Camunda 8 versions supported only the split, so check the documentation for the version you run. In both engines, a split with no true condition and no default flow stops with an incident or an error, as at the exclusive gateway.
+:::
+
+## Common mistakes
+
+The first mistake is an inclusive split without a default flow, where in some instances no condition is true. The second is merging the paths of an inclusive split with a parallel gateway, which waits for ever for paths that were not started, or with an exclusive gateway, which runs the following steps several times. The third is an inclusive merge in a section with loops or with flows jumping in and out, where its waiting behaviour is no longer predictable from the diagram. The fourth is using an inclusive gateway for a situation that really has only a few allowed combinations, which hides the rules about which combinations are allowed.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Inclusive Gateway sub-clause and its execution semantics
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), the multi-choice and structured synchronizing merge patterns
+- [Camunda 8 documentation: inclusive gateway](https://docs.camunda.io/docs/components/modeler/bpmn/inclusive-gateways/)
+- [Camunda 7 documentation: inclusive gateway](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/inclusive-gateway/)

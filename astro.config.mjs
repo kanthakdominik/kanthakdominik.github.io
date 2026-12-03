@@ -58,6 +58,11 @@ export default defineConfig({
 							translations: { pl: 'Czynności' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/activities' } }],
 						},
+						{
+							label: 'Gateways',
+							translations: { pl: 'Bramki' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/gateways' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

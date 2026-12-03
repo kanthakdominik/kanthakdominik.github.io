@@ -1,0 +1,61 @@
+---
+title: "Bramka oparta na zdarzeniach"
+description: "Jak bramka oparta na zdarzeniach pozwala kilku zdarzeniom rywalizować ze sobą i wybiera ścieżkę tego, które nastąpi pierwsze, jakie elementy mogą po niej wystąpić i jak jej warianty tworzące instancję uruchamiają proces."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Wszystkie pozostałe bramki wybierają ścieżkę według danych, które istnieją już w chwili, gdy dociera token. Bramka oparta na zdarzeniach wybiera według czegoś, co jeszcze się nie wydarzyło. Gdy token do niej dociera, proces zaczyna czekać na kilka zdarzeń naraz, a pierwsze zdarzenie, które nastąpi, rozstrzyga, którą ścieżką pójść. Na pozostałe zdarzenia proces już wtedy nie czeka. Bramkę rysuje się jako romb z pięciokątem w podwójnym okręgu, co przypomina, że jest ściśle związana ze zdarzeniami pośrednimi.
+
+## Wyścig zdarzeń
+
+Bramka oparta na zdarzeniach wyraża wyścig. Typowe przykłady to „klient przyjmie ofertę, odrzuci ją albo nie odpowie w ciągu trzydziestu dni”, „przyjdzie płatność albo rezerwacja wygaśnie” oraz „kurier potwierdzi odbiór albo zgłosi problem”. W każdym z nich proces nie wie z góry, które zdarzenie nastąpi, ale wie, że dokładnie jedno z nich rozstrzygnie, jak iść dalej.
+
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Oferta handlowa: bramka oparta na zdarzeniach" height="400px" />
+
+W przykładzie oferta zostaje wysłana do klienta, a proces czeka. Jeśli pierwsza przyjdzie akceptacja, przygotowywana jest umowa. Jeśli pierwsze przyjdzie odrzucenie, sprzedaż jest odnotowywana jako utracona. Jeśli w ciągu trzydziestu dni nie przyjdzie ani jedno, ani drugie, wygrywa zdarzenie czasowe i oferta zostaje zamknięta. Którekolwiek zdarzenie nastąpi pierwsze, czekanie na dwa pozostałe kończy się w tej samej chwili. Akceptacja, która przyjdzie trzydziestego pierwszego dnia, gdy zdarzenie czasowe już nastąpiło, nie jest już przez tę instancję oczekiwana.
+
+Na tym polega zasadnicza różnica w stosunku do bramki wykluczającej. Bramka wykluczająca rozstrzyga natychmiast, na podstawie danych. Bramka oparta na zdarzeniach niczego nie rozstrzyga w chwili, gdy dociera token; decyzja zapada później, podejmuje ją świat poza procesem, a bramka mówi tylko, że możliwe wyniki się wykluczają.
+
+## Co może wystąpić po bramce
+
+Przepływy wyjściowe bramki opartej na zdarzeniach mogą prowadzić tylko do elementów, które na coś czekają: łapiących zdarzeń pośrednich i zadań odbioru. Specyfikacja dopuszcza pośrednie zdarzenia komunikatu, czasowe, sygnału, warunkowe i wielokrotne, a także zadania odbioru jako alternatywę dla zdarzeń komunikatu. Zabrania mieszania zadań odbioru ze zdarzeniami komunikatu po tej samej bramce, bo oba czekałyby na komunikaty na różne sposoby. Każdy przepływ wyjściowy prowadzi bezpośrednio do jednego takiego elementu, a przepływy nie mają warunków. Bramka z mniej niż dwoma przepływami wyjściowymi nie ma sensu, bo nie byłoby wyścigu.
+
+Po bramce opartej na zdarzeniach nie mogą wystąpić zdarzenia rzucające, zwykłe zadania ani inne bramki. Sama bramka nie czeka; pozwala czekać razem elementom za nią, a te muszą być takie, które potrafią czekać.
+
+Warto zauważyć, co bramka oparta na zdarzeniach zastępuje. Łapiące zdarzenie pośrednie umieszczone bezpośrednio na ścieżce nie może mieć zdarzeń brzegowych, więc samo w sobie nie może dostać limitu czasu. Bramka oparta na zdarzeniach ze zdarzeniem czasowym jako jedną z opcji to standardowy sposób, żeby powiedzieć „czekaj na ten komunikat, ale nie bez końca”. Drugi sposób to zadanie odbioru ze zdarzeniem brzegowym czasowym, które wyraża to samo w formie czynności. Oba porównuje strona o [zdarzeniach pośrednich](/pl/knowledge/bpmn/events/intermediate-events/).
+
+## Bramka oparta na zdarzeniach czy podproces zdarzeniowy
+
+Bramka oparta na zdarzeniach czeka w jednym punkcie ścieżki, a proces nie robi na tej ścieżce nic innego, dopóki czeka. Jeśli proces ma reagować na zdarzenie w trakcie innej pracy, na przykład na anulowanie, które może przyjść w dowolnej chwili realizacji zamówienia, właściwym narzędziem jest [podproces zdarzeniowy](/pl/knowledge/bpmn/activities/event-subprocess/) albo zdarzenie brzegowe na podprocesie. Bramka oparta na zdarzeniach pasuje tylko tam, gdzie proces doszedł do punktu, w którym naprawdę nie ma nic do zrobienia poza czekaniem na jeden z kilku wyników.
+
+## Scalanie po bramce opartej na zdarzeniach
+
+Ścieżki po bramce opartej na zdarzeniach są alternatywami: wybierana jest dokładnie jedna z nich. Jeśli spotykają się znowu, scala się je bramką wykluczającą albo bezpośrednio w czynności, tak samo jak ścieżki po rozgałęzieniu wykluczającym. Nie ma „scalenia opartego na zdarzeniach”; bramka oparta na zdarzeniach jest zawsze rozgałęzieniem.
+
+## Uruchamianie procesu bramką opartą na zdarzeniach
+
+Bramka oparta na zdarzeniach ma dwa specjalne warianty, które tworzą instancję procesu. Używa się ich tam, gdzie proces może się zacząć na kilka różnych sposobów i ważne jest, który sposób był pierwszy. Bramka tworząca instancję nie ma przepływów wejściowych, a jej atrybut oznacza ją jako początek procesu.
+
+W wariancie **wykluczającym**, rysowanym z pojedynczym okręgiem wokół pięciokąta, pierwsze ze zdarzeń za bramką tworzy nową instancję procesu, która idzie dalej ścieżką tego zdarzenia. Na pozostałe zdarzenia ta instancja nie czeka. Przydaje się to na przykład wtedy, gdy sprawę ubezpieczeniową można otworzyć telefonem, listem albo formularzem internetowym, a każdy z tych kanałów ma uruchamiać proces z własnymi pierwszymi krokami.
+
+W wariancie **równoległym**, rysowanym ze znakiem plus w okręgu, pierwsze zdarzenie tworzy instancję, a na pozostałe zdarzenia czeka ta sama instancja. Każde kolejne zdarzenie jest korelowane z istniejącą instancją, zamiast tworzyć nową. Wyraża to sytuacje, w których kilka komunikatów należy do siebie, na przykład dokumenty jednego wniosku, które przychodzą osobno i w dowolnej kolejności. Wariant równoległy to jedyna forma bramki opartej na zdarzeniach, w której skutek ma więcej niż jedno z następujących po niej zdarzeń.
+
+Oba warianty tworzące instancję są w praktyce rzadko używane, a ich obsługa w silnikach jest ograniczona. W wielu przypadkach tę samą intencję wyraża się prościej kilkoma zdarzeniami początkowymi, każde z własną ścieżką, albo jednym zdarzeniem początkowym, po którym następują zadania odbioru.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obsługują bramkę opartą na zdarzeniach w jej zwykłej postaci wewnątrz procesu. Dokumentacja Camundy 8 mówi, że bramka musi mieć co najmniej dwa przepływy wyjściowe, a każdy z nich prowadzi do łapiącego zdarzenia pośredniego typu komunikat, czas albo sygnał. Camunda 7 wymaga za bramką łapiących zdarzeń pośrednich i podaje, że zadania odbioru nie są tam obsługiwane, więc przenośnym wyborem są zdarzenia komunikatu. Warianty tworzące instancję, wykluczający i równoległy, nie należą do tego, co którykolwiek z silników dokumentuje jako wykonywalne; proces, który może zacząć się na kilka sposobów, modeluje się zamiast tego kilkoma zdarzeniami początkowymi.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to czekanie na pojedynczy komunikat zdarzeniem pośrednim bez żadnej alternatywy, przez co instancja czeka bez końca, jeśli komunikat nigdy nie przyjdzie; zwykłą poprawką jest bramka oparta na zdarzeniach ze zdarzeniem czasowym. Drugi to umieszczenie zadania albo zdarzenia rzucającego bezpośrednio za bramką, co jest niedozwolone. Trzeci to mieszanie zadań odbioru i zdarzeń komunikatu po tej samej bramce. Czwarty to użycie bramki opartej na zdarzeniach tam, gdzie proces ma reagować na zdarzenie w trakcie innej pracy, co jest zadaniem dla podprocesu zdarzeniowego albo zdarzenia brzegowego.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o bramce opartej na zdarzeniach (Event-Based Gateway), łącznie z wariantami tworzącymi instancję, i jej semantyka wykonania
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), wzorzec deferred choice
+- [Dokumentacja Camunda 8: bramka oparta na zdarzeniach](https://docs.camunda.io/docs/components/modeler/bpmn/event-based-gateways/)
+- [Dokumentacja Camunda 7: bramka oparta na zdarzeniach](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/event-based-gateway/)

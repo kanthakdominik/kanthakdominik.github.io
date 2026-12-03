@@ -1,0 +1,68 @@
+---
+title: "Exclusive gateway"
+description: "How the exclusive gateway chooses exactly one path, in what order its conditions are evaluated, why the default flow matters, and how the exclusive merge lets tokens through without waiting."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The exclusive gateway is the gateway for alternatives. When a token arrives at it, exactly one of the outgoing paths is taken, never more and never fewer. It is drawn as a diamond with an X inside, or as an empty diamond; both forms mean the same thing. It is by far the most common gateway, and in many processes the only one. It is often called the XOR gateway, after the logical operation "exclusive or".
+
+## The empty diamond and the X
+
+The specification allows the X to be left out. An empty diamond is an exclusive gateway, and modelling tools record in the diagram layout whether the marker is shown. Most style guides nevertheless recommend always showing the X. An empty diamond is easy to mistake for an incomplete model, and a reader who knows that the other gateways have markers may wonder whether a marker was simply forgotten. Being explicit costs nothing.
+
+## Choosing one path
+
+A splitting exclusive gateway has conditions on its outgoing flows. When a token arrives, the conditions are evaluated one after another, and the token takes the first flow whose condition is true. The remaining conditions are not evaluated at all. If no condition is true, the token takes the default flow. If there is no default flow either, the process cannot continue; the specification treats this as an exception, and an engine typically stops the instance at this point and reports a problem that someone has to solve.
+
+<BpmnViewer src="/diagrams/bpmn/exclusive-gateway.bpmn" title="Insurance claim: exclusive split and merge" height="400px" />
+
+In the example, an insurer assesses a claim and then routes it by amount. Small claims are paid out automatically, medium ones are reviewed by an adjuster, and everything else goes to an expert. The flow to the expert is the default flow, marked with a slash. Whatever the amount turns out to be, including a negative number entered by mistake or an amount nobody foresaw, the claim always has somewhere to go.
+
+## The order of evaluation
+
+Because the first true condition wins, the order in which conditions are evaluated matters whenever two of them could be true at the same time. The specification says that the conditions are evaluated in order, but that order does not come from the drawing. It comes from the order of the flows in the model file, which a reader of the diagram cannot see and which a modelling tool may change when flows are deleted and redrawn.
+
+For this reason it is good practice to write conditions that exclude each other, so that at most one of them can be true for any data. "Up to 1,000" and "1,000 to 10,000" overlap at exactly 1,000, and whether such a claim is paid out automatically then depends on an invisible order. Writing "up to 1,000" and "over 1,000 and up to 10,000" removes the question. A model in which the conditions are mutually exclusive behaves the same way regardless of the order of evaluation, and its behaviour can be read from the diagram.
+
+## The default flow
+
+A default flow is taken only when no other condition is true. It has no condition of its own; giving it one makes no sense, and tools either forbid it or ignore it. A gateway can have at most one default flow.
+
+There are two good reasons to use a default flow almost every time. The first is safety. Conditions are written by people, and data has a way of taking values nobody expected: an empty field, a new product category, an amount in a different currency. Without a default flow, such data stops the process. With one, the process continues along a path that someone has deliberately chosen as the fallback, usually the one that involves a person who can look at the unexpected case.
+
+The second reason is readability. "Otherwise" says clearly that all remaining cases go this way. A set of explicit conditions that together are supposed to cover everything, such as "up to 1,000", "1,000 to 10,000" and "over 10,000", makes the reader check whether they really do.
+
+Some teams make a different choice for one specific situation: when every possible value is genuinely covered, for example a yes/no field that cannot be empty, they write both conditions explicitly and leave out the default flow, so that an unexpected value stops the process loudly instead of being routed silently. Both approaches are defensible; what matters is that the choice is deliberate.
+
+## The exclusive merge
+
+A merging exclusive gateway has several incoming flows and one outgoing flow. It does not wait and does not synchronise anything. Every token that arrives on any incoming flow passes straight through and continues along the outgoing flow. If two tokens arrive, one after another, two tokens leave, one after another, and everything after the merge runs twice.
+
+This is exactly what is wanted after an exclusive split, where only one of the alternative paths is ever taken in a given instance, so only one token can ever arrive at the merge. In the example, whichever of the three paths the claim took, it reaches the merge once and the customer is notified once.
+
+The exclusive merge is also the right gateway at the beginning of a loop. A token arrives there either from the start of the process or from the path that leads back, never from both at the same time, so there is nothing to wait for.
+
+What the exclusive merge must not be used for is joining paths that run in parallel. Then two tokens really do arrive, and the steps after the merge run twice. This mistake, and why a parallel merge is needed instead, is described on the page about the [parallel gateway](/knowledge/bpmn/gateways/parallel/).
+
+The exclusive merge can often be left out, because an activity with several incoming flows behaves in the same way: it starts once for every token that arrives. In the example, the three flows could lead directly into "Notify customer". Many modellers still draw the merge, because it makes the end of the alternative section visible; others prefer the more compact form. Both are valid, and the page about [splitting and merging without gateways](/knowledge/bpmn/gateways/implicit-flows/) discusses the trade-off.
+
+## Exclusive gateways and decisions
+
+An exclusive gateway with many outgoing flows and long conditions is usually a sign that business logic has ended up in the wrong place. If the routing depends on a combination of amount, customer segment, product type and history, the conditions on the gateway become a decision table drawn as arrows, which is hard to read and hard to change. The better form is a business rule task before the gateway that evaluates the decision, for example in DMN, and returns a single result such as "automatic", "adjuster" or "expert". The gateway then only routes on that one value, and the rules can be changed without touching the process. The [business rule task](/knowledge/bpmn/activities/business-rule-task/) page describes this division of labour.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 both evaluate the conditions in the order of the flows in the model file and take the first flow whose condition is true. In both, a flow without a condition does not automatically become the default; the default flow has to be set on the gateway. If no condition is true and there is no default flow, Camunda 8 creates an incident on the instance, which an operator can resolve after correcting the data, and Camunda 7 raises an error from the engine call that reached the gateway.
+:::
+
+## Common mistakes
+
+The first mistake is overlapping conditions whose outcome depends on the invisible order of evaluation. The second is a gateway without a default flow whose conditions do not cover all possible data, so that an unexpected value stops the instance. The third is a gateway named as if it did work, such as "Check order", instead of an activity followed by a gateway with a question. The fourth is an exclusive merge used to join parallel paths, which makes the following steps run more than once.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Exclusive Gateway sub-clause and its execution semantics
+- [Camunda 8 documentation: exclusive gateway](https://docs.camunda.io/docs/components/modeler/bpmn/exclusive-gateways/)
+- [Camunda 7 documentation: exclusive gateway](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/exclusive-gateway/)

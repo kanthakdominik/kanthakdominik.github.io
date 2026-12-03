@@ -1,0 +1,55 @@
+---
+title: "Complex gateway"
+description: "How the complex gateway expresses merge rules that no other gateway can, such as continuing after two of three paths, how its activation and reset work, and why it is so rarely used."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The complex gateway is the gateway for rules that the other gateways cannot express. It is drawn as a diamond with an asterisk inside. Its typical use is a merge that continues before all incoming paths have arrived, for example after two of three reviews, after the first positive answer, or as soon as either of two checks has failed. It is part of the standard for completeness, but it appears rarely in real models and even more rarely in executable ones. This page explains how it works and why it is usually replaced by something else.
+
+## The problem it solves
+
+The parallel merge waits for all incoming paths. The exclusive merge waits for none and lets every token through. The inclusive merge waits for the paths that are still on their way. None of them can say "continue when enough has happened, and ignore the rest". Yet such rules are common in real work: a committee decides by majority, a purchase needs any two of three approvals, a search ends at the first hit.
+
+<BpmnViewer src="/diagrams/bpmn/complex-gateway.bpmn" title="Paper review: complex merge after two of three reviews" height="400px" />
+
+In the example, a submitted paper goes to three reviewers in parallel. The editor does not want to wait for the slowest one; as soon as two reviews are in, the paper can be decided on. The complex gateway before "Decide on paper" expresses this rule. Its name, "2 of 3 reviews", tells the reader what the rule is, because the asterisk alone says only that some rule exists.
+
+## Activation and reset
+
+The merging complex gateway has an **activation condition**, an expression that is evaluated each time a token arrives. The expression can refer to the number of tokens that have arrived on the incoming flows. When the condition becomes true, the gateway fires: it consumes the tokens that are present and sends a token along its outgoing flows.
+
+Firing does not end the gateway's work. The paths that have not yet arrived are still running, and their tokens will eventually reach the gateway. The specification therefore describes a second phase, in which the gateway waits for the remaining tokens in order to **reset**. Those tokens are consumed when they arrive but do not trigger the outgoing flows again. Only after the reset can the gateway fire again, for example in a later pass through a loop.
+
+In the example, when the second review arrives, the activation condition "two tokens have arrived" becomes true, and the paper goes to the editor. The third reviewer is still working. When that review is finished, its token arrives at the gateway, is absorbed as part of the reset, and the decision is not started a second time.
+
+This behaviour has a consequence that is easy to miss: the third review is still done. The complex gateway does not cancel the remaining paths; it only stops waiting for them. If the remaining work should be stopped, something else has to stop it, for example a [multi-instance activity](/knowledge/bpmn/activities/multi-instance/) with a completion condition, which cancels the instances that are still running.
+
+## The splitting complex gateway
+
+A complex gateway can also be used as a split. It then has conditions on its outgoing flows, as an inclusive gateway does, and the specification allows the expressions to refer to the incoming state of the gateway. In practice there is almost no situation that a splitting complex gateway can express and an inclusive gateway cannot, so the splitting form is very rare. A default flow is allowed, as for the exclusive and inclusive gateways.
+
+## Why it is rarely used
+
+The complex gateway has three weaknesses. The first is readability: the asterisk tells the reader nothing about the rule, so everything depends on the name and the documentation of the gateway. A business reader who meets an asterisk usually has to ask what it means. The second is portability: the activation condition is an expression in the language of the model, and few tools and engines implement it, so a model that relies on it cannot be executed in most environments. The third is that the remaining paths keep running, which is often not what the modeller intended.
+
+For these reasons, rules like "two of three" are usually expressed differently. The most common alternative is a multi-instance activity with a completion condition, which counts completed instances and cancels the rest. Another is a parallel merge followed by a decision that looks at the results, if waiting for all paths is acceptable. A third is an event sub-process or a boundary event that reacts to a counter reaching a threshold. Each of these alternatives is more verbose, but each is understood by more readers and more engines.
+
+The complex gateway remains useful on descriptive diagrams, where its job is to tell a human reader that a special rule applies at this point, with the rule written in its name. On executable diagrams, it is best avoided unless the engine explicitly supports it.
+
+:::note[How engines handle it]
+Neither Camunda 7 nor Camunda 8 documents the complex gateway as an executable element; both list it in their BPMN coverage overview without a reference page of its own. The usual replacement in both engines is a multi-instance activity with a completion condition, for example one that completes when the number of completed instances reaches two.
+:::
+
+## Common mistakes
+
+The first mistake is a complex gateway without a name or documented rule, which leaves readers guessing. The second is assuming that the remaining paths are cancelled when the gateway fires, when in fact they continue to run. The third is using a complex gateway in an executable model for an engine that does not support it. The fourth is using it where an ordinary gateway would do, which adds a symbol most readers do not know.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Complex Gateway sub-clause and its execution semantics
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), the discriminator and partial join patterns
+- [Camunda 8 documentation: BPMN coverage](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)
+- [Camunda 7 documentation: BPMN 2.0 implementation reference](https://docs.camunda.org/manual/latest/reference/bpmn20/)

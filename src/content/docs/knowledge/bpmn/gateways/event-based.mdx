@@ -1,0 +1,61 @@
+---
+title: "Event-based gateway"
+description: "How the event-based gateway lets several events race against each other and takes the path of the one that happens first, which elements may follow it, and how its instantiating variants start a process."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+All the other gateways choose a path according to data that already exists when the token arrives. The event-based gateway chooses according to something that has not happened yet. When the token reaches it, the process starts waiting for several events at once, and the first event that occurs decides which path is taken. The other events are then no longer awaited. The gateway is drawn as a diamond with a pentagon inside a double circle, a reminder that it is closely tied to intermediate events.
+
+## A race between events
+
+The event-based gateway expresses a race. Typical examples are "the customer accepts the quote, rejects it, or does not answer within thirty days", "the payment arrives or the reservation expires", and "the courier confirms pickup or reports a problem". In each case, the process cannot know in advance which of the events will happen, but it knows that exactly one of them will decide how to continue.
+
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Sales quote: event-based gateway" height="400px" />
+
+In the example, a quote is sent to the customer and the process then waits. If the acceptance arrives first, a contract is prepared. If the rejection arrives first, the deal is recorded as lost. If neither arrives within thirty days, the timer wins, and the quote is closed. Whichever event happens first, the waiting for the other two ends at that moment. An acceptance that arrives on day thirty-one, after the timer has already fired, is no longer expected by this instance.
+
+This is the key difference from an exclusive gateway. An exclusive gateway decides immediately, from data. The event-based gateway does not decide anything when the token arrives; the decision is made later, by the world outside the process, and the gateway only states that the possible outcomes exclude each other.
+
+## What may follow the gateway
+
+The outgoing flows of an event-based gateway may only lead to elements that wait for something: intermediate catching events and receive tasks. The specification allows message, timer, signal, conditional and multiple intermediate events, and receive tasks as an alternative to message events. It forbids mixing receive tasks with message events after the same gateway, because both would wait for messages in different ways. Each outgoing flow leads directly to one such element, and the flows have no conditions. A gateway with fewer than two outgoing flows makes no sense, because there would be no race.
+
+Throwing events, ordinary tasks or other gateways cannot follow an event-based gateway. The gateway itself does not wait; it lets the elements after it wait together, and those elements must be the kind that can wait.
+
+It is worth noticing what the event-based gateway replaces. An intermediate catching event placed directly on a path cannot have boundary events, so it cannot be given a timeout on its own. The event-based gateway with a timer as one of its options is the standard way to say "wait for this message, but not for ever". The other way is a receive task with a timer boundary event, which expresses the same thing in the form of an activity. The page about [intermediate events](/knowledge/bpmn/events/intermediate-events/) compares both.
+
+## Event-based gateway or event sub-process
+
+An event-based gateway waits at one point of the path, and the process does nothing else on that path while it waits. If the process should react to an event while it is busy doing other work, for example a cancellation that may arrive at any time during order processing, the right tool is an [event sub-process](/knowledge/bpmn/activities/event-subprocess/) or a boundary event on a sub-process. The event-based gateway fits only where the process has reached a point at which it genuinely has nothing to do but wait for one of several outcomes.
+
+## Merging after an event-based gateway
+
+The paths after an event-based gateway are alternatives: exactly one of them is taken. If they meet again, they are merged with an exclusive gateway or directly at an activity, just like the paths after an exclusive split. There is no "event-based merge"; the event-based gateway is always a split.
+
+## Starting a process with an event-based gateway
+
+The event-based gateway has two special variants that start a process instance. They are used where a process can begin in several different ways and it matters which way was first. An instantiating gateway has no incoming flows, and its attribute marks it as the start of the process.
+
+In the **exclusive** instantiating variant, drawn with a single circle around the pentagon, the first of the events after the gateway creates a new process instance, and the instance then continues along the path of that event. The other events are not awaited by that instance. This is useful when, for example, an insurance case can be opened by a phone call, a letter or a web form, and each of them should start a process with its own first steps.
+
+In the **parallel** instantiating variant, drawn with a plus sign inside a circle, the first event creates the instance, and the remaining events are awaited by the same instance. Each subsequent event is correlated to the existing instance rather than starting a new one. This expresses situations in which several messages belong together, for example the documents of one application that arrive separately and in any order. The parallel variant is the only form of the event-based gateway in which more than one of the following events takes effect.
+
+Both instantiating variants are rarely used in practice, and engine support for them is limited. In many cases the same intent is expressed more simply by several start events, each with its own path, or by a single start event followed by receive tasks.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 both support the event-based gateway in its ordinary form inside a process. Camunda 8 documents that it must have at least two outgoing flows, each leading to an intermediate catch event of the message, timer or signal type; Camunda 7 requires intermediate catch events after the gateway and states that receive tasks are not supported there, so message events are the portable choice. The instantiating variants, exclusive and parallel, are not part of what either engine documents as executable; a process that can start in several ways is modelled with several start events instead.
+:::
+
+## Common mistakes
+
+The first mistake is waiting for a single message with an intermediate event and no alternative, so that an instance waits for ever if the message never comes; an event-based gateway with a timer is the usual fix. The second is putting a task or a throwing event directly after the gateway, which is not allowed. The third is mixing receive tasks and message events after the same gateway. The fourth is using an event-based gateway where the process should react to an event while it is doing other work, which is a job for an event sub-process or a boundary event.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Event-Based Gateway sub-clause, including the instantiating variants, and its execution semantics
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), the deferred choice pattern
+- [Camunda 8 documentation: event-based gateway](https://docs.camunda.io/docs/components/modeler/bpmn/event-based-gateways/)
+- [Camunda 7 documentation: event-based gateway](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/event-based-gateway/)

@@ -112,3 +112,18 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | multi-instance activity | czynność wielu instancji | Czynność wykonywana raz dla każdego elementu kolekcji, sekwencyjnie (trzy poziome kreski) albo równolegle (trzy pionowe kreski). Zob. [czynności wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/). |
 | loop counter | licznik pętli | Liczba, która mówi każdemu przebiegowi pętli albo każdej instancji czynności wielu instancji, którym jest z kolei. |
 | compensation activity | czynność kompensująca | Czynność oznaczona jako kompensująca, która działa tylko po to, by cofnąć zakończoną pracę, i nie należy do zwykłego przepływu. Zob. [czynność kompensująca](/pl/knowledge/bpmn/activities/compensation-activity/). |
+
+## Bramki
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| diverging / converging gateway | bramka rozgałęziająca / scalająca | Bramka z jednym wejściem i kilkoma wyjściami, która rozgałęzia przepływ, albo z kilkoma wejściami i jednym wyjściem, która go scala. Zob. [przegląd bramek](/pl/knowledge/bpmn/gateways/). |
+| block-structured model | model blokowo ustrukturyzowany | Model, w którym każde rozgałęzienie zamyka scalenie tego samego typu, zagnieżdżone jak nawiasy. |
+| exclusive gateway (XOR) | bramka wykluczająca (XOR) | Wybiera dokładnie jedną ścieżkę: pierwszą z prawdziwym warunkiem, a w przeciwnym razie przepływ domyślny. Jako scalenie przepuszcza każdy token bez czekania. Zob. [bramka wykluczająca](/pl/knowledge/bpmn/gateways/exclusive/). |
+| parallel gateway (AND) | bramka równoległa (AND) | Uruchamia wszystkie ścieżki wyjściowe; jako scalenie czeka na token na każdym przepływie wejściowym. Zob. [bramka równoległa](/pl/knowledge/bpmn/gateways/parallel/). |
+| synchronisation | synchronizacja | Czekanie w scaleniu, aż dotrą wszystkie oczekiwane ścieżki, tak żeby następny krok wykonał się raz. |
+| inclusive gateway (OR) | bramka włączająca (OR) | Uruchamia każdą ścieżkę z prawdziwym warunkiem; jako scalenie czeka na ścieżki, które mogą jeszcze dotrzeć. Zob. [bramka włączająca](/pl/knowledge/bpmn/gateways/inclusive/). |
+| event-based gateway | bramka oparta na zdarzeniach | Czeka na kilka zdarzeń i wybiera ścieżkę tego, które nastąpi pierwsze. Zob. [bramka oparta na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/). |
+| instantiating event-based gateway | bramka oparta na zdarzeniach tworząca instancję | Wariant bez przepływów wejściowych, który tworzy instancję procesu, gdy nastąpi pierwsze z jego zdarzeń, w formie wykluczającej albo równoległej. |
+| complex gateway / activation condition | bramka złożona / warunek aktywacji | Bramka z własną regułą, na przykład dalszy ciąg po dwóch z trzech ścieżek; warunek aktywacji rozstrzyga, kiedy się uruchamia. Zob. [bramka złożona](/pl/knowledge/bpmn/gateways/complex/). |
+| implicit split / implicit merge | niejawne rozgałęzienie / niejawne scalenie | Kilka przepływów wychodzących z czynności albo wchodzących do niej bezpośrednio, bez bramki. Zob. [rozgałęzianie i scalanie bez bramek](/pl/knowledge/bpmn/gateways/implicit-flows/). |
