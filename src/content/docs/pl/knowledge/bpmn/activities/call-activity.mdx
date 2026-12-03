@@ -1,0 +1,58 @@
+---
+title: "Czynność wywołania i zadania globalne"
+description: "Jak czynność wywołania używa procesu albo zadania globalnego zdefiniowanego gdzie indziej, jak dane przechodzą między wywołującym a wywoływanym i czym czynność wywołania różni się od podprocesu osadzonego."
+sidebar:
+  order: 14
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Czynność wywołania (call activity) to czynność, która wywołuje coś zdefiniowanego poza bieżącym procesem: inny proces albo zadanie globalne. Rysuje się ją jak zadanie albo zwinięty podproces, ale z grubą krawędzią. Jeśli podproces osadzony przypomina blok kodu napisany w miejscu użycia, to czynność wywołania przypomina wywołanie funkcji: wywoływany proces ma własną definicję, a ten sam proces można wywoływać z wielu miejsc.
+
+## Co wywołuje czynność wywołania
+
+Czynność wywołania zwykle wywołuje inny **proces**. To kompletny, osobno zdefiniowany proces z własnym zdarzeniem początkowym, przepływem i zdarzeniami końcowymi. Gdy token dotrze do czynności wywołania, tworzona i uruchamiana jest nowa instancja wywoływanego procesu, a czynność wywołania czeka, aż ta instancja się zakończy. Wtedy token w procesie wywołującym idzie dalej.
+
+Czynność wywołania może też wywołać **zadanie globalne** (global task). Specyfikacja definiuje globalne wersje niektórych typów zadań, takie jak globalne zadanie użytkownika, globalne zadanie ręczne, globalne zadanie skryptu i globalne zadanie reguły biznesowej, które definiuje się raz, poza jakimkolwiek procesem, i można wywoływać z kilku procesów. W praktyce zadania globalne są rzadko używane i obsługuje je niewiele narzędzi; mały wywoływany proces robi to samo i łatwiej nim zarządzać.
+
+## Dlaczego wywoływać zamiast osadzać
+
+Głównym powodem jest wielokrotne użycie. Jeśli kilka procesów zawiera tę samą pracę, na przykład pobranie płatności, sprawdzenie klienta na liście sankcyjnej albo wysyłkę zamówienia, zdefiniowanie jej raz i wywoływanie wszędzie oznacza, że jest opisywana, zmieniana i testowana w jednym miejscu.
+
+Drugim powodem jest niezależność. Wywoływany proces jest wdrażany i wersjonowany osobno. Może go rozwijać inny zespół, wydawać według innego harmonogramu i monitorować oddzielnie. Tak zwykle organizuje się duże krajobrazy procesów: niewielka liczba procesów najwyższego poziomu wywołuje bibliotekę procesów współdzielonych.
+
+Trzecim powodem jest rozmiar. Nawet bez wielokrotnego użycia podział bardzo dużego procesu na proces główny i procesy wywoływane ułatwia czytanie każdego z nich i pracę z nim.
+
+## Przykład
+
+Poniższy diagram pokazuje proces zamówienia, który wywołuje dwa procesy współdzielone.
+
+<BpmnViewer src="/diagrams/bpmn/call-activity-pl.bpmn" title="Zamówienie: czynności wywołania" height="420px" />
+
+Po sprawdzeniu zamówienia czynność wywołania „Pobierz płatność” wywołuje osobny proces płatności, używany też przez inne procesy firmy. Jeśli ten proces zakończy się zdarzeniem końcowym błędu „Płatność nieudana”, błąd jest przekazywany do czynności wywołania i łapany przez jej zdarzenie brzegowe błędu, a zamówienie zostaje anulowane. W przeciwnym razie czynność wywołania „Wyślij zamówienie” wywołuje proces wysyłki. Proces zamówienia nie wie, jak odbywa się płatność ani wysyłka; wie tylko, że się odbywają.
+
+## Dane między wywołującym a wywoływanym
+
+Wywoływany proces ma własne dane. W odróżnieniu od podprocesu osadzonego nie widzi automatycznie danych procesu, który go wywołał. Dane trzeba przekazać jawnie: czynność wywołania określa, co wchodzi i co wychodzi. Specyfikacja opisuje to wejściami i wyjściami danych, które są mapowane na wejścia i wyjścia wywoływanego procesu.
+
+Ten jawny interfejs to zaleta, a nie ciężar. Wyjaśnia, czego wywoływany proces potrzebuje i co zwraca, podobnie jak parametry i wartość zwracana funkcji, i nie pozwala wywoływanemu procesowi zależeć od szczegółów tego, kto go wywołuje. Dobrą praktyką jest utrzymywanie tego interfejsu małym i stabilnym.
+
+## Zdarzenia między wywołującym a wywoływanym
+
+Czynność wywołania może mieć zdarzenia brzegowe jak każda czynność. Zdarzenie czasowe na czynności wywołania ogranicza, jak długo może trwać wywoływany proces. Zdarzenie brzegowe błędu łapie błąd, który wywoływany proces rzuca zdarzeniem końcowym błędu i sam nie obsługuje, jak w przykładzie. Zdarzenie brzegowe eskalacji łapie eskalację zgłoszoną w wywoływanym procesie. Jeśli czynność wywołania zostanie anulowana przez przerywające zdarzenie brzegowe, wywołana instancja zostaje anulowana razem z nią.
+
+## Wersje
+
+Ponieważ wywoływany proces jest wdrażany osobno, pojawia się pytanie, którego nie ma przy podprocesach osadzonych: którą jego wersję wywołać? BPMN na nie nie odpowiada; czynność wywołania tylko nazywa proces. Silniki oferują opcje, zwykle wywołanie najnowszej wdrożonej wersji, wersji wdrożonej razem z wywołującym albo konkretnej wersji. Najnowsza wersja jest wygodna, ale oznacza, że nowe wdrożenie wywoływanego procesu natychmiast zmienia zachowanie wszystkich wywołujących.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 tworzą dla każdego wywołania osobną instancję podrzędną z własnymi zmiennymi i obie pozwalają czynności wywołania określić, które zmienne są przekazywane do środka i na zewnątrz, albo przekazać wszystkie. Obie pozwalają wybrać, jak ustalana jest wersja wywoływanego procesu. Narzędzia monitorujące pokazują instancje nadrzędne i podrzędne powiązane ze sobą.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest domyślne przekazywanie wszystkich zmiennych w obie strony, które wiąże wywoływany proces z wnętrzem każdego wywołującego. Drugim jest wywoływany proces, który rzuca błędy, których nikt nie łapie na czynności wywołania. Trzecim jest wydzielanie każdego małego fragmentu do wywoływanego procesu, co rozrzuca jedną spójną pracę po wielu plikach i utrudnia czytanie. Czwartym jest zapominanie, że zmiana współdzielonego procesu wywoływanego zmienia wszystkich jego wywołujących.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o czynności wywołania i zadaniach globalnych (Call Activity, Global Task)

@@ -1,0 +1,49 @@
+---
+title: "Podproces ad hoc"
+description: "Jak podproces ad hoc opisuje pracę bez ustalonej kolejności, w której wykonawca decyduje, które czynności wykonać i kiedy, oraz jak rozstrzyga, że praca jest skończona."
+sidebar:
+  order: 13
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Większość BPMN dotyczy narzucania kolejności: najpierw to, potem tamto, a w tym przypadku coś innego. Część pracy nie pasuje do tego wzorca. Redaktor piszący artykuł, lekarz badający pacjenta albo śledczy pracujący nad sprawą robi wiele rzeczy, ale które z nich, w jakiej kolejności i ile razy, zależy od tego, co odkryje po drodze. Podproces ad hoc (ad hoc sub-process) to sposób BPMN na opisanie takiej pracy. To podproces oznaczony tyldą na dole, a czynności w jego wnętrzu nie muszą być połączone.
+
+## Co mówi podproces ad hoc
+
+Podproces ad hoc mówi: oto czynności, które mogą być tu wykonane, a wykonawcy decydują, które wykonać i kiedy. Czynność w jego wnętrzu może zostać wykonana raz, kilka razy albo wcale. Czynności bez przepływów wchodzących mogą zacząć się w dowolnej chwili, gdy podproces jest aktywny. Model nie narzuca kolejności.
+
+Nie znaczy to, że nie może być żadnej struktury. Przepływy sekwencji mogą łączyć niektóre czynności w podprocesie ad hoc, żeby powiedzieć, że jedna musi nastąpić po drugiej, jeśli obie są wykonywane. Model pomija pełną kolejność od początku do końca. Z tego powodu podproces ad hoc nie ma w środku zdarzeń początkowych ani końcowych.
+
+## Kolejność i zakończenie
+
+Przebieg podprocesu ad hoc określają dwa atrybuty. Pierwszy, **kolejność** (ordering), mówi, czy czynności w środku mogą trwać jednocześnie (równolegle, domyślnie), czy tylko jedna naraz (sekwencyjnie). Drugi, **warunek zakończenia** (completion condition), to wyrażenie, które mówi, kiedy praca jest skończona, na przykład gdy napisano szkic i sprawdzono fakty. Gdy warunek stanie się prawdziwy, podproces się kończy. Kolejny atrybut mówi, czy czynności trwające w tej chwili są anulowane, czy mogą się dokończyć.
+
+Jeśli nie ma warunku zakończenia, podproces kończy się, gdy jego wykonawcy zasygnalizują, że skończyli. Jak to robią, zależy od silnika albo aplikacji.
+
+## Przykład
+
+Poniższy diagram pokazuje pisanie artykułu.
+
+<BpmnViewer src="/diagrams/bpmn/ad-hoc-subprocess-pl.bpmn" title="Artykuł: podproces ad hoc" height="500px" />
+
+Gdy artykuł zostanie zamówiony, autor pracuje w podprocesie ad hoc „Napisz artykuł”. Może zbadać temat, porozmawiać z ekspertem, napisać szkic, znaleźć ilustracje i sprawdzić fakty, w dowolnej kolejności i tak często, jak trzeba. Może najpierw będzie rozmowa, może szkic powstanie dwa razy. Podproces kończy się, gdy jego warunek zakończenia mówi, że artykuł jest gotowy, a artykuł zostaje opublikowany. Diagram pokazuje, z jakiej pracy się to składa, nie udając, że zawsze odbywa się ona w tej samej kolejności.
+
+## Kiedy go używać
+
+Podproces ad hoc pasuje do pracy opartej na wiedzy, w której o przebiegu decyduje osąd eksperta, i do sytuacji, w których zbiór możliwych kroków jest znany, ale ich kolejność nie. To dobry sposób na uczciwość w modelu: narysowanie takiej pracy jako stałej sekwencji opisywałoby proces, którego nikt w rzeczywistości nie stosuje.
+
+Słabo pasuje tam, gdzie kolejność naprawdę ma znaczenie i musi być wymuszona, albo tam, gdzie proces ma być mierzony i optymalizowany krok po kroku. Mówi też czytelnikowi mniej niż zwykły przepływ, więc nie należy go używać, żeby uniknąć wysiłku ustalenia, jak praca faktycznie przebiega. Dla bardzo nieustrukturyzowanej pracy z wieloma regułami o tym, co jest możliwe kiedy, OMG zaprojektowało osobną alternatywę, standard CMMN, choć znalazł on znacznie mniej zastosowań niż BPMN.
+
+:::note[Jak to obsługują silniki]
+Obsługa podprocesów ad hoc była długo rzadkością w silnikach. Camunda 7 ich nie wykonuje. Nowsze wersje Camundy 8 je obsługują, a czynności do uruchomienia wybiera się przez dane procesu, co czyni je też elementem budowy agentów AI, które same wybierają kolejne kroki spośród dostępnych narzędzi. Przed oparciem się na nich sprawdź używaną wersję.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest podproces ad hoc, który ukrywa prawdziwą, znaną kolejność pracy, bo jej zamodelowanie wydawało się zbyt pracochłonne. Drugim jest podproces bez warunku zakończenia ani uzgodnionego sposobu zakończenia, który zostawia instancję otwartą na zawsze. Trzecim jest zapominanie, że czynności w środku mogą wykonać się kilka razy, więc dane zapisane w jednym przebiegu może nadpisać następny. Czwartym jest używanie go do pracy, która musi być audytowana krok po kroku, gdzie stała kolejność jest wymogiem, a nie ograniczeniem.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o podprocesie ad hoc (Ad-Hoc Sub-Process)
+- [OMG: specyfikacja CMMN](https://www.omg.org/spec/CMMN/), Case Management Model and Notation

@@ -1,0 +1,49 @@
+---
+title: "Ad hoc sub-process"
+description: "How an ad hoc sub-process describes work without a fixed order, in which the performer decides which activities to do and when, and how it decides that the work is finished."
+sidebar:
+  order: 13
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Most of BPMN is about prescribing order: this first, then that, and in this case something else. Some work does not fit this pattern. An editor writing an article, a doctor examining a patient or an investigator working on a case does a number of things, but which of them, in what order and how many times depends on what they find along the way. The ad hoc sub-process is BPMN's way of describing such work. It is a sub-process marked with a tilde at the bottom, and the activities inside it do not have to be connected.
+
+## What an ad hoc sub-process says
+
+An ad hoc sub-process says: these are the activities that may be performed here, and the performers decide which to perform and when. An activity inside it can be done once, several times, or not at all. Activities without incoming flows can start at any time while the sub-process is active. The model does not prescribe a sequence.
+
+This does not mean that there can be no structure at all. Sequence flows may connect some activities inside an ad hoc sub-process, to say that one must follow another when both are done. What the model leaves out is a complete order from start to end. For that reason, an ad hoc sub-process has no start events and no end events inside it.
+
+## Ordering and completion
+
+Two attributes govern how an ad hoc sub-process runs. The first, **ordering**, says whether the activities inside may run at the same time (parallel, the default) or only one at a time (sequential). The second, the **completion condition**, is an expression that says when the work is finished, for example when a draft has been written and the facts have been checked. When the condition becomes true, the sub-process ends. A further attribute says whether activities still running at that moment are cancelled or allowed to finish.
+
+If there is no completion condition, the sub-process ends when its performers indicate that they are done. How they do that is left to the engine or the application.
+
+## Example
+
+The diagram below shows the writing of an article.
+
+<BpmnViewer src="/diagrams/bpmn/ad-hoc-subprocess.bpmn" title="Article: ad hoc sub-process" height="500px" />
+
+Once the article is commissioned, the author works inside the ad hoc sub-process "Write article". They may research the topic, interview an expert, write a draft, find illustrations and check facts, in any order and as often as needed. Maybe the interview comes first, maybe the draft is written twice. The sub-process ends when its completion condition says that the article is ready, and the article is then published. The diagram shows what work is involved without pretending that it always happens in the same order.
+
+## When to use it
+
+An ad hoc sub-process fits knowledge work, where the expert's judgement determines the course of work, and situations where the set of possible steps is known but their order is not. It is a good way to be honest in a model: drawing such work as a fixed sequence would describe a process that nobody actually follows.
+
+It is a poor fit where the order really matters and must be enforced, or where the process should be measured and optimised step by step. It also says less to the reader than a normal flow, so it should not be used to avoid the effort of finding out how work is actually done. For highly unstructured work with many rules about what is possible when, the OMG's CMMN standard was designed as a dedicated alternative, although it has found far less use than BPMN.
+
+:::note[How engines handle it]
+Support for ad hoc sub-processes has long been rare in engines. Camunda 7 does not execute them. Recent versions of Camunda 8 support them, with the activities to start selected through process data, which also makes them a building block for AI agents that choose their own next steps from a set of available tools. Check the version you run before relying on them.
+:::
+
+## Common mistakes
+
+The first mistake is an ad hoc sub-process that hides a real, known order of work because modelling it seemed too much effort. The second is one without any completion condition or agreed way of ending, which leaves the instance open forever. The third is forgetting that activities inside may run several times, so data written by one run can be overwritten by the next. The fourth is using it for work that needs to be audited step by step, where a fixed order is a requirement, not a limitation.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Ad-Hoc Sub-Process sub-clause
+- [OMG: CMMN specification](https://www.omg.org/spec/CMMN/), Case Management Model and Notation

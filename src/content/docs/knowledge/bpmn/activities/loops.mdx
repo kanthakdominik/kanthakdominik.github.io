@@ -1,0 +1,50 @@
+---
+title: "Loops"
+description: "How the standard loop marker repeats an activity while a condition holds, how it compares with a loop built from gateways, and why the gateway version is often the better choice."
+sidebar:
+  order: 15
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Some work has to be repeated until it is good enough: a draft is revised until it is accepted, a measurement is taken until it is stable, a supplier is asked until it answers. BPMN offers two ways to show such repetition. The first is the **loop marker**, a small circular arrow at the bottom of an activity. The second is a loop drawn explicitly with gateways and sequence flows. This page describes both and helps you choose.
+
+## The standard loop marker
+
+An activity with the loop marker is performed repeatedly as long as its loop condition holds. The specification calls this standard loop characteristics, and gives it three attributes.
+
+The **loop condition** is an expression evaluated on each pass. The **test before** attribute says when it is evaluated. If it is false, which is the default, the activity is performed first and the condition is checked afterwards, so the activity always runs at least once; this corresponds to a do-while loop in programming. If it is true, the condition is checked first, and the activity may not run at all; this corresponds to a while loop. The optional **loop maximum** limits the number of passes, which protects against loops that never end.
+
+The passes of a standard loop always run one after another. If the activity must be done several times at once, that is a multi-instance activity, described on the [next page](/knowledge/bpmn/activities/multi-instance/).
+
+## The same loop with gateways
+
+The same behaviour can be drawn explicitly. A merging exclusive gateway before the activity, the activity itself, and a splitting exclusive gateway after it with two paths: one that leaves the loop, and one that goes back to the merging gateway.
+
+<BpmnViewer src="/diagrams/bpmn/loops.bpmn" title="Revising a draft: loop marker and gateway loop" height="420px" />
+
+The diagram above shows both forms for revising a draft. In the upper one, the loop is hidden inside the task: "Revise draft" repeats until its condition says that the draft is accepted. In the lower one, the loop is visible: after each revision, the gateway "Draft accepted?" either ends the process or sends the token back. The two are equivalent for a do-while loop with the condition checked after the activity.
+
+## Which to choose
+
+The loop marker is compact. It keeps the diagram small and says, in one symbol, that this step may be done several times. It works well in descriptive models where the reader only needs to know that repetition happens.
+
+The gateway loop is explicit. The reader sees the condition as the name of a gateway, sees what happens on each outcome and can follow the token. It also allows things that a marker cannot express: other activities inside the loop, different handling on different outcomes, or a path that leaves the loop for a reason other than the loop condition, such as escalating after the third rejection.
+
+In practice, the gateway loop is used much more often, and in executable models almost always.
+
+:::note[How engines handle it]
+The standard loop marker is poorly supported for execution. Neither Camunda 7 nor Camunda 8 executes it; executable models use a loop built from gateways or, when the number of repetitions is known in advance, a sequential multi-instance activity.
+:::
+
+## Loops and data
+
+Whichever form is used, a loop repeats an activity in the same scope, so each pass sees the data left by the previous one. That is usually what is wanted, since the next revision builds on the last one, but it means that each pass overwrites results of the previous pass unless the model keeps them separately. If the history of all passes matters, for example all review comments, the data must be collected deliberately, such as by appending to a list.
+
+## Common mistakes
+
+The first mistake is a loop with no way out, either because the condition can never become false or because no maximum is set for a loop that depends on an external party. The second is a gateway loop drawn with a parallel gateway as the merge, which waits for a token that never comes. The third is using a loop where multi-instance was meant, so that work that could be done at once is done one item at a time. The fourth is a loop marker in an executable model for an engine that ignores it.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Loop Characteristics and Standard Loop Characteristics sub-clauses

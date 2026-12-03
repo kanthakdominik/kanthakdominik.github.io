@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_AdHocSubprocess"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_AdHocSubprocess" isExecutable="false">
+    <bpmn:startEvent id="Commissioned" name="Artykuł zamówiony">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:adHocSubProcess id="Write" name="Napisz artykuł">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+      <bpmn:task id="Research" name="Zbadaj temat">
+      </bpmn:task>
+      <bpmn:task id="Interview" name="Porozmawiaj z ekspertem">
+      </bpmn:task>
+      <bpmn:task id="Draft" name="Napisz szkic">
+      </bpmn:task>
+      <bpmn:task id="Images" name="Znajdź ilustracje">
+      </bpmn:task>
+      <bpmn:task id="Facts" name="Sprawdź fakty">
+      </bpmn:task>
+    </bpmn:adHocSubProcess>
+    <bpmn:task id="Publish" name="Opublikuj artykuł">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="Published" name="Artykuł opublikowany">
+      <bpmn:incoming>F3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Commissioned" targetRef="Write" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Write" targetRef="Publish" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Publish" targetRef="Published" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_AdHocSubprocess">
+    <bpmndi:BPMNPlane id="Plane_AdHocSubprocess" bpmnElement="Process_AdHocSubprocess">
+      <bpmndi:BPMNShape id="Commissioned_di" bpmnElement="Commissioned">
+        <dc:Bounds x="152" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="254" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Write_di" bpmnElement="Write" isExpanded="true">
+        <dc:Bounds x="230" y="110" width="460" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Research_di" bpmnElement="Research">
+        <dc:Bounds x="260" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Interview_di" bpmnElement="Interview">
+        <dc:Bounds x="410" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Draft_di" bpmnElement="Draft">
+        <dc:Bounds x="560" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Images_di" bpmnElement="Images">
+        <dc:Bounds x="330" y="250" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Facts_di" bpmnElement="Facts">
+        <dc:Bounds x="490" y="250" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Publish_di" bpmnElement="Publish">
+        <dc:Bounds x="740" y="190" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Published_di" bpmnElement="Published">
+        <dc:Bounds x="892" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="860" y="254" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="230" />
+        <di:waypoint x="230" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="690" y="230" />
+        <di:waypoint x="740" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="840" y="230" />
+        <di:waypoint x="892" y="230" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

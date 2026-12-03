@@ -1,0 +1,62 @@
+---
+title: "Czynności wielu instancji"
+description: "Jak czynność wielu instancji wykonuje tę samą pracę raz dla każdego elementu kolekcji, sekwencyjnie albo równolegle, jak rozstrzyga, że jest skończona, i jak zachowują się na niej zdarzenia brzegowe."
+sidebar:
+  order: 16
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Czynność wielu instancji (multi-instance) wykonuje tę samą pracę kilka razy w obrębie jednej instancji procesu: raz dla każdej pozycji zamówienia, raz dla każdego członka komisji, raz dla każdego dostawcy, którego pyta się o wycenę. Oznacza się ją trzema krótkimi kreskami na dole czynności. Trzy kreski pionowe oznaczają, że instancje biegną równolegle; trzy poziome, że biegną sekwencyjnie, jedna po drugiej. To jeden z najprzydatniejszych znaczników w modelach wykonywalnych.
+
+## Ile instancji
+
+Liczba instancji jest ustalana, gdy czynność się zaczyna, na jeden z dwóch sposobów.
+
+Czynnością może sterować **kolekcja**. Dane procesu zawierają listę, na przykład pozycji zamówienia, i dla każdego elementu tworzona jest jedna instancja. Każda instancja dostaje własny element, zwykle jako zmienną lokalną, żeby wiedziała, nad którą pozycją pracuje. To zdecydowanie najczęstsza forma.
+
+Czynności można też nadać **liczność** (cardinality), czyli wyrażenie, które daje liczbę. Tworzonych jest tyle instancji, bez listy za nimi. Przydaje się to, gdy liczy się sama liczba, na przykład „zbierz trzy podpisy”.
+
+W obu przypadkach liczba jest ustalona na starcie. Dodanie pozycji do listy w trakcie trwania czynności nie tworzy kolejnej instancji.
+
+## Sekwencyjnie czy równolegle
+
+W czynności wielu instancji **równoległej** wszystkie instancje są tworzone naraz i biegną jednocześnie. To naturalny wybór dla niezależnej pracy, która może odbywać się w tym samym czasie, na przykład wysłania zapytania do pięciu dostawców.
+
+W czynności wielu instancji **sekwencyjnej** instancje biegną jedna po drugiej: druga zaczyna się dopiero, gdy skończy się pierwsza. To właściwy wybór, gdy instancje nie mogą się nakładać, na przykład dlatego, że każda korzysta z zasobu, z którego naraz może korzystać tylko jedna, albo gdy kolejność przetwarzania ma znaczenie.
+
+## Kiedy jest skończona
+
+Domyślnie czynność wielu instancji kończy się, gdy zakończą się wszystkie jej instancje. Może też mieć **warunek zakończenia** (completion condition), czyli wyrażenie obliczane za każdym razem, gdy kończy się instancja. Jeśli stanie się prawdziwy, czynność kończy się natychmiast, a wciąż trwające instancje są anulowane. Pozwala to wyrazić „wystarczą pierwsze trzy odpowiedzi” albo „przestań, gdy tylko jeden dostawca powie tak”.
+
+Specyfikacja definiuje kilka wartości, których mogą używać instancje i warunek zakończenia: całkowitą liczbę instancji, liczbę instancji aktywnych i zakończonych oraz licznik pętli, który mówi każdej instancji, którą jest z kolei. Silniki udostępniają te same informacje pod własnymi nazwami.
+
+## Wyniki
+
+Każda instancja zwykle wytwarza wynik, na przykład wycenę od dostawcy. Żeby użyć tych wyników po czynności, trzeba je zebrać. Specyfikacja przewiduje kolekcję wyjściową, do której każda instancja zapisuje swój wynik. Silniki obsługują to bezpośrednio, zwykle elementem wyjściowym każdej instancji, który po zakończeniu czynności jest zbierany w listę.
+
+## Przykład
+
+Poniższy diagram pokazuje pozyskiwanie wycen od kilku dostawców.
+
+<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Wyceny dostawców: czynność wielu instancji" height="360px" />
+
+Zwinięty podproces „Pozyskaj wycenę dostawcy” to równoległa czynność wielu instancji sterowana listą dostawców: dla każdego dostawcy wysyła zapytanie i czeka na odpowiedź. Do czynności wielu instancji przypięte jest przerywające zdarzenie czasowe na siedem dni. Gdy wystąpi, wszystkie wciąż czekające instancje są anulowane razem, a proces przechodzi do porównania wycen, które nadeszły. Jeśli wszyscy dostawcy odpowiedzą na czas, czynność kończy się normalnie, a porównanie zaczyna się wcześniej.
+
+## Zdarzenia brzegowe na czynności wielu instancji
+
+Zdarzenie brzegowe na czynności wielu instancji należy do czynności jako całości, a nie do każdej instancji. Przerywające zdarzenie brzegowe, jak w przykładzie, anuluje wszystkie instancje naraz. Nieprzerywające uruchamia swoją ścieżkę raz dla całej czynności. Jeśli każda instancja potrzebuje własnego limitu czasu albo własnej obsługi błędów, zdarzenie brzegowe trzeba umieścić wewnątrz powtarzanej pracy, co zwykle oznacza uczynienie czynności wielu instancji podprocesem i przypięcie zdarzeń do czynności w jego wnętrzu.
+
+Błąd rzucony w jednej instancji i tam nieobsłużony kończy tę instancję i przechodzi do czynności wielu instancji jako całości, co anuluje także pozostałe instancje, chyba że błąd zostanie złapany w środku instancji.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obsługują sekwencyjne i równoległe czynności wielu instancji na zadaniach, podprocesach i czynnościach wywołania, z warunkami zakończenia i zbieranymi wynikami. Camunda 8 steruje wieloma instancjami kolekcją wejściową; Camunda 7 przyjmuje też stałą liczność. Obie udostępniają każdej instancji licznik pętli.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest równoległa czynność wielu instancji, której instancje zapisują do tej samej zmiennej, przez co wyniki nadpisują się nawzajem. Każda instancja powinna zapisywać do własnej zmiennej lokalnej, zbieranej w listę wyjściową. Drugim jest zdarzenie brzegowe umieszczone na czynności wielu instancji, gdy miało dotyczyć każdej instancji. Trzecim jest sekwencyjna czynność wielu instancji tam, gdzie praca mogłaby biec równolegle, co niepotrzebnie spowalnia proces. Czwartym jest czynność wielu instancji nad bardzo dużą kolekcją w silniku, w którym każda instancja jest zapisywana i śledzona; dziesiątki tysięcy instancji naraz mogą wymagać innego projektu, na przykład przetwarzania w partiach.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o charakterystyce wielu instancji (Multi-Instance Loop Characteristics)
