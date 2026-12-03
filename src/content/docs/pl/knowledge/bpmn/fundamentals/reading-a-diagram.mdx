@@ -1,0 +1,72 @@
+---
+title: "Jak czytać diagram"
+description: "Czytanie realistycznego diagramu BPMN krok po kroku, z omówieniem każdego elementu i każdej decyzji modelarza."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Znajomość poszczególnych symboli to jeszcze nie umiejętność czytania diagramu. Czytanie przypomina raczej czytanie tekstu: trzeba wiedzieć, od czego zacząć, w jakiej kolejności iść, na co zwracać uwagę i jakie pytania sobie zadawać. Na tej stronie przechodzę krok po kroku przez jeden realistyczny diagram i pokazuję, jak go czytam i co z niego wynika.
+
+## Diagram
+
+Diagram opisuje rozpatrywanie wniosku urlopowego. Pracownik składa wniosek, przełożony go rozpatruje, a w zależności od decyzji pracownik dostaje odmowę albo urlop zostaje wpisany do kalendarza, a zespół o nim powiadomiony.
+
+<BpmnViewer src="/diagrams/bpmn/leave-request-pl.bpmn" title="Rozpatrywanie wniosku urlopowego" height="420px" />
+
+## Krok 1: ogólny rzut oka
+
+Zanim zacznę czytać element po elemencie, patrzę na diagram jako całość. Szukam zdarzeń początkowych, bo mówią, co uruchamia proces, oraz zdarzeń końcowych, bo mówią, jak proces może się skończyć. Tutaj jest jedno zdarzenie początkowe i trzy końcowe: „Urlop odrzucony”, „Urlop zatwierdzony” i „Przypomnienie wysłane”. Już samo to mówi dużo: proces ma dwa możliwe wyniki biznesowe, a trzecie zdarzenie końcowe wygląda na zakończenie bocznej ścieżki, a nie całego procesu.
+
+Patrzę też, czy diagram ma pule i tory. Ten nie ma, więc wszystkie czynności należą do jednego procesu, a diagram nie mówi wprost, kto je wykonuje. Muszę to wywnioskować z typów zadań i nazw. Gdyby to był model do analizy z udziałem wielu działów, brak torów byłby pierwszą uwagą, jaką bym zgłosił.
+
+Wreszcie szukam ścieżki szczęśliwej, czyli najbardziej typowego przebiegu. W dobrze narysowanym diagramie leży ona na jednej osi, od lewej do prawej. Tutaj główna oś prowadzi od złożenia wniosku przez rozpatrzenie i bramkę do zatwierdzenia, a odmowa i przypomnienie są odsunięte w górę i w dół. To dobry znak.
+
+## Krok 2: początek
+
+Zdarzenie początkowe ma ikonę koperty, czyli jest zdarzeniem komunikatu. Oznacza to, że instancja powstaje, gdy proces otrzyma komunikat, tutaj złożony wniosek. Każdy wniosek tworzy osobną instancję. Jeśli pracownik złoży trzy wnioski na różne terminy, powstaną trzy niezależne instancje.
+
+Nazwa zdarzenia jest w formie stanu, „Wniosek urlopowy złożony”, a nie czynności. To zgodne z dobrą praktyką: zdarzenie opisuje coś, co się stało, a nie coś, co ktoś robi.
+
+## Krok 3: rozpatrzenie wniosku i przypomnienie
+
+Token trafia do zadania „Rozpatrz wniosek”. Ikona postaci w lewym górnym rogu oznacza zadanie użytkownika, czyli pracę człowieka wspieraną przez system: przełożony zobaczy wniosek na liście zadań i podejmie decyzję. Kto dokładnie, diagram nie mówi, ale nazwa i kontekst wskazują na przełożonego.
+
+Na dolnej krawędzi zadania jest przyczepione zdarzenie z zegarem. To zdarzenie brzegowe, czasowe. Jego krawędź jest przerywana, co oznacza, że jest nieprzerywające. Czytam je tak: jeśli zadanie rozpatrzenia trwa dwa dni, uruchamia się dodatkowa ścieżka, ale samo zadanie trwa dalej. Gdyby krawędź była ciągła, zdarzenie byłoby przerywające i po dwóch dniach zadanie zostałoby anulowane, a proces poszedłby wyłącznie nową ścieżką. Ta różnica w jednej linii zmienia zachowanie procesu całkowicie, dlatego przy czytaniu zawsze zwracam na nią uwagę.
+
+Ścieżka uruchamiana przez zdarzenie czasowe prowadzi do zadania „Przypomnij przełożonemu”. Ikona wypełnionej koperty oznacza zadanie wysyłania, czyli wysłanie komunikatu na zewnątrz. Po wysłaniu przypomnienia token dociera do zdarzenia końcowego „Przypomnienie wysłane” i znika. Kończy się tylko ta boczna ścieżka. Główny token wciąż czeka w zadaniu rozpatrzenia.
+
+W tym miejscu zadaję sobie pytania, których diagram nie rozstrzyga. Czy przypomnienie wysyłane jest tylko raz, czy co dwa dni? Zdarzenie czasowe może być skonfigurowane jako jednorazowe albo cykliczne, a na diagramie tego nie widać, chyba że autor dopisze to w nazwie. Co się stanie, jeśli przełożony jest na urlopie przez trzy tygodnie? Diagram nie przewiduje eskalacji do kogoś innego. To nie są błędy modelu, ale są to dokładnie te pytania, które warto zadać autorowi.
+
+## Krok 4: decyzja
+
+Po zakończeniu zadania rozpatrzenia token dociera do bramki wykluczającej „Zatwierdzony?”. Bramka zadaje pytanie, a przepływy wychodzące niosą odpowiedzi: „tak” i „nie”. Ważne jest, że sama bramka niczego nie decyduje. Decyzję podjął przełożony w zadaniu przed bramką, a bramka tylko kieruje tokenem na podstawie wyniku tej decyzji. Bramka wykluczająca oznacza, że token pójdzie dokładnie jedną ścieżką.
+
+Przy okazji zauważam, że kiedy zadanie rozpatrzenia się kończy, zdarzenie brzegowe przestaje działać. Jeśli przełożony podejmie decyzję po jednym dniu, przypomnienie nigdy nie zostanie wysłane. Zdarzenia brzegowe są aktywne tylko tak długo, jak trwa czynność, do której są przyczepione.
+
+## Krok 5: odmowa
+
+Jeśli odpowiedź brzmi „nie”, token idzie w górę do zadania wysyłania „Poinformuj pracownika o odmowie”, a potem do zdarzenia końcowego „Urlop odrzucony”. Token znika, a ponieważ w instancji nie ma już innych tokenów, instancja się kończy. Nazwa zdarzenia końcowego mówi, z jakim wynikiem proces się zakończył, co bardzo ułatwia później raportowanie.
+
+## Krok 6: zatwierdzenie i praca równoległa
+
+Jeśli odpowiedź brzmi „tak”, token trafia do bramki ze znakiem plus, czyli bramki równoległej. Bramka rozdziela token na dwa: jeden idzie do zadania „Zaktualizuj kalendarz urlopów”, drugi do „Powiadom zespół”. Pierwsze ma ikonę kół zębatych, czyli jest zadaniem usługi wykonywanym automatycznie przez system. Drugie jest zadaniem wysyłania. Oba mogą działać jednocześnie, a ich kolejność nie ma znaczenia.
+
+Za nimi stoi druga bramka równoległa, która je scala. Czeka, aż oba tokeny do niej dotrą, i dopiero wtedy wypuszcza jeden token do zdarzenia końcowego „Urlop zatwierdzony”. Dzięki temu proces kończy się z tym wynikiem dopiero wtedy, gdy kalendarz jest zaktualizowany i zespół powiadomiony.
+
+Można by zapytać, czy scalenie jest tu w ogóle potrzebne. Bez niego każda z dwóch ścieżek mogłaby prowadzić do osobnego zdarzenia końcowego, a instancja i tak zakończyłaby się, gdy znikną oba tokeny. Scalenie ma jednak dwie zalety: diagram ma jeden wyraźny koniec dla wyniku „zatwierdzony” i łatwo jest później dodać krok, który wymaga, żeby obie rzeczy były już zrobione.
+
+## Krok 7: podsumowanie zachowania
+
+Po przeczytaniu diagramu potrafię opisać jego zachowanie w kilku zdaniach. Każdy złożony wniosek urlopowy uruchamia osobną instancję. Przełożony rozpatruje wniosek, a jeśli nie zrobi tego w ciągu dwóch dni, dostaje przypomnienie, przy czym wniosek nadal na niego czeka. Odmowa kończy się poinformowaniem pracownika. Zatwierdzenie powoduje równoległe, automatyczne wpisanie urlopu do kalendarza i powiadomienie zespołu, a instancja kończy się po zakończeniu obu tych kroków.
+
+Mam też listę pytań do autora: czy przypomnienie jest jednorazowe, co z długą nieobecnością przełożonego, czy pracownik może wycofać wniosek w trakcie rozpatrywania i czy ktokolwiek jeszcze musi zatwierdzać dłuższe urlopy. Umiejętność wyłapywania takich pytań jest równie ważna jak umiejętność rozpoznawania symboli, bo dobry diagram jest nie tylko poprawny, ale też kompletny dla swojego celu.
+
+## Ogólna metoda
+
+Podsumowując, czytam każdy diagram w tej samej kolejności. Najpierw patrzę na całość: zdarzenia początkowe i końcowe, pule i tory, ścieżkę szczęśliwą. Potem idę za tokenem od początku, element po elemencie, i przy każdym pytam, co to za typ, kto to wykonuje, ile może trwać i co się stanie, jeśli coś pójdzie nie tak. Przy każdej bramce sprawdzam, czy rozgałęzienie i scalenie są tego samego rodzaju. Przy każdym zdarzeniu brzegowym sprawdzam, czy jest przerywające. Na koniec opisuję zachowanie procesu własnymi słowami i zapisuję pytania, na które diagram nie odpowiada.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdziały o zdarzeniach, zadaniach i bramkach oraz o semantyce wykonania

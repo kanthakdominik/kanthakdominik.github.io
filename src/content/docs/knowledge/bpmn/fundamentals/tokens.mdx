@@ -1,0 +1,69 @@
+---
+title: "Tokens: a first look"
+description: "An intuitive introduction to the token, the way BPMN describes how a process executes."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A BPMN diagram is static: it is a picture in which nothing moves. The process it describes, however, is dynamic: in every instance something is happening, something is waiting, something is finishing. To talk about this movement precisely, the BPMN specification uses the concept of a token. This page introduces it intuitively. The full rules for how tokens move through every kind of element will be covered in the chapter on execution semantics.
+
+## What a token is
+
+A token is an imaginary marker that shows where in the process execution currently is. Think of it as a piece on a game board: the start event places a piece on the board, each element of the process moves it on according to its own rules, and the end event takes it off the board. By looking at where the pieces are at a given moment, we know what is happening in the instance.
+
+The concept of a token has its roots in Petri nets, a mathematical model of concurrent systems in which markers move between places. BPMN is not a Petri net, but it borrowed this way of thinking because it is excellent for describing parallelism and synchronisation. The specification also makes clear that the token is a theoretical concept used to describe behaviour. An engine does not need an object inside it called a token. It only has to behave as if such objects existed.
+
+The most important point is that a token always belongs to one process instance. If a hundred instances are running, each has its own tokens, and tokens from different instances never meet. When we say a parallel gateway waits for tokens on all of its inputs, we always mean tokens of the same instance.
+
+## The basic rules of movement
+
+The behaviour of most elements can be described in a few simple sentences.
+
+A start event, when it occurs, creates a new instance and places one token on its outgoing flow.
+
+An activity that a token reaches takes the token and starts its work. While the work is in progress, the token is in the activity. When the work finishes, the activity places a token on its outgoing flow. If there are several outgoing flows without conditions, it places a token on each of them.
+
+An exclusive gateway passes the token to exactly one outgoing flow, the one whose condition is true.
+
+A parallel gateway acting as a split takes one token and places one token on each outgoing flow. Acting as a join, it waits until a token has arrived on every incoming flow, takes them all and only then releases one token.
+
+An intermediate catch event that a token reaches holds it until the expected event occurs, for example a message arrives or time passes. Then it lets it through.
+
+An end event takes the token and destroys it. The instance ends when no token is left in it.
+
+## A step-by-step example
+
+The process below starts when a customer pays for an order. The shop confirms the order, then issues the invoice and packs the goods in parallel. Shipping happens only when both are done.
+
+<BpmnViewer src="/diagrams/bpmn/tokens-parallel.bpmn" title="Issuing the invoice and packing in parallel" height="360px" />
+
+Let us follow one instance. The customer pays, so the start event creates an instance and one token. The token reaches the "Confirm order" task. Until the order is confirmed, there is one token in the instance, and it is right there.
+
+After confirmation the token reaches the parallel gateway. The gateway takes it and creates two new ones: one goes to issuing the invoice, the other to packing. From now on there are two tokens in the instance, and both activities can run at the same time. Different people can do them, at different speeds.
+
+Suppose the invoice is ready after five minutes and packing takes an hour. The invoice token reaches the joining gateway and waits. The gateway will not let it through, because nothing has arrived on the other input yet. After an hour the second token arrives. Now the gateway has tokens on both inputs, takes them and releases one token to shipping. There is one token in the instance again.
+
+After shipping, the token reaches the end event and disappears. No token is left in the instance, so the instance ends.
+
+## What tokens let you see
+
+Following tokens is the best way to check whether a model behaves the way its author intended. Many errors that are not obvious at first glance become obvious when you move tokens across the diagram in your head.
+
+If you replace the joining gateway in the example above with an exclusive gateway, each of the two tokens passes through it separately and the order is shipped twice. If you remove the joining gateway and draw both arrows straight to the shipping task, the effect is the same, because an activity with several inputs starts for each token. If, on the other hand, you make the split an exclusive gateway and the join a parallel one, the join will wait forever for a token that never comes, and the instance gets stuck. These situations are called lack of synchronisation and deadlock respectively, and detecting them is one of the main reasons to think in tokens.
+
+Tokens also help you understand when an instance really ends. As long as any token is moving through the process, the instance is still running, even if the main path has already reached its end. If a side path, such as sending reminders, falls into an endless loop, the instance will never end.
+
+:::tip[Token simulation]
+Many modelers have a simulation mode in which you can click through the diagram and watch the tokens move. It is a very good way to check your own model or to explain how it works to someone else. I plan to add such a mode to the Playground section of this site.
+:::
+
+## A token is not data or a document
+
+Finally, one common misunderstanding. A token is not a document travelling through the process, nor a packet of data. It is only information about where execution is. The instance's data, such as the order amount, exists alongside the tokens and is available to every element of the process regardless of which way the token went. When the process splits into two paths, no second copy of the order is created; there are simply two markers of progress on the same order.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause, where the token is introduced as a theoretical concept
+- [bpmn.io: bpmn-js-token-simulation](https://github.com/bpmn-io/bpmn-js-token-simulation), an extension for simulating tokens in the modeler

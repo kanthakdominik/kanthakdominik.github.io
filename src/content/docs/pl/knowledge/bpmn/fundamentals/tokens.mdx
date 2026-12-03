@@ -1,0 +1,69 @@
+---
+title: "Token: pierwsze spotkanie"
+description: "Intuicyjne wprowadzenie do tokenu, czyli sposobu, w jaki BPMN opisuje przebieg wykonania procesu."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Diagram BPMN jest statyczny: to rysunek, na którym nic się nie rusza. Proces, który ten diagram opisuje, jest natomiast dynamiczny: w każdej instancji coś się dzieje, coś czeka, coś się kończy. Żeby móc mówić o tym ruchu precyzyjnie, specyfikacja BPMN posługuje się pojęciem tokenu. Ta strona wprowadza je intuicyjnie. Pełne reguły ruchu tokenów przez każdy rodzaj elementu będą opisane w rozdziale o semantyce wykonania.
+
+## Czym jest token
+
+Token to wyobrażony znacznik, który wskazuje, w którym miejscu procesu znajduje się wykonanie. Można go sobie wyobrazić jako pionek na planszy gry: zdarzenie początkowe stawia pionek na planszy, każdy element procesu przesuwa go dalej zgodnie ze swoimi regułami, a zdarzenie końcowe zdejmuje go z planszy. Patrząc na to, gdzie w danej chwili stoją pionki, wiemy, co się w instancji dzieje.
+
+Pojęcie tokenu ma korzenie w sieciach Petriego, matematycznym modelu systemów współbieżnych, w którym znaczniki przemieszczają się między miejscami. BPMN nie jest siecią Petriego, ale zapożyczył z nich ten sposób myślenia, bo świetnie nadaje się do opisu równoległości i synchronizacji. Specyfikacja zaznacza przy tym, że token jest pojęciem teoretycznym, służącym do opisu zachowania. Silnik nie musi mieć w środku obiektu, który się nazywa token. Musi tylko zachowywać się tak, jakby takie obiekty istniały.
+
+Najważniejsze jest to, że token należy zawsze do jednej instancji procesu. Jeśli w systemie trwa sto instancji, to w każdej z nich krążą własne tokeny, a tokeny różnych instancji nigdy się ze sobą nie spotykają. Kiedy mówimy, że bramka równoległa czeka na tokeny ze wszystkich wejść, chodzi zawsze o tokeny tej samej instancji.
+
+## Podstawowe reguły ruchu
+
+Zachowanie większości elementów da się opisać kilkoma prostymi zdaniami.
+
+Zdarzenie początkowe, gdy zajdzie, tworzy nową instancję i umieszcza jeden token na swoim przepływie wychodzącym.
+
+Czynność, do której dociera token, zabiera go i zaczyna pracę. Dopóki praca trwa, token jest w czynności. Gdy praca się kończy, czynność umieszcza token na swoim przepływie wychodzącym. Jeśli przepływów wychodzących jest kilka bez warunków, umieszcza po tokenie na każdym z nich.
+
+Bramka wykluczająca przepuszcza token na dokładnie jeden przepływ wychodzący, ten, którego warunek jest spełniony.
+
+Bramka równoległa w roli rozgałęzienia zabiera jeden token i umieszcza po jednym tokenie na każdym przepływie wychodzącym. W roli scalenia czeka, aż na każdym przepływie wchodzącym pojawi się token, zabiera je wszystkie i dopiero wtedy wypuszcza jeden token dalej.
+
+Zdarzenie pośrednie łapiące, do którego dociera token, zatrzymuje go do chwili, gdy zajdzie oczekiwane zdarzenie, na przykład gdy przyjdzie komunikat albo minie czas. Potem przepuszcza go dalej.
+
+Zdarzenie końcowe zabiera token i go niszczy. Instancja kończy się wtedy, gdy nie zostanie w niej żaden token.
+
+## Przykład krok po kroku
+
+Poniższy proces zaczyna się, gdy klient opłaci zamówienie. Sklep potwierdza zamówienie, a potem równolegle wystawia fakturę i pakuje towar. Wysyłka następuje dopiero wtedy, gdy obie te rzeczy są gotowe.
+
+<BpmnViewer src="/diagrams/bpmn/tokens-parallel-pl.bpmn" title="Równoległe wystawienie faktury i pakowanie" height="360px" />
+
+Prześledźmy jedną instancję. Klient opłaca zamówienie, więc zdarzenie początkowe tworzy instancję i jeden token. Token dociera do zadania „Potwierdź zamówienie”. Dopóki zamówienie nie zostanie potwierdzone, w instancji jest jeden token i stoi właśnie tam.
+
+Po potwierdzeniu token trafia do bramki równoległej. Bramka zabiera go i tworzy dwa nowe: jeden idzie do wystawienia faktury, drugi do pakowania. Od tej chwili w instancji są dwa tokeny, a obie czynności mogą trwać jednocześnie. Mogą je wykonywać różne osoby, w różnym tempie.
+
+Załóżmy, że faktura jest gotowa po pięciu minutach, a pakowanie trwa godzinę. Token z faktury dociera do bramki scalającej i czeka. Bramka nie przepuści go dalej, bo na drugim wejściu jeszcze nic nie ma. Po godzinie dociera drugi token. Teraz bramka ma tokeny na obu wejściach, zabiera je i wypuszcza jeden token do wysyłki. W instancji znowu jest jeden token.
+
+Po wysyłce token dociera do zdarzenia końcowego i znika. W instancji nie ma już żadnego tokenu, więc instancja się kończy.
+
+## Co token pozwala zobaczyć
+
+Śledzenie tokenów to najlepszy sposób, żeby sprawdzić, czy model zachowuje się tak, jak zamierzał autor. Wiele błędów, których nie widać na pierwszy rzut oka, staje się oczywistych, gdy w myślach przesuwa się tokeny po diagramie.
+
+Jeśli w przykładzie powyżej zamienić bramkę scalającą na bramkę wykluczającą, każdy z dwóch tokenów przejdzie przez nią osobno i zamówienie zostanie wysłane dwa razy. Jeśli usunąć bramkę scalającą i poprowadzić obie strzałki bezpośrednio do zadania wysyłki, efekt będzie taki sam, bo czynność z kilkoma wejściami uruchamia się za każdym tokenem. Jeśli z kolei rozgałęzienie zrobić bramką wykluczającą, a scalenie równoległą, scalenie będzie czekać w nieskończoność na token, który nigdy nie przyjdzie, a instancja utknie. Takie sytuacje nazywa się odpowiednio brakiem synchronizacji i zakleszczeniem, a ich wykrywanie to jeden z głównych powodów, dla których warto myśleć tokenami.
+
+Tokeny pomagają też zrozumieć, kiedy instancja naprawdę się kończy. Dopóki jakikolwiek token krąży w procesie, instancja trwa, nawet jeśli główna ścieżka dotarła już do końca. Jeśli boczna ścieżka, na przykład wysyłanie przypomnień, wpadnie w nieskończoną pętlę, instancja nigdy się nie zakończy.
+
+:::tip[Symulacja tokenów]
+Wiele modelerów ma tryb symulacji, w którym można klikać po diagramie i obserwować, jak tokeny się przesuwają. To bardzo dobry sposób, żeby sprawdzić własny model albo wytłumaczyć komuś jego działanie. Na tej stronie planuję w przyszłości taki tryb w sekcji Playground.
+:::
+
+## Token to nie dane ani dokument
+
+Na koniec jedno częste nieporozumienie. Token nie jest dokumentem, który wędruje po procesie, ani pakietem danych. To tylko informacja o tym, gdzie jest wykonanie. Dane instancji, na przykład kwota zamówienia, istnieją obok tokenów i są dostępne dla wszystkich elementów procesu niezależnie od tego, którędy szedł token. Kiedy proces rozdziela się na dwie ścieżki, nie powstają dwie kopie zamówienia, tylko dwa wskaźniki postępu pracy nad tym samym zamówieniem.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział o semantyce wykonania (Execution Semantics), gdzie token jest wprowadzony jako pojęcie teoretyczne
+- [bpmn.io: bpmn-js-token-simulation](https://github.com/bpmn-io/bpmn-js-token-simulation), rozszerzenie do symulacji tokenów w modelerze
