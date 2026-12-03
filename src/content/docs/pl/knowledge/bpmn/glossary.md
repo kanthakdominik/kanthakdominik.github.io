@@ -63,7 +63,18 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | uncontrolled flow | przepływ niekontrolowany | Kilka przepływów bez warunków wychodzących z czynności, czyli niejawne rozgałęzienie równoległe. |
 | association / data association | asocjacja / asocjacja danych | Linia kropkowana łącząca artefakty z elementami albo dane z czynnościami. Zob. [mapa elementów](/pl/knowledge/bpmn/fundamentals/element-families/). |
 | text annotation / group | adnotacja tekstowa / grupa | Artefakty: komentarz dla czytelnika i wizualne zgrupowanie elementów, bez wpływu na wykonanie. |
-| terminate end event | zdarzenie końcowe zakończenia (terminate) | Zdarzenie końcowe, które natychmiast kończy całą instancję wraz ze wszystkimi trwającymi pracami. |
+| terminate end event | zdarzenie końcowe zakończenia (terminate) | Zdarzenie końcowe, które natychmiast kończy cały zakres, w którym się znajduje, wraz ze wszystkimi trwającymi w nim pracami; na najwyższym poziomie całą instancję. Zob. [zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/). |
 | correlation | korelacja | Mechanizm przypisania przychodzącego komunikatu do właściwej, już trwającej instancji. |
 | deadlock | zakleszczenie | Sytuacja, w której token czeka na coś, co nigdy nie nastąpi, na przykład scalenie równoległe po rozgałęzieniu wykluczającym. Zob. [token](/pl/knowledge/bpmn/fundamentals/tokens/). |
 | happy path | ścieżka szczęśliwa | Najbardziej typowy przebieg procesu, bez wyjątków. Zob. [jak czytać diagram](/pl/knowledge/bpmn/fundamentals/reading-a-diagram/). |
+
+## Zdarzenia
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| trigger | wyzwalacz | Czynnik, który powoduje wystąpienie zdarzenia łapiącego, albo to, co wytwarza zdarzenie rzucające: komunikat, czasomierz, błąd, sygnał i tak dalej. Pokazywany ikoną wewnątrz kółka. Zob. [przegląd zdarzeń](/pl/knowledge/bpmn/events/). |
+| catching event / throwing event | zdarzenie łapiące / rzucające | Zdarzenie łapiące czeka na coś albo reaguje na coś (pusta ikona); zdarzenie rzucające coś wysyła lub ogłasza (wypełniona ikona). Zob. [zdarzenia pośrednie](/pl/knowledge/bpmn/events/intermediate-events/). |
+| interrupting / non-interrupting event | zdarzenie przerywające / nieprzerywające | Zdarzenie przerywające anuluje pracę, do której jest przypięte (ciągła krawędź); nieprzerywające uruchamia dodatkową ścieżkę, a praca trwa dalej (przerywana krawędź). Zob. [zdarzenia brzegowe](/pl/knowledge/bpmn/events/boundary-events/). |
+| event sub-process | podproces zdarzeniowy | Podproces bez przepływów wchodzących i wychodzących, uruchamiany przez swoje zdarzenie początkowe z wyzwalaczem, gdy trwa obejmujący go zakres. Zob. [zdarzenia początkowe](/pl/knowledge/bpmn/events/start-events/). |
+| milestone | kamień milowy | Puste pośrednie zdarzenie rzucające, które oznacza, że proces osiągnął określony stan. |
+| end of a path / end of an instance | koniec ścieżki / koniec instancji | Zdarzenie końcowe pochłania tylko token, który do niego dotarł; instancja kończy się, gdy nie zostaje w niej żaden token. Zob. [zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/). |

@@ -1,0 +1,93 @@
+---
+title: "Events: overview"
+description: "What an event is in BPMN, how events are classified by position and direction, how interrupting and non-interrupting events differ, and which trigger may be used where."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Events are the richest family of BPMN elements. At first glance they are just circles, but their border, their icon and their place on the diagram carry very precise information about what happens, when and with what effect. This chapter has two parts. The first, which this page belongs to, describes events by their position in the process: start, intermediate, boundary and end. The second describes each trigger type in turn, from message to the multiple events.
+
+## What an event is
+
+An event is something that happens during a process and affects how it proceeds. It can be something arriving from outside, like an order from a customer or a reply from the bank. It can be the passing of time, such as the end of a working day or a deadline expiring. It can be something the process itself announces to the outside world, such as sending a notification, or a state it reaches, such as finishing its work with a particular outcome.
+
+An event differs from an activity in that it takes no time. An activity is work that starts, takes a while and finishes. An event happens at an instant: a message has either arrived or it has not, a deadline has either passed or it has not. A process can wait for an event, even for a very long time, but the event itself is a point in time. This difference matters for naming: we name an activity with an imperative verb ("Check invoice") and an event with the state that has been reached ("Invoice received").
+
+## How to read a circle
+
+Every circle on a BPMN diagram carries three pieces of information that can be read from its appearance alone.
+
+**The border says where in the process the event is.** A thin single line means a start event. A thin double line means an intermediate event, one that occurs during the process, including a boundary event attached to an activity. A thick single line means an end event.
+
+**The fill of the icon says which way the event works.** An empty icon, drawn as an outline, means a catching event: the process waits for something or reacts to something that has arrived. A filled, black icon means a throwing event: the process itself sends or announces something. Start events always catch, because they react to the trigger that starts the process. End events always throw, because they announce a result. Intermediate events can be either.
+
+**A dashed border says the event does not interrupt work.** This applies in only two places: boundary events and the start events of event sub-processes. A solid border means an interrupting event, which interrupts the work in progress. A dashed one means a non-interrupting event, which starts an additional path while the work in progress carries on.
+
+On top of this comes a fourth piece of information, the icon itself, which says what kind of trigger or result it is: an envelope is a message, a clock is time, a lightning bolt is an error, and so on.
+
+## Everything together on one diagram
+
+The order-handling diagram below contains events in every position. I encourage you to try to read each of them yourself before reading the description.
+
+<BpmnViewer src="/diagrams/bpmn/events-overview.bpmn" title="Order handling: events in different positions" height="400px" />
+
+The process starts with the message start event "Order placed": thin border, empty envelope. After sending a payment request, the process waits at the intermediate catching event "Payment received": double border, empty envelope. When the payment arrives, the order is shipped. The shipping task has two boundary events. The upper one, "Address changed", has a dashed border, so it is non-interrupting: if the customer changes the address during shipping, the address is updated and shipping carries on. The lower one, "Out of stock", is an error event with a solid border, so it interrupts shipping and routes the process to informing the customer. After successful shipping, the process passes through the intermediate throwing event "Shipping notice sent": double border, filled envelope. At the end there are three end events with thick borders, each describing a different outcome.
+
+## Events by position
+
+An event's position in the process determines its basic role. Each position has its own page.
+
+[Start events](/knowledge/bpmn/events/start-events/) start a process or a sub-process. They say what creates a new instance. They have only outgoing flows.
+
+[Intermediate events](/knowledge/bpmn/events/intermediate-events/) sit on the path of the process, between other elements. Catching ones hold the token until the event occurs. Throwing ones perform their action immediately and let the token through.
+
+[Boundary events](/knowledge/bpmn/events/boundary-events/) are attached to the border of an activity. They are active only while the activity runs, and let you react to something that happens during it: time passing, a message, an error. They always catch.
+
+[End events](/knowledge/bpmn/events/end-events/) end a path of the process and say with what result. They have only incoming flows.
+
+## Interrupting and non-interrupting
+
+The distinction between interrupting and non-interrupting events is one of the most important in all of BPMN, because a single line on the border of a circle changes the process's behaviour fundamentally.
+
+An **interrupting** event ends the work during which it occurred. If it is a boundary event, the activity it is attached to is cancelled, and the process continues only along the path leaving the event. If it is the start event of an event sub-process, the whole scope containing that sub-process is interrupted. An interrupting event can occur only once, because after it the work it concerned no longer exists.
+
+A **non-interrupting** event starts an additional path alongside the work in progress. The activity or scope carries on as if nothing had happened, and the reaction to the event runs in parallel. A non-interrupting event can occur many times, for as long as the work it is attached to is running. If the customer changes the address three times during shipping, the update runs three times.
+
+Not every trigger can be non-interrupting. Error, cancel and compensation are interrupting by nature, because they mean the work cannot continue or has to be undone. The other triggers that can be attached to an activity come in both variants.
+
+## Which trigger where
+
+The specification defines exactly which triggers may occur in which position. The table below collects these rules. The "Event sub-process" and "Boundary" columns have two values each: the first is for the interrupting variant, the second for the non-interrupting one.
+
+| Trigger | Start | Event sub-process | Intermediate catching | Intermediate throwing | Boundary | End |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | ✓ | — / — | — | ✓ | — / — | ✓ |
+| Message | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Timer | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Error | — | ✓ / — | — | — | ✓ / — | ✓ |
+| Escalation | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| Cancel | — | — / — | — | — | ✓ / — (transaction only) | ✓ (inside a transaction only) |
+| Compensation | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| Conditional | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Link | — | — / — | ✓ | ✓ | — / — | — |
+| Signal | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Terminate | — | — / — | — | — | — / — | ✓ |
+| Multiple | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Parallel multiple | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+
+A few general patterns can be read from the table. Triggers that a process can only receive and not cause itself, time and conditions, appear only in catching events. Triggers that describe the outcome of work, error and terminate, appear in end events, and error additionally wherever it can be caught. Message, signal and the multiple events are universal and can appear almost anywhere. Link works only as a pair of intermediate events: a throwing one in one place and a catching one in another.
+
+:::note[How engines handle it]
+Engines do not support every combination in this table. The multiple and parallel multiple events are often left out, the conditional event is sometimes limited to certain positions, and cancel requires support for the transaction sub-process, which many engines lack. Before using a less common trigger in an executable model, check the engine's documentation.
+:::
+
+## Events versus send and receive tasks
+
+Readers who already know the task types will notice that sending a message can be shown in two ways: with a send task or with a message throwing event. Likewise, receiving a message: with a receive task or with a catching event. The difference is subtle. A task is an activity, so it can have boundary events, loop and multi-instance markers, and in an engine it often has its own configuration and history. An event is a point in time without those possibilities. In practice a good rule is to use events for a simple fact ("Payment received") and tasks when sending or receiving is work that has to be tracked, have its errors handled or be limited in time. I come back to this in the chapter on activities.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Events clause, including the tables of allowed event types for each position

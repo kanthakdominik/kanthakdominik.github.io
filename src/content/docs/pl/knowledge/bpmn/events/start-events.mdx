@@ -1,0 +1,78 @@
+---
+title: "Zdarzenia początkowe"
+description: "Jak zdarzenia początkowe tworzą instancje procesu, co oznacza kilka zdarzeń początkowych i jak działają zdarzenia początkowe w podprocesach i podprocesach zdarzeniowych."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie początkowe odpowiada na pytanie, które każdy czytelnik diagramu zadaje jako pierwsze: od czego to się zaczyna? Rysuje się je jako okrąg z cienką pojedynczą krawędzią, a ikona w środku mówi, jaki jest wyzwalacz. Ta strona opisuje, jak zdarzenia początkowe działają w procesie najwyższego poziomu, w podprocesie i w podprocesie zdarzeniowym, oraz jak dobrze z nich korzystać.
+
+## Rola zdarzenia początkowego
+
+Zdarzenie początkowe w procesie najwyższego poziomu robi dwie rzeczy jednocześnie. Po pierwsze, określa wyzwalacz, czyli to, co musi się stać, żeby powstała nowa instancja procesu. Po drugie, w chwili gdy wyzwalacz zajdzie, tworzy instancję i umieszcza w niej pierwszy token na swoim przepływie wychodzącym.
+
+Zdarzenie początkowe zawsze jest zdarzeniem łapiącym: reaguje na coś, co przyszło z zewnątrz albo co się stało. Nie może mieć przepływów wchodzących, bo przed początkiem procesu nic nie ma. Może mieć jeden lub więcej przepływów wychodzących. Kilka przepływów wychodzących bez warunków oznacza, że od razu po starcie proces rozdziela się na równoległe ścieżki, tak jak po bramce równoległej. Jest to dozwolone, ale czytelniej jest postawić za zdarzeniem jawną bramkę.
+
+Nazwa zdarzenia początkowego powinna opisywać stan, który zaszedł i który uruchamia proces: „Zamówienie złożone”, „Wniosek otrzymany”, „Pierwszy dzień miesiąca”. Dobra nazwa pozwala zrozumieć, czym jest jedna instancja procesu, jeszcze zanim przeczyta się resztę diagramu.
+
+## Wyzwalacze dostępne na starcie
+
+W procesie najwyższego poziomu można użyć siedmiu rodzajów zdarzeń początkowych. Szczegółowo każdy z nich opisuję na osobnej stronie w drugiej części tego rozdziału, a tu tylko krótko je przedstawiam.
+
+Zdarzenie **puste** (none), bez ikony, nie określa wyzwalacza. Oznacza, że proces jest uruchamiany przez kogoś lub coś, czego model nie opisuje: człowieka, który kliknie przycisk w aplikacji, inny system wywołujący silnik albo proces nadrzędny. W modelach opisowych zdarzenie puste jest bardzo częste, bo nie zmusza do ustalania technicznych szczegółów startu.
+
+Zdarzenie **komunikatu** (message), z pustą kopertą, uruchamia proces po otrzymaniu komunikatu od innego uczestnika, na przykład zamówienia od klienta albo zgłoszenia z innego systemu.
+
+Zdarzenie **czasowe** (timer), z zegarem, uruchamia proces o określonej porze lub cyklicznie: raz, w konkretnym dniu, albo według harmonogramu, na przykład codziennie o szóstej.
+
+Zdarzenie **warunkowe** (conditional), z ikoną kartki z liniami, uruchamia proces, gdy spełni się warunek dotyczący danych, na przykład gdy stan magazynowy spadnie poniżej minimum.
+
+Zdarzenie **sygnału** (signal), z pustym trójkątem, uruchamia proces po otrzymaniu sygnału rozgłoszonego przez kogokolwiek. W odróżnieniu od komunikatu sygnał nie jest adresowany do konkretnego odbiorcy.
+
+Zdarzenie **wielokrotne** (multiple), z pustym pięciokątem, uruchamia proces, gdy zajdzie którykolwiek z kilku określonych wyzwalaczy. Zdarzenie **równoległe wielokrotne** (parallel multiple), z pustym znakiem plus, uruchamia go dopiero wtedy, gdy zajdą wszystkie.
+
+## Kilka zdarzeń początkowych
+
+Proces może mieć więcej niż jedno zdarzenie początkowe. Każde z nich jest osobnym sposobem uruchomienia procesu i każde, gdy zajdzie, tworzy nową, niezależną instancję. Poniższy diagram pokazuje proces przygotowania raportu, który startuje automatycznie pierwszego dnia każdego miesiąca, ale może też zostać uruchomiony ręcznie, gdy ktoś potrzebuje raportu wcześniej.
+
+<BpmnViewer src="/diagrams/bpmn/start-events-pl.bpmn" title="Raport: dwa sposoby uruchomienia" height="340px" />
+
+Obie ścieżki zbiegają się w bramce wykluczającej, a dalej proces jest wspólny. Bramka wykluczająca jest tu właściwa, bo w jednej instancji zawsze aktywne jest tylko jedno zdarzenie początkowe: instancja uruchomiona przez czasomierz nie ma nic wspólnego z instancją uruchomioną ręcznie. Gdyby w tym miejscu stała bramka równoległa, czekałaby na token z drugiej ścieżki, który w tej instancji nigdy nie przyjdzie, i proces by utknął.
+
+Kilka zdarzeń początkowych jest przydatne, gdy ten sam proces ma kilka kanałów wejścia, a dalsza praca jest taka sama. Warto jednak uważać, żeby nie przesadzić. Jeśli po różnych startach proces przebiega zupełnie inaczej, to w rzeczywistości są to różne procesy i lepiej je rozdzielić. Jeśli z kolei różnica między startami jest tylko techniczna, na przykład zamówienie przychodzi przez API albo przez formularz, ale dla biznesu to ta sama rzecz, często wystarczy jedno zdarzenie początkowe komunikatu.
+
+Specyfikacja dopuszcza też proces bez żadnego zdarzenia początkowego, w którym wykonanie zaczyna się od wszystkich elementów pozbawionych przepływów wchodzących. To rozwiązanie jest jednak mało czytelne, rzadko wspierane przez silniki i nie polecam go. Dobrą praktyką jest, żeby każdy proces miał co najmniej jedno jawne zdarzenie początkowe.
+
+## Czekanie na kilka rzeczy na starcie
+
+Częstym problemem jest proces, który powinien wystartować dopiero wtedy, gdy przyjdą dwie różne rzeczy, na przykład zamówienie i płatność. Dwa zdarzenia początkowe tego nie załatwią, bo każde utworzy osobną instancję. Są dwa poprawne rozwiązania.
+
+Pierwsze to zdarzenie początkowe równoległe wielokrotne, które tworzy instancję dopiero wtedy, gdy zajdą wszystkie określone wyzwalacze. Jest to rozwiązanie zgodne ze standardem, ale rzadko wspierane przez silniki i trudniejsze do odczytania dla osób, które nie znają tego symbolu.
+
+Drugie, częściej spotykane w praktyce, to start od jednego z tych zdarzeń, a potem czekanie na drugie zdarzeniem pośrednim łapiącym. Proces startuje po otrzymaniu zamówienia, a następnie czeka na płatność. To rozwiązanie wymaga zdecydowania, co jest pierwsze, i przemyślenia, co się stanie, jeśli kolejność będzie odwrotna, ale za to jest czytelne i wykonywalne na każdym silniku.
+
+## Zdarzenie początkowe w podprocesie
+
+Podproces osadzony, czyli taki, którego wnętrze jest częścią procesu nadrzędnego, ma własne zdarzenie początkowe. Tu reguła jest prosta: zdarzenie początkowe podprocesu osadzonego musi być puste. Podproces nie jest uruchamiany przez wyzwalacz z zewnątrz, tylko przez token, który dotarł do niego w procesie nadrzędnym. Zdarzenie początkowe wewnątrz pokazuje tylko, gdzie zaczyna się wewnętrzny przebieg.
+
+Ta reguła często zaskakuje osoby, które chciałyby, żeby podproces „czekał na komunikat” na swoim starcie. Jeśli podproces ma na coś czekać, należy umieścić w nim zdarzenie początkowe puste, a zaraz za nim zdarzenie pośrednie łapiące komunikat.
+
+## Zdarzenie początkowe w podprocesie zdarzeniowym
+
+Podproces zdarzeniowy to szczególny rodzaj podprocesu, który nie ma przepływów wchodzących ani wychodzących. Leży wewnątrz procesu albo innego podprocesu i czeka na zdarzenie. Gdy zdarzenie zajdzie, podproces zdarzeniowy się uruchamia. Jego zdarzenie początkowe nie jest więc puste, tylko zawsze ma wyzwalacz, i to ono decyduje, kiedy podproces wystartuje.
+
+Zdarzenie początkowe podprocesu zdarzeniowego może być przerywające albo nieprzerywające, co rozpoznaje się po krawędzi: ciągła oznacza przerywające, przerywana nieprzerywające. Przerywające kończy całą pracę w zakresie, w którym podproces leży, i zastępuje ją swoim przebiegiem. Nieprzerywające uruchamia swój przebieg obok trwającej pracy. Dostępnych wyzwalaczy jest tu więcej niż w procesie najwyższego poziomu, bo dochodzą błąd, eskalacja i kompensacja, czyli zdarzenia, które mogą powstać wewnątrz zakresu. Podproces zdarzeniowy szczegółowo omówię w rozdziale o czynnościach, a porównanie go ze zdarzeniami brzegowymi znajdziesz na stronie o [zdarzeniach brzegowych](/pl/knowledge/bpmn/events/boundary-events/).
+
+:::note[W praktyce silników]
+Silniki zazwyczaj wspierają w procesie najwyższego poziomu zdarzenia początkowe puste, komunikatu, czasowe i sygnału, a często także warunkowe. Zdarzenia wielokrotne i równoległe wielokrotne są wspierane rzadko. Zdarzenie puste oznacza w silniku start przez wywołanie API albo z aplikacji, na przykład z formularza w liście zadań.
+:::
+
+## Typowe błędy
+
+Najczęstszy błąd to zdarzenie początkowe, które w rzeczywistości jest czynnością, na przykład „Klient składa zamówienie”. Składanie zamówienia to praca klienta, która dzieje się w jego procesie, a w procesie sklepu zaczyna się od faktu, że zamówienie zostało otrzymane. Drugi częsty błąd to używanie zdarzenia początkowego pustego tam, gdzie wyzwalacz jest dobrze znany. Jeśli proces zawsze startuje po otrzymaniu wniosku, zdarzenie komunikatu mówi czytelnikowi znacznie więcej. Trzeci to łączenie kilku zdarzeń początkowych bramką równoległą, co, jak pokazałem wyżej, prowadzi do zakleszczenia.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o zdarzeniach początkowych (Start Event) oraz o tworzeniu instancji procesu w rozdziale o semantyce wykonania

@@ -1,0 +1,76 @@
+---
+title: "Zdarzenia brzegowe"
+description: "Zdarzenia przyczepione do krawędzi czynności: przerywające i nieprzerywające, co dzieje się z tokenem czynności, kilka zdarzeń na jednej czynności i porównanie z podprocesem zdarzeniowym."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie brzegowe (boundary event) to zdarzenie pośrednie przyczepione do krawędzi czynności. Pozwala zareagować na coś, co dzieje się w czasie, gdy czynność trwa: na upływ terminu, nadejście komunikatu, wystąpienie błędu. To jeden z najpotężniejszych mechanizmów BPMN, bo pozwala opisać obsługę wyjątków bez rozbudowywania głównej ścieżki procesu. Jest też źródłem wielu nieporozumień, dlatego warto dokładnie zrozumieć, jak działa.
+
+## Jak wygląda i gdzie się je umieszcza
+
+Zdarzenie brzegowe rysuje się jako okrąg z podwójną krawędzią, umieszczony na krawędzi czynności, tak że częściowo na nią zachodzi. Może być przyczepione do zadania, podprocesu albo wywołania procesu. Nie można go przyczepić do bramki ani do innego zdarzenia.
+
+Zdarzenie brzegowe zawsze jest zdarzeniem łapiącym, bo reaguje na coś, co się dzieje. Nie ma przepływów wchodzących: nie dociera do niego token, tylko jest aktywowane razem z czynnością. Ma przepływ wychodzący, w praktyce prawie zawsze jeden, który prowadzi do ścieżki obsługi zdarzenia. Wyjątkiem jest zdarzenie brzegowe kompensacji, które zamiast przepływu sekwencji ma asocjację do czynności kompensującej; omówię je w drugiej części rozdziału.
+
+To, na której krawędzi czynności leży zdarzenie, nie ma znaczenia dla jego działania. Zwyczajowo umieszcza się je na dolnej krawędzi, a ścieżkę obsługi prowadzi w dół, żeby nie mieszała się z główną ścieżką. Na diagramach z wieloma zdarzeniami część z nich ląduje też na górnej krawędzi.
+
+## Kiedy zdarzenie brzegowe działa
+
+Zdarzenie brzegowe jest aktywne dokładnie tak długo, jak trwa czynność, do której jest przyczepione. Gdy token dotrze do czynności i czynność się rozpocznie, wszystkie jej zdarzenia brzegowe zaczynają nasłuchiwać: zdarzenie czasowe zaczyna odliczać, zdarzenie komunikatu zaczyna czekać na komunikat. Gdy czynność się zakończy, normalnie albo w inny sposób, wszystkie jej zdarzenia brzegowe przestają działać. Komunikat, który przyjdzie po zakończeniu czynności, nie zostanie już złapany przez jej zdarzenie brzegowe.
+
+Z tego wynika ważna konsekwencja dla zdarzeń czasowych. Zdarzenie brzegowe „5 dni” odlicza pięć dni od chwili, gdy rozpoczęła się czynność, a nie od początku procesu. Jeśli chcemy limitu liczonego od początku procesu, trzeba przyczepić zdarzenie do podprocesu obejmującego cały odpowiedni fragment.
+
+## Przerywające i nieprzerywające
+
+Zdarzenie brzegowe może być przerywające albo nieprzerywające, co rozpoznaje się po krawędzi okręgu: ciągła oznacza przerywające, przerywana oznacza nieprzerywające. Poniższy diagram pokazuje oba rodzaje na jednej czynności.
+
+<BpmnViewer src="/diagrams/bpmn/boundary-events-pl.bpmn" title="Przygotowanie oferty: zdarzenia brzegowe" height="400px" />
+
+Handlowiec przygotowuje ofertę na prośbę klienta. Na zadaniu są dwa zdarzenia brzegowe.
+
+Górne, „Pytanie klienta”, jest zdarzeniem komunikatu z przerywaną krawędzią, czyli nieprzerywającym. Jeśli w trakcie przygotowywania oferty klient przyśle pytanie, uruchamia się dodatkowa ścieżka: ktoś odpowiada na pytanie, a ta ścieżka kończy się własnym zdarzeniem końcowym. Zadanie przygotowania oferty trwa przez cały ten czas, jakby nic się nie stało. Jeśli klient przyśle trzy pytania, ścieżka uruchomi się trzy razy, za każdym razem z nowym tokenem.
+
+Dolne, „5 dni”, jest zdarzeniem czasowym z ciągłą krawędzią, czyli przerywającym. Jeśli oferta nie zostanie przygotowana w ciągu pięciu dni, zadanie zostaje przerwane, a proces idzie wyłącznie ścieżką przekazania sprawy kierownikowi sprzedaży. Oferta, nad którą pracował handlowiec, nie zostanie już wysłana tą ścieżką. To zachowanie trzeba świadomie zaakceptować: czy na pewno chcemy odebrać handlowcowi zadanie po pięciu dniach? Jeśli nie, właściwy byłby czasomierz nieprzerywający, który tylko powiadamia kierownika.
+
+## Co się dzieje z tokenem
+
+Najdokładniej opisać działanie zdarzeń brzegowych w języku tokenów.
+
+Gdy zachodzi zdarzenie **przerywające**, czynność zostaje anulowana, a token, który w niej był, znika. Na przepływie wychodzącym ze zdarzenia brzegowego pojawia się nowy token. Jeśli czynność była podprocesem, anulowana zostaje cała praca w jego wnętrzu, łącznie ze wszystkimi tokenami, które tam krążyły. Przepływ wychodzący z samej czynności nie zostanie użyty, bo czynność nie zakończyła się normalnie. Liczba tokenów w instancji się nie zmienia: jeden znika, jeden się pojawia.
+
+Gdy zachodzi zdarzenie **nieprzerywające**, czynność trwa dalej, a jej token zostaje na miejscu. Na przepływie wychodzącym ze zdarzenia brzegowego pojawia się dodatkowy token. Od tej chwili w instancji są dwa tokeny: jeden w czynności, drugi na ścieżce obsługi zdarzenia. Ścieżka obsługi musi więc doprowadzić swój token do jakiegoś końca, inaczej instancja nigdy się nie zakończy. Najczęściej kończy się własnym zdarzeniem końcowym, ale może też wrócić do głównej ścieżki przez bramkę scalającą, jeśli dobrze się przemyśli synchronizację.
+
+## Które wyzwalacze można przyczepić
+
+Zdarzenia brzegowe mogą mieć wyzwalacze: komunikat, czasomierz, błąd, eskalacja, anulowanie, kompensacja, warunek, sygnał, wielokrotne i równoległe wielokrotne. Błąd, anulowanie i kompensacja występują tylko w odmianie przerywającej. Anulowanie można przyczepić wyłącznie do podprocesu transakcyjnego. Pozostałe wyzwalacze mają obie odmiany.
+
+Najczęściej spotyka się trzy z nich. Zdarzenie **czasowe** służy do limitów czasu, przypomnień i eskalacji po terminie. Zdarzenie **komunikatu** pozwala zareagować na komunikat, który przychodzi w trakcie pracy, na przykład anulowanie zamówienia przez klienta. Zdarzenie **błędu** łapie błąd biznesowy zgłoszony przez czynność, na przykład odmowę płatności, i kieruje proces na ścieżkę obsługi tego błędu.
+
+## Kilka zdarzeń na jednej czynności
+
+Do jednej czynności można przyczepić dowolnie wiele zdarzeń brzegowych. Wszystkie są aktywne jednocześnie, a każde działa niezależnie. Gdy zajdzie jedno z przerywających, czynność zostaje anulowana, a wraz z nią przestają działać wszystkie pozostałe zdarzenia brzegowe. Zdarzenia nieprzerywające mogą zachodzić wielokrotnie, dopóki czynność trwa.
+
+Typowy wzorzec to para czasomierzy: nieprzerywający, który po trzech dniach wysyła przypomnienie, i przerywający, który po siedmiu dniach przekazuje sprawę wyżej. Inny częsty wzorzec to zdarzenie błędu na zadaniu usługi, obok zdarzenia czasowego, które pilnuje, żeby wywołanie systemu nie trwało w nieskończoność.
+
+Warto jednak uważać, żeby nie przeładować czynności. Cztery czy pięć zdarzeń brzegowych na jednym zadaniu to sygnał, że czynność robi za dużo albo że obsługa wyjątków powinna trafić do podprocesu.
+
+## Zdarzenie brzegowe na podprocesie
+
+Zdarzenie brzegowe przyczepione do podprocesu działa przez cały czas trwania podprocesu, niezależnie od tego, która czynność w jego wnętrzu właśnie się wykonuje. To bardzo wygodny sposób, żeby nałożyć wspólny limit czasu albo wspólną obsługę anulowania na cały fragment procesu. Zdarzenie przerywające na podprocesie anuluje całą pracę w jego wnętrzu.
+
+Zdarzenie błędu przyczepione do podprocesu łapie błędy rzucone wewnątrz niego zdarzeniem końcowym błędu. Tak modeluje się sytuację, w której pewien fragment procesu może zakończyć się niepowodzeniem, a proces nadrzędny musi na nie zareagować. Mechanizm szukania obsługi błędu w kolejnych zakresach opiszę w rozdziale o semantyce wykonania.
+
+## Zdarzenie brzegowe a podproces zdarzeniowy
+
+Podobny efekt jak zdarzeniem brzegowym na podprocesie można osiągnąć podprocesem zdarzeniowym umieszczonym w jego wnętrzu. Różnica polega na tym, gdzie ląduje obsługa. Zdarzenie brzegowe wyprowadza obsługę na zewnątrz zakresu, do procesu nadrzędnego, więc ma dostęp do danych tego procesu, a nie do danych lokalnych podprocesu. Podproces zdarzeniowy obsługuje zdarzenie wewnątrz zakresu, więc ma dostęp do jego danych lokalnych, a przerywający podproces zdarzeniowy kończy zakres tak, jakby skończył się normalnie, i proces idzie dalej zwykłym przepływem wychodzącym. Dobrą zasadą jest używanie zdarzenia brzegowego, gdy reakcja dotyczy procesu nadrzędnego i ma go skierować na inną ścieżkę, a podprocesu zdarzeniowego, gdy reakcja jest wewnętrzną sprawą zakresu.
+
+## Typowe błędy
+
+Pierwszy błąd to pomylenie przerywającego z nieprzerywającym, czyli zła krawędź okręgu. Konsekwencje są poważne, bo albo praca zostaje niespodziewanie anulowana, albo proces nie reaguje tak, jak oczekiwano. Drugi to ścieżka obsługi zdarzenia nieprzerywającego, która wraca do głównej ścieżki przez bramkę równoległą: bramka będzie czekać na token, który przy braku zdarzenia nigdy nie przyjdzie. Trzeci to ścieżka obsługi, która nigdzie się nie kończy. Czwarty to oczekiwanie, że zdarzenie brzegowe złapie coś, co przyszło przed rozpoczęciem albo po zakończeniu czynności.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o zdarzeniach pośrednich przyczepionych do krawędzi czynności (Intermediate Events attached to an Activity Boundary) oraz semantyka wykonania zdarzeń brzegowych

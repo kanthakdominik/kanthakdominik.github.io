@@ -1,0 +1,93 @@
+---
+title: "Zdarzenia: przegląd"
+description: "Czym jest zdarzenie w BPMN, jak dzieli się zdarzenia według położenia i kierunku, czym różnią się zdarzenia przerywające od nieprzerywających i który wyzwalacz wolno użyć w którym miejscu."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenia to najbogatsza rodzina elementów BPMN. Na pierwszy rzut oka to tylko okręgi, ale ich krawędź, ikona i miejsce na diagramie niosą bardzo precyzyjną informację o tym, co się dzieje, kiedy i z jakim skutkiem. Ten rozdział jest podzielony na dwie części. Pierwsza, do której należy ta strona, opisuje zdarzenia według ich położenia w procesie: początkowe, pośrednie, brzegowe i końcowe. Druga część opisuje po kolei każdy typ wyzwalacza, od komunikatu po zdarzenia wielokrotne.
+
+## Czym jest zdarzenie
+
+Zdarzenie to coś, co dzieje się w trakcie procesu i ma wpływ na jego przebieg. Może to być coś, co przychodzi z zewnątrz, jak zamówienie od klienta albo odpowiedź z banku. Może to być upływ czasu, na przykład koniec dnia roboczego albo minięcie terminu. Może to być coś, co proces sam ogłasza na zewnątrz, na przykład wysłanie powiadomienia, albo stan, który osiąga, na przykład zakończenie pracy z określonym wynikiem.
+
+Zdarzenie różni się od czynności tym, że nie trwa. Czynność to praca, która zaczyna się, zajmuje pewien czas i się kończy. Zdarzenie dzieje się w jednej chwili: komunikat albo przyszedł, albo nie, termin albo minął, albo nie. Proces może na zdarzenie czekać, nawet bardzo długo, ale samo zdarzenie jest punktem w czasie. Ta różnica ma znaczenie przy nazywaniu: czynność nazywamy czasownikiem w trybie rozkazującym („Sprawdź fakturę”), a zdarzenie stanem, który zaszedł („Faktura otrzymana”).
+
+## Jak czytać okrąg
+
+Każdy okrąg na diagramie BPMN niesie trzy informacje, które da się odczytać z samego wyglądu.
+
+**Krawędź mówi, gdzie w procesie jest zdarzenie.** Cienka pojedyncza linia oznacza zdarzenie początkowe. Podwójna cienka linia oznacza zdarzenie pośrednie, czyli występujące w trakcie procesu, w tym zdarzenie brzegowe przyczepione do czynności. Gruba pojedyncza linia oznacza zdarzenie końcowe.
+
+**Wypełnienie ikony mówi, w którą stronę działa zdarzenie.** Ikona pusta, rysowana samym konturem, oznacza zdarzenie łapiące (catching): proces czeka na coś albo reaguje na coś, co przyszło. Ikona wypełniona, czarna, oznacza zdarzenie rzucające (throwing): proces sam coś wysyła albo ogłasza. Zdarzenia początkowe zawsze łapią, bo reagują na wyzwalacz, który uruchamia proces. Zdarzenia końcowe zawsze rzucają, bo ogłaszają wynik. Zdarzenia pośrednie mogą być jednymi albo drugimi.
+
+**Linia przerywana na krawędzi mówi, że zdarzenie nie przerywa pracy.** Dotyczy to tylko dwóch miejsc: zdarzeń brzegowych i zdarzeń początkowych podprocesów zdarzeniowych. Ciągła krawędź oznacza zdarzenie przerywające, które przerywa trwającą pracę. Przerywana oznacza zdarzenie nieprzerywające, które uruchamia dodatkową ścieżkę, a trwająca praca toczy się dalej.
+
+Do tego dochodzi czwarta informacja, czyli sama ikona, która mówi, jakiego rodzaju jest wyzwalacz albo rezultat: koperta to komunikat, zegar to czas, błyskawica to błąd i tak dalej.
+
+## Wszystko razem na jednym diagramie
+
+Poniższy diagram obsługi zamówienia zawiera zdarzenia w każdym położeniu. Zachęcam, żeby przed przeczytaniem opisu spróbować samemu odczytać każde z nich.
+
+<BpmnViewer src="/diagrams/bpmn/events-overview-pl.bpmn" title="Obsługa zamówienia: zdarzenia w różnych położeniach" height="400px" />
+
+Proces zaczyna się od zdarzenia początkowego komunikatu „Zamówienie złożone”: cienka krawędź, pusta koperta. Po wysłaniu prośby o płatność proces czeka na zdarzeniu pośrednim łapiącym „Płatność otrzymana”: podwójna krawędź, pusta koperta. Kiedy płatność przyjdzie, zamówienie jest wysyłane. Na zadaniu wysyłki są dwa zdarzenia brzegowe. Górne, „Zmiana adresu”, ma przerywaną krawędź, więc jest nieprzerywające: jeśli klient zmieni adres w trakcie wysyłki, adres zostanie zaktualizowany, a wysyłka toczy się dalej. Dolne, „Brak towaru”, jest zdarzeniem błędu z ciągłą krawędzią, więc przerywa wysyłkę i kieruje proces do poinformowania klienta. Po udanej wysyłce proces przechodzi przez zdarzenie pośrednie rzucające „Awizo wysłane”: podwójna krawędź, wypełniona koperta. Na końcu są trzy zdarzenia końcowe z grubą krawędzią, każde opisujące inny wynik.
+
+## Zdarzenia według położenia
+
+Położenie zdarzenia w procesie wyznacza jego podstawową rolę. Każdemu położeniu poświęcona jest osobna strona.
+
+[Zdarzenia początkowe](/pl/knowledge/bpmn/events/start-events/) rozpoczynają proces albo podproces. Mówią, co tworzy nową instancję. Mają tylko przepływy wychodzące.
+
+[Zdarzenia pośrednie](/pl/knowledge/bpmn/events/intermediate-events/) leżą na ścieżce procesu, pomiędzy innymi elementami. Łapiące zatrzymują token do chwili, gdy zdarzenie zajdzie. Rzucające wykonują swoje działanie natychmiast i przepuszczają token dalej.
+
+[Zdarzenia brzegowe](/pl/knowledge/bpmn/events/boundary-events/) są przyczepione do krawędzi czynności. Działają tylko wtedy, gdy czynność trwa, i pozwalają zareagować na coś, co dzieje się w jej trakcie: upływ czasu, komunikat, błąd. Zawsze łapią.
+
+[Zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/) kończą ścieżkę procesu i mówią, z jakim wynikiem. Mają tylko przepływy wchodzące.
+
+## Przerywające i nieprzerywające
+
+Rozróżnienie między zdarzeniami przerywającymi a nieprzerywającymi jest jednym z najważniejszych w całym BPMN, bo jedna linia na krawędzi okręgu zmienia zachowanie procesu zasadniczo.
+
+Zdarzenie **przerywające** (interrupting) kończy pracę, w której trakcie zaszło. Jeśli jest zdarzeniem brzegowym, czynność, do której jest przyczepione, zostaje przerwana, a proces idzie dalej wyłącznie ścieżką wychodzącą ze zdarzenia. Jeśli jest zdarzeniem początkowym podprocesu zdarzeniowego, przerwany zostaje cały zakres, w którym ten podproces się znajduje. Zdarzenie przerywające może zajść tylko raz, bo po nim praca, której dotyczyło, już nie istnieje.
+
+Zdarzenie **nieprzerywające** (non-interrupting) uruchamia dodatkową ścieżkę obok trwającej pracy. Czynność albo zakres trwa dalej, jakby nic się nie stało, a równolegle wykonuje się reakcja na zdarzenie. Zdarzenie nieprzerywające może zajść wielokrotnie, dopóki trwa praca, do której jest przypięte. Jeśli klient trzy razy zmieni adres w trakcie wysyłki, trzy razy uruchomi się aktualizacja.
+
+Nie każdy wyzwalacz może być nieprzerywający. Błąd, anulowanie i kompensacja są z natury przerywające, bo oznaczają, że praca nie może być kontynuowana albo musi zostać cofnięta. Pozostałe wyzwalacze, które można przypiąć do czynności, mają obie odmiany.
+
+## Który wyzwalacz gdzie
+
+Specyfikacja dokładnie określa, które wyzwalacze mogą wystąpić w którym położeniu. Poniższa tabela zbiera te reguły. Kolumny „Podproces zdarzeniowy” i „Brzegowe” mają po dwie wartości: pierwsza dotyczy odmiany przerywającej, druga nieprzerywającej.
+
+| Wyzwalacz | Początkowe | Podproces zdarzeniowy | Pośrednie łapiące | Pośrednie rzucające | Brzegowe | Końcowe |
+| --- | --- | --- | --- | --- | --- | --- |
+| Brak (none) | ✓ | — / — | — | ✓ | — / — | ✓ |
+| Komunikat | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Czasomierz | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Błąd | — | ✓ / — | — | — | ✓ / — | ✓ |
+| Eskalacja | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| Anulowanie | — | — / — | — | — | ✓ / — (tylko transakcja) | ✓ (tylko w transakcji) |
+| Kompensacja | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| Warunek | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Łącznik (link) | — | — / — | ✓ | ✓ | — / — | — |
+| Sygnał | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Zakończenie (terminate) | — | — / — | — | — | — / — | ✓ |
+| Wielokrotne | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Równoległe wielokrotne | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+
+Z tabeli da się wyczytać kilka ogólnych prawidłowości. Wyzwalacze, które proces może tylko otrzymać, a nie wywołać sam, czyli czas i warunek, występują wyłącznie w zdarzeniach łapiących. Wyzwalacze, które opisują wynik pracy, czyli błąd i zakończenie, występują w zdarzeniach końcowych, a błąd dodatkowo tam, gdzie można go złapać. Komunikat, sygnał i zdarzenia wielokrotne są uniwersalne i mogą wystąpić niemal wszędzie. Łącznik działa tylko jako para zdarzeń pośrednich: rzucające w jednym miejscu, łapiące w drugim.
+
+:::note[W praktyce silników]
+Silniki nie wspierają wszystkich kombinacji z tej tabeli. Często pomijane są zdarzenia wielokrotne i równoległe wielokrotne, zdarzenie warunkowe bywa ograniczone do niektórych położeń, a anulowanie wymaga obsługi podprocesu transakcyjnego, której wiele silników nie ma. Przed użyciem mniej popularnego wyzwalacza w modelu wykonywalnym trzeba sprawdzić dokumentację silnika.
+:::
+
+## Zdarzenia a czynności wysyłania i odbioru
+
+Ktoś, kto zna już typy zadań, zauważy, że wysłanie komunikatu można pokazać na dwa sposoby: zadaniem wysyłania albo zdarzeniem rzucającym komunikat. Podobnie odbiór komunikatu: zadaniem odbioru albo zdarzeniem łapiącym. Różnica jest subtelna. Zadanie to czynność, więc może mieć zdarzenia brzegowe, znaczniki pętli i wielu instancji, a w silniku często ma własną konfigurację i historię. Zdarzenie to punkt w czasie bez tych możliwości. W praktyce dobrą zasadą jest używanie zdarzeń, gdy chodzi o prosty fakt („Płatność otrzymana”), a zadań, gdy wysłanie albo odbiór jest pracą, którą trzeba śledzić, obsługiwać jej błędy albo ograniczać czasem. Wrócę do tego w rozdziale o czynnościach.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział o zdarzeniach (Events), w tym tabele dopuszczalnych typów zdarzeń dla każdego położenia
