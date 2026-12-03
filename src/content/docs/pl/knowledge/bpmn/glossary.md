@@ -35,7 +35,7 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | activity | czynność | Praca wykonywana w procesie: zadanie, podproces albo wywołanie procesu. |
 | task | zadanie | Niepodzielna czynność, na przykład zadanie użytkownika (user task) albo zadanie usługi (service task). |
 | sub-process | podproces | Czynność złożona, która zawiera własny przebieg z elementów BPMN. |
-| call activity | wywołanie procesu (call activity) | Czynność uruchamiająca osobno zdefiniowany proces wielokrotnego użytku. |
+| call activity | czynność wywołania (call activity) | Czynność uruchamiająca osobno zdefiniowany proces wielokrotnego użytku. |
 | gateway | bramka | Element sterujący rozgałęzianiem i scalaniem przepływu; rysowana jako romb. |
 | sequence flow | przepływ sekwencji | Linia ciągła ze strzałką, wyznaczająca kolejność wykonywania wewnątrz procesu. |
 | message flow | przepływ komunikatów | Linia przerywana pokazująca komunikat między dwoma uczestnikami. |
@@ -87,3 +87,18 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | timer: date / duration / cycle | czas: data / czas trwania / cykl | Trzy rodzaje definicji zdarzenia czasowego, zwykle zapisywane w ISO 8601. Zob. [zdarzenia czasowe](/pl/knowledge/bpmn/events/timer-events/). |
 | link event | zdarzenie łącznika | Para zdarzeń pośrednich, która łączy dwa punkty tego samego poziomu procesu jak łącznik międzystronicowy. Zob. [zdarzenia łącznika](/pl/knowledge/bpmn/events/link-events/). |
 | multiple / parallel multiple event | zdarzenie wielokrotne / równoległe wielokrotne | Zdarzenie z kilkoma wyzwalaczami, które występuje, gdy wystąpi którykolwiek z nich (wielokrotne) albo wszystkie (równoległe wielokrotne). Zob. [zdarzenia wielokrotne](/pl/knowledge/bpmn/events/multiple-events/). |
+
+## Czynności
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| abstract task | zadanie ogólne | Zadanie bez typu, które zostawia otwartym sposób wykonania pracy. Zob. [zadanie ogólne](/pl/knowledge/bpmn/activities/abstract-task/). |
+| user task / manual task | zadanie użytkownika / zadanie ręczne | Praca wykonywana przez człowieka ze wsparciem silnika procesów i bez niego. Zob. [zadania użytkownika i ręczne](/pl/knowledge/bpmn/activities/user-and-manual-task/). |
+| potential owner / assignee | potencjalny właściciel / wykonawca | Osoby albo grupy, które mogą wykonać zadanie użytkownika, oraz osoba, której jest ono aktualnie przydzielone. |
+| service task | zadanie usługi | Praca wykonywana przez system bez udziału człowieka. Zob. [zadanie usługi](/pl/knowledge/bpmn/activities/service-task/). |
+| send task / receive task | zadanie wysyłania / zadanie odbioru | Komunikacja z innym uczestnikiem zamodelowana jako czynność. Zob. [zadania wysyłania i odbioru](/pl/knowledge/bpmn/activities/send-and-receive-task/). |
+| script task | zadanie skryptu | Krótki fragment logiki uruchamiany przez sam silnik procesów. Zob. [zadanie skryptu](/pl/knowledge/bpmn/activities/script-task/). |
+| business rule task | zadanie reguły biznesowej | Zadanie, które przekazuje decyzję regułom biznesowym, w praktyce zwykle decyzji DMN. Zob. [zadanie reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/). |
+| activity marker | znacznik czynności | Symbol na dole czynności: pętla, wiele instancji, kompensacja, ad hoc albo zwinięty podproces. Zob. [przegląd czynności](/pl/knowledge/bpmn/activities/). |
+| activity lifecycle | cykl życia czynności | Stany, przez które przechodzi czynność w trakcie wykonania procesu: nieaktywna, gotowa, aktywna, zakończona oraz stany niepowodzenia, przerwania i kompensacji. |
+| idempotency | idempotentność | Właściwość, dzięki której powtórzenie operacji daje taki sam skutek jak jednokrotne wykonanie; kluczowa dla zadań usługi, które mogą być ponawiane. |

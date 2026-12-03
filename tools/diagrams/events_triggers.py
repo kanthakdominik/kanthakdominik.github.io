@@ -1,53 +1,9 @@
 """Diagrams for the Events chapter, part 2 (one page per trigger). Run: python3 tools/diagrams/events_triggers.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from bpmnlib import Diagram, N, SIZE
+from bpmnlib import N, D, fl
 
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'diagrams', 'bpmn')
-GW = {'exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'eventBasedGateway'}
-
-
-def route(nodes, flows):
-    """Fill in simple orthogonal waypoints for flows given without wp."""
-    by = {n['id']: n for n in nodes}
-
-    def box(n):
-        w, h = n.get('w') or SIZE[n['type']][0], n.get('h') or SIZE[n['type']][1]
-        return n['x'], n['y'], w, h
-
-    for f in flows:
-        if 'wp' in f:
-            continue
-        s, t = by[f['src']], by[f['tgt']]
-        sx, sy, sw, sh = box(s)
-        tx, ty, tw, th = box(t)
-        scx, scy, tcx, tcy = sx + sw / 2, sy + sh / 2, tx + tw / 2, ty + th / 2
-        if abs(scy - tcy) < 1:
-            wp = [(sx + sw, scy), (tx, tcy)]
-        elif s['type'] == 'boundaryEvent' or s['type'] in GW:
-            yy = sy + sh if tcy > scy else sy
-            wp = [(scx, yy), (scx, tcy), (tx, tcy)]
-        elif t['type'] in GW:
-            yy = ty if scy < tcy else ty + th
-            wp = [(sx + sw, scy), (tcx, scy), (tcx, yy)]
-        else:
-            mx = (sx + sw + tx) / 2
-            wp = [(sx + sw, scy), (mx, scy), (mx, tcy), (tx, tcy)]
-        f['wp'] = [(int(x), int(y)) for x, y in wp]
-
-
-def D(did, nodes, flows, **kw):
-    for n in nodes:
-        if 'def_' in n:
-            n['def'] = n.pop('def_')
-    route(nodes, flows)
-    return Diagram(did, nodes, flows, **kw)
-
-
-def fl(*pairs):
-    return [dict(id=f'F{i + 1}', src=a, tgt=b) for i, (a, b) in enumerate(pairs)]
-
-
 YES, NO = N('yes', 'tak'), N('no', 'nie')
 
 # ---------------------------------------------------------------- message

@@ -15,7 +15,7 @@ SIZE = {
     'task': (100, 80), 'userTask': (100, 80), 'serviceTask': (100, 80), 'sendTask': (100, 80),
     'receiveTask': (100, 80), 'manualTask': (100, 80), 'scriptTask': (100, 80), 'businessRuleTask': (100, 80),
     'exclusiveGateway': (50, 50), 'parallelGateway': (50, 50), 'inclusiveGateway': (50, 50),
-    'eventBasedGateway': (50, 50), 'subProcess': (350, 200), 'transaction': (350, 200), 'callActivity': (100, 80),
+    'eventBasedGateway': (50, 50), 'subProcess': (350, 200), 'transaction': (350, 200), 'adHocSubProcess': (350, 200), 'callActivity': (100, 80),
     'startEvent': (36, 36), 'endEvent': (36, 36), 'boundaryEvent': (36, 36),
     'intermediateCatchEvent': (36, 36), 'intermediateThrowEvent': (36, 36),
     'dataObjectReference': (36, 50), 'dataStoreReference': (50, 50),
@@ -106,8 +106,8 @@ class Diagram:
                 w, h = SIZE[t]
             x, y = n['x'], n['y']
             extra = ' isMarkerVisible="true"' if t == 'exclusiveGateway' else ''
-            if t in ('subProcess', 'transaction'):
-                extra = ' isExpanded="true"'
+            if t in ('subProcess', 'transaction', 'adHocSubProcess'):
+                extra = ' isExpanded="false"' if n.get('collapsed') else ' isExpanded="true"'
             s += f'      <bpmndi:BPMNShape id="{n["id"]}_di" bpmnElement="{n["id"]}"{extra}>\n        <dc:Bounds x="{x}" y="{y}" width="{w}" height="{h}" />\n'
             if (t in EVENTS or t in GATEWAYS or t in DATA) and n.get('name'):
                 if n.get('lbl'):
@@ -161,6 +161,8 @@ class Diagram:
                 attrs += ' isInterrupting="false"'
             if n.get('triggered'):
                 attrs += ' triggeredByEvent="true"'
+            if t == 'callActivity' and n.get('called'):
+                attrs += f' calledElement="{n["called"]}"'
             if n.get('compensation'):
                 attrs += ' isForCompensation="true"'
             if n.get('default'):
@@ -182,7 +184,13 @@ class Diagram:
                 defs = ev if isinstance(ev, (list, tuple)) else [ev]
                 for k, e in enumerate(defs):
                     body += f'{i2}<bpmn:{e}EventDefinition id="{n["id"]}_def{k or ""}"{extra} />\n'
-            if t in ('subProcess', 'transaction'):
+            lp = n.get('loop')
+            if lp == 'standard':
+                body += f'{i2}<bpmn:standardLoopCharacteristics />\n'
+            elif lp in ('parallel', 'sequential'):
+                seq = ' isSequential="true"' if lp == 'sequential' else ''
+                body += f'{i2}<bpmn:multiInstanceLoopCharacteristics{seq} />\n'
+            if t in ('subProcess', 'transaction', 'adHocSubProcess'):
                 body += self._elements(n['id'], i2)
             out += f'{ind}<bpmn:{t} {attrs}>\n{body}{ind}</bpmn:{t}>\n'
         for f in self.flows:
@@ -199,3 +207,47 @@ class Diagram:
         for L, sfx in (('en', ''), ('pl', '-pl')):
             with open(f'{outdir}/{name}{sfx}.bpmn', 'w', encoding='utf-8') as fh:
                 fh.write(self.xml(L))
+
+
+# ---- helpers for hand-laid diagrams with automatic orthogonal routing
+
+
+def route(nodes, flows):
+    """Fill in simple orthogonal waypoints for flows given without wp."""
+    by = {n['id']: n for n in nodes}
+
+    def box(n):
+        w, h = n.get('w') or SIZE[n['type']][0], n.get('h') or SIZE[n['type']][1]
+        return n['x'], n['y'], w, h
+
+    for f in flows:
+        if 'wp' in f:
+            continue
+        s, t = by[f['src']], by[f['tgt']]
+        sx, sy, sw, sh = box(s)
+        tx, ty, tw, th = box(t)
+        scx, scy, tcx, tcy = sx + sw / 2, sy + sh / 2, tx + tw / 2, ty + th / 2
+        if abs(scy - tcy) < 1:
+            wp = [(sx + sw, scy), (tx, tcy)]
+        elif s['type'] == 'boundaryEvent' or s['type'] in GATEWAYS:
+            yy = sy + sh if tcy > scy else sy
+            wp = [(scx, yy), (scx, tcy), (tx, tcy)]
+        elif t['type'] in GATEWAYS:
+            yy = ty if scy < tcy else ty + th
+            wp = [(sx + sw, scy), (tcx, scy), (tcx, yy)]
+        else:
+            mx = (sx + sw + tx) / 2
+            wp = [(sx + sw, scy), (mx, scy), (mx, tcy), (tx, tcy)]
+        f['wp'] = [(int(x), int(y)) for x, y in wp]
+
+
+def D(did, nodes, flows, **kw):
+    for n in nodes:
+        if 'def_' in n:
+            n['def'] = n.pop('def_')
+    route(nodes, flows)
+    return Diagram(did, nodes, flows, **kw)
+
+
+def fl(*pairs):
+    return [dict(id=f'F{i + 1}', src=a, tgt=b) for i, (a, b) in enumerate(pairs)]

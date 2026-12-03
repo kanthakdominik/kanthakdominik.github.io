@@ -1,0 +1,60 @@
+---
+title: "Service task"
+description: "How the service task represents work done by a system, how synchronous and asynchronous execution differ, and how to separate business errors from technical failures of a service call."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A service task, marked with two small gears, is work done by a system without a person: calling a payment gateway, creating an invoice in an accounting system, reserving stock in a warehouse system, sending data to a government register. In executable processes it is the most important task type, because it is where the process actually does something in the world. It is also the task type where most things can go wrong.
+
+## What the specification says
+
+The specification defines the service task as a task that uses some sort of service, such as a web service or an automated application. It has an `implementation` attribute, whose default value refers to web services, and an operation that it invokes, with input and output messages. This part of the specification reflects the time when it was written, when web services described by WSDL were the expected way of integrating systems.
+
+In practice, almost no engine uses this mechanism. Each engine defines its own way of saying what a service task does: a Java class or expression, an external worker that fetches work, a connector to a REST interface, a message on a queue. The BPMN symbol stays the same, and the details live in extension attributes of the engine. For the reader of a diagram, a service task means simply: here a system does the work.
+
+## Synchronous and asynchronous execution
+
+There are two fundamentally different ways an engine can execute a service task, and the difference matters for how the process behaves.
+
+In **synchronous** execution, the engine calls the code of the task directly, in the same transaction in which it moved the token there. The token passes through the task in one step, and if the code fails, the whole step is rolled back to the last point where the engine saved the state of the instance. This is fast and simple, but it ties the engine to the duration and reliability of the called system.
+
+In **asynchronous** execution, the engine only records that the task is waiting to be done. A separate component, often called a worker, fetches the task, performs the work and reports the result back to the engine. Between those two moments, the instance waits in the task like in a user task. This decouples the engine from the called system, allows the work to be retried and scaled independently, and makes long-running calls possible, at the cost of more moving parts.
+
+Neither is visible on the diagram. They are properties of the implementation, but they change where the instance can wait, what happens on failure and how many instances can be processed at once.
+
+## Example
+
+The diagram below shows two service tasks in an order process.
+
+<BpmnViewer src="/diagrams/bpmn/service-task.bpmn" title="Order: service tasks" height="420px" />
+
+The first service task reserves stock in the warehouse system. It has an error boundary event, "Out of stock": if the warehouse system answers that the goods are not available, the task throws a business error, and the process informs the customer and cancels the order. Otherwise, the second service task creates the invoice.
+
+## Business errors and technical failures
+
+A service call can end badly in two very different ways, and good models keep them apart.
+
+A **business error** is an answer that the business understands and has a plan for: the goods are out of stock, the card was declined, the customer is not in the register. The called system worked correctly; the answer is simply not the one we hoped for. Such outcomes belong on the diagram, either as an error boundary event, as in the example, or as a result stored in data and evaluated by a gateway after the task.
+
+A **technical failure** means the call itself did not work: a timeout, a network error, a service that is down, a bug. The business course of the process does not change; the work just has to be done again. Such failures do not belong on the diagram. Engines handle them by retrying the task a configured number of times, with pauses between attempts, and if it still fails, by stopping the instance at that task and raising an incident that an operator can resolve after the cause is fixed.
+
+Mixing the two leads to diagrams full of error events for every possible exception, or, the opposite, to business outcomes hidden in technical retries. The question to ask is: if this happens, does the business want to do something different? If yes, it is a business error and belongs in the model.
+
+## Idempotency
+
+Because technical failures lead to retries, a service task can be executed more than once for the same instance. If the first attempt reserved the stock and then the confirmation was lost, the second attempt must not reserve it again. This property, that repeating an operation has the same effect as doing it once, is called idempotency, and it is one of the most important concerns when implementing service tasks. It is not visible in BPMN at all, but every service task in an executable model should be designed with it in mind.
+
+:::note[How engines handle it]
+In Camunda 7, a service task can be implemented by a Java delegate, an expression, a connector or an external task fetched by a worker; asynchronous continuations decide where the engine saves the state. In Camunda 8, every service task is executed asynchronously by a job worker or a connector, and a worker can either complete the job, fail it for a retry, or throw a BPMN error with a code that the model can catch.
+:::
+
+## Common mistakes
+
+The first mistake is modelling every technical exception as a BPMN error. The second is the opposite: a business outcome, such as a declined card, treated as a technical failure, which turns into an incident instead of a path in the process. The third is a service task that does several unrelated things, such as "Reserve stock and create invoice", which makes failures and retries hard to handle. The fourth is assuming a service task runs exactly once.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Service Task sub-clause and the definition of operations and interfaces

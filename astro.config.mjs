@@ -53,6 +53,11 @@ export default defineConfig({
 							translations: { pl: 'Zdarzenia' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/events' } }],
 						},
+						{
+							label: 'Activities',
+							translations: { pl: 'Czynności' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/activities' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

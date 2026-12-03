@@ -1,0 +1,54 @@
+---
+title: "Zadania użytkownika i ręczne"
+description: "Jak BPMN przedstawia pracę ludzi: zadanie użytkownika, wykonywane ze wsparciem silnika procesów, i zadanie ręczne, wykonywane bez niego, wraz z przydziałem, formularzami i czekaniem."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Większość procesów biznesowych wciąż zależy od ludzi. BPMN ma dwa typy zadań dla pracy ludzi, a różnica między nimi nie polega na tym, czy uczestniczy w niej człowiek, tylko na tym, czy pracę wspiera silnik procesów albo inny system. **Zadanie użytkownika** (user task), z małą ikoną osoby, to praca wykonywana przez człowieka z pomocą oprogramowania, które wie o procesie. **Zadanie ręczne** (manual task), z ikoną dłoni, to praca wykonywana przez człowieka bez takiego oprogramowania.
+
+## Zadanie użytkownika
+
+Zadanie użytkownika to praca, którą wykonuje człowiek, a którą system mu udostępnia, śledzi i zapisuje. Typowy obraz to lista zadań: gdy token dotrze do zadania użytkownika, na liście osoby, która może je wykonać, pojawia się nowa pozycja. Osoba otwiera ją, widzi formularz z danymi sprawy, wykonuje pracę, wpisuje wynik i kończy zadanie. Dopiero wtedy token idzie dalej.
+
+Ten obraz odsłania dwie rzeczy, które dotyczą każdego zadania użytkownika. Po pierwsze, proces czeka. Zadanie użytkownika może trwać minuty albo tygodnie, a gdy jest otwarte, instancja tkwi w miejscu. Po drugie, zadanie trzeba komuś przydzielić. Specyfikacja opisuje to rolami zasobów, z których najważniejsza to potencjalny właściciel (potential owner): osoba albo grupa, która może wykonać zadanie. W praktyce silniki przydzielają zadania konkretnemu użytkownikowi, grupie, której członkowie mogą zadanie przejąć, albo liście kandydatów.
+
+Formularzy BPMN nie definiuje. Specyfikacja pozwala zadaniu użytkownika wskazać sposób prezentacji (rendering), ale to, jak wygląda formularz, gdzie jest zdefiniowany i jak łączy się z danymi, zależy w całości od silnika i jego aplikacji z listą zadań. Plik BPMN zadania użytkownika zwykle zawiera tylko odwołanie do formularza zdefiniowanego gdzie indziej.
+
+## Zadanie ręczne
+
+Zadanie ręczne to praca, którą wykonuje człowiek, a o której w trakcie jej wykonywania nie wie żaden system: zaniesienie paczki na pocztę, podpisanie papierowego dokumentu, sprawdzenie towaru na półce. Na liście zadań nic się nie pojawia, nikt nie wypełnia formularza, a proces nie może wiedzieć, kiedy praca została faktycznie wykonana.
+
+Zadanie ręczne istnieje głównie na potrzeby modeli opisowych i analitycznych. Pokazuje czytelnikowi, że krok procesu odbywa się poza systemami, co jest ważną informacją: takiego kroku nie da się zmierzyć, przypomnieć o nim ani zautomatyzować bez zmiany sposobu jego wykonywania. W modelu wykonywalnym zadanie ręczne jest zwykle traktowane jako przejście, bo silnik nie ma na co czekać. Jeśli proces naprawdę musi poczekać, aż praca zostanie wykonana, krok lepiej zamodelować jako zadanie użytkownika, w którym osoba potwierdza zakończenie pracy.
+
+## Przykład
+
+Poniższy diagram pokazuje zatwierdzanie rozliczenia wydatków.
+
+<BpmnViewer src="/diagrams/bpmn/user-manual-task-pl.bpmn" title="Rozliczenie wydatków: zadania użytkownika i ręczne" height="440px" />
+
+Zatwierdzający dostaje rozliczenie jako zadanie użytkownika na swojej liście zadań. Jeśli nie zajmie się nim w ciągu trzech dni, nieprzerywające zdarzenie czasowe wysyła mu przypomnienie, a zadanie zostaje na jego liście. Jeśli rozliczenie zostanie zatwierdzone, pracownik odkłada papierowe rachunki do archiwum. To zadanie ręczne: dzieje się na półce, a nie w systemie, a model tylko zapisuje, że jest częścią procesu. Jeśli rozliczenie zostanie odrzucone, proces kończy się innym wynikiem.
+
+## Przydział w modelu
+
+To, w którym torze leży zadanie użytkownika, i to, komu silnik je przydziela, to dwie różne rzeczy. Tor to grupowanie wizualne, które mówi czytelnikowi, kto odpowiada. Przydział to właściwość zadania, która mówi silnikowi, kto może je wykonać. Powinny być zgodne, ale model tego nie wymusza. Zadanie użytkownika w torze „Kierownik” przydzielone w silniku grupie „Referenci” to źródło nieporozumień, którego żadna walidacja nie wyłapie.
+
+Przydział ma zwykle trzy formy: jednej wskazanej osobie, co w definicji procesu zdarza się rzadko, bo ludzie się zmieniają; grupie albo roli, której członkowie mogą zadanie przejąć; albo osobie wyznaczanej w czasie wykonania na podstawie danych sprawy, na przykład przełożonemu pracownika, który złożył rozliczenie. Ta ostatnia forma jest najpotężniejsza i w prawdziwych procesach najczęstsza.
+
+## Czekanie i terminy
+
+Ponieważ zadanie użytkownika może czekać długo, jest naturalnym miejscem na czasowe zdarzenia brzegowe. Nieprzerywające wysyła przypomnienie albo powiadamia przełożonego; przerywające odbiera zadanie i kieruje sprawę gdzie indziej. Silniki często obsługują też termin wykonania (due date) i termin kontroli (follow-up date) jako właściwości zadania użytkownika, które są pokazywane na liście zadań, ale nie zmieniają przepływu. Te właściwości nie są częścią BPMN i same z siebie nic w procesie nie robią. Jeśli przekroczenie terminu ma zmienić to, co się dzieje, trzeba to zamodelować zdarzeniem czasowym.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 7 zadania użytkownika są pokazywane w Tasklist i przydzielane przez wykonawcę (assignee), kandydatów (candidate users) i grupy kandydatów (candidate groups), które mogą być wyrażeniami obliczanymi w czasie wykonania. Camunda 8 oferuje te same pojęcia dla swoich zadań użytkownika, z formularzami definiowanymi w Camunda Forms albo dostarczanymi przez własną aplikację zadań. W obu zadanie ręczne jest czynnością przejściową.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest modelowanie pracy człowieka w procesie wykonywalnym jako zadania ręcznego i oczekiwanie, że silnik na nią poczeka. Drugim jest sytuacja odwrotna: zadanie użytkownika dla pracy, której nikt nigdy nie potwierdzi w systemie, przez co instancja czeka w nieskończoność. Trzecim jest przydzielanie zadań wskazanym osobom w definicji procesu. Czwartym jest zadanie użytkownika, które jest tylko kliknięciem potwierdzenia bez prawdziwej pracy, dodane, bo „ktoś powinien sprawdzić”; takie zadania są częstą przyczyną powolnych procesów i warto je kwestionować.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o zadaniu użytkownika i zadaniu ręcznym (User Task, Manual Task) oraz sekcje o przydziale zasobów i interakcjach z ludźmi (Resource Assignment, Human Interactions)

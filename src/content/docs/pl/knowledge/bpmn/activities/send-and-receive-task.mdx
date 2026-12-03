@@ -1,0 +1,52 @@
+---
+title: "Zadania wysyłania i odbioru"
+description: "Jak zadania wysyłania i odbioru modelują komunikację z innymi uczestnikami jako pracę, jak wypadają w porównaniu ze zdarzeniami komunikatu i jak zadanie odbioru może uruchomić proces."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zadanie wysyłania (send task), oznaczone wypełnioną kopertą, wysyła komunikat do innego uczestnika. Zadanie odbioru (receive task), oznaczone pustą kopertą, czeka na komunikat od innego uczestnika. Robią to samo co zdarzenia komunikatu, które rozdział o zdarzeniach opisuje na stronie o [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/). Różnica polega na tym, że zadanie jest czynnością: przedstawia komunikację jako porcję pracy, ze wszystkim, co czynność może mieć.
+
+## Zadanie wysyłania
+
+Zadanie wysyłania wysyła komunikat i kończy się, gdy komunikat zostanie wysłany. Specyfikacja łączy je z komunikatem i opcjonalnie z operacją interfejsu, a na diagramie współpracy wychodzi z niego przepływ komunikatu w stronę uczestnika, który go odbiera. Nie czeka na odpowiedź; jeśli odpowiedź jest oczekiwana, proces czeka na nią potem zadaniem odbioru albo łapiącym zdarzeniem komunikatu.
+
+W modelach opisowych zadanie wysyłania mówi po prostu: w tym miejscu kogoś informujemy. W modelach wykonywalnych wysyłanie zwykle realizuje kod, podobnie jak w zadaniu usługi, a silniki często wykonują zadania wysyłania dokładnie tak samo jak zadania usługi.
+
+## Zadanie odbioru
+
+Zadanie odbioru czeka, aż nadejdzie określony komunikat, i kończy się, gdy to nastąpi. W czasie czekania instancja tkwi w zadaniu. Podobnie jak łapiące zdarzenie komunikatu, w modelu wykonywalnym wymaga korelacji: przychodzący komunikat musi nieść coś, co wskazuje, dla której czekającej instancji jest przeznaczony.
+
+Zadanie odbioru może też uruchomić proces. Jeśli nie ma przychodzącego przepływu sekwencji i jest oznaczone jako tworzące instancję (instantiate), nadejście jego komunikatu tworzy nową instancję, tak jak zrobiłoby to zdarzenie początkowe komunikatu. Specyfikacja dopuszcza tę formę, ale w praktyce jest rzadka, a zdarzenie początkowe komunikatu jest zwykle czytelniejszym wyborem.
+
+## Przykład
+
+Poniższy diagram pokazuje prośbę o wycenę od dostawcy.
+
+<BpmnViewer src="/diagrams/bpmn/send-receive-task-pl.bpmn" title="Wycena dostawcy: zadania wysyłania i odbioru" height="420px" />
+
+Zadanie wysyłania wysyła zapytanie do dostawcy. Zadanie odbioru czeka potem na wycenę. Ponieważ jest zadaniem, może mieć zdarzenie brzegowe: przerywające zdarzenie czasowe na pięć dni. Jeśli wycena nie nadejdzie na czas, czekanie zostaje anulowane, a zakupowiec wybiera innego dostawcę. Jeśli nadejdzie, jest oceniana.
+
+## Zadanie czy zdarzenie
+
+Wybór między zadaniem odbioru a łapiącym zdarzeniem komunikatu, albo między zadaniem wysyłania a rzucającym zdarzeniem komunikatu, zależy od tego, co model chce powiedzieć i czego potrzebuje.
+
+**Zadanie** mówi, że wysyłanie albo odbieranie jest pracą. Może mieć zdarzenia brzegowe, więc zadanie odbioru może mieć limit czasu, jak w przykładzie, albo nieprzerywające zdarzenie, które w czasie czekania reaguje na coś innego. Może mieć znaczniki pętli i wielu instancji, więc to samo zapytanie można wysłać naraz do wielu dostawców. Może być kompensowane. A w wielu silnikach ma własną konfigurację i własny wpis w historii.
+
+**Zdarzenie** mówi, że coś dzieje się w jednej chwili. Na diagramie jest krótsze, a dla prostego faktu, takiego jak „Płatność otrzymana”, często czyta się naturalniej. Pośrednie zdarzenie łapiące nie może mieć zdarzeń brzegowych, więc zwykłym sposobem na nadanie mu limitu czasu jest bramka oparta na zdarzeniach ze zdarzeniem czasowym obok.
+
+Dobrą zasadą jest używać zdarzeń dla prostych faktów, zadań wtedy, gdy komunikacja jest krokiem, nad którym trzeba panować, i trzymać się jednej konwencji w obrębie modelu, żeby czytelnik nie zastanawiał się, czy różnica w symbolu oznacza różnicę w zachowaniu.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 7 i Camundzie 8 zadanie odbioru czeka na komunikat skorelowany z instancją, dokładnie jak łapiące zdarzenie komunikatu. Zadanie wysyłania jest wykonywane jak zadanie usługi: przez delegata Javy albo zadanie zewnętrzne w Camundzie 7 i przez job workera albo konektor w Camundzie 8. Sam silnik niczego nie wysyła; robi to implementacja.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest zadanie wysyłania, po którym od razu zakłada się, że odpowiedź nadeszła, bez zadania odbioru ani łapiącego zdarzenia pomiędzy nimi. Drugim jest zadanie odbioru czekające na komunikat, który może nadejść, zanim zadanie stanie się aktywne, co zależnie od silnika kończy się jego utratą albo buforowaniem. Trzecim jest używanie zadania wysyłania do komunikacji w obrębie jednej puli, co nie jest komunikacją między uczestnikami, tylko zwykłym przepływem. Czwartym jest mieszanie zadań i zdarzeń dla tego samego rodzaju komunikacji w jednym modelu.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o zadaniach wysyłania i odbioru (Send Task, Receive Task), w tym o zadaniach odbioru tworzących instancję

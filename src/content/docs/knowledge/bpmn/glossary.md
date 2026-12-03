@@ -87,3 +87,18 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | timer: date / duration / cycle | czas: data / czas trwania / cykl | The three kinds of timer definition, usually written in ISO 8601. See [timer events](/knowledge/bpmn/events/timer-events/). |
 | link event | zdarzenie łącznika | A pair of intermediate events that connects two points of the same process level like an off-page connector. See [link events](/knowledge/bpmn/events/link-events/). |
 | multiple / parallel multiple event | zdarzenie wielokrotne / równoległe wielokrotne | An event with several triggers that occurs when any one of them (multiple) or all of them (parallel multiple) occur. See [multiple events](/knowledge/bpmn/events/multiple-events/). |
+
+## Activities
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| abstract task | zadanie ogólne | A task without a type, which leaves open how the work is done. See [abstract task](/knowledge/bpmn/activities/abstract-task/). |
+| user task / manual task | zadanie użytkownika / zadanie ręczne | Work done by a person with the support of a process engine, and without it. See [user and manual tasks](/knowledge/bpmn/activities/user-and-manual-task/). |
+| potential owner / assignee | potencjalny właściciel / wykonawca | The people or groups who may perform a user task, and the person it is currently assigned to. |
+| service task | zadanie usługi | Work done by a system without a person. See [service task](/knowledge/bpmn/activities/service-task/). |
+| send task / receive task | zadanie wysyłania / zadanie odbioru | Communication with another participant modelled as an activity. See [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/). |
+| script task | zadanie skryptu | A short piece of logic run by the process engine itself. See [script task](/knowledge/bpmn/activities/script-task/). |
+| business rule task | zadanie reguły biznesowej | A task that hands a decision to business rules, in practice usually a DMN decision. See [business rule task](/knowledge/bpmn/activities/business-rule-task/). |
+| activity marker | znacznik czynności | A symbol at the bottom of an activity: loop, multi-instance, compensation, ad hoc or collapsed sub-process. See [activities overview](/knowledge/bpmn/activities/). |
+| activity lifecycle | cykl życia czynności | The states an activity passes through when a process runs: inactive, ready, active, completed, and the states for failure, termination and compensation. |
+| idempotency | idempotentność | The property that repeating an operation has the same effect as doing it once; essential for service tasks that may be retried. |

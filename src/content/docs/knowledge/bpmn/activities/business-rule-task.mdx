@@ -1,0 +1,49 @@
+---
+title: "Business rule task"
+description: "How the business rule task hands a decision to a set of business rules, how it connects to decision models such as DMN, and how the result steers the rest of the process."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A business rule task, marked with a small table, hands a decision to a set of business rules kept outside the process. The process provides the data of the case, the rules compute a result, and the process continues with that result. It is the BPMN way of saying: here a decision is made according to rules that the business defines and maintains, not according to logic built into the flow.
+
+## Why rules belong outside the process
+
+Every process contains decisions. Some are structural, such as whether an order needs approval at all. Many are detailed and change often: which discount a customer gets, which shipping method applies to which parcel, what risk level a claim has. Drawing these detailed decisions as gateways makes the diagram grow with every rule and forces a new version of the process each time a threshold changes.
+
+A business rule task moves this kind of decision out of the flow. The diagram shows only that a decision is made and what happens with its result. The rules themselves live in a separate artefact, typically a decision table, which can be changed, tested and versioned on its own, and which business experts can often read and maintain themselves.
+
+## What the specification says
+
+The BPMN specification defines the business rule task only in general terms: a task that provides input to a business rules engine and receives the output of its calculations. It does not say what the rules engine is, and when BPMN 2.0 was published, the standard that is used for this today did not yet exist. That standard is DMN, Decision Model and Notation, also published by the OMG. In practice, a business rule task in an executable model almost always calls a DMN decision, and the two standards are designed to work together.
+
+How DMN works, its decision tables, hit policies and the FEEL expression language, is a subject of its own and is described in a separate part of this site. For BPMN it is enough to know that the business rule task is the point where a process calls a decision.
+
+## Example
+
+The diagram below shows the start of a claims process.
+
+<BpmnViewer src="/diagrams/bpmn/business-rule-task.bpmn" title="Insurance claim: business rule task" height="400px" />
+
+When a claim arrives, the business rule task assesses its risk. The rules may consider the amount, the type of damage, the customer's history and many other factors, none of which appear on the diagram. The task stores the result, the risk level, in the process data. An exclusive gateway then reads that result: low-risk claims are paid automatically, the others are reviewed by a person. When the insurer changes its risk criteria, the decision changes and the process stays the same.
+
+## The task and the gateway work together
+
+A business rule task does not choose a path by itself. It produces data. The path is chosen by a gateway after it, based on that data. This division of labour is deliberate: the decision says what the answer is, and the process says what to do with each answer. Keeping the two apart also keeps the gateway's conditions trivial, such as "risk = high", while all the complexity stays in the decision.
+
+A useful consequence is that the outputs of a decision should be designed with the process in mind. A decision that returns a clear category, such as low, medium or high, leads to a readable gateway. A decision that returns a score of 0 to 1000, leaving the process to decide what counts as high, moves part of the rule back into the flow.
+
+:::note[How engines handle it]
+In Camunda 7 and Camunda 8, a business rule task can call a DMN decision deployed to the engine, map its result into a process variable, and the gateway after it can read that variable. Both also allow a business rule task to be implemented by custom code, like a service task, for rules kept in another system.
+:::
+
+## Common mistakes
+
+The first mistake is a cascade of gateways that encodes detailed business rules directly in the flow. The second is the opposite: a business rule task that hides a decision which changes the structure of the process and which the reader needs to see. The third is a business rule task with no gateway or other use of its result, which makes the reader wonder what the decision was for. The fourth is a decision that returns raw values, leaving the real rule in gateway conditions.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Business Rule Task sub-clause
+- [OMG: DMN specification](https://www.omg.org/spec/DMN/), Decision Model and Notation
