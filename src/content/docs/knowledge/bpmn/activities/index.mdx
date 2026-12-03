@@ -1,0 +1,65 @@
+---
+title: "Activities: overview"
+description: "What an activity is in BPMN, the difference between tasks, sub-processes and call activities, the markers an activity can carry, and the lifecycle every activity goes through when a process runs."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Activities are the work of a process. Everything else on a diagram, events, gateways, flows, data, exists to say when that work starts, in what order it happens and what it depends on. An activity is drawn as a rectangle with rounded corners, and the symbols inside and on its border say what kind of work it is and how it is performed. This chapter has two parts. The first, which this page belongs to, introduces activities in general and describes each type of task. The second describes sub-processes, call activities, loops, multi-instance activities and compensation activities.
+
+## What an activity is
+
+An activity is work that takes time. This is what distinguishes it from an event, which happens at an instant. An activity starts, runs for seconds or weeks, and ends. While it runs, something can happen to it: a deadline can pass, a message can arrive, an error can occur. That is why boundary events are attached to activities and never to events or gateways.
+
+An activity is named with a verb in the imperative and an object: "Check invoice", "Approve leave", "Ship order". The name should say what is done, not who does it or how. Who does it is shown by the lane the activity is in, and how is shown by the type of the activity.
+
+## Three kinds of activity
+
+BPMN has three kinds of activity, and every activity on a diagram is one of them.
+
+A **task** is an atomic activity: a unit of work that the model does not break down further. It may be complex in reality, such as "Prepare annual report", but at the level of detail of this diagram we do not care what is inside. A task can have a type, shown by a small icon in its top-left corner: user, manual, service, send, receive, script or business rule. A task without an icon is an abstract task, whose way of being performed is not specified.
+
+A **sub-process** is an activity that has its own inner process: events, activities, gateways and flows. It can be drawn expanded, with its inner flow visible inside a large rectangle, or collapsed, as a normal-sized rectangle with a small plus sign at the bottom. A sub-process is part of the process that contains it and is defined inside it. There are several special kinds: the event sub-process, the transaction sub-process and the ad hoc sub-process.
+
+A **call activity** calls a process or a global task defined elsewhere. It is drawn with a thick border. It allows the same process, such as "Ship order", to be reused in many places, as a function is called from many places in a program.
+
+## The markers of an activity
+
+Besides the type icon, an activity can carry markers at the bottom centre of its rectangle. They say how the activity is performed, not what it does.
+
+The **loop** marker, a circular arrow, means that the activity repeats as long as a condition holds. The **multi-instance** marker, three lines, means that the activity is performed several times, once for each element of a collection, for example for each item in an order: three vertical lines when the instances run in parallel, three horizontal lines when they run one after another. The **compensation** marker, two small triangles pointing left, means that the activity is a compensation activity, which undoes the effects of another activity. The **ad hoc** marker, a tilde, means a sub-process whose activities can be performed in any order. The **collapsed sub-process** marker, a plus sign in a square, means that the activity has an inner process that is not shown here.
+
+An activity can carry more than one marker. A collapsed sub-process can be multi-instance, and a compensation activity can be a loop. The specification fixes the order in which the markers are drawn next to each other, but the meaning does not depend on the order.
+
+## Example
+
+The order-handling diagram below contains most kinds of activity.
+
+<BpmnViewer src="/diagrams/bpmn/activities-overview.bpmn" title="Order handling: kinds of activity" height="300px" />
+
+After the order arrives, an employee checks it in a user task. A business rule task then determines the shipping method according to rules kept outside the process. A service task charges the customer's card through a payment system. "Pick item" is a collapsed sub-process with the parallel multi-instance marker: its inner process is performed once for every item in the order, and all items are picked at the same time. The parcel is packed in a manual task, without any support from a system. Finally, a call activity calls the separate, reusable shipping process.
+
+## The lifecycle of an activity
+
+When a process runs, every activity goes through a sequence of states. The specification describes this lifecycle precisely, and although a modeller rarely needs all its details, knowing them explains a lot of behaviour that otherwise seems surprising.
+
+An activity starts as **inactive**: no token has reached it. When a token arrives, the activity becomes **ready**, which means it may start once whatever it needs is available, such as the input data. When it actually starts, it becomes **active**, and only from that moment are its boundary events listening. When the work is finished, it passes through **completing**, during which it waits for any non-interrupting work it started to finish, and becomes **completed**. Its outgoing flows then receive tokens.
+
+Things can also go differently. If an error occurs, the activity passes through **failing** to **failed**. If it is interrupted from outside, for example by an interrupting boundary event or by a terminate end event elsewhere in its scope, it passes through **terminating** to **terminated**. An activity that completed successfully can later be compensated, and then it passes through **compensating** to **compensated**. There is also the state **withdrawn**, used when an activity was ready but another path made it unnecessary, as after an event-based gateway.
+
+Three consequences of the lifecycle are worth remembering. Boundary events listen only while the activity is active. Compensation applies only to activities that have completed. And an engine's history records the state each activity ended in, so you can tell a task that was completed from one that was cancelled.
+
+:::note[How engines handle it]
+Engines use simplified versions of this lifecycle. They usually distinguish activated, completed and terminated or cancelled activities, plus incidents for activities whose execution has failed technically. These states are what monitoring tools, such as Camunda Operate or Cockpit, show for each element of an instance.
+:::
+
+## The pages of this chapter
+
+The first part of the chapter describes the types of task. The [abstract task](/knowledge/bpmn/activities/abstract-task/) has no type and leaves open how the work is done. The [user and manual tasks](/knowledge/bpmn/activities/user-and-manual-task/) describe work done by people, with and without support from a process engine. The [service task](/knowledge/bpmn/activities/service-task/) describes work done by a system. The [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/) describe communication with other participants as work. The [script task](/knowledge/bpmn/activities/script-task/) runs a short piece of logic inside the engine, and the [business rule task](/knowledge/bpmn/activities/business-rule-task/) evaluates rules or a decision.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Activities sub-clause, including activity markers and the activity lifecycle in the Execution Semantics clause

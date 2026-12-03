@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_UserManualTask"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_UserManualTask" isExecutable="false">
+    <bpmn:startEvent id="Submitted" name="Expense report submitted">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Approve" name="Approve expense report">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="ThreeDays" name="3 days" attachedToRef="Approve" cancelActivity="false">
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="ThreeDays_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:sendTask id="Remind" name="Remind approver">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Reminded" name="Approver reminded">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Approved" name="Approved?">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:manualTask id="File" name="File paper receipts">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:endEvent id="Settled" name="Report settled">
+      <bpmn:incoming>F4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Rejected" name="Report rejected">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Submitted" targetRef="Approve" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Approve" targetRef="Approved" />
+    <bpmn:sequenceFlow id="F3" name="yes" sourceRef="Approved" targetRef="File" />
+    <bpmn:sequenceFlow id="F4" sourceRef="File" targetRef="Settled" />
+    <bpmn:sequenceFlow id="F5" name="no" sourceRef="Approved" targetRef="Rejected" />
+    <bpmn:sequenceFlow id="F6" sourceRef="ThreeDays" targetRef="Remind" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Remind" targetRef="Reminded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_UserManualTask">
+    <bpmndi:BPMNPlane id="Plane_UserManualTask" bpmnElement="Process_UserManualTask">
+      <bpmndi:BPMNShape id="Submitted_di" bpmnElement="Submitted">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Approve_di" bpmnElement="Approve">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ThreeDays_di" bpmnElement="ThreeDays">
+        <dc:Bounds x="262" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="286" y="258" width="40" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Remind_di" bpmnElement="Remind">
+        <dc:Bounds x="330" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Reminded_di" bpmnElement="Reminded">
+        <dc:Bounds x="482" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="384" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Approved_di" bpmnElement="Approved" isMarkerVisible="true">
+        <dc:Bounds x="380" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="355" y="151" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="File_di" bpmnElement="File">
+        <dc:Bounds x="490" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Settled_di" bpmnElement="Settled">
+        <dc:Bounds x="642" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rejected_di" bpmnElement="Rejected">
+        <dc:Bounds x="522" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="490" y="294" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="430" y="200" />
+        <di:waypoint x="490" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="184" width="30" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="590" y="200" />
+        <di:waypoint x="642" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="405" y="225" />
+        <di:waypoint x="405" y="270" />
+        <di:waypoint x="522" y="270" />
+        <bpmndi:BPMNLabel><dc:Bounds x="411" y="236" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="280" y="258" />
+        <di:waypoint x="280" y="360" />
+        <di:waypoint x="330" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="430" y="360" />
+        <di:waypoint x="482" y="360" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

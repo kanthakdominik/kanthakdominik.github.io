@@ -11,7 +11,7 @@ Zdarzenie brzegowe (boundary event) to zdarzenie pośrednie przyczepione do kraw
 
 ## Jak wygląda i gdzie się je umieszcza
 
-Zdarzenie brzegowe rysuje się jako okrąg z podwójną krawędzią, umieszczony na krawędzi czynności, tak że częściowo na nią zachodzi. Może być przyczepione do zadania, podprocesu albo wywołania procesu. Nie można go przyczepić do bramki ani do innego zdarzenia.
+Zdarzenie brzegowe rysuje się jako okrąg z podwójną krawędzią, umieszczony na krawędzi czynności, tak że częściowo na nią zachodzi. Może być przyczepione do zadania, podprocesu albo czynności wywołania. Nie można go przyczepić do bramki ani do innego zdarzenia.
 
 Zdarzenie brzegowe zawsze jest zdarzeniem łapiącym, bo reaguje na coś, co się dzieje. Nie ma przepływów wchodzących: nie dociera do niego token, tylko jest aktywowane razem z czynnością. Ma przepływ wychodzący, w praktyce prawie zawsze jeden, który prowadzi do ścieżki obsługi zdarzenia. Wyjątkiem jest zdarzenie brzegowe kompensacji, które zamiast przepływu sekwencji ma asocjację do czynności kompensującej; omówię je w drugiej części rozdziału.
 

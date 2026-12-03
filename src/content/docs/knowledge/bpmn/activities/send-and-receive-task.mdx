@@ -1,0 +1,52 @@
+---
+title: "Send and receive tasks"
+description: "How send and receive tasks model communication with other participants as work, how they compare with message events, and how a receive task can start a process."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A send task, marked with a filled envelope, sends a message to another participant. A receive task, marked with an empty envelope, waits for a message from another participant. They do the same thing as message events, which the chapter on events describes on the page about [message events](/knowledge/bpmn/events/message-events/). The difference is that a task is an activity: it represents communication as a piece of work, with everything an activity can have.
+
+## The send task
+
+A send task sends a message and completes when the message has been sent. The specification connects it to a message and optionally to an operation of an interface, and on a collaboration diagram a message flow leaves it towards the receiving participant. It does not wait for a reply; if a reply is expected, the process waits for it with a receive task or a catching message event afterwards.
+
+In descriptive models, a send task says simply: at this point we inform someone. In executable models, sending is usually done by code, much as in a service task, and engines often execute send tasks in exactly the same way as service tasks.
+
+## The receive task
+
+A receive task waits until a specific message arrives and completes when it does. While it waits, the instance sits in the task. Like a catching message event, it needs correlation in an executable model: the incoming message must carry something that identifies which waiting instance it is for.
+
+A receive task can also start a process. If it has no incoming sequence flow and is marked as instantiating, the arrival of its message creates a new instance, just as a message start event would. This form is allowed by the specification but rare in practice, and a message start event is usually the clearer choice.
+
+## Example
+
+The diagram below shows a request for a quote from a supplier.
+
+<BpmnViewer src="/diagrams/bpmn/send-receive-task.bpmn" title="Supplier quote: send and receive tasks" height="420px" />
+
+The send task sends the request to the supplier. The receive task then waits for the quote. Because it is a task, it can have a boundary event: an interrupting timer of five days. If the quote does not arrive in time, the waiting is cancelled and a buyer chooses another supplier. If it does arrive, it is evaluated.
+
+## Task or event
+
+The choice between a receive task and a catching message event, or between a send task and a throwing message event, is about what the model wants to say and what it needs.
+
+A **task** says that sending or receiving is work. It can have boundary events, so a receive task can have a timeout, as in the example, or a non-interrupting event that reacts to something else while waiting. It can have loop and multi-instance markers, so the same request can be sent to many suppliers at once. It can be compensated. And in many engines it has its own configuration and its own entry in the history.
+
+An **event** says that something happens at an instant. It is shorter on the diagram, and for a simple fact, such as "Payment received", it often reads more naturally. A catching intermediate event cannot have boundary events, so the usual way to give it a timeout is an event-based gateway with a timer next to it.
+
+A good rule is to use events for simple facts, tasks when the communication is a step that has to be controlled, and to keep one convention within a model, so that the reader does not wonder whether a difference in symbol means a difference in behaviour.
+
+:::note[How engines handle it]
+In Camunda 7 and Camunda 8, a receive task waits for a message correlated to the instance, exactly like a catching message event. A send task is executed like a service task: by a Java delegate or external task in Camunda 7, and by a job worker or connector in Camunda 8. The engine itself does not send anything; the implementation does.
+:::
+
+## Common mistakes
+
+The first mistake is a send task followed directly by an assumption that the reply has arrived, with no receive task or catching event in between. The second is a receive task waiting for a message that may arrive before the task becomes active, which, depending on the engine, is either lost or buffered. The third is using a send task to communicate within one pool, which is not communication between participants but ordinary flow. The fourth is mixing tasks and events for the same kind of communication within one model.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Send Task and Receive Task sub-clauses, including instantiating receive tasks

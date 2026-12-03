@@ -1,0 +1,54 @@
+---
+title: "User and manual tasks"
+description: "How BPMN represents work done by people: the user task, performed with support from a process engine, and the manual task, performed without it, with assignment, forms and waiting."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Most business processes still depend on people. BPMN has two task types for human work, and the difference between them is not whether a person is involved, but whether a process engine or another system supports the work. The **user task**, with a small person icon, is work done by a person with the help of software that knows about the process. The **manual task**, with a hand icon, is work done by a person without any such software.
+
+## The user task
+
+A user task is work that a person performs and that a system offers, tracks and records. The typical picture is a task list: when the token reaches a user task, a new item appears in the list of someone who may do it. The person opens the item, sees a form with the data of the case, does the work, fills in the result and completes the task. Only then does the token move on.
+
+This picture reveals two things that every user task involves. First, the process waits. A user task can take minutes or weeks, and while it is open, the instance sits there. Second, the task must be given to someone. The specification describes this with resource roles, the most important of which is the potential owner: the person or group who may perform the task. In practice, engines assign tasks to a specific user, to a group whose members may claim the task, or to a list of candidate users.
+
+Forms are not defined by BPMN. The specification allows a user task to refer to a rendering, but how the form looks, where it is defined and how it connects to data is entirely up to the engine and its task list application. A BPMN file of a user task usually contains only a reference to a form defined elsewhere.
+
+## The manual task
+
+A manual task is work that a person performs without any system knowing about it as it happens: carrying a parcel to the post office, signing a paper document, checking goods on a shelf. No item appears in a task list, nobody fills in a form, and the process cannot know when the work was actually done.
+
+The manual task exists mainly for descriptive and analytic models. It shows the reader that a step of the process happens outside the systems, which is important information: such a step cannot be measured, reminded about or automated without changing how it is done. In an executable model, a manual task is usually treated as a pass-through, since the engine has nothing to wait for. If the process really needs to wait until the work is done, the step is better modelled as a user task in which the person confirms that the work is finished.
+
+## Example
+
+The diagram below shows the approval of an expense report.
+
+<BpmnViewer src="/diagrams/bpmn/user-manual-task.bpmn" title="Expense report: user and manual tasks" height="440px" />
+
+The approver receives the report as a user task in their task list. If they have not dealt with it after three days, a non-interrupting timer sends them a reminder, and the task stays in their list. If the report is approved, an employee files the paper receipts in the archive. This is a manual task: it happens on a shelf, not in a system, and the model only records that it is part of the process. If the report is rejected, the process ends with a different outcome.
+
+## Assignment in the model
+
+In which lane a user task lies and to whom the engine assigns it are two different things. A lane is a visual grouping that tells the reader who is responsible. The assignment is a property of the task that tells the engine who may perform it. They should agree, but the model does not enforce that. A user task in the lane "Manager" assigned in the engine to the group "Clerks" is a source of confusion that no validation will catch.
+
+Assignment usually comes in three forms: to one named person, which is rare in a process definition because people change; to a group or role, whose members can claim the task; or to a person determined at runtime from the data of the case, such as the manager of the employee who submitted the report. The last is the most powerful and the most common in real processes.
+
+## Waiting and deadlines
+
+Because a user task can wait for a long time, it is a natural place for boundary timers. A non-interrupting timer sends a reminder or notifies a supervisor; an interrupting timer takes the task away and sends the case elsewhere. Engines often also support due dates and follow-up dates as properties of a user task, which are shown in the task list but do not change the flow. These properties are not part of BPMN, and they do nothing to the process by themselves. If missing a deadline should change what happens, it has to be modelled with a timer.
+
+:::note[How engines handle it]
+In Camunda 7, user tasks are shown in Tasklist and assigned through an assignee, candidate users and candidate groups, which can be expressions evaluated at runtime. Camunda 8 offers the same concepts for its user tasks, with forms defined in Camunda Forms or supplied by a custom task application. In both, a manual task is a pass-through activity.
+:::
+
+## Common mistakes
+
+The first mistake is modelling human work in an executable process as a manual task and expecting the engine to wait for it. The second is the opposite: a user task for work that nobody will ever confirm in a system, which leaves the instance waiting forever. The third is assigning tasks to named individuals in the process definition. The fourth is a user task that is only a confirmation click with no real work behind it, added because "someone should check"; such tasks are a frequent cause of slow processes and are worth questioning.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the User Task and Manual Task sub-clauses and the Resource Assignment and Human Interactions sections

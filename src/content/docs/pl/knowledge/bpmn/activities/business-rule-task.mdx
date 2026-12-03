@@ -1,0 +1,49 @@
+---
+title: "Zadanie reguły biznesowej"
+description: "Jak zadanie reguły biznesowej przekazuje decyzję zbiorowi reguł biznesowych, jak łączy się z modelami decyzji takimi jak DMN i jak wynik kieruje dalszym przebiegiem procesu."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zadanie reguły biznesowej (business rule task), oznaczone małą tabelką, przekazuje decyzję zbiorowi reguł biznesowych przechowywanych poza procesem. Proces dostarcza dane sprawy, reguły obliczają wynik, a proces idzie dalej z tym wynikiem. To sposób BPMN na powiedzenie: tu zapada decyzja według reguł, które biznes definiuje i utrzymuje, a nie według logiki wbudowanej w przepływ.
+
+## Dlaczego reguły należą poza proces
+
+Każdy proces zawiera decyzje. Niektóre są strukturalne, na przykład czy zamówienie w ogóle wymaga zatwierdzenia. Wiele jest szczegółowych i często się zmienia: jaki rabat dostaje klient, który sposób wysyłki dotyczy której paczki, jakie ryzyko ma szkoda. Rysowanie tych szczegółowych decyzji jako bramek sprawia, że diagram rośnie z każdą regułą, a każda zmiana progu wymusza nową wersję procesu.
+
+Zadanie reguły biznesowej wyprowadza ten rodzaj decyzji z przepływu. Diagram pokazuje tylko, że zapada decyzja i co dzieje się z jej wynikiem. Same reguły żyją w osobnym artefakcie, zwykle tabeli decyzyjnej, który można zmieniać, testować i wersjonować oddzielnie i który eksperci biznesowi często potrafią sami czytać i utrzymywać.
+
+## Co mówi specyfikacja
+
+Specyfikacja BPMN definiuje zadanie reguły biznesowej tylko ogólnie: jako zadanie, które dostarcza dane wejściowe silnikowi reguł biznesowych i odbiera wyniki jego obliczeń. Nie mówi, czym jest silnik reguł, a gdy publikowano BPMN 2.0, standard, którego używa się do tego dzisiaj, jeszcze nie istniał. Tym standardem jest DMN, Decision Model and Notation, również publikowany przez OMG. W praktyce zadanie reguły biznesowej w modelu wykonywalnym niemal zawsze wywołuje decyzję DMN, a oba standardy są zaprojektowane do współpracy.
+
+Jak działa DMN, jego tabele decyzyjne, polityki trafień (hit policies) i język wyrażeń FEEL, to osobny temat, opisany w innej części tej strony. Dla BPMN wystarczy wiedzieć, że zadanie reguły biznesowej to miejsce, w którym proces wywołuje decyzję.
+
+## Przykład
+
+Poniższy diagram pokazuje początek procesu obsługi szkody.
+
+<BpmnViewer src="/diagrams/bpmn/business-rule-task-pl.bpmn" title="Szkoda ubezpieczeniowa: zadanie reguły biznesowej" height="400px" />
+
+Gdy nadejdzie zgłoszenie szkody, zadanie reguły biznesowej ocenia jej ryzyko. Reguły mogą uwzględniać kwotę, rodzaj szkody, historię klienta i wiele innych czynników, z których żaden nie pojawia się na diagramie. Zadanie zapisuje wynik, poziom ryzyka, w danych procesu. Bramka wykluczająca odczytuje potem ten wynik: szkody o niskim ryzyku są wypłacane automatycznie, pozostałe rozpatruje człowiek. Gdy ubezpieczyciel zmieni kryteria ryzyka, zmienia się decyzja, a proces pozostaje ten sam.
+
+## Zadanie i bramka pracują razem
+
+Zadanie reguły biznesowej samo nie wybiera ścieżki. Wytwarza dane. Ścieżkę wybiera bramka za nim, na podstawie tych danych. Ten podział pracy jest zamierzony: decyzja mówi, jaka jest odpowiedź, a proces mówi, co zrobić z każdą odpowiedzią. Rozdzielenie ich sprawia też, że warunki bramki pozostają trywialne, na przykład „ryzyko = wysokie”, a cała złożoność zostaje w decyzji.
+
+Przydatną konsekwencją jest to, że wyniki decyzji warto projektować z myślą o procesie. Decyzja, która zwraca wyraźną kategorię, na przykład niskie, średnie albo wysokie, prowadzi do czytelnej bramki. Decyzja, która zwraca wynik punktowy od 0 do 1000, zostawiając procesowi rozstrzygnięcie, co oznacza wysoki, przenosi część reguły z powrotem do przepływu.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 7 i Camundzie 8 zadanie reguły biznesowej może wywołać decyzję DMN wdrożoną w silniku i zmapować jej wynik do zmiennej procesu, którą może odczytać bramka za nim. Obie pozwalają też zrealizować zadanie reguły biznesowej własnym kodem, jak zadanie usługi, gdy reguły są przechowywane w innym systemie.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest kaskada bramek, która koduje szczegółowe reguły biznesowe bezpośrednio w przepływie. Drugim jest sytuacja odwrotna: zadanie reguły biznesowej, które ukrywa decyzję zmieniającą strukturę procesu i którą czytelnik musi widzieć. Trzecim jest zadanie reguły biznesowej bez bramki ani innego użycia jego wyniku, przez co czytelnik zastanawia się, po co była decyzja. Czwartym jest decyzja zwracająca surowe wartości, przez co prawdziwa reguła zostaje w warunkach bramki.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o zadaniu reguły biznesowej (Business Rule Task)
+- [OMG: specyfikacja DMN](https://www.omg.org/spec/DMN/), Decision Model and Notation
