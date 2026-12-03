@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_SequenceFlow"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_SequenceFlow" isExecutable="false">
+    <bpmn:startEvent id="ClaimReceived" name="Claim received">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="AssessClaim" name="Assess claim" default="F_Normal">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F_Normal</bpmn:outgoing>
+      <bpmn:outgoing>F_Fraud</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="AmountGw" name="Amount?" default="F_Expert">
+      <bpmn:incoming>F_Normal</bpmn:incoming>
+      <bpmn:outgoing>F_Small</bpmn:outgoing>
+      <bpmn:outgoing>F_Expert</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="PayAuto" name="Pay automatically">
+      <bpmn:incoming>F_Small</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="ExpertReview" name="Expert review">
+      <bpmn:incoming>F_Expert</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="MergeGw">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ClaimSettled" name="Claim settled">
+      <bpmn:incoming>F4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="NotifyFraud" name="Notify fraud team">
+      <bpmn:incoming>F_Fraud</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="ClaimBlocked" name="Claim blocked">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="ClaimReceived" targetRef="AssessClaim" />
+    <bpmn:sequenceFlow id="F_Normal" sourceRef="AssessClaim" targetRef="AmountGw" />
+    <bpmn:sequenceFlow id="F_Fraud" name="fraud suspected" sourceRef="AssessClaim" targetRef="NotifyFraud">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" />
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_Small" name="up to 1,000" sourceRef="AmountGw" targetRef="PayAuto">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" />
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_Expert" sourceRef="AmountGw" targetRef="ExpertReview" />
+    <bpmn:sequenceFlow id="F2" sourceRef="PayAuto" targetRef="MergeGw" />
+    <bpmn:sequenceFlow id="F3" sourceRef="ExpertReview" targetRef="MergeGw" />
+    <bpmn:sequenceFlow id="F4" sourceRef="MergeGw" targetRef="ClaimSettled" />
+    <bpmn:sequenceFlow id="F5" sourceRef="NotifyFraud" targetRef="ClaimBlocked" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_SequenceFlow">
+    <bpmndi:BPMNPlane id="Plane_SequenceFlow" bpmnElement="Process_SequenceFlow">
+      <bpmndi:BPMNShape id="ClaimReceived_di" bpmnElement="ClaimReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AssessClaim_di" bpmnElement="AssessClaim">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AmountGw_di" bpmnElement="AmountGw" isMarkerVisible="true">
+        <dc:Bounds x="380" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="432" y="228" width="70" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PayAuto_di" bpmnElement="PayAuto">
+        <dc:Bounds x="500" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ExpertReview_di" bpmnElement="ExpertReview">
+        <dc:Bounds x="500" y="240" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="MergeGw_di" bpmnElement="MergeGw" isMarkerVisible="true">
+        <dc:Bounds x="640" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ClaimSettled_di" bpmnElement="ClaimSettled">
+        <dc:Bounds x="742" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="710" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NotifyFraud_di" bpmnElement="NotifyFraud">
+        <dc:Bounds x="330" y="340" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ClaimBlocked_di" bpmnElement="ClaimBlocked">
+        <dc:Bounds x="482" y="362" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="404" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Normal_di" bpmnElement="F_Normal">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Fraud_di" bpmnElement="F_Fraud">
+        <di:waypoint x="280" y="240" />
+        <di:waypoint x="280" y="380" />
+        <di:waypoint x="330" y="380" />
+        <bpmndi:BPMNLabel><dc:Bounds x="180" y="300" width="95" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Small_di" bpmnElement="F_Small">
+        <di:waypoint x="405" y="175" />
+        <di:waypoint x="405" y="120" />
+        <di:waypoint x="500" y="120" />
+        <bpmndi:BPMNLabel><dc:Bounds x="415" y="100" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Expert_di" bpmnElement="F_Expert">
+        <di:waypoint x="405" y="225" />
+        <di:waypoint x="405" y="280" />
+        <di:waypoint x="500" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="600" y="120" />
+        <di:waypoint x="665" y="120" />
+        <di:waypoint x="665" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="600" y="280" />
+        <di:waypoint x="665" y="280" />
+        <di:waypoint x="665" y="225" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="690" y="200" />
+        <di:waypoint x="742" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="430" y="380" />
+        <di:waypoint x="482" y="380" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

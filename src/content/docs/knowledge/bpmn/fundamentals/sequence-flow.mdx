@@ -1,0 +1,72 @@
+---
+title: "Sequence flow"
+description: "Normal, conditional and default sequence flow, the connection rules, implicit splits and merges, and loops."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Sequence flow is the most used element in BPMN and at the same time the one we think about least. It seems obvious: an arrow from one element to another says what comes next. In practice it carries several rules that have a huge effect on how a process behaves, and a few traps that even experienced modellers fall into. This page covers every variant of sequence flow and the rules for using them.
+
+## What sequence flow is
+
+A sequence flow is a solid line with a filled arrowhead that connects two flow objects: events, activities or gateways. It says that when the source element completes, execution moves on to the target element. In token terms: when the source element finishes its work, it places a token on the flow, and the token immediately reaches the target element.
+
+A sequence flow itself takes no time. It does not mean handing over documents, transport or waiting. If something happens between two activities, for example a parcel travels to the customer or a document waits for a signature, it should be shown as a separate element: an activity, an intermediate event or at least an annotation. The arrow only states order.
+
+## Where it may be used
+
+Sequence flow works only within one process and on one level of that process. Several rules follow from this, and they are worth knowing by heart.
+
+A sequence flow cannot cross a pool boundary. Pools represent independent participants, each with its own process. Message flow is what connects them. A solid line between two pools is one of the most common errors in models, and any standard-conformant tool should refuse it.
+
+A sequence flow cannot cross a sub-process boundary either. A sub-process has its own inside, with its own start and end event, and from the outside it connects only through its border: the flow enters the sub-process as a whole and leaves it as a whole. You cannot draw an arrow from an element inside a sub-process to an element outside.
+
+A sequence flow can, however, cross freely between lanes of the same pool, because lanes share one process. Handing work over from sales to the warehouse is an ordinary arrow that crosses the lane line.
+
+There are also rules about the elements themselves. A start event cannot have incoming flows, because nothing precedes the start. An end event cannot have outgoing flows. A boundary event, attached to the border of an activity, cannot have incoming flows, because what triggers it is what happens in the activity, not the arrival of a token. Data elements and artifacts never connect through sequence flow at all, only through associations.
+
+## Conditional and default flow
+
+A normal sequence flow is unconditional: whenever the source element completes, the token moves on. BPMN also has two variants that make the move depend on a condition. Both are shown on the insurance claim diagram below.
+
+<BpmnViewer src="/diagrams/bpmn/sequence-flow.bpmn" title="Insurance claim handling: conditional and default flows" height="420px" />
+
+A **conditional flow** has a condition expression and is taken only if the condition is true. When it leaves a gateway, it looks like a normal flow, and the condition is usually written as its name. On the diagram, both flows leaving the "Amount?" gateway look like this. When it leaves an activity directly, a small diamond is drawn at its start. On the diagram, the "fraud suspected" flow leaving the claim assessment task is marked this way.
+
+A **default flow** is marked with a short slash near its start. It is taken when no other conditional flow leaving the same element has been taken. It protects against the situation where no condition is true and the token has nowhere to go. A default flow can leave an exclusive, inclusive or complex gateway, or an activity. An element can have at most one default flow, and a default flow has no condition of its own.
+
+On the diagram, two flows leave the assessment task: a conditional one to the fraud team and a default one to the gateway. If the assessment finds suspected fraud, the token goes to the fraud team. Otherwise it continues along the default flow. The "Amount?" gateway has a conditional flow for amounts up to 1,000 and a default flow to the expert. So the expert gets everything that does not qualify for automatic payment, including cases the model's author did not think of.
+
+## Conditions on flows leaving an activity
+
+Conditional flows leaving an activity directly behave in a way that surprises many people. Each of them is evaluated independently of the others. If the conditions on two flows are both true, a token is placed on both, and the process splits into two parallel paths. The default flow is taken only if no condition is true. This behaviour corresponds to an inclusive gateway, not an exclusive one.
+
+For this reason many practitioners avoid conditions on flows leaving activities and always put an explicit gateway after the activity. The diagram gets one element longer, but the reader immediately sees whether one path or several are taken. On the diagram above the condition on the activity makes sense, because suspected fraud is an exception off to the side of the main path, but if both paths could be taken at once, the model would need careful thought.
+
+## Order of evaluation on an exclusive gateway
+
+An exclusive gateway chooses exactly one path. The specification says that the conditions on its flows are evaluated in a defined order and the first flow whose condition is true is taken. That order does not come from the drawing, though, but from the model, and tools do not always make it easy to set. So it is good practice to write conditions that exclude each other, for example "up to 1,000" and "over 1,000", so that the order does not matter. Gateways are covered in detail in their own chapter.
+
+## Implicit splits and merges
+
+An activity can have several outgoing flows without conditions. When it completes, a token goes onto each of them and the process splits into parallel paths, exactly as after a parallel gateway. The specification calls this uncontrolled flow. It is valid, but less readable than an explicit parallel gateway, because the reader has to notice that two arrows leave the activity.
+
+An activity can also have several incoming flows. This is much trickier. An activity with several inputs does not wait for all of them; it starts every time a token arrives on any of its inputs. So if two parallel paths meet directly at one activity, that activity runs twice. If alternative paths meet there, of which only one is ever taken in a given instance, it runs once and everything is fine. This behaviour corresponds to an exclusive merge.
+
+A safe rule is: always merge parallel paths with an explicit parallel gateway, and merge alternative paths either directly at an activity or with an explicit exclusive gateway, whichever is more readable at that point. Many teams adopt the simpler rule that every split and every merge uses an explicit gateway.
+
+## Loops
+
+A sequence flow may lead backwards, to an element that has already been executed. That is how loops are modelled: for example, a document goes back to its author for correction, and after correction it goes to review again. A loop built from flows and an exclusive gateway is perfectly valid and very readable, as long as the way out of the loop is clearly visible.
+
+Two things are worth remembering with loops. First, the merge at the start of a loop should be an exclusive merge, because the token arrives there either from the start of the process or from the loop-back, never from both at once. Second, every loop should have a real chance of ending: it is worth thinking about what happens if the document comes back for correction for the fifth time, and whether the model should offer a different path then. BPMN also has a loop marker on activities, which repeats a single activity without drawing a flow backwards. I cover it in the chapter on activities.
+
+## Flow names
+
+Sequence flows usually have no names. The exception is flows leaving gateways, where the name describes the condition or the answer to the gateway's question, such as "yes" and "no", or "up to 1,000" and "over 1,000". The name is for the reader and the condition is for the engine, so in an executable model both must exist and say the same thing. A mismatch between name and condition is an error that is very hard to spot when reviewing a diagram.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the clauses on Sequence Flow, Sequence Flow Connections Rules, and the execution semantics of activities and gateways

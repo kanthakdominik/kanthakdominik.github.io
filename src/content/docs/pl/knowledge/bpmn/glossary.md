@@ -52,3 +52,18 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | metamodel | metamodel | Formalny opis klas, z których składa się model BPMN. Zob. [metamodel i format XML](/pl/knowledge/bpmn/introduction/metamodel-xml/). |
 | BPMN Diagram Interchange (BPMN DI) | BPMN DI | Część standardu opisująca układ graficzny diagramu: położenie kształtów i przebieg linii. |
 | extension elements | rozszerzenia | Mechanizm dodawania do modelu informacji spoza standardu, używany przez silniki do konfiguracji technicznej. |
+
+## Przepływ i wykonanie
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| process definition | definicja procesu | Szablon procesu, czyli diagram opisujący przebieg pracy dla każdego przypadku. Zob. [proces, definicja i instancja](/pl/knowledge/bpmn/fundamentals/process-and-instance/). |
+| conditional flow | przepływ warunkowy | Przepływ sekwencji wybierany tylko wtedy, gdy jego warunek jest spełniony; przy czynności oznaczany małym rombem. Zob. [przepływ sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/). |
+| default flow | przepływ domyślny | Przepływ wybierany, gdy żaden inny przepływ warunkowy z tego samego elementu nie został wybrany; oznaczany ukośną kreską. |
+| uncontrolled flow | przepływ niekontrolowany | Kilka przepływów bez warunków wychodzących z czynności, czyli niejawne rozgałęzienie równoległe. |
+| association / data association | asocjacja / asocjacja danych | Linia kropkowana łącząca artefakty z elementami albo dane z czynnościami. Zob. [mapa elementów](/pl/knowledge/bpmn/fundamentals/element-families/). |
+| text annotation / group | adnotacja tekstowa / grupa | Artefakty: komentarz dla czytelnika i wizualne zgrupowanie elementów, bez wpływu na wykonanie. |
+| terminate end event | zdarzenie końcowe zakończenia (terminate) | Zdarzenie końcowe, które natychmiast kończy całą instancję wraz ze wszystkimi trwającymi pracami. |
+| correlation | korelacja | Mechanizm przypisania przychodzącego komunikatu do właściwej, już trwającej instancji. |
+| deadlock | zakleszczenie | Sytuacja, w której token czeka na coś, co nigdy nie nastąpi, na przykład scalenie równoległe po rozgałęzieniu wykluczającym. Zob. [token](/pl/knowledge/bpmn/fundamentals/tokens/). |
+| happy path | ścieżka szczęśliwa | Najbardziej typowy przebieg procesu, bez wyjątków. Zob. [jak czytać diagram](/pl/knowledge/bpmn/fundamentals/reading-a-diagram/). |

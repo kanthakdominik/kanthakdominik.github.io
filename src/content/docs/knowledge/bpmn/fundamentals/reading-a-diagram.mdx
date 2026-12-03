@@ -1,0 +1,72 @@
+---
+title: "How to read a diagram"
+description: "Reading a realistic BPMN diagram step by step, discussing every element and every modelling decision."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Knowing the individual symbols is not yet the same as being able to read a diagram. Reading a diagram is more like reading a text: you need to know where to start, in what order to go, what to pay attention to and which questions to ask yourself. On this page I go step by step through one realistic diagram and show how I read it and what follows from it.
+
+## The diagram
+
+The diagram describes how a leave request is handled. An employee submits a request, the manager reviews it, and depending on the decision the employee gets a rejection, or the leave is entered in the calendar and the team is notified.
+
+<BpmnViewer src="/diagrams/bpmn/leave-request.bpmn" title="Handling a leave request" height="420px" />
+
+## Step 1: the overall view
+
+Before reading element by element, I look at the diagram as a whole. I look for start events, because they say what starts the process, and end events, because they say how the process can end. Here there is one start event and three end events: "Leave rejected", "Leave approved" and "Reminder sent". That alone says a lot: the process has two possible business outcomes, and the third end event looks like the end of a side path rather than of the whole process.
+
+I also check whether the diagram has pools and lanes. This one does not, so all activities belong to one process, and the diagram does not say explicitly who performs them. I have to infer that from the task types and names. If this were a model for analysis involving several departments, the lack of lanes would be the first comment I would make.
+
+Finally, I look for the happy path, the most typical flow. In a well-drawn diagram it lies on one axis, from left to right. Here the main axis runs from the submitted request through the review and the gateway to approval, and rejection and the reminder are moved up and down. That is a good sign.
+
+## Step 2: the start
+
+The start event has an envelope icon, so it is a message start event. This means an instance is created when the process receives a message, here the submitted request. Each request creates a separate instance. If an employee submits three requests for different dates, three independent instances are created.
+
+The event's name is a state, "Leave request submitted", not an action. That follows good practice: an event describes something that has happened, not something someone does.
+
+## Step 3: reviewing the request, and the reminder
+
+The token reaches the "Review leave request" task. The person icon in the top-left corner means a user task: human work supported by a system. The manager will see the request in their task list and make a decision. Exactly who is not stated on the diagram, but the name and context point to the manager.
+
+A clock event is attached to the bottom border of the task. It is a timer boundary event. Its border is dashed, which means it is non-interrupting. I read it like this: if the review has been going on for two days, an additional path starts, but the task itself continues. If the border were solid, the event would be interrupting: after two days the task would be cancelled and the process would continue only along the new path. That difference in a single line changes the process's behaviour completely, which is why I always look for it when reading.
+
+The path started by the timer leads to the "Remind manager" task. The filled envelope icon means a send task: a message is sent out. After the reminder is sent, the token reaches the "Reminder sent" end event and disappears. Only this side path ends. The main token is still waiting in the review task.
+
+At this point I ask myself questions the diagram does not settle. Is the reminder sent only once, or every two days? A timer event can be configured as one-off or recurring, and you cannot see that on the diagram unless the author writes it in the name. What happens if the manager is on leave for three weeks? The diagram has no escalation to anyone else. These are not errors in the model, but they are exactly the questions worth asking its author.
+
+## Step 4: the decision
+
+When the review task completes, the token reaches the exclusive gateway "Approved?". The gateway asks a question, and the outgoing flows carry the answers: "yes" and "no". It is important that the gateway itself decides nothing. The manager made the decision in the task before the gateway, and the gateway only routes the token based on the result. An exclusive gateway means the token takes exactly one path.
+
+I also notice that when the review task completes, the boundary event stops being active. If the manager decides after one day, the reminder is never sent. Boundary events are active only as long as the activity they are attached to is running.
+
+## Step 5: rejection
+
+If the answer is "no", the token goes up to the send task "Inform employee of rejection", and then to the end event "Leave rejected". The token disappears, and since there are no other tokens in the instance, the instance ends. The name of the end event says which outcome the process ended with, which makes reporting much easier later.
+
+## Step 6: approval and parallel work
+
+If the answer is "yes", the token reaches a gateway with a plus sign, a parallel gateway. The gateway splits the token into two: one goes to "Update leave calendar", the other to "Notify team". The first has a gears icon, so it is a service task performed automatically by a system. The second is a send task. Both can run at the same time, and their order does not matter.
+
+Behind them is a second parallel gateway that joins them. It waits until both tokens have arrived and only then releases one token to the "Leave approved" end event. So the process ends with this outcome only when the calendar is updated and the team has been notified.
+
+You could ask whether the join is needed at all. Without it, each of the two paths could lead to its own end event, and the instance would still end once both tokens had disappeared. The join has two advantages, though: the diagram has one clear end for the "approved" outcome, and it is easy to add a step later that requires both things to be done.
+
+## Step 7: summarising the behaviour
+
+Having read the diagram, I can describe its behaviour in a few sentences. Each submitted leave request starts a separate instance. The manager reviews the request, and if they do not do so within two days, they get a reminder while the request keeps waiting for them. A rejection ends with the employee being informed. An approval leads to the leave being entered in the calendar automatically and the team being notified, in parallel, and the instance ends when both steps are done.
+
+I also have a list of questions for the author: is the reminder one-off, what about a manager's long absence, can the employee withdraw the request during the review, and does anyone else need to approve longer leave. Being able to spot such questions is as important as recognising the symbols, because a good diagram is not only correct but also complete for its purpose.
+
+## The general method
+
+To sum up, I read every diagram in the same order. First I look at the whole: start and end events, pools and lanes, the happy path. Then I follow the token from the start, element by element, and for each one I ask what type it is, who performs it, how long it may take and what happens if something goes wrong. At each gateway I check that the split and the join are of the same kind. At each boundary event I check whether it is interrupting. Finally I describe the process's behaviour in my own words and write down the questions the diagram does not answer.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the clauses on events, tasks and gateways and on execution semantics

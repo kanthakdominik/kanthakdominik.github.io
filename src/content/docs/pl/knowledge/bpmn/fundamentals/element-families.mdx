@@ -1,0 +1,68 @@
+---
+title: "Mapa elementów"
+description: "Pięć rodzin elementów BPMN: obiekty przepływu, dane, obiekty łączące, tory i artefakty, pokazane razem na jednym diagramie."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+BPMN ma dużo elementów, ale wszystkie należą do jednej z pięciu rodzin. Znajomość tego podziału bardzo ułatwia naukę, bo każda rodzina ma inny cel, inny wygląd i inne reguły użycia. Ta strona jest mapą: krótko przedstawia każdą rodzinę, pokazuje wszystkie na jednym diagramie i wskazuje, gdzie w tej bazie wiedzy znajdziesz szczegóły.
+
+## Wszystkie rodziny na jednym diagramie
+
+Poniższy diagram przedstawia uproszczoną obsługę zamówienia w sklepie internetowym. Został narysowany tak, żeby każda rodzina elementów pojawiła się na nim przynajmniej raz. W dalszej części strony wracam do niego przy każdej rodzinie.
+
+<BpmnViewer src="/diagrams/bpmn/element-families-pl.bpmn" title="Obsługa zamówienia: przegląd rodzin elementów" height="460px" />
+
+Klient wysyła zamówienie, które uruchamia proces sklepu. Dział sprzedaży sprawdza zamówienie i zapisuje jego dane. Jeśli zamówienie jest niepoprawne, klient dostaje odmowę i proces się kończy. Jeśli jest poprawne, magazyn pakuje towar, korzystając z systemu magazynowego, czeka do godziny piętnastej, kiedy przyjeżdża kurier, i przekazuje mu paczkę.
+
+## Obiekty przepływu
+
+Obiekty przepływu (flow objects) to elementy, które tworzą szkielet procesu i wyznaczają jego zachowanie. Są trzy: zdarzenia, czynności i bramki. Tylko one mogą być połączone przepływem sekwencji i tylko przez nie przechodzi wykonanie.
+
+**Zdarzenia** rysuje się jako okręgi. Zdarzenie to coś, co się dzieje: przychodzi zamówienie, mija termin, pojawia się błąd, proces dochodzi do końca. Rodzaj krawędzi mówi, gdzie zdarzenie występuje. Cienka pojedyncza linia oznacza zdarzenie początkowe, podwójna linia zdarzenie pośrednie, a gruba linia zdarzenie końcowe. Ikona w środku mówi, jaki jest wyzwalacz albo rezultat zdarzenia: koperta oznacza komunikat, zegar oznacza czas i tak dalej. Na diagramie są cztery zdarzenia: komunikat na początku, zdarzenie czasowe w środku ścieżki magazynu, zdarzenie końcowe z komunikatem po stronie odmowy i zwykłe zdarzenie końcowe po wysyłce.
+
+**Czynności** rysuje się jako prostokąty z zaokrąglonymi rogami. Czynność to praca, którą ktoś albo coś wykonuje. Może być zadaniem, czyli pracą niepodzielną z punktu widzenia modelu, albo podprocesem, który ma w środku własny przebieg. Na diagramie są trzy zadania: sprawdzenie zamówienia, spakowanie towaru i przekazanie kurierowi.
+
+**Bramki** rysuje się jako romby. Bramka steruje przebiegiem: rozdziela ścieżki, łączy je albo wybiera jedną z nich. Sama bramka nie wykonuje żadnej pracy i nie podejmuje decyzji w sensie biznesowym, tylko kieruje wykonaniem na podstawie danych albo zdarzeń. Znak w środku rombu mówi, jakiego rodzaju jest bramka. Na diagramie jest jedna bramka wykluczająca, oznaczona znakiem X, która wybiera ścieżkę zależnie od tego, czy zamówienie jest poprawne.
+
+## Dane
+
+Rodzina danych opisuje informacje, których proces potrzebuje albo które wytwarza. **Obiekt danych**, rysowany jako kartka z zagiętym rogiem, reprezentuje informację istniejącą w ramach jednej instancji procesu, na przykład dane konkretnego zamówienia. **Magazyn danych**, rysowany jako walec przypominający bazę danych, reprezentuje informację trwałą, która istnieje niezależnie od procesu i z której korzysta wiele instancji, na przykład system magazynowy albo baza klientów. Do tej rodziny należą też wejścia i wyjścia danych procesu oraz komunikaty jako nośniki informacji.
+
+Na diagramie zadanie sprawdzenia zamówienia tworzy obiekt danych „Zamówienie”, a zadanie pakowania czyta z magazynu danych „System magazynowy”. BPMN nie opisuje struktury tych danych. Pokazuje tylko, że dane istnieją i które czynności z nich korzystają.
+
+## Obiekty łączące
+
+Obiekty łączące (connecting objects) to linie, które łączą elementy diagramu. Każda z czterech rodzajów linii ma inne znaczenie i nie wolno ich ze sobą mylić.
+
+**Przepływ sekwencji** to linia ciągła z pełnym grotem. Wyznacza kolejność wykonywania obiektów przepływu wewnątrz jednego procesu i jest najważniejszym łącznikiem w całej notacji. Szczegółowo omawiam go na stronie o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/).
+
+**Przepływ komunikatów** to linia przerywana z pustym kółkiem na początku i pustym grotem na końcu. Pokazuje komunikat wysyłany przez jednego uczestnika do drugiego, dlatego zawsze przecina granicę między pulami. Na diagramie są dwa: zamówienie od klienta i odmowa wysyłana klientowi.
+
+**Asocjacja** to linia kropkowana. Łączy artefakty, na przykład adnotację tekstową, z elementami, których dotyczą. Na diagramie łączy notatkę o kurierze ze zdarzeniem czasowym.
+
+**Asocjacja danych** to również linia kropkowana, ale z grotem. Pokazuje przepływ informacji między czynnościami a obiektami lub magazynami danych: grot wskazuje, w którą stronę płyną dane. Na diagramie jedna asocjacja prowadzi od zadania do obiektu danych, a druga od magazynu danych do zadania.
+
+## Tory
+
+Rodzina torów (swimlanes) służy do porządkowania elementów według tego, kto za nie odpowiada. **Pula** reprezentuje uczestnika współpracy, czyli firmę, organizację albo system, który ma własny proces. **Tor** to podział wewnątrz puli, najczęściej według ról, działów albo systemów. Na diagramie są dwie pule: klient, przedstawiony jako czarna skrzynka, bo jego proces nas nie interesuje, oraz sklep internetowy, podzielony na tory sprzedaży i magazynu.
+
+Pule i tory odpowiadają na pytanie „kto?”, ale robią to na różnym poziomie. Między pulami komunikują się niezależni uczestnicy, którzy nie sterują sobą nawzajem, dlatego łączą je tylko komunikaty. Tory należą do jednego procesu, więc przepływ sekwencji swobodnie między nimi przechodzi.
+
+## Artefakty
+
+Artefakty to elementy, które dodają do diagramu informację dla czytelnika, ale nie wpływają na przebieg procesu. Specyfikacja definiuje dwa. **Adnotacja tekstowa**, rysowana jako otwarty nawias kwadratowy z tekstem, pozwala dopisać wyjaśnienie, które nie mieści się w nazwie elementu. **Grupa**, rysowana jako zaokrąglony prostokąt z linii kreskowo-kropkowej, otacza elementy, które z jakiegoś powodu warto pokazać razem. Grupa nie jest podprocesem i nie ma żadnego znaczenia dla wykonania. Może nawet przecinać granice torów i pul.
+
+Na diagramie adnotacja wyjaśnia, dlaczego proces czeka do piętnastej, a grupa „Wysyłka” obejmuje kroki związane z nadaniem paczki. Specyfikacja pozwala narzędziom definiować własne artefakty, ale w praktyce prawie zawsze wystarczają te dwa.
+
+## Czego na mapie nie widać
+
+Diagram na tej stronie jest diagramem współpracy z jednym procesem. Na diagramach choreografii i konwersacji pojawiają się elementy, których tu nie ma, takie jak zadanie choreografii i węzeł konwersacji. Należą one do osobnych rodzajów diagramów opisanych na stronie o [rodzajach diagramów](/pl/knowledge/bpmn/introduction/diagram-types/) i nie mieszają się z elementami procesu.
+
+Każda z rodzin ma też znacznie więcej odmian, niż mieści się na jednym przykładzie: kilkanaście typów zdarzeń, osiem typów zadań, kilka rodzajów podprocesów i pięć rodzajów bramek. Każdej z nich poświęcony jest osobny rozdział tej bazy wiedzy.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział przeglądowy z podstawowym zestawem elementów modelowania (Basic BPMN Modeling Elements) oraz rozdziały o poszczególnych rodzinach

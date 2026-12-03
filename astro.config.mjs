@@ -33,6 +33,11 @@ export default defineConfig({
 							translations: { pl: 'Wprowadzenie' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/introduction' } }],
 						},
+						{
+							label: 'Fundamentals',
+							translations: { pl: 'Podstawy' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/fundamentals' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

@@ -1,0 +1,68 @@
+---
+title: "Map of elements"
+description: "The five families of BPMN elements (flow objects, data, connecting objects, swimlanes and artifacts) shown together on one diagram."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+BPMN has a lot of elements, but each of them belongs to one of five families. Knowing this division makes learning much easier, because each family has a different purpose, a different look and different rules of use. This page is a map: it briefly introduces each family, shows all of them on one diagram and points to where in this knowledge base you will find the details.
+
+## All families on one diagram
+
+The diagram below shows a simplified order-handling process in an online shop. It is drawn so that every family of elements appears on it at least once. The rest of the page returns to it for each family.
+
+<BpmnViewer src="/diagrams/bpmn/element-families.bpmn" title="Order handling: overview of element families" height="460px" />
+
+The customer sends an order, which starts the shop's process. The sales team checks the order and records its data. If the order is invalid, the customer gets a rejection and the process ends. If it is valid, the warehouse packs the goods using the warehouse system, waits until three in the afternoon when the courier arrives, and hands over the parcel.
+
+## Flow objects
+
+Flow objects are the elements that form the backbone of a process and define its behaviour. There are three: events, activities and gateways. Only they can be connected by sequence flow, and only they are passed through by execution.
+
+**Events** are drawn as circles. An event is something that happens: an order arrives, a deadline passes, an error occurs, the process reaches its end. The border tells you where the event occurs. A thin single line means a start event, a double line an intermediate event and a thick line an end event. The icon inside tells you what the trigger or result of the event is: an envelope means a message, a clock means time, and so on. The diagram has four events: a message at the start, a timer in the middle of the warehouse path, a message end event on the rejection path and a plain end event after shipping.
+
+**Activities** are drawn as rounded rectangles. An activity is work that someone or something performs. It can be a task, work that is atomic from the model's point of view, or a sub-process, which has its own flow inside. The diagram has three tasks: checking the order, packing the goods and handing them over to the courier.
+
+**Gateways** are drawn as diamonds. A gateway controls the flow: it splits paths, joins them or chooses one of them. A gateway does no work itself and makes no decision in the business sense; it only routes execution based on data or events. The marker inside the diamond tells you what kind of gateway it is. The diagram has one exclusive gateway, marked with an X, which chooses the path depending on whether the order is valid.
+
+## Data
+
+The data family describes the information a process needs or produces. A **data object**, drawn as a sheet of paper with a folded corner, stands for information that exists within one process instance, for example the data of a specific order. A **data store**, drawn as a cylinder resembling a database, stands for persistent information that exists independently of the process and is used by many instances, for example a warehouse system or a customer database. The family also includes the process's data inputs and outputs, and messages as carriers of information.
+
+On the diagram, the order-checking task produces the "Order" data object, and the packing task reads from the "Warehouse system" data store. BPMN does not describe the structure of this data. It only shows that the data exists and which activities use it.
+
+## Connecting objects
+
+Connecting objects are the lines that connect diagram elements. Each of the four kinds of line has a different meaning, and they must not be confused.
+
+**Sequence flow** is a solid line with a filled arrowhead. It defines the order in which flow objects are executed within one process and is the most important connector in the whole notation. I cover it in detail on the page about [sequence flow](/knowledge/bpmn/fundamentals/sequence-flow/).
+
+**Message flow** is a dashed line with an empty circle at the start and an empty arrowhead at the end. It shows a message sent by one participant to another, which is why it always crosses the boundary between pools. The diagram has two: the order from the customer and the rejection sent to the customer.
+
+**Association** is a dotted line. It connects artifacts, such as a text annotation, to the elements they refer to. On the diagram it connects the note about the courier to the timer event.
+
+**Data association** is also a dotted line, but with an arrowhead. It shows information flowing between activities and data objects or data stores: the arrowhead shows which way the data goes. On the diagram one data association runs from the task to the data object, and another from the data store to the task.
+
+## Swimlanes
+
+The swimlane family organises elements by who is responsible for them. A **pool** represents a participant in a collaboration: a company, organisation or system that has its own process. A **lane** is a subdivision inside a pool, most often by roles, departments or systems. The diagram has two pools: the customer, shown as a black box because we are not interested in its process, and the online shop, divided into sales and warehouse lanes.
+
+Pools and lanes both answer the question "who?", but at different levels. Pools are independent participants that do not control each other, which is why only messages connect them. Lanes belong to one process, so sequence flow crosses between them freely.
+
+## Artifacts
+
+Artifacts are elements that add information for the reader but do not affect how the process runs. The specification defines two. A **text annotation**, drawn as an open square bracket with text, lets you add an explanation that does not fit in an element's name. A **group**, drawn as a rounded rectangle with a dash-dot line, surrounds elements that for some reason are worth showing together. A group is not a sub-process and has no meaning for execution. It can even cross lane and pool boundaries.
+
+On the diagram the annotation explains why the process waits until three o'clock, and the "Shipping" group covers the steps related to sending the parcel. The specification allows tools to define their own artifacts, but in practice these two are almost always enough.
+
+## What the map does not show
+
+The diagram on this page is a collaboration diagram with one process. Choreography and conversation diagrams contain elements that do not appear here, such as the choreography task and the conversation node. They belong to separate kinds of diagram described on the page about [diagram types](/knowledge/bpmn/introduction/diagram-types/) and do not mix with process elements.
+
+Each family also has many more variants than fit into one example: more than a dozen event types, eight task types, several kinds of sub-process and five kinds of gateway. Each of them has its own chapter in this knowledge base.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the overview clause with the Basic BPMN Modeling Elements and the clauses on each family

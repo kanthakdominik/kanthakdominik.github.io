@@ -52,3 +52,18 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | metamodel | metamodel | The formal description of the classes a BPMN model consists of. See [metamodel and XML format](/knowledge/bpmn/introduction/metamodel-xml/). |
 | BPMN Diagram Interchange (BPMN DI) | BPMN DI | The part of the standard that describes a diagram's graphical layout: shape positions and line routes. |
 | extension elements | rozszerzenia | The mechanism for adding information outside the standard to a model, used by engines for technical configuration. |
+
+## Flow and execution
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| process definition | definicja procesu | The template of a process: the diagram that describes how work flows in every case. See [process, definition and instance](/knowledge/bpmn/fundamentals/process-and-instance/). |
+| conditional flow | przepływ warunkowy | A sequence flow taken only if its condition is true; marked with a small diamond when it leaves an activity. See [sequence flow](/knowledge/bpmn/fundamentals/sequence-flow/). |
+| default flow | przepływ domyślny | The flow taken when no other conditional flow from the same element has been taken; marked with a slash. |
+| uncontrolled flow | przepływ niekontrolowany | Several unconditional flows leaving an activity, which is an implicit parallel split. |
+| association / data association | asocjacja / asocjacja danych | A dotted line connecting artifacts to elements, or data to activities. See [map of elements](/knowledge/bpmn/fundamentals/element-families/). |
+| text annotation / group | adnotacja tekstowa / grupa | Artifacts: a comment for the reader and a visual grouping of elements, with no effect on execution. |
+| terminate end event | zdarzenie końcowe zakończenia (terminate) | An end event that immediately ends the whole instance, including all work still running in it. |
+| correlation | korelacja | The mechanism that matches an incoming message to the right instance that is already running. |
+| deadlock | zakleszczenie | A situation in which a token waits for something that will never happen, for example a parallel join after an exclusive split. See [tokens](/knowledge/bpmn/fundamentals/tokens/). |
+| happy path | ścieżka szczęśliwa | The most typical flow of a process, without exceptions. See [how to read a diagram](/knowledge/bpmn/fundamentals/reading-a-diagram/). |
