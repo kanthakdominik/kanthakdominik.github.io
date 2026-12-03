@@ -1,0 +1,48 @@
+---
+title: "Zdarzenia łącznika"
+description: "Jak zdarzenia łącznika (link) łączą dwa punkty tego samego poziomu procesu jak łącznik międzystronicowy, jakie są zasady ich parowania i kiedy pomagają, a kiedy szkodzą czytelności."
+sidebar:
+  order: 18
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie łącznika (link) oznacza się strzałką. Nie przypomina żadnego innego zdarzenia w BPMN, bo nie reprezentuje niczego, co dzieje się w biznesie. Jest pomocą rysunkową: sposobem na połączenie dwóch punktów diagramu bez rysowania między nimi długiego przepływu sekwencji. Każdy, kto pracował ze schematami blokowymi na papierze, zna tę ideę jako łącznik międzystronicowy: linia kończy się kółkiem z literą „A” na jednej stronie i biegnie dalej od kółka z literą „A” na innej.
+
+## Jak działa łącznik
+
+Zdarzenia łącznika zawsze występują w parach, a dokładniej w grupach z jednym celem. **Rzucające zdarzenie łącznika**, z wypełnioną strzałką, kończy fragment ścieżki. **Łapiące zdarzenie łącznika**, z pustą strzałką, zaczyna inny fragment. Oba są parowane po nazwie. Gdy token dotrze do zdarzenia rzucającego, natychmiast przeskakuje do zdarzenia łapiącego o tej samej nazwie i biegnie dalej od niego. Nic nie czeka, nic nie jest wysyłane i nie upływa żaden czas. Dla wykonania procesu para zachowuje się dokładnie tak, jakby oba punkty łączył przepływ sekwencji.
+
+Kilka zdarzeń rzucających może prowadzić do tego samego zdarzenia łapiącego, co pozwala połączyć kilka ścieżek w jednym miejscu bez rysowania wszystkich linii. Odwrotnie nie wolno: zdarzenie rzucające ma dokładnie jeden cel, więc na danym poziomie procesu może być tylko jedno zdarzenie łapiące o danej nazwie.
+
+## Gdzie może wystąpić zdarzenie łącznika
+
+Zdarzenie łącznika może być tylko zdarzeniem pośrednim na ścieżce procesu. Rzucające ma przepływ wchodzący i nie ma wychodzącego. Łapiące ma przepływ wychodzący i nie ma wchodzącego. Łącznik nie może zaczynać ani kończyć procesu, nie może być przypięty do krawędzi czynności i nie może uruchamiać podprocesu zdarzeniowego.
+
+Co najważniejsze, łącznik działa tylko w obrębie jednego poziomu procesu. Oba zdarzenia pary muszą leżeć w tym samym procesie albo w tym samym podprocesie. Łącznik nie może przeskoczyć do wnętrza podprocesu, wyjść z podprocesu ani przejść do innej puli. Zastępuje przepływ sekwencji, a przepływ sekwencji też nie może przekraczać tych granic.
+
+## Przykład
+
+Poniższy diagram pokazuje proces zamówienia podzielony na dwa wiersze.
+
+<BpmnViewer src="/diagrams/bpmn/link-events-pl.bpmn" title="Obsługa zamówienia: zdarzenia łącznika" height="380px" />
+
+Górny wiersz przyjmuje zamówienie, sprawdza je i rezerwuje towar, a potem kończy się rzucającym zdarzeniem łącznika „Do pakowania”. Dolny wiersz zaczyna się łapiącym zdarzeniem łącznika o tej samej nazwie, pakuje i wysyła towar. Dla procesu to jedna ciągła ścieżka. Dla czytelnika to długi proces ułożony w dwóch wierszach zamiast w jednym bardzo szerokim.
+
+## Kiedy łączniki pomagają, a kiedy szkodzą
+
+Łączniki przydają się w trzech sytuacjach. W długim procesie, który nie mieści się na jednym ekranie albo jednej wydrukowanej stronie, pozwalają podzielić diagram na części. Na diagramie, na którym przepływ sekwencji musiałby przeciąć pół rysunku i kilka innych linii, para łączników usuwa bałagan. A gdy kilka ścieżek musi wrócić do tego samego miejsca, na przykład do wspólnego kroku, który powtarza wcześniejszą część procesu, łączniki mogą pokazać powrót bez plątaniny linii.
+
+Te same cechy czynią łączniki niebezpiecznymi. Diagram z wieloma łącznikami da się czytać tylko przez szukanie pasujących nazw, co przypomina skutki instrukcji „go to” we wczesnych programach. Czytelnik patrzący na dolny wiersz przykładu nie widzi, skąd przyszedł token, dopóki nie znajdzie pasującej nazwy. Szczególnie trudno śledzić pętle zbudowane z łączników. Dobrą zasadą jest używać łączników oszczędnie, nadawać im nazwy opisujące cel („Do pakowania”, a nie „A”) i najpierw zapytać, czy diagramu nie lepiej podzielić na podprocesy.
+
+:::note[Jak to obsługują silniki]
+Zdarzenia łącznika obsługuje większość silników, w tym Camunda 7 i Camunda 8, i wykonują się one dokładnie jak przepływ sekwencji. Narzędzia do modelowania zwykle potrafią podświetlić pasujące zdarzenie albo do niego przeskoczyć, co ułatwia poruszanie się po większych diagramach.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest łącznik, który próbuje przejść do podprocesu albo innej puli, co jest niedozwolone. Drugim są dwa zdarzenia łapiące o tej samej nazwie, przez co cel staje się niejednoznaczny. Trzecim jest używanie łączników zamiast struktury: diagram trzymany w całości przez kilkanaście łączników to zwykle znak, że należy go podzielić na podprocesy. Czwartym jest mylenie łącznika z sygnałem albo komunikatem, jakby łącznik mógł uruchomić pracę gdzie indziej. Łącznik tylko przesuwa token w obrębie tego samego poziomu procesu.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia łącznika (Link Event Definition) i zasady dla zdarzeń pośrednich w zwykłym przepływie

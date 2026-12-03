@@ -1,0 +1,57 @@
+---
+title: "Zdarzenia czasowe"
+description: "Jak zdarzenia czasowe uruchamiają procesy według harmonogramu, każą procesowi czekać i ograniczają czas trwania czynności, z trzema rodzajami definicji czasu i sposobem ich zapisu."
+sidebar:
+  order: 12
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie czasowe (timer) oznacza się zegarem. Reprezentuje upływ czasu: nadejście określonej chwili, upłynięcie określonego okresu albo powtarzający się punkt w harmonogramie. Czasu proces nie może wywołać, może na niego tylko czekać, więc zdarzenie czasowe jest zawsze zdarzeniem łapiącym. Rzucające zdarzenie czasowe nie istnieje.
+
+## Trzy sposoby określenia czasu
+
+Specyfikacja definiuje trzy rodzaje definicji czasu, a każde zdarzenie czasowe używa dokładnie jednego z nich.
+
+**Data** to pojedynczy punkt w czasie, na przykład 24 grudnia o dziewiątej rano. Zdarzenie występuje, gdy ta chwila nadejdzie.
+
+**Czas trwania** to okres liczony od chwili, w której zdarzenie staje się aktywne, na przykład dwie godziny albo pięć dni roboczych. To najczęstsza definicja dla zdarzeń pośrednich i brzegowych: czekaj trzy dni, daj zadaniu dwie godziny.
+
+**Cykl** to powtarzający się punkt w czasie, na przykład codziennie o szóstej albo co dziesięć minut, ewentualnie z ograniczoną liczbą powtórzeń. To naturalna definicja dla zdarzenia początkowego, które ma tworzyć instancje według harmonogramu.
+
+Specyfikacja nie narzuca formatu tych wyrażeń. W praktyce niemal każde narzędzie i każdy silnik używa normy ISO 8601: `2026-12-24T09:00:00+01:00` dla daty, `PT2H` dla dwóch godzin, `P5D` dla pięciu dni i `R3/PT10M` dla cyklu trzech powtórzeń co dziesięć minut. Wiele silników przyjmuje też dla cykli wyrażenia cron, bo w ISO 8601 trudno zapisać „w każdy dzień roboczy o szóstej”. Warto pamiętać, że zdarzenie czasowe zawsze działa w jakiejś strefie czasowej i że „pięć dni” to nie to samo co „pięć dni roboczych”. Kalendarze biznesowe, które pomijają weekendy i święta, nie są częścią BPMN; jeśli mają znaczenie, musi je obsłużyć silnik albo trzeba wyliczyć datę w danych procesu.
+
+## Gdzie może wystąpić zdarzenie czasowe
+
+**Czasowe zdarzenie początkowe** uruchamia nową instancję w określonym dniu albo cyklicznie: miesięczny raport, nocny import danych. To jedno z niewielu zdarzeń początkowych, które nie mają nic wspólnego z żądaniem z zewnątrz. **Pośrednie czasowe zdarzenie łapiące** zatrzymuje token do nadejścia czasu; tak modeluje się „poczekaj dwa tygodnie” albo „poczekaj do końca miesiąca”. **Czasowe zdarzenie brzegowe** ogranicza czas trwania czynności albo o niej przypomina i może być przerywające albo nieprzerywające. Zdarzenie czasowe może też uruchamiać podproces zdarzeniowy, w obu wariantach, co nakłada limit czasu albo okresowe działanie na cały zakres.
+
+## Przykład
+
+Poniższy diagram pokazuje codzienny proces w dziale zamówień.
+
+<BpmnViewer src="/diagrams/bpmn/timer-events-pl.bpmn" title="Codzienny import zamówień: zdarzenia czasowe" height="420px" />
+
+W każdy dzień roboczy o szóstej czasowe zdarzenie początkowe tworzy nową instancję, która importuje zamówienia ze sklepu. Import ma nieprzerywające czasowe zdarzenie brzegowe na dwie godziny: jeśli po tym czasie wciąż trwa, operator dostaje powiadomienie, ale import biegnie dalej. Po imporcie instancja czeka na pośrednim zdarzeniu czasowym do osiemnastej, a potem wysyła podsumowanie dnia. Trzy zdarzenia czasowe, trzy definicje: cykl na starcie, czas trwania na krawędzi i data, a dokładniej godzina, na ścieżce.
+
+## Zdarzenie brzegowe liczy od startu czynności
+
+Czasowe zdarzenie brzegowe staje się aktywne, gdy czynność się zaczyna, i przestaje działać, gdy czynność się kończy. Czas trwania jest więc liczony od rozpoczęcia czynności, a nie od startu procesu i nie od chwili, w której ktoś faktycznie zaczął pracować nad zadaniem użytkownika. Jeśli proces potrzebuje limitu liczonego od wcześniejszego punktu, zdarzenie trzeba przypiąć do podprocesu, który zaczyna się w tym punkcie, albo użyć daty wyliczonej wcześniej i zapisanej w danych procesu.
+
+Przerywające zdarzenie czasowe na krawędzi to termin ostateczny: gdy wystąpi, praca jest anulowana, a proces idzie ścieżką zdarzenia. Nieprzerywające to przypomnienie: praca trwa dalej, a obok niej biegnie dodatkowa ścieżka. Nieprzerywające zdarzenie czasowe może mieć definicję cyklu i wtedy występuje wielokrotnie, na przykład codziennie, dopóki zadanie nie zostanie wykonane. To częsty wzorzec przypomnień. Przerywające zdarzenie z cyklem nie ma większego sensu, bo po pierwszym wystąpieniu czynność już nie istnieje.
+
+## Czasowe zdarzenie początkowe i nakładające się instancje
+
+Czasowe zdarzenie początkowe z cyklem tworzy nową instancję za każdym razem, gdy cykl się spełni, bez względu na to, czy poprzednia instancja się skończyła. Jeśli nocny import czasem trwa dłużej niż dobę, dwa importy będą biegły jednocześnie. BPMN nie ma wbudowanego sposobu, żeby temu zapobiec. Jeśli to ważne, proces musi na początku sprawdzić, czy inna instancja jeszcze trwa, albo praca musi być zaprojektowana tak, żeby nakładające się instancje sobie nie przeszkadzały.
+
+:::note[Jak to obsługują silniki]
+Silniki obsługują zdarzenia czasowe we wszystkich miejscach dozwolonych przez BPMN i przyjmują ISO 8601 dla wszystkich trzech definicji; wiele przyjmuje też wyrażenia cron dla cykli. Zdarzenia czasowe wykonuje harmonogram wewnątrz silnika, więc zdarzenie występuje chwilę po wyznaczonym czasie, a nie co do milisekundy. Gdy definicja procesu z czasowym zdarzeniem początkowym zostaje zastąpiona nową wersją, silnik zwykle usuwa stary harmonogram i uruchamia nowy.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest czas trwania tam, gdzie chodziło o datę, albo odwrotnie: „30 dni” na zdarzeniu brzegowym liczy się od startu czynności, a nie od daty faktury. Drugim jest czasowe zdarzenie brzegowe, które miało być nieprzerywające, a ma ciągłą krawędź, przez co praca zostaje komuś odebrana w chwili, gdy potrzebował tylko przypomnienia. Trzecim jest pośrednie zdarzenie czasowe użyte do czekania na coś innego niż czas: „poczekaj godzinę i sprawdź, czy przyszła płatność” lepiej zamodelować bramką opartą na zdarzeniach, która czeka jednocześnie na komunikat płatności i na upływ czasu.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia czasowego (Timer Event Definition) z atrybutami timeDate, timeDuration i timeCycle
+- [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html), norma zapisu dat, godzin i okresów

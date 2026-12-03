@@ -1,0 +1,62 @@
+---
+title: "Zdarzenia komunikatu"
+description: "Jak zdarzenia komunikatu wysyłają i odbierają komunikaty między uczestnikami, w jakich miejscach występują, jak korelacja znajduje właściwą instancję i czym komunikat różni się od sygnału."
+sidebar:
+  order: 11
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie komunikatu (message) oznacza się kopertą. Pusta koperta oznacza odbiór komunikatu, wypełniona jego wysłanie. Komunikaty to główny sposób, w jaki proces BPMN porozumiewa się ze światem zewnętrznym: z klientami, dostawcami, innymi działami i innymi systemami. Ze wszystkich wyzwalaczy komunikatu będziesz używać najczęściej, dlatego warto dokładnie rozumieć, co oznacza.
+
+## Czym jest komunikat
+
+W BPMN komunikat to porcja komunikacji wysłana od jednego uczestnika do drugiego. Definiują go dwie cechy. Po pierwsze, zawsze ma konkretnego adresata: komunikat jest zaadresowany, jak list, a nie ogłaszany wszystkim. Po drugie, przekracza granicę między uczestnikami. Na diagramie współpracy komunikat rysuje się jako przerywany przepływ komunikatu między dwiema pulami, a specyfikacja nie dopuszcza przepływu komunikatu wewnątrz jednej puli. Jeśli dwie części tego samego procesu muszą przekazać sobie informację, robią to przez dane albo przepływ sekwencji, a nie przez komunikat.
+
+Co dokładnie podróżuje w komunikacie, nie ma znaczenia dla diagramu. Może to być e-mail, list, wywołanie usługi sieciowej, rekord w kolejce komunikatów albo rozmowa telefoniczna zanotowana przez urzędnika. Zdarzenie komunikatu mówi tylko, że w tym miejscu proces odbiera komunikację od innego uczestnika albo ją do niego wysyła.
+
+## Gdzie może wystąpić zdarzenie komunikatu
+
+Komunikat jest jednym z najbardziej uniwersalnych wyzwalaczy. **Zdarzenie początkowe komunikatu** tworzy nową instancję, gdy nadejdzie komunikat: zamówienie, wniosek, reklamacja. **Pośrednie zdarzenie łapiące komunikatu** zatrzymuje token do nadejścia komunikatu, na przykład odpowiedzi klienta. **Pośrednie zdarzenie rzucające komunikatu** wysyła komunikat i od razu przepuszcza token. **Zdarzenie brzegowe komunikatu**, przerywające albo nieprzerywające, reaguje na komunikat, który przychodzi w trakcie czynności, na przykład na anulowanie zamówienia w czasie wysyłki. **Zdarzenie końcowe komunikatu** wysyła komunikat i kończy ścieżkę. Wreszcie podproces zdarzeniowy może zaczynać się od zdarzenia początkowego komunikatu, przerywającego albo nieprzerywającego.
+
+Pośrednie zdarzenie łapiące komunikatu może też stać za bramką opartą na zdarzeniach. To standardowy sposób na czekanie na odpowiedź z limitem czasu: bramka prowadzi do zdarzenia komunikatu i zdarzenia czasowego, a to, które wystąpi pierwsze, decyduje o ścieżce.
+
+## Przykład
+
+Poniższy diagram pokazuje proces sklepu i jego komunikację z klientem. Pula klienta jest zwinięta: nie wiemy, jak klient pracuje wewnętrznie, wiemy tylko, jakie komunikaty wymienia ze sklepem.
+
+<BpmnViewer src="/diagrams/bpmn/message-events-pl.bpmn" title="Sklep i klient: zdarzenia komunikatu" height="400px" />
+
+Proces zaczyna się, gdy zamówienie klienta dociera do zdarzenia początkowego komunikatu. Po sprawdzeniu dostępności sklep wysyła potwierdzenie przez pośrednie zdarzenie rzucające i od razu przechodzi do zdarzenia łapiącego „Płatność otrzymana”, gdzie instancja czeka tak długo, jak trzeba. Gdy płatność nadejdzie, zamówienie jest wysyłane, a ścieżka kończy się zdarzeniem końcowym komunikatu, które wysyła klientowi awizo. Każdy przepływ komunikatu zaczyna się albo kończy na krawędzi puli klienta, bo diagram nie pokazuje, co dzieje się w jej wnętrzu.
+
+## Korelacja: która instancja dostaje komunikat
+
+Gdy komunikat odbiera zdarzenie początkowe, sytuacja jest prosta: powstaje nowa instancja. Gdy komunikat trafia do pośredniego albo brzegowego zdarzenia łapiącego, pojawia się trudniejsze pytanie. W każdej chwili sklep może mieć setki instancji czekających na „Płatność otrzymana”. Która z nich ma dostać tę konkretną płatność?
+
+Mechanizm, który odpowiada na to pytanie, nazywa się korelacją. Komunikat niesie dane identyfikujące sprawę, na przykład numer zamówienia, a czekająca instancja zna wartość, której oczekuje. Specyfikacja opisuje korelację ogólnie, przez klucze korelacji zbudowane z właściwości komunikatu. W praktyce każdy silnik ma własny sposób określania, która zmienna w instancji musi pasować do której wartości w komunikacie. Na diagramie korelacji nie widać, ale w modelu wykonywalnym to jedna z pierwszych rzeczy do zaprojektowania: bez wiarygodnego klucza komunikat trafi do niewłaściwej instancji albo do żadnej.
+
+## Komunikat, na który nikt nie czeka
+
+Komunikat może nadejść w chwili, gdy żadna instancja na niego nie czeka: za wcześnie, zanim proces dotarł do zdarzenia łapiącego, albo za późno, gdy czynność ze zdarzeniem brzegowym już się skończyła. BPMN jako notacja nie określa, co dzieje się z takim komunikatem. Gdyby na diagramie powyżej klient zapłacił, zanim sklep wysłał potwierdzenie, sam model nie mówi, czy płatność by przepadła.
+
+Silniki różnią się tutaj. Niektóre odrzucają komunikat, którego nie da się skorelować, i zgłaszają błąd nadawcy. Inne przechowują komunikat przez określony czas i doręczają go, gdy tylko instancja dotrze do pasującego zdarzenia. Niezależnie od silnika dobrą praktyką jest zadać przy każdym łapiącym zdarzeniu komunikatu pytanie: czy komunikat może przyjść, zanim zaczniemy na niego czekać? Jeśli tak, model musi zacząć czekać wcześniej, na przykład w nieprzerywającym podprocesie zdarzeniowym, albo silnik musi buforować komunikat.
+
+:::note[Jak to obsługują silniki]
+Zdarzenia komunikatu są obsługiwane przez każdy silnik we wszystkich miejscach. W Camundzie 8 publikowanemu komunikatowi można nadać czas życia (time to live), przez który czeka, aż instancja dotrze do pasującego zdarzenia. W Camundzie 7 korelacja to wywołanie, które kończy się błędem, jeśli w tej chwili żadna instancja nie czeka, chyba że wywołujący obsłuży ten przypadek.
+:::
+
+## Zdarzenie komunikatu czy zadanie wysłania i odbioru
+
+Wysyłanie i odbieranie można też modelować zadaniem wysłania (send task) i zadaniem odbioru (receive task). Wybór dotyczy akcentu. Zdarzenie mówi, że coś stało się w pewnej chwili. Zadanie mówi, że wysłanie albo odbiór jest pracą: można do niego przypiąć zdarzenia brzegowe, powtarzać je jako pętlę albo wiele instancji, a silnik często daje mu więcej konfiguracji. Strona o [zdarzeniach pośrednich](/pl/knowledge/bpmn/events/intermediate-events/) omawia to dokładniej. Ważne, żeby wybrać konwencję i trzymać się jej w obrębie modelu.
+
+## Komunikat to nie sygnał
+
+Komunikat ma dokładnie jednego adresata i musi zostać skorelowany z konkretną instancją. [Sygnał](/pl/knowledge/bpmn/events/signal-events/) jest rozgłaszany: dostaje go każdy, kto na niego czeka, i nikt nie jest adresatem. Jeśli łapiesz się na tym, że chcesz wysłać ten sam komunikat do wielu instancji naraz, prawdopodobnie potrzebujesz sygnału. Jeśli chcesz obudzić jedną konkretną instancję, potrzebujesz komunikatu.
+
+## Częste błędy
+
+Pierwszym błędem jest rysowanie przepływu komunikatu między dwoma elementami tej samej puli. Komunikat zawsze idzie od jednego uczestnika do drugiego. Drugim jest używanie zdarzenia początkowego komunikatu do czegoś, co nie jest komunikacją z zewnątrz, na przykład do decyzji pracownika, który sam jest wykonawcą tego procesu. Trzecim jest zapominanie o kolejności komunikatów: model, który zakłada, że odpowiedź zawsze przychodzi po wysłaniu prośby, może gubić odpowiedzi, które przyjdą wcześniej.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o komunikacie, przepływie komunikatu, korelacji i definicji zdarzenia komunikatu (Message, Message Flow, Correlation, Message Event Definition)

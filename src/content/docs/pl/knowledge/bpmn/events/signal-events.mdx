@@ -1,0 +1,54 @@
+---
+title: "Zdarzenia sygnału"
+description: "Jak zdarzenia sygnału rozgłaszają informację do każdego procesu, który na nią czeka, w jakich miejscach występują i czym sygnał różni się od komunikatu."
+sidebar:
+  order: 19
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie sygnału (signal) oznacza się trójkątem. Podobnie jak komunikat, sygnał przenosi informację z jednego miejsca w drugie. W odróżnieniu od komunikatu nie jest do nikogo zaadresowany. Sygnał jest rozgłaszany, jak komunikat przez megafon na dworcu: słyszy go każdy, kto słucha, a kto nie słucha, ten go przegapia. Ta jedna różnica zmienia sposób używania sygnałów.
+
+## Rozgłoszenie zamiast adresu
+
+Komunikat ma nadawcę i jednego odbiorcę, a silnik musi znaleźć tego odbiorcę przez korelację. Sygnał ma nadawcę i dowolną liczbę odbiorców: każdą instancję procesu i każdą definicję procesu, która w chwili rzucenia sygnału czeka na sygnał o tej nazwie. Nie ma korelacji. Jeśli czeka dziesięć instancji, reagują wszystkie dziesięć. Jeśli nie czeka żadna, nic się nie dzieje, a sygnał przepada; nie jest przechowywany na później.
+
+Sygnał może też przekroczyć każdą granicę, którą przekracza komunikat, a także niektóre, których komunikat nie przekracza. Może podróżować między pulami, między procesami i w obrębie jednego procesu, na przykład z jednej ścieżki równoległej do drugiej. Na diagramie sygnału jednak nigdy nie rysuje się jako przepływu. Połączenie między rzucającym a łapiącymi istnieje tylko przez nazwę sygnału.
+
+## Gdzie może wystąpić zdarzenie sygnału
+
+Sygnał może rzucić **pośrednie zdarzenie rzucające**, które rozgłasza sygnał i przepuszcza token, albo **zdarzenie końcowe**, które rozgłasza sygnał i kończy ścieżkę. Złapać go może **zdarzenie początkowe**, które tworzy nową instancję; **pośrednie zdarzenie łapiące**, które zatrzymuje token do nadejścia sygnału; **zdarzenie brzegowe**, przerywające albo nieprzerywające; oraz zdarzenie początkowe **podprocesu zdarzeniowego**, w obu wariantach. Sygnały są więc dostępne niemal we wszystkich miejscach, co czyni je bardzo elastycznymi.
+
+## Przykład
+
+Poniższy diagram pokazuje obsługę oferty dla klienta. Sygnał jest rzucany gdzie indziej, w osobnym procesie, który publikuje nowy cennik.
+
+<BpmnViewer src="/diagrams/bpmn/signal-events-pl.bpmn" title="Obsługa oferty: zdarzenia sygnału" height="480px" />
+
+Główna ścieżka przygotowuje i wysyła ofertę, a potem czeka na odpowiedź klienta. Pod nią nieprzerywający podproces zdarzeniowy zaczyna się od zdarzenia początkowego sygnału „Cennik zmieniony”. Za każdym razem, gdy zespół cenowy opublikuje nowy cennik, jego proces rzuca ten sygnał, a każda otwarta instancja oferty reaguje: przelicza swoją ofertę, podczas gdy główna ścieżka dalej czeka na klienta. Proces cenowy nie wie, ile ofert jest otwartych, ani nawet, że oferty istnieją. Ogłasza tylko zmianę.
+
+## Sygnał czy komunikat
+
+Wybór między nimi wynika z jednego pytania: czy nadawca wie, kto powinien otrzymać informację?
+
+Jeśli nadawca zwraca się do konkretnej sprawy, na przykład „przyszła płatność za zamówienie 4711”, to komunikat. Powinien trafić do dokładnie jednej instancji, a jeśli nie trafi do żadnej, to problem, o którym warto wiedzieć.
+
+Jeśli nadawca ogłasza fakt, który może być ważny dla kogokolwiek, na przykład „zmienił się cennik”, „magazyn jest zamknięty z powodu inwentaryzacji” albo „system przechodzi w tryb konserwacji”, to sygnał. Nadawcy nie obchodzi, ilu jest odbiorców, i nie jest problemem, jeśli nie ma żadnego.
+
+Częstym błędem jest użycie sygnału, żeby dotrzeć do jednej instancji, bo korelacja wydaje się skomplikowana. Sygnał trafi wtedy do każdej czekającej na niego instancji, co w teście z jedną instancją wygląda poprawnie, a na produkcji wywołuje chaos.
+
+## Zasięg sygnału
+
+Specyfikacja mówi, że sygnał jest rozgłaszany do każdego, kto może go odebrać, ale nie określa dokładnie, kim jest ten „każdy”. Zostawia to silnikowi i jego konfiguracji. W typowym silniku sygnał trafia do wszystkich instancji wszystkich definicji procesów wdrożonych na tym silniku, które czekają na sygnał o tej nazwie, czasem z ograniczeniem do jednego dzierżawcy (tenanta) w instalacji wielodzierżawnej. Ponieważ nazwy sygnałów są w tym sensie globalne, warto nadawać je starannie, z przedrostkiem określającym dziedzinę, żeby dwa zespoły przypadkiem nie użyły tej samej nazwy do różnych rzeczy.
+
+:::note[Jak to obsługują silniki]
+Zdarzenia sygnału są obsługiwane we wszystkich miejscach przez Camundę 7 i Camundę 8. Obie potrafią rozgłosić sygnał spoza silnika przez swoje interfejsy programistyczne, a nie tylko z rzucającego zdarzenia sygnału w modelu. Sygnał, na który nikt nie czeka, jest po prostu odrzucany.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest użycie sygnału tam, gdzie potrzebny jest komunikat, przez co informacja przeznaczona dla jednej sprawy trafia do wszystkich. Drugim jest poleganie na sygnale, który może zostać rzucony, zanim ktokolwiek zacznie na niego czekać; w odróżnieniu od obsługi komunikatów w niektórych silnikach sygnały nie są buforowane. Trzecim jest ogólnikowa nazwa sygnału, na przykład „Aktualizacja”, która prędzej czy później zderzy się z innym procesem. Czwartym jest sygnał rzucany w procesie, żeby skoordynować jego własne ścieżki równoległe, który obudzi też każdą inną instancję tego samego procesu czekającą na ten sygnał.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia sygnału (Signal Event Definition) i porównanie sygnałów z komunikatami w rozdziale o zdarzeniach

@@ -1,0 +1,60 @@
+---
+title: "Compensation events"
+description: "How compensation undoes the effects of work already completed, how compensation handlers are attached to activities, how compensation is triggered and in what order it runs."
+sidebar:
+  order: 16
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A compensation event is marked with two triangles pointing left, like the rewind button on an old tape recorder. It deals with a problem that every long-running process meets sooner or later: some work has already been done, and now it turns out that it should not have been. A flight has been booked, but the trip will not take place. Money has been reserved, but the order has been cancelled. Compensation is the way BPMN describes undoing such work.
+
+## Compensation is not a rollback
+
+The first thing to understand is that compensation does not turn back time. In a database, a rollback makes it as if a change had never happened. In a business process this is impossible: the airline has seen the booking, the customer may have received an e-mail, the warehouse may have moved goods. Undoing such work is itself new work: cancelling the booking, sending a correction, moving the goods back. Sometimes it is not even a complete undo. Cancelling a flight may cost a fee, and that is fine, as long as the model says so.
+
+In BPMN, this undoing work is described by a **compensation activity**: an ordinary task or sub-process marked with the rewind symbol at the bottom. It is not part of the normal flow. It has no incoming or outgoing sequence flows and runs only when compensation is triggered.
+
+## How a compensation handler is attached
+
+A compensation activity is connected to the activity it undoes through a **compensation boundary event**. The boundary event is placed on the border of the original activity, and a dotted association, not a sequence flow, leads from it to the compensation activity. Together, the boundary event and the compensation activity form the compensation handler of that activity.
+
+The compensation boundary event behaves differently from every other boundary event. Other boundary events are active while the activity runs. A compensation boundary event does nothing while the activity runs. It becomes relevant only after the activity has completed successfully, and it stays relevant as long as its enclosing scope can still be compensated. An activity that has not started, or that was cancelled before finishing, is not compensated, because there is nothing to undo.
+
+A sub-process can also define its compensation from inside, with a **compensation event sub-process** that starts with a compensation start event. That event sub-process runs when the sub-process as a whole is compensated after it has completed, and it can decide how to undo the work inside it, for example by triggering compensation of its inner activities and then doing something extra.
+
+## How compensation is triggered
+
+Compensation is triggered by a throwing compensation event: an **intermediate throwing event** on the path of a process or a **compensation end event**. Either form can work in two ways. If the event refers to a specific activity, only that activity is compensated. If it refers to no activity, compensation is triggered for all completed activities in the scope where the event lies that have a compensation handler.
+
+When all activities in a scope are compensated, the specification has them compensated in the reverse order of their completion: what was done last is undone first. This matches what a person would do by hand. An intermediate throwing compensation event waits by default until the compensation is finished before it lets the token through, so the path after it can rely on the work having been undone.
+
+Compensation is also triggered automatically when a [transaction](/knowledge/bpmn/events/cancel-events/) is cancelled: every completed activity inside the transaction that has a handler is compensated before the process leaves through the cancel boundary event.
+
+## Example
+
+The diagram below shows booking a trip without a transaction, with compensation triggered explicitly.
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="Trip booking: compensation events" height="420px" />
+
+The flight and the hotel are booked in turn, and each booking task has a compensation handler: "Cancel flight" and "Cancel hotel". Then the customer is charged. If the payment succeeds, the process ends normally, and the compensation handlers are never used. If the payment fails, the process reaches the compensation end event "Bookings undone". It refers to no specific activity, so it triggers compensation for everything completed in the process that has a handler: first the hotel booking is cancelled, then the flight booking, in the reverse order of completion. "Charge customer" has no handler and is not compensated; the failed payment has nothing to undo.
+
+## Where a compensation event can appear
+
+Compensation can be thrown by an intermediate throwing event and by an end event. It can be caught by a boundary event, which is always interrupting in the trigger table but in practice is a special case as described above, and by the start event of a compensation event sub-process. There is no compensation start event for a top-level process and no catching intermediate compensation event on the path of a process.
+
+## Data in compensation
+
+A compensation activity runs with the data that existed when it is triggered, not with a snapshot from the moment the original activity finished. If the flight booking stored a booking number in a variable, "Cancel flight" can read it, provided nothing has overwritten it since. In models where the same activity runs many times, such as a loop or a multi-instance activity, it is worth checking that each compensation can still find the data it needs to undo its own instance.
+
+:::note[How engines handle it]
+Camunda 7 supports compensation in all the positions described here. Camunda 8 added compensation events in version 8.5, starting with compensation boundary events, intermediate throwing events and end events. In both, compensation handlers run only for activities that have completed, and a failure inside a compensation activity is handled like any other failure, which usually means an incident.
+:::
+
+## Common mistakes
+
+The first mistake is connecting the compensation activity with a sequence flow, as if it were part of the normal path. It must be connected by an association from a compensation boundary event and must have no sequence flows. The second is expecting compensation to undo work that has not finished; such work is cancelled, not compensated. The third is treating compensation as a technical rollback and not modelling the real business consequences of undoing work, such as fees or notifications. The fourth is using compensation for something that is really a new business decision, such as offering the customer an alternative trip. That belongs in the normal flow, not in a compensation handler.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Compensation Event Definition, compensation activities and compensation handling in the Execution Semantics clause

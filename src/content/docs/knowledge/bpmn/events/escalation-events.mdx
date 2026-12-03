@@ -1,0 +1,52 @@
+---
+title: "Escalation events"
+description: "How escalation events let a sub-process notify its parent without failing, the positions in which they appear, and how an escalation differs from an error."
+sidebar:
+  order: 14
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+An escalation event is marked with an upward arrow. It lets a lower level of the process tell a higher level that something requires attention, without necessarily stopping the work. The word comes from everyday organisational life: an employee escalates a problem to their manager when they cannot or should not decide it alone. In BPMN, the "manager" is the enclosing scope: the parent process of a sub-process or the caller of a called process.
+
+## Where an escalation event can appear
+
+An escalation can be thrown in two ways. An **escalation intermediate throwing event**, with a filled arrow on the path of a process, raises the escalation and lets the token through at once, so the work in the sub-process carries on. An **escalation end event** raises the escalation and ends the path it is on. Only that path ends; other paths in the scope continue.
+
+An escalation can be caught in two ways as well, and in both of them it can be interrupting or non-interrupting. An **escalation boundary event** on a sub-process or call activity catches an escalation raised inside it. An **escalation start event** of an event sub-process catches an escalation raised in the scope containing the event sub-process. There is no catching intermediate escalation event on the path of a process, and an escalation cannot start a top-level process.
+
+## Example
+
+The diagram below shows the preparation of a delivery as a sub-process of an order process.
+
+<BpmnViewer src="/diagrams/bpmn/escalation-events.bpmn" title="Delivery preparation: escalation events" height="480px" />
+
+The sub-process checks the stock. If the goods are available, it ends normally. If a delay is expected, it passes through the escalation throwing event "Delay reported" and goes on to order the goods from a supplier. The escalation reaches the non-interrupting boundary event on the sub-process, and the order process starts an additional path that informs the customer about the delay. Meanwhile the sub-process continues: the goods are ordered, the sub-process ends, and the order is shipped. The customer was informed at the moment the delay became known, not only after the delivery was prepared.
+
+## How an escalation finds its catcher
+
+An escalation is passed upwards in the same way as an error. The nearest catcher wins: first an escalation event sub-process in the scope where the escalation was raised, then an escalation boundary event on the activity representing that scope, and then the same search one level higher. Escalations also have codes, and a catching event either refers to a specific escalation or catches all of them.
+
+What happens when the escalation is caught depends on the catching event, not on the throwing one. If the catching event is non-interrupting, the work in the scope continues and the reaction runs alongside. If it is interrupting, the scope is cancelled just as it would be by an error, and the process continues along the catching event's path. So the same escalation can be a simple notification in one model and a reason to stop the work in another.
+
+There is one important difference from errors. An escalation that nobody catches is not a failure. The specification treats it as unresolved, and the work simply continues. This makes escalation safe to raise "just in case": a sub-process can announce a situation that some callers care about and others ignore.
+
+## Escalation versus error
+
+The two are easy to confuse, because both travel upwards and both are caught by boundary events and event sub-processes. The difference is in what they say about the work.
+
+An error says: this work has failed and cannot continue. It always ends the scope that raised it, it can be thrown only by an end event, and its catchers are always interrupting. An escalation says: something has happened that the level above should know about. It does not by itself end anything, it can be thrown in the middle of a path, and the catcher decides whether the work is interrupted.
+
+A simple test helps to choose. If after the event the sub-process has nothing meaningful left to do, it is an error. If the sub-process can and should continue, while someone above has to react, it is an escalation.
+
+:::note[How engines handle it]
+Escalation events are supported by the most widely used engines, including Camunda 7 and Camunda 8, in the positions described above. An uncaught escalation is ignored and the instance continues. Escalations are less known among modellers than errors, so in a team it is worth explaining them when they first appear in a model.
+:::
+
+## Common mistakes
+
+The first mistake is using an error where the work should continue, which cancels the sub-process for a situation that only needed a notification. The second is the opposite: an escalation caught by an interrupting event by mistake, which turns a notification into a cancellation. The third is an escalation thrown inside a top-level process, where there is no enclosing scope to receive it, unless an event sub-process in that process is meant to catch it.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Escalation Event Definition and its handling in the Execution Semantics clause

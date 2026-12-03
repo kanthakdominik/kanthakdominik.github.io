@@ -1,0 +1,52 @@
+---
+title: "Cancel events"
+description: "How cancel events work together with the transaction sub-process, what happens when a transaction is cancelled, and how cancellation differs from an error and from a hazard."
+sidebar:
+  order: 15
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A cancel event is marked with an X. It is the most specialised event in BPMN, because it exists only together with one kind of activity: the transaction sub-process. To understand the cancel event, you first have to understand what a transaction is in BPMN.
+
+## What a transaction sub-process is
+
+A transaction sub-process is drawn as a sub-process with a double border. It groups activities that must either all succeed or, if the whole cannot succeed, be undone together. A typical example is booking a trip: a flight, a hotel and the payment. If the payment fails, the flight and hotel should not stay booked.
+
+A BPMN transaction is not a database transaction. The activities inside it may take hours, involve other companies and send real messages, so they cannot simply be rolled back. Instead, every activity that may need undoing has a compensation activity defined for it, and cancelling the transaction means running those compensation activities. The details of compensation are on the page about [compensation events](/knowledge/bpmn/events/compensation-events/).
+
+The specification describes three possible outcomes of a transaction. It can **succeed**, and then the process continues along the normal outgoing flow. It can be **cancelled**, which is the case this page is about. Or it can end in a **hazard**, a situation in which something went wrong in a way that cannot be undone cleanly; a hazard is caught with an error boundary event, and no compensation is performed automatically.
+
+## Where a cancel event can appear
+
+There are exactly two positions. A **cancel end event**, with a filled X, can be used only inside a transaction sub-process. A **cancel boundary event**, with an empty X, can be attached only to a transaction sub-process, and it is always interrupting. A cancel event cannot start anything and cannot stand on the path of a process as an intermediate event.
+
+The specification also allows a transaction to be cancelled from outside, by a transaction protocol that coordinates the work of several participants. In that case the cancel boundary event is triggered even though no cancel end event was reached inside. This option is rarely used outside systems built around such protocols.
+
+## What happens when a transaction is cancelled
+
+When a token reaches a cancel end event, the following happens, in this order. All other work still running inside the transaction is cancelled. Then compensation is triggered for every activity inside the transaction that has already completed successfully and has a compensation handler. Only when compensation has finished does the process leave the transaction through the cancel boundary event and continue along its path. The normal outgoing flow of the transaction is not used.
+
+## Example
+
+The diagram below shows the booking of a trip as a transaction.
+
+<BpmnViewer src="/diagrams/bpmn/cancel-events.bpmn" title="Trip booking: cancel events" height="500px" />
+
+Inside the transaction, the flight is booked first. The booking task has a compensation boundary event connected to the compensation activity "Cancel flight". Then the customer is charged. If the charge succeeds, the transaction ends normally, and the tickets are sent. If it fails, the path ends with a cancel end event. The flight booking has already completed, so its compensation runs and the flight is cancelled. After that, the token leaves through the cancel boundary event, and the customer is informed that the trip could not be booked.
+
+## Cancel, error and terminate
+
+Three ways of ending work early are easy to mix up. An **error** reports a failure to the level above and lets it react, but it undoes nothing. Completed work stays done unless the model explicitly compensates it. A **cancel** applies only to transactions and does undo completed work, through compensation, before passing control to the level above. A **terminate** end event simply stops all work in its scope, undoes nothing and passes nothing upwards: the parent continues as if the scope had completed normally.
+
+:::note[How engines handle it]
+Support for transaction sub-processes, and therefore for cancel events, varies a lot between engines, and many leave them out. Camunda 7 supports them. In Camunda 8, check the BPMN coverage page of the version you use before relying on them. Where transactions are not available, the same behaviour can be modelled with an error event and explicit compensation.
+:::
+
+## Common mistakes
+
+The first mistake is a cancel end event outside a transaction, which is invalid. The second is a transaction without compensation handlers: cancelling it then undoes nothing, and the double border promises more than the model delivers. The third is expecting a transaction to behave like a database transaction, with automatic rollback of everything that happened inside. In BPMN, only what has a compensation handler is undone, and only in the way that handler describes.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sub-clauses on the Transaction sub-process and the Cancel Event Definition

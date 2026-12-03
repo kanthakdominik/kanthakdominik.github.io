@@ -1,0 +1,62 @@
+---
+title: "Zdarzenia błędu"
+description: "Jak zdarzenia błędu zgłaszają niepowodzenie biznesowe zakresu, jak błąd jest przekazywany w górę do najbliższej obsługi i czym błąd biznesowy różni się od awarii technicznej."
+sidebar:
+  order: 13
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie błędu (error) oznacza się błyskawicą. Opisuje sytuację, w której fragmentu pracy nie da się dokończyć w zwykły sposób, a wywołujący musi zareagować. W BPMN błąd jest zawsze sprawą biznesową, o której model wie i którą planuje: odrzucona płatność kartą, klient nieznaleziony w rejestrze, brak towaru. To nie jest awaria serwera ani błąd w kodzie.
+
+## Gdzie może wystąpić zdarzenie błędu
+
+Błąd ma bardzo charakterystyczny zestaw miejsc, a logika za nim stojąca jest prosta: błąd rzuca się na końcu zakresu i łapie poza nim.
+
+**Zdarzenie końcowe błędu**, z wypełnioną błyskawicą, rzuca błąd. To jedyny sposób na rzucenie błędu. Nie ma pośredniego rzucającego zdarzenia błędu, bo błąd zawsze kończy zakres, w którym wystąpił, więc zdarzenie, które go zgłasza, musi też kończyć ścieżkę.
+
+**Zdarzenie brzegowe błędu**, z pustą błyskawicą, łapie błąd rzucony wewnątrz czynności, do której jest przypięte. Jest zawsze przerywające, bo czynność już się nie powiodła i nie może trwać dalej.
+
+**Zdarzenie początkowe błędu** może uruchamiać podproces zdarzeniowy, również tylko w wariancie przerywającym. Łapie błąd rzucony w dowolnym miejscu zakresu, w którym leży podproces zdarzeniowy, i obsługuje go wewnątrz tego zakresu.
+
+Błąd nie może uruchomić procesu najwyższego poziomu i nie ma pośredniego łapiącego zdarzenia błędu na ścieżce procesu.
+
+## Przykład
+
+Poniższy diagram pokazuje obsługę płatności jako podproces procesu zamówienia.
+
+<BpmnViewer src="/diagrams/bpmn/error-events-pl.bpmn" title="Płatność: zdarzenia błędu" height="480px" />
+
+Wewnątrz podprocesu karta jest obciążana, a bramka sprawdza wynik. Jeśli karta zostanie przyjęta, podproces kończy się pustym zdarzeniem końcowym, a proces zamówienia przechodzi do wysyłki. Jeśli karta zostanie odrzucona, ścieżka kończy się zdarzeniem końcowym błędu „Płatność odrzucona”. Błąd kończy cały podproces i zostaje złapany przez przypięte do niego zdarzenie brzegowe błędu. Proces zamówienia idzie wtedy ścieżką zdarzenia brzegowego: klient jest proszony o inną formę płatności. Zwykły przepływ wychodzący z podprocesu nie jest w tym przypadku używany.
+
+## Jak błąd znajduje swoją obsługę
+
+Gdy token dotrze do zdarzenia końcowego błędu, zakres, w którym ono leży, zostaje zakończony: wszystkie inne tokeny w tym zakresie znikają, a wszystkie trwające w nim czynności są anulowane. Następnie błąd jest przekazywany do kolejnych poziomów nadrzędnych, żeby znaleźć najbliższą pasującą obsługę.
+
+Pierwszym kandydatem jest podproces zdarzeniowy błędu wewnątrz zakresu, który rzucił błąd. Jeśli go nie ma, kolejnym kandydatem jest zdarzenie brzegowe błędu na czynności reprezentującej ten zakres, czyli na podprocesie albo czynności wywołania. Jeśli i tam go nie ma, błąd przechodzi poziom wyżej, do zakresu zawierającego tę czynność, i poszukiwanie się powtarza. Trwa to aż do procesu najwyższego poziomu.
+
+Dopasowanie odbywa się po tożsamości błędu. Definicja błędu ma zwykle kod błędu, na przykład `PAYMENT_REFUSED`. Zdarzenie łapiące, które wskazuje konkretny błąd, łapie tylko ten błąd. Zdarzenie łapiące bez wskazania błędu łapie każdy błąd. Pozwala to budować zarówno precyzyjną obsługę znanych niepowodzeń, jak i ogólną obsługę wszystkiego innego, podobnie jak przy obsłudze wyjątków w językach programowania.
+
+Jeśli na żadnym poziomie nie ma obsługi, specyfikacja nie określa, co dzieje się dalej. W praktyce silnik traktuje to jako sytuację nieobsłużoną: zatrzymuje instancję w tym miejscu i zgłasza incydent albo kończy instancję niepowodzeniem.
+
+## Podproces zdarzeniowy błędu czy zdarzenie brzegowe błędu
+
+Oba łapią ten sam błąd. Różnica polega na tym, gdzie odbywa się obsługa. Zdarzenie brzegowe błędu obsługuje błąd poza zakresem, który się nie powiódł, w procesie nadrzędnym, i kieruje proces nadrzędny inną ścieżką. Podproces zdarzeniowy błędu obsługuje go wewnątrz zakresu, z dostępem do jego danych lokalnych, a gdy się skończy, zakres uznaje się za zakończony i proces nadrzędny idzie zwykłym przepływem. Dobrą zasadą jest używać zdarzenia brzegowego, gdy proces nadrzędny musi obrać inny kurs, a podprocesu zdarzeniowego, gdy niepowodzenie da się obsłużyć wewnętrznie, na przykład zapisując przyczynę i zwracając neutralny wynik.
+
+## Błędy biznesowe i awarie techniczne
+
+Najważniejszą decyzją przy modelowaniu jest to, co w ogóle uznać za błąd. Błąd biznesowy to wynik, którego biznes się spodziewa i który potrafi nazwać: odmowa, odrzucenie, brakujący dokument. Należy do diagramu, ze zdarzeniem końcowym błędu i obsługą.
+
+Awaria techniczna, na przykład przekroczony czas odpowiedzi usługi sieciowej, niedostępna baza danych albo wyjątek w kodzie, to coś innego. Zwykle nie zmienia biznesowego przebiegu procesu; pracę trzeba po prostu powtórzyć, a jeśli wciąż się nie udaje, ktoś musi się temu przyjrzeć. Rysowanie każdej awarii technicznej jako błędu BPMN czyni diagram nieczytelnym i miesza dwa rodzaje problemów. Większość silników obsługuje awarie techniczne poza modelem: ponawia próbę, a potem zgłasza incydent, który rozwiązuje operator.
+
+:::note[Jak to obsługują silniki]
+Zdarzenia błędu są szeroko obsługiwane we wszystkich miejscach dopuszczonych przez specyfikację. W Camundzie kod wykonujący zadanie, na przykład job worker albo delegat Javy, może jawnie rzucić błąd BPMN o danym kodzie, który model łapie tak samo jak błąd rzucony zdarzeniem końcowym błędu. Zwykły wyjątek w tym samym kodzie jest traktowany jako awaria techniczna: silnik ponawia zadanie i zgłasza incydent, gdy wyczerpią się próby.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest zdarzenie końcowe błędu bez żadnej obsługi powyżej, co w większości silników prowadzi do incydentu zamiast do zamierzonej ścieżki biznesowej. Drugim jest sytuacja odwrotna: modelowanie awarii technicznych jako błędów BPMN i rysowanie obsługi dla każdego wyjątku. Trzecim jest użycie błędu tam, gdzie praca nie powinna się zatrzymać. Jeśli proces nadrzędny ma się tylko dowiedzieć, że stało się coś nietypowego, a praca w podprocesie ma trwać dalej, właściwym narzędziem jest [eskalacja](/pl/knowledge/bpmn/events/escalation-events/). Czwartym jest zdarzenie brzegowe łapiące wszystkie błędy, które ukrywa błędy, których nikt nie zamierzał obsługiwać; lepiej łapać konkretne kody, a nieoczekiwane błędy pozwolić ujawnić.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia błędu (Error Event Definition) i obsługa błędów w rozdziale o semantyce wykonania (Execution Semantics)

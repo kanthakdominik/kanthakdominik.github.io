@@ -1,0 +1,50 @@
+---
+title: "Terminate events"
+description: "How the terminate end event immediately ends all work in its scope, how it behaves in sub-processes, and when it is the right choice."
+sidebar:
+  order: 20
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A terminate event is drawn as a thick end-event circle with a filled black disc inside. It exists only as an end event, and it is the only end event whose effect reaches beyond its own path. The page on [end events](/knowledge/bpmn/events/end-events/) introduced it; this page describes it in full.
+
+## What terminate does
+
+When a token reaches a terminate end event, the scope in which the event lies is ended at once. Every other token in that scope is removed, every running activity is cancelled, every waiting event stops waiting, and every active boundary event and event sub-process stops listening. Nothing is compensated, no error is raised and nothing is passed upwards. The scope simply ends.
+
+The word "scope" is the key to everything else. If the terminate end event lies in a top-level process, the scope is the whole process instance, and the instance ends. If it lies in a sub-process, the scope is that sub-process: only the sub-process ends, and the parent process continues along the normal outgoing flow of the sub-process, as if it had completed normally. The parent is not told that anything unusual happened.
+
+The same holds for multi-instance sub-processes. Each instance of a multi-instance sub-process is its own scope, so a terminate end event inside it ends only the instance in which it was reached. The other instances continue.
+
+## Example
+
+The diagram below shows a race between two ways of obtaining a document for an insurance claim.
+
+<BpmnViewer src="/diagrams/bpmn/terminate-events.bpmn" title="Obtaining a document: terminate events" height="440px" />
+
+The sub-process "Obtain document" starts two paths in parallel: an employee searches the archive, and at the same time the customer is asked to send a copy. Whichever path succeeds first ends with a terminate end event. If the document is found in the archive, the request to the customer is no longer needed: the terminate end event removes the token that is waiting for the customer's copy. If the copy arrives first, the archive search is cancelled. In both cases, only the sub-process ends, and the claim process continues with verifying the document.
+
+With none end events instead, the sub-process would wait for both paths, and the claim would not continue until both the archive search had finished and the customer had replied, which defeats the purpose of the race.
+
+## When to use it
+
+Terminate is the right choice in two kinds of situations. The first is the race shown above: several paths try to achieve the same result in different ways, and once one has succeeded, the others are pointless. The second is a path that means the case is closed for good, such as a detected fraud, after which no other work in the scope should go on.
+
+Terminate is the wrong choice as a general way of "making sure the process ends". If a process does not end because a token is stuck somewhere, a terminate end event hides the problem instead of solving it. The stuck token may represent work that should have been done, and terminating it removes the evidence. A well-designed process ends because every path reaches its end, not because one path kills the others.
+
+## Terminate, error and cancel
+
+A terminate end event ends a scope as if successfully: the parent continues along the normal flow. An [error end event](/knowledge/bpmn/events/error-events/) also ends the scope, but as a failure: the parent continues along the error boundary event's path, if there is one. A [cancel end event](/knowledge/bpmn/events/cancel-events/) ends a transaction and undoes its completed work. If the parent process needs to know that the sub-process ended early, a terminate end event is not enough; use an error, or set a variable that the parent can check.
+
+:::note[How engines handle it]
+Terminate end events are supported by all common engines. In the history of the instance, the activities that were still running when the terminate event was reached appear as cancelled or terminated, not as completed, which makes it possible to see afterwards which path won the race.
+:::
+
+## Common mistakes
+
+The first mistake is using terminate in a top-level process when only a sub-process should end, or the other way round, which comes from forgetting that terminate acts on its own scope. The second is terminate as a cure for synchronisation problems. The third is expecting the parent to notice the termination: it does not, because from its point of view the sub-process completed normally.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Terminate Event Definition and the end of process and sub-process instances in the Execution Semantics clause

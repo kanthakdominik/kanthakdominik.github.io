@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_ConditionalEvents"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_ConditionalEvents" isExecutable="false">
+    <bpmn:startEvent id="StockLow" name="Stan poniżej minimum">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="StockLow_def" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="PrepareOrder" name="Przygotuj zamówienie">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="DemandDoubled" name="Popyt podwojony" attachedToRef="PrepareOrder" cancelActivity="false">
+      <bpmn:outgoing>F5</bpmn:outgoing>
+      <bpmn:conditionalEventDefinition id="DemandDoubled_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:task id="Increase" name="Zwiększ ilość">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="Increased" name="Ilość zwiększona">
+      <bpmn:incoming>F6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="SendOrder" name="Wyślij zamówienie do dostawcy">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="Delivered" name="Dostawa przyjęta">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Delivered_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="Replenished" name="Stan uzupełniony">
+      <bpmn:incoming>F4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="StockLow" targetRef="PrepareOrder" />
+    <bpmn:sequenceFlow id="F2" sourceRef="PrepareOrder" targetRef="SendOrder" />
+    <bpmn:sequenceFlow id="F3" sourceRef="SendOrder" targetRef="Delivered" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Delivered" targetRef="Replenished" />
+    <bpmn:sequenceFlow id="F5" sourceRef="DemandDoubled" targetRef="Increase" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Increase" targetRef="Increased" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_ConditionalEvents">
+    <bpmndi:BPMNPlane id="Plane_ConditionalEvents" bpmnElement="Process_ConditionalEvents">
+      <bpmndi:BPMNShape id="StockLow_di" bpmnElement="StockLow">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PrepareOrder_di" bpmnElement="PrepareOrder">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DemandDoubled_di" bpmnElement="DemandDoubled">
+        <dc:Bounds x="262" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="286" y="258" width="60" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Increase_di" bpmnElement="Increase">
+        <dc:Bounds x="340" y="300" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Increased_di" bpmnElement="Increased">
+        <dc:Bounds x="492" y="322" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="460" y="364" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendOrder_di" bpmnElement="SendOrder">
+        <dc:Bounds x="380" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Delivered_di" bpmnElement="Delivered">
+        <dc:Bounds x="532" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="500" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Replenished_di" bpmnElement="Replenished">
+        <dc:Bounds x="652" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="620" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="480" y="200" />
+        <di:waypoint x="532" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="568" y="200" />
+        <di:waypoint x="652" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="280" y="258" />
+        <di:waypoint x="280" y="340" />
+        <di:waypoint x="340" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="440" y="340" />
+        <di:waypoint x="492" y="340" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

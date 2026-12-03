@@ -1,0 +1,62 @@
+---
+title: "Message events"
+description: "How message events send and receive messages between participants, in which positions they appear, how correlation finds the right instance, and how a message differs from a signal."
+sidebar:
+  order: 11
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A message event is marked with an envelope. An empty envelope means receiving a message, a filled one means sending it. Messages are the main way a BPMN process communicates with the outside world: with customers, suppliers, other departments and other systems. Of all the triggers, the message is the one you will use most often, so it is worth understanding exactly what it means.
+
+## What a message is
+
+In BPMN, a message is a piece of communication sent from one participant to another. Two properties define it. First, it always has a specific recipient: a message is addressed, like a letter, not announced to everyone. Second, it crosses the boundary between participants. On a collaboration diagram, a message is drawn as a dashed message flow between two pools, and the specification does not allow a message flow inside one pool. If two parts of the same process need to pass information to each other, they do it through data or sequence flow, not through a message.
+
+What exactly travels in a message is not important for the diagram. It can be an e-mail, a letter, a call to a web service, a record in a message queue or a phone call written down by a clerk. The message event only says that at this point the process receives or sends communication from or to another participant.
+
+## Where a message event can appear
+
+A message is one of the most universal triggers. A **message start event** creates a new instance when a message arrives: an order, an application, a complaint. A **message intermediate catching event** stops the token until a message arrives, for example a customer's reply. A **message intermediate throwing event** sends a message and lets the token through at once. A **message boundary event**, interrupting or non-interrupting, reacts to a message that arrives while an activity is running, such as a cancellation of the order during shipping. A **message end event** sends a message and ends the path. Finally, an event sub-process can start with a message start event, interrupting or non-interrupting.
+
+A message intermediate catching event can also follow an event-based gateway. This is the standard way to wait for a reply with a time limit: the gateway leads to a message event and a timer event, and whichever occurs first decides the path.
+
+## Example
+
+The diagram below shows a shop process and its communication with a customer. The customer's pool is collapsed: we do not know how the customer works internally, only which messages they exchange with the shop.
+
+<BpmnViewer src="/diagrams/bpmn/message-events.bpmn" title="Shop and customer: message events" height="400px" />
+
+The process starts when the customer's order arrives at the message start event. After checking availability, the shop sends a confirmation through a throwing intermediate event and immediately moves on to the catching event "Payment received", where the instance waits for as long as it takes. When the payment arrives, the order is shipped, and the path ends with a message end event that sends the customer a shipping notice. Every message flow starts or ends at the border of the customer's pool, because the diagram does not show what happens inside it.
+
+## Correlation: which instance gets the message
+
+When a message start event receives a message, the situation is simple: a new instance is created. When a message arrives at a catching intermediate or boundary event, a harder question appears. At any moment, a shop may have hundreds of instances waiting for "Payment received". Which of them should receive this particular payment?
+
+The mechanism that answers this question is called correlation. The message carries some data that identifies the case, such as an order number, and the waiting instance knows the value it expects. The specification describes correlation in general terms, through correlation keys built from properties of the message. In practice, every engine has its own way of defining which variable in the instance must match which value in the message. On the diagram, correlation is invisible, but in an executable model it is one of the first things to design: without a reliable key, a message reaches the wrong instance or none at all.
+
+## A message that nobody is waiting for
+
+A message can arrive at a moment when no instance is waiting for it: too early, before the process reached the catching event, or too late, after the boundary event's activity has finished. BPMN as a notation does not define what happens to such a message. In the diagram above, if the customer paid before the shop sent the confirmation, the model alone does not say whether the payment would be lost.
+
+Engines differ here. Some reject a message that cannot be correlated and report an error to the sender. Others keep the message for a defined time and deliver it as soon as an instance reaches the matching event. Whichever engine you use, it is good practice to ask for every catching message event: can the message arrive before we wait for it? If it can, either the model must start waiting earlier, for example with a non-interrupting event sub-process, or the engine must buffer the message.
+
+:::note[How engines handle it]
+Message events are supported by every engine in every position. In Camunda 8, a published message can be given a time to live, during which it waits for an instance to reach the matching event. In Camunda 7, correlation is a call that fails if no instance is waiting at that moment, unless the caller handles the failure.
+:::
+
+## A message event or a send and receive task
+
+Sending and receiving can also be modelled with a send task and a receive task. The choice is about emphasis. An event says that something happened at a point in time. A task says that sending or receiving is a piece of work: it can have boundary events attached, it can be repeated as a loop or multi-instance, and an engine often gives it more configuration. The page on [intermediate events](/knowledge/bpmn/events/intermediate-events/) discusses this in more detail. The important thing is to choose a convention and keep to it within a model.
+
+## A message is not a signal
+
+A message has exactly one recipient and must be correlated with a specific instance. A [signal](/knowledge/bpmn/events/signal-events/) is broadcast: everyone waiting for it receives it, and nobody is addressed. If you find yourself wanting to send the same message to many instances at once, you probably need a signal. If you want to wake one specific instance, you need a message.
+
+## Common mistakes
+
+The first mistake is drawing a message flow between two elements of the same pool. A message always goes from one participant to another. The second is using a message start event for something that is not communication from outside, such as a decision of an employee inside the same organisation who is a performer of the process itself. The third is forgetting about the timing of messages: a model that assumes the reply always comes after the request has been sent may lose replies that arrive early.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sub-clauses on Message, Message Flow, Correlation and the Message Event Definition

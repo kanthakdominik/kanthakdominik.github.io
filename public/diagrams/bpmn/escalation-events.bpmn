@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_EscalationEvents"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_EscalationEvents" isExecutable="false">
+    <bpmn:startEvent id="OrderConfirmed" name="Order confirmed">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="PrepareDelivery" name="Prepare delivery">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+      <bpmn:startEvent id="InStart">
+        <bpmn:outgoing>F6</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:task id="CheckStock" name="Check stock">
+        <bpmn:incoming>F6</bpmn:incoming>
+        <bpmn:outgoing>F7</bpmn:outgoing>
+      </bpmn:task>
+      <bpmn:exclusiveGateway id="Delay" name="Delay expected?">
+        <bpmn:incoming>F7</bpmn:incoming>
+        <bpmn:outgoing>F8</bpmn:outgoing>
+        <bpmn:outgoing>F9</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="StockReady" name="Goods ready">
+        <bpmn:incoming>F8</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:intermediateThrowEvent id="DelayReported" name="Delay reported">
+        <bpmn:incoming>F9</bpmn:incoming>
+        <bpmn:outgoing>F10</bpmn:outgoing>
+        <bpmn:escalationEventDefinition id="DelayReported_def" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:task id="OrderFromSupplier" name="Order from supplier">
+        <bpmn:incoming>F10</bpmn:incoming>
+        <bpmn:outgoing>F11</bpmn:outgoing>
+      </bpmn:task>
+      <bpmn:endEvent id="GoodsOrdered" name="Goods ordered">
+        <bpmn:incoming>F11</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="F6" sourceRef="InStart" targetRef="CheckStock" />
+      <bpmn:sequenceFlow id="F7" sourceRef="CheckStock" targetRef="Delay" />
+      <bpmn:sequenceFlow id="F8" name="no" sourceRef="Delay" targetRef="StockReady" />
+      <bpmn:sequenceFlow id="F9" name="yes" sourceRef="Delay" targetRef="DelayReported" />
+      <bpmn:sequenceFlow id="F10" sourceRef="DelayReported" targetRef="OrderFromSupplier" />
+      <bpmn:sequenceFlow id="F11" sourceRef="OrderFromSupplier" targetRef="GoodsOrdered" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="DelayCaught" name="Delay reported" attachedToRef="PrepareDelivery" cancelActivity="false">
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:escalationEventDefinition id="DelayCaught_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:sendTask id="InformCustomer" name="Inform customer about delay">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="CustomerInformed" name="Customer informed">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="ShipOrder" name="Ship order">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="OrderShipped" name="Order shipped">
+      <bpmn:incoming>F3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="OrderConfirmed" targetRef="PrepareDelivery" />
+    <bpmn:sequenceFlow id="F2" sourceRef="PrepareDelivery" targetRef="ShipOrder" />
+    <bpmn:sequenceFlow id="F3" sourceRef="ShipOrder" targetRef="OrderShipped" />
+    <bpmn:sequenceFlow id="F4" sourceRef="DelayCaught" targetRef="InformCustomer" />
+    <bpmn:sequenceFlow id="F5" sourceRef="InformCustomer" targetRef="CustomerInformed" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_EscalationEvents">
+    <bpmndi:BPMNPlane id="Plane_EscalationEvents" bpmnElement="Process_EscalationEvents">
+      <bpmndi:BPMNShape id="OrderConfirmed_di" bpmnElement="OrderConfirmed">
+        <dc:Bounds x="152" y="187" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="229" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PrepareDelivery_di" bpmnElement="PrepareDelivery" isExpanded="true">
+        <dc:Bounds x="230" y="80" width="590" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InStart_di" bpmnElement="InStart">
+        <dc:Bounds x="262" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckStock_di" bpmnElement="CheckStock">
+        <dc:Bounds x="320" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Delay_di" bpmnElement="Delay" isMarkerVisible="true">
+        <dc:Bounds x="460" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="420" y="116" width="130" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StockReady_di" bpmnElement="StockReady">
+        <dc:Bounds x="752" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="720" y="194" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DelayReported_di" bpmnElement="DelayReported">
+        <dc:Bounds x="542" y="242" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="284" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderFromSupplier_di" bpmnElement="OrderFromSupplier">
+        <dc:Bounds x="610" y="220" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GoodsOrdered_di" bpmnElement="GoodsOrdered">
+        <dc:Bounds x="752" y="242" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="720" y="284" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DelayCaught_di" bpmnElement="DelayCaught">
+        <dc:Bounds x="312" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="336" y="346" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InformCustomer_di" bpmnElement="InformCustomer">
+        <dc:Bounds x="400" y="370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CustomerInformed_di" bpmnElement="CustomerInformed">
+        <dc:Bounds x="552" y="392" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="520" y="434" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShipOrder_di" bpmnElement="ShipOrder">
+        <dc:Bounds x="870" y="165" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
+        <dc:Bounds x="1022" y="187" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="990" y="229" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="205" />
+        <di:waypoint x="230" y="205" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="820" y="205" />
+        <di:waypoint x="870" y="205" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="970" y="205" />
+        <di:waypoint x="1022" y="205" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="330" y="348" />
+        <di:waypoint x="330" y="410" />
+        <di:waypoint x="400" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="500" y="410" />
+        <di:waypoint x="552" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="298" y="170" />
+        <di:waypoint x="320" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="420" y="170" />
+        <di:waypoint x="460" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8">
+        <di:waypoint x="510" y="170" />
+        <di:waypoint x="752" y="170" />
+        <bpmndi:BPMNLabel><dc:Bounds x="520" y="154" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9">
+        <di:waypoint x="485" y="195" />
+        <di:waypoint x="485" y="260" />
+        <di:waypoint x="542" y="260" />
+        <bpmndi:BPMNLabel><dc:Bounds x="491" y="206" width="30" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10">
+        <di:waypoint x="578" y="260" />
+        <di:waypoint x="610" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11">
+        <di:waypoint x="710" y="260" />
+        <di:waypoint x="752" y="260" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

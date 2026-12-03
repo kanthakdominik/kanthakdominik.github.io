@@ -1,0 +1,54 @@
+---
+title: "Signal events"
+description: "How signal events broadcast information to every process waiting for it, in which positions they appear, and how a signal differs from a message."
+sidebar:
+  order: 19
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A signal event is marked with a triangle. Like a message, a signal carries information from one place to another. Unlike a message, it is not addressed to anyone. A signal is broadcast, like an announcement over a loudspeaker in a station: everyone who is listening hears it, and whoever is not listening misses it. That one difference changes how signals are used.
+
+## Broadcast instead of address
+
+A message has a sender and one recipient, and the engine has to find that recipient through correlation. A signal has a sender and any number of recipients: every process instance, and every process definition, that is waiting for a signal with that name at the moment it is thrown. There is no correlation. If ten instances are waiting, all ten react. If none are waiting, nothing happens, and the signal is gone; it is not stored for later.
+
+A signal can also cross every boundary that a message can cross and some that it cannot. It can travel between pools, between processes, and within one process, for example from one parallel path to another. On a diagram, however, a signal is never drawn as a flow. The connection between the thrower and the catchers exists only through the name of the signal.
+
+## Where a signal event can appear
+
+A signal can be thrown by an **intermediate throwing event**, which broadcasts the signal and lets the token through, or by an **end event**, which broadcasts the signal and ends the path. It can be caught by a **start event**, which creates a new instance; by an **intermediate catching event**, which holds the token until the signal comes; by a **boundary event**, interrupting or non-interrupting; and by the start event of an **event sub-process**, in both variants. Signals are therefore available in almost every position, which makes them very flexible.
+
+## Example
+
+The diagram below shows the handling of an offer for a customer. The signal is thrown somewhere else, in a separate process that publishes a new price list.
+
+<BpmnViewer src="/diagrams/bpmn/signal-events.bpmn" title="Offer handling: signal events" height="480px" />
+
+The main path prepares and sends an offer and waits for the customer's reply. Below it, a non-interrupting event sub-process starts with the signal start event "Price list changed". Whenever the pricing team publishes a new price list, its process throws that signal, and every open offer instance reacts: it recalculates its offer, while the main path continues to wait for the customer. The pricing process does not know how many offers are open, or even that offers exist. It only announces the change.
+
+## Signal or message
+
+The choice between the two follows from a single question: does the sender know who should receive the information?
+
+If the sender addresses a specific case, such as "the payment for order 4711 has arrived", it is a message. It should reach exactly one instance, and if it reaches none, that is a problem worth knowing about.
+
+If the sender announces a fact that may be relevant to anyone, such as "the price list has changed", "the warehouse is closed for inventory" or "the system goes into maintenance mode", it is a signal. The sender does not care how many recipients there are, and it is not a problem if there are none.
+
+A common mistake is to use a signal to reach one instance because correlation seems complicated. The signal will then reach every instance waiting for it, which in a test with one instance looks correct and in production causes chaos.
+
+## The scope of a signal
+
+The specification says that a signal is broadcast to anyone who can receive it, but does not define exactly who "anyone" is. That is left to the engine and its configuration. In a typical engine, a signal reaches all instances of all process definitions deployed on that engine that are waiting for a signal with that name, sometimes limited to one tenant in a multi-tenant installation. Because signal names are global in this sense, it is worth naming them carefully, with a prefix that identifies the domain, so that two teams do not use the same name for different things by accident.
+
+:::note[How engines handle it]
+Signal events are supported in all positions by Camunda 7 and Camunda 8. Both can broadcast a signal from outside the engine through their programming interfaces, not only from a signal throwing event in a model. A signal that nobody is waiting for is simply discarded.
+:::
+
+## Common mistakes
+
+The first mistake is using a signal where a message is needed, so that information meant for one case reaches all of them. The second is relying on a signal that may be thrown before anyone waits for it; unlike some engines' message handling, signals are not buffered. The third is a vague signal name, such as "Update", which sooner or later collides with another process. The fourth is a signal thrown inside a process to coordinate its own parallel paths, which will also wake every other instance of the same process waiting for that signal.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Signal Event Definition and the comparison of signals and messages in the Events clause

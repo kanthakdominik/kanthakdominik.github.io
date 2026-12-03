@@ -48,6 +48,12 @@ An event's position in the process determines its basic role. Each position has 
 
 [End events](/knowledge/bpmn/events/end-events/) end a path of the process and say with what result. They have only incoming flows.
 
+## Events by trigger
+
+The second part of the chapter describes each trigger on its own page: what it means, in which positions it may appear, how it behaves when a process runs, and what to watch out for. The order runs from the simplest to the most specialised.
+
+The [none event](/knowledge/bpmn/events/none-events/) has no trigger at all and serves as a plain start, a milestone or a plain end. The [message event](/knowledge/bpmn/events/message-events/) sends and receives communication between participants, and the [timer event](/knowledge/bpmn/events/timer-events/) waits for a date, a duration or a cycle. The [error event](/knowledge/bpmn/events/error-events/) reports a business failure from a scope to the level above, and the [escalation event](/knowledge/bpmn/events/escalation-events/) notifies that level without necessarily stopping the work. The [cancel event](/knowledge/bpmn/events/cancel-events/) cancels a transaction sub-process, and the [compensation event](/knowledge/bpmn/events/compensation-events/) undoes work already completed. The [conditional event](/knowledge/bpmn/events/conditional-events/) reacts to a condition on data becoming true, and the [link event](/knowledge/bpmn/events/link-events/) connects two points of the same diagram like an off-page connector. The [signal event](/knowledge/bpmn/events/signal-events/) broadcasts information to everyone waiting for it. The [terminate event](/knowledge/bpmn/events/terminate-events/) ends all work in its scope at once. Finally, the [multiple and parallel multiple events](/knowledge/bpmn/events/multiple-events/) combine several triggers or results in one symbol.
+
 ## Interrupting and non-interrupting
 
 The distinction between interrupting and non-interrupting events is one of the most important in all of BPMN, because a single line on the border of a circle changes the process's behaviour fundamentally.

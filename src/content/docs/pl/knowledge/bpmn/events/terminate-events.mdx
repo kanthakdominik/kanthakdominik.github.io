@@ -1,0 +1,50 @@
+---
+title: "Zdarzenia zakończenia"
+description: "Jak zdarzenie końcowe zakończenia (terminate) natychmiast kończy całą pracę w swoim zakresie, jak zachowuje się w podprocesach i kiedy jest właściwym wyborem."
+sidebar:
+  order: 20
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie zakończenia (terminate) rysuje się jako gruby okrąg zdarzenia końcowego z wypełnionym czarnym kołem w środku. Istnieje tylko jako zdarzenie końcowe i jest jedynym zdarzeniem końcowym, którego skutek sięga poza własną ścieżkę. Strona o [zdarzeniach końcowych](/pl/knowledge/bpmn/events/end-events/) je przedstawiła; ta strona opisuje je w całości.
+
+## Co robi zdarzenie zakończenia
+
+Gdy token dotrze do zdarzenia końcowego zakończenia, zakres, w którym leży zdarzenie, zostaje natychmiast zakończony. Każdy inny token w tym zakresie znika, każda trwająca czynność zostaje anulowana, każde czekające zdarzenie przestaje czekać, a każde aktywne zdarzenie brzegowe i podproces zdarzeniowy przestają nasłuchiwać. Nic nie jest kompensowane, żaden błąd nie jest zgłaszany i nic nie jest przekazywane w górę. Zakres po prostu się kończy.
+
+Kluczem do całej reszty jest słowo „zakres”. Jeśli zdarzenie końcowe zakończenia leży w procesie najwyższego poziomu, zakresem jest cała instancja procesu i instancja się kończy. Jeśli leży w podprocesie, zakresem jest ten podproces: kończy się tylko podproces, a proces nadrzędny idzie zwykłym przepływem wychodzącym z podprocesu, tak jakby ten zakończył się normalnie. Proces nadrzędny nie dowiaduje się, że stało się coś nietypowego.
+
+To samo dotyczy podprocesów wielu instancji. Każda instancja podprocesu wielu instancji jest osobnym zakresem, więc zdarzenie końcowe zakończenia w jej wnętrzu kończy tylko tę instancję, w której do niego dotarto. Pozostałe instancje trwają dalej.
+
+## Przykład
+
+Poniższy diagram pokazuje wyścig między dwoma sposobami zdobycia dokumentu do szkody ubezpieczeniowej.
+
+<BpmnViewer src="/diagrams/bpmn/terminate-events-pl.bpmn" title="Zdobycie dokumentu: zdarzenia zakończenia" height="440px" />
+
+Podproces „Zdobądź dokument” uruchamia równolegle dwie ścieżki: pracownik przeszukuje archiwum, a jednocześnie klient jest proszony o przesłanie kopii. Ścieżka, która odniesie sukces pierwsza, kończy się zdarzeniem końcowym zakończenia. Jeśli dokument znajdzie się w archiwum, prośba do klienta przestaje być potrzebna: zdarzenie zakończenia usuwa token czekający na kopię od klienta. Jeśli kopia przyjdzie pierwsza, przeszukiwanie archiwum zostaje anulowane. W obu przypadkach kończy się tylko podproces, a proces szkody przechodzi do weryfikacji dokumentu.
+
+Gdyby zamiast tego użyć pustych zdarzeń końcowych, podproces czekałby na obie ścieżki, a szkoda nie poszłaby dalej, dopóki nie skończyłoby się przeszukiwanie archiwum i nie odpowiedziałby klient, co przekreśla sens wyścigu.
+
+## Kiedy go używać
+
+Zdarzenie zakończenia jest właściwym wyborem w dwóch rodzajach sytuacji. Pierwszą jest wyścig pokazany wyżej: kilka ścieżek próbuje osiągnąć ten sam wynik na różne sposoby, a gdy jedna odniesie sukces, pozostałe tracą sens. Drugą jest ścieżka oznaczająca, że sprawa jest zamknięta na dobre, na przykład wykryte nadużycie, po którym żadna inna praca w zakresie nie powinna trwać.
+
+Zdarzenie zakończenia jest złym wyborem jako ogólny sposób na „upewnienie się, że proces się skończy”. Jeśli proces się nie kończy, bo gdzieś utknął token, zdarzenie zakończenia ukrywa problem, zamiast go rozwiązać. Utknięty token może reprezentować pracę, która powinna była zostać wykonana, a zakończenie usuwa ślad. Dobrze zaprojektowany proces kończy się dlatego, że każda ścieżka dociera do swojego końca, a nie dlatego, że jedna ścieżka zabija pozostałe.
+
+## Zakończenie, błąd i anulowanie
+
+Zdarzenie końcowe zakończenia kończy zakres jakby pomyślnie: proces nadrzędny idzie zwykłym przepływem. [Zdarzenie końcowe błędu](/pl/knowledge/bpmn/events/error-events/) też kończy zakres, ale jako niepowodzenie: proces nadrzędny idzie ścieżką zdarzenia brzegowego błędu, jeśli takie jest. [Zdarzenie końcowe anulowania](/pl/knowledge/bpmn/events/cancel-events/) kończy transakcję i cofa jej zakończoną pracę. Jeśli proces nadrzędny musi wiedzieć, że podproces zakończył się wcześniej, zdarzenie zakończenia nie wystarczy; użyj błędu albo ustaw zmienną, którą proces nadrzędny może sprawdzić.
+
+:::note[Jak to obsługują silniki]
+Zdarzenia końcowe zakończenia obsługują wszystkie popularne silniki. W historii instancji czynności, które wciąż trwały w chwili dotarcia do zdarzenia zakończenia, widnieją jako anulowane albo przerwane, a nie jako zakończone, co pozwala później zobaczyć, która ścieżka wygrała wyścig.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest użycie zdarzenia zakończenia w procesie najwyższego poziomu, gdy zakończyć miał się tylko podproces, albo odwrotnie, co wynika z zapomnienia, że zdarzenie działa na własny zakres. Drugim jest zdarzenie zakończenia jako lekarstwo na problemy z synchronizacją. Trzecim jest oczekiwanie, że proces nadrzędny zauważy zakończenie: nie zauważy, bo z jego punktu widzenia podproces zakończył się normalnie.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia zakończenia (Terminate Event Definition) i kończenie instancji procesów i podprocesów w rozdziale o semantyce wykonania (Execution Semantics)
