@@ -48,6 +48,12 @@ Położenie zdarzenia w procesie wyznacza jego podstawową rolę. Każdemu poło
 
 [Zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/) kończą ścieżkę procesu i mówią, z jakim wynikiem. Mają tylko przepływy wchodzące.
 
+## Zdarzenia według wyzwalacza
+
+Druga część rozdziału opisuje każdy wyzwalacz na osobnej stronie: co oznacza, w jakich miejscach może wystąpić, jak zachowuje się w trakcie wykonania procesu i na co uważać. Kolejność prowadzi od najprostszych do najbardziej wyspecjalizowanych.
+
+[Zdarzenie puste](/pl/knowledge/bpmn/events/none-events/) nie ma żadnego wyzwalacza i służy jako zwykły start, kamień milowy albo zwykły koniec. [Zdarzenie komunikatu](/pl/knowledge/bpmn/events/message-events/) wysyła i odbiera komunikację między uczestnikami, a [zdarzenie czasowe](/pl/knowledge/bpmn/events/timer-events/) czeka na datę, czas trwania albo cykl. [Zdarzenie błędu](/pl/knowledge/bpmn/events/error-events/) zgłasza niepowodzenie biznesowe zakresu poziomowi wyżej, a [zdarzenie eskalacji](/pl/knowledge/bpmn/events/escalation-events/) powiadamia ten poziom, niekoniecznie zatrzymując pracę. [Zdarzenie anulowania](/pl/knowledge/bpmn/events/cancel-events/) anuluje podproces transakcyjny, a [zdarzenie kompensacji](/pl/knowledge/bpmn/events/compensation-events/) cofa już zakończoną pracę. [Zdarzenie warunkowe](/pl/knowledge/bpmn/events/conditional-events/) reaguje na to, że warunek na danych staje się prawdziwy, a [zdarzenie łącznika](/pl/knowledge/bpmn/events/link-events/) łączy dwa punkty tego samego diagramu jak łącznik międzystronicowy. [Zdarzenie sygnału](/pl/knowledge/bpmn/events/signal-events/) rozgłasza informację do wszystkich, którzy na nią czekają. [Zdarzenie zakończenia](/pl/knowledge/bpmn/events/terminate-events/) natychmiast kończy całą pracę w swoim zakresie. Wreszcie [zdarzenia wielokrotne i równoległe wielokrotne](/pl/knowledge/bpmn/events/multiple-events/) łączą kilka wyzwalaczy albo rezultatów w jednym symbolu.
+
 ## Przerywające i nieprzerywające
 
 Rozróżnienie między zdarzeniami przerywającymi a nieprzerywającymi jest jednym z najważniejszych w całym BPMN, bo jedna linia na krawędzi okręgu zmienia zachowanie procesu zasadniczo.

@@ -1,0 +1,52 @@
+---
+title: "Zdarzenia anulowania"
+description: "Jak zdarzenia anulowania współpracują z podprocesem transakcyjnym, co dzieje się po anulowaniu transakcji i czym anulowanie różni się od błędu i od zagrożenia (hazard)."
+sidebar:
+  order: 15
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie anulowania (cancel) oznacza się znakiem X. To najbardziej wyspecjalizowane zdarzenie w BPMN, bo istnieje tylko razem z jednym rodzajem czynności: podprocesem transakcyjnym. Żeby zrozumieć zdarzenie anulowania, trzeba najpierw zrozumieć, czym w BPMN jest transakcja.
+
+## Czym jest podproces transakcyjny
+
+Podproces transakcyjny rysuje się jako podproces z podwójną krawędzią. Grupuje czynności, które muszą albo wszystkie się udać, albo, jeśli całość nie może się udać, zostać razem wycofane. Typowy przykład to rezerwacja wycieczki: lot, hotel i płatność. Jeśli płatność się nie uda, lot i hotel nie powinny zostać zarezerwowane.
+
+Transakcja BPMN nie jest transakcją bazodanową. Czynności w jej wnętrzu mogą trwać godzinami, angażować inne firmy i wysyłać prawdziwe komunikaty, więc nie da się ich po prostu wycofać. Zamiast tego dla każdej czynności, którą może trzeba będzie cofnąć, definiuje się czynność kompensującą, a anulowanie transakcji oznacza uruchomienie tych czynności kompensujących. Szczegóły kompensacji opisuje strona o [zdarzeniach kompensacji](/pl/knowledge/bpmn/events/compensation-events/).
+
+Specyfikacja opisuje trzy możliwe wyniki transakcji. Może się **udać**, i wtedy proces idzie zwykłym przepływem wychodzącym. Może zostać **anulowana**, i tego przypadku dotyczy ta strona. Może też zakończyć się **zagrożeniem** (hazard), czyli sytuacją, w której coś poszło źle w sposób, którego nie da się czysto cofnąć; zagrożenie łapie się zdarzeniem brzegowym błędu i żadna kompensacja nie jest wykonywana automatycznie.
+
+## Gdzie może wystąpić zdarzenie anulowania
+
+Są dokładnie dwa miejsca. **Zdarzenie końcowe anulowania**, z wypełnionym X, może wystąpić tylko wewnątrz podprocesu transakcyjnego. **Zdarzenie brzegowe anulowania**, z pustym X, można przypiąć tylko do podprocesu transakcyjnego i jest zawsze przerywające. Zdarzenie anulowania niczego nie uruchamia i nie może stać na ścieżce procesu jako zdarzenie pośrednie.
+
+Specyfikacja dopuszcza też anulowanie transakcji z zewnątrz, przez protokół transakcyjny koordynujący pracę kilku uczestników. W takim przypadku zdarzenie brzegowe anulowania zostaje uruchomione, choć wewnątrz nie osiągnięto zdarzenia końcowego anulowania. Poza systemami zbudowanymi wokół takich protokołów ta możliwość jest rzadko używana.
+
+## Co się dzieje po anulowaniu transakcji
+
+Gdy token dotrze do zdarzenia końcowego anulowania, dzieje się, w tej kolejności, co następuje. Cała inna praca trwająca jeszcze wewnątrz transakcji zostaje anulowana. Potem uruchamiana jest kompensacja każdej czynności wewnątrz transakcji, która już zakończyła się pomyślnie i ma obsługę kompensacji. Dopiero gdy kompensacja się skończy, proces opuszcza transakcję przez zdarzenie brzegowe anulowania i idzie jego ścieżką. Zwykły przepływ wychodzący z transakcji nie jest używany.
+
+## Przykład
+
+Poniższy diagram pokazuje rezerwację wycieczki jako transakcję.
+
+<BpmnViewer src="/diagrams/bpmn/cancel-events-pl.bpmn" title="Rezerwacja wycieczki: zdarzenia anulowania" height="500px" />
+
+Wewnątrz transakcji najpierw rezerwowany jest lot. Zadanie rezerwacji ma zdarzenie brzegowe kompensacji połączone z czynnością kompensującą „Anuluj lot”. Potem klient jest obciążany. Jeśli obciążenie się uda, transakcja kończy się normalnie, a bilety są wysyłane. Jeśli się nie uda, ścieżka kończy się zdarzeniem końcowym anulowania. Rezerwacja lotu już się zakończyła, więc uruchamia się jej kompensacja i lot zostaje anulowany. Następnie token wychodzi przez zdarzenie brzegowe anulowania, a klient zostaje poinformowany, że wycieczki nie udało się zarezerwować.
+
+## Anulowanie, błąd i zakończenie
+
+Trzy sposoby wcześniejszego kończenia pracy łatwo pomylić. **Błąd** zgłasza niepowodzenie poziomowi wyżej i pozwala mu zareagować, ale niczego nie cofa. Zakończona praca pozostaje wykonana, chyba że model jawnie ją skompensuje. **Anulowanie** dotyczy tylko transakcji i cofa zakończoną pracę przez kompensację, zanim przekaże sterowanie poziomowi wyżej. **Zdarzenie końcowe zakończenia** (terminate) po prostu zatrzymuje całą pracę w swoim zakresie, niczego nie cofa i niczego nie przekazuje w górę: proces nadrzędny idzie dalej tak, jakby zakres zakończył się normalnie.
+
+:::note[Jak to obsługują silniki]
+Obsługa podprocesów transakcyjnych, a więc i zdarzeń anulowania, bardzo się różni między silnikami, a wiele je pomija. Camunda 7 je obsługuje. W Camundzie 8 przed oparciem się na nich sprawdź stronę o pokryciu BPMN (BPMN coverage) dla używanej wersji. Tam, gdzie transakcji nie ma, to samo zachowanie można zamodelować zdarzeniem błędu i jawną kompensacją.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest zdarzenie końcowe anulowania poza transakcją, co jest niepoprawne. Drugim jest transakcja bez obsługi kompensacji: jej anulowanie niczego wtedy nie cofa, a podwójna krawędź obiecuje więcej, niż model daje. Trzecim jest oczekiwanie, że transakcja zachowa się jak transakcja bazodanowa, z automatycznym wycofaniem wszystkiego, co działo się w jej wnętrzu. W BPMN cofane jest tylko to, co ma obsługę kompensacji, i tylko w sposób, który ta obsługa opisuje.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o podprocesie transakcyjnym (Transaction) i definicji zdarzenia anulowania (Cancel Event Definition)

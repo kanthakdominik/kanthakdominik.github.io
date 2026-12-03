@@ -1,0 +1,60 @@
+---
+title: "Zdarzenia kompensacji"
+description: "Jak kompensacja cofa skutki już zakończonej pracy, jak obsługę kompensacji przypina się do czynności, jak kompensację się uruchamia i w jakiej kolejności przebiega."
+sidebar:
+  order: 16
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie kompensacji (compensation) oznacza się dwoma trójkątami skierowanymi w lewo, jak przycisk przewijania w starym magnetofonie. Dotyczy problemu, który prędzej czy później spotyka każdy długotrwały proces: jakaś praca została już wykonana, a teraz okazuje się, że nie powinna była. Lot jest zarezerwowany, ale wycieczka się nie odbędzie. Pieniądze są zablokowane, ale zamówienie zostało anulowane. Kompensacja to sposób, w jaki BPMN opisuje cofanie takiej pracy.
+
+## Kompensacja to nie wycofanie transakcji
+
+Najpierw trzeba zrozumieć, że kompensacja nie cofa czasu. W bazie danych wycofanie (rollback) sprawia, że zmiana jakby nigdy nie nastąpiła. W procesie biznesowym to niemożliwe: linia lotnicza widziała rezerwację, klient mógł dostać e-mail, magazyn mógł przenieść towar. Cofnięcie takiej pracy jest samo w sobie nową pracą: anulowaniem rezerwacji, wysłaniem korekty, przeniesieniem towaru z powrotem. Czasem nie jest nawet pełnym cofnięciem. Anulowanie lotu może kosztować opłatę i to jest w porządku, o ile model to mówi.
+
+W BPMN tę cofającą pracę opisuje **czynność kompensująca**: zwykłe zadanie albo podproces oznaczone na dole symbolem przewijania. Nie jest częścią zwykłego przepływu. Nie ma przepływów sekwencji wchodzących ani wychodzących i uruchamia się tylko wtedy, gdy zostanie uruchomiona kompensacja.
+
+## Jak przypina się obsługę kompensacji
+
+Czynność kompensującą łączy się z czynnością, którą cofa, przez **zdarzenie brzegowe kompensacji**. Zdarzenie brzegowe umieszcza się na krawędzi pierwotnej czynności, a od niego do czynności kompensującej prowadzi kropkowana asocjacja, a nie przepływ sekwencji. Razem zdarzenie brzegowe i czynność kompensująca tworzą obsługę kompensacji tej czynności.
+
+Zdarzenie brzegowe kompensacji zachowuje się inaczej niż wszystkie inne zdarzenia brzegowe. Inne zdarzenia brzegowe są aktywne, gdy czynność trwa. Zdarzenie brzegowe kompensacji nic nie robi, gdy czynność trwa. Nabiera znaczenia dopiero po pomyślnym zakończeniu czynności i zachowuje je tak długo, jak długo jej zakres może jeszcze zostać skompensowany. Czynność, która się nie zaczęła albo została anulowana przed zakończeniem, nie jest kompensowana, bo nie ma czego cofać.
+
+Podproces może też określić swoją kompensację od środka, **podprocesem zdarzeniowym kompensacji**, który zaczyna się od zdarzenia początkowego kompensacji. Taki podproces zdarzeniowy uruchamia się, gdy podproces jako całość jest kompensowany po swoim zakończeniu, i może zdecydować, jak cofnąć pracę w jego wnętrzu, na przykład uruchamiając kompensację wewnętrznych czynności, a potem robiąc coś dodatkowo.
+
+## Jak uruchamia się kompensację
+
+Kompensację uruchamia rzucające zdarzenie kompensacji: **pośrednie zdarzenie rzucające** na ścieżce procesu albo **zdarzenie końcowe kompensacji**. Każda z tych form może działać na dwa sposoby. Jeśli zdarzenie wskazuje konkretną czynność, kompensowana jest tylko ta czynność. Jeśli nie wskazuje żadnej, kompensacja zostaje uruchomiona dla wszystkich zakończonych czynności w zakresie, w którym leży zdarzenie, które mają obsługę kompensacji.
+
+Gdy kompensowane są wszystkie czynności zakresu, specyfikacja każe kompensować je w odwrotnej kolejności ich zakończenia: to, co zrobiono na końcu, cofa się najpierw. Odpowiada to temu, co zrobiłby człowiek ręcznie. Pośrednie rzucające zdarzenie kompensacji domyślnie czeka, aż kompensacja się skończy, zanim przepuści token, więc ścieżka za nim może polegać na tym, że praca została cofnięta.
+
+Kompensacja uruchamia się też automatycznie po anulowaniu [transakcji](/pl/knowledge/bpmn/events/cancel-events/): każda zakończona czynność w transakcji, która ma obsługę, zostaje skompensowana, zanim proces wyjdzie przez zdarzenie brzegowe anulowania.
+
+## Przykład
+
+Poniższy diagram pokazuje rezerwację wycieczki bez transakcji, z jawnie uruchamianą kompensacją.
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja wycieczki: zdarzenia kompensacji" height="420px" />
+
+Lot i hotel są rezerwowane po kolei, a każde zadanie rezerwacji ma obsługę kompensacji: „Anuluj lot” i „Anuluj hotel”. Potem klient jest obciążany. Jeśli płatność się uda, proces kończy się normalnie, a obsługa kompensacji nigdy nie zostaje użyta. Jeśli się nie uda, proces dociera do zdarzenia końcowego kompensacji „Rezerwacje wycofane”. Nie wskazuje ono konkretnej czynności, więc uruchamia kompensację wszystkiego, co w procesie się zakończyło i ma obsługę: najpierw anulowany jest hotel, potem lot, w odwrotnej kolejności zakończenia. „Obciąż klienta” nie ma obsługi i nie jest kompensowane; nieudana płatność nie ma czego cofać.
+
+## Gdzie może wystąpić zdarzenie kompensacji
+
+Kompensację może rzucić pośrednie zdarzenie rzucające i zdarzenie końcowe. Złapać ją może zdarzenie brzegowe, które w tabeli wyzwalaczy figuruje jako przerywające, ale w praktyce jest szczególnym przypadkiem opisanym wyżej, oraz zdarzenie początkowe podprocesu zdarzeniowego kompensacji. Nie ma zdarzenia początkowego kompensacji dla procesu najwyższego poziomu ani pośredniego łapiącego zdarzenia kompensacji na ścieżce procesu.
+
+## Dane w kompensacji
+
+Czynność kompensująca działa na danych istniejących w chwili jej uruchomienia, a nie na migawce z chwili, gdy zakończyła się pierwotna czynność. Jeśli rezerwacja lotu zapisała numer rezerwacji w zmiennej, „Anuluj lot” może go odczytać, o ile nic go od tego czasu nie nadpisało. W modelach, w których ta sama czynność wykonuje się wiele razy, na przykład w pętli albo jako wiele instancji, warto sprawdzić, czy każda kompensacja wciąż znajdzie dane potrzebne do cofnięcia swojej własnej instancji.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 obsługuje kompensację we wszystkich opisanych tu miejscach. Camunda 8 dodała zdarzenia kompensacji w wersji 8.5, zaczynając od zdarzeń brzegowych, pośrednich zdarzeń rzucających i zdarzeń końcowych kompensacji. W obu obsługa kompensacji uruchamia się tylko dla czynności, które się zakończyły, a niepowodzenie wewnątrz czynności kompensującej jest obsługiwane jak każde inne, co zwykle oznacza incydent.
+:::
+
+## Częste błędy
+
+Pierwszym błędem jest łączenie czynności kompensującej przepływem sekwencji, jakby była częścią zwykłej ścieżki. Musi być połączona asocjacją ze zdarzenia brzegowego kompensacji i nie może mieć przepływów sekwencji. Drugim jest oczekiwanie, że kompensacja cofnie pracę, która się nie skończyła; taka praca jest anulowana, a nie kompensowana. Trzecim jest traktowanie kompensacji jak technicznego wycofania i niemodelowanie rzeczywistych biznesowych skutków cofania pracy, takich jak opłaty czy powiadomienia. Czwartym jest używanie kompensacji do czegoś, co w istocie jest nową decyzją biznesową, na przykład zaproponowania klientowi innej wycieczki. To należy do zwykłego przepływu, a nie do obsługi kompensacji.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), definicja zdarzenia kompensacji (Compensation Event Definition), czynności kompensujące i obsługa kompensacji w rozdziale o semantyce wykonania (Execution Semantics)

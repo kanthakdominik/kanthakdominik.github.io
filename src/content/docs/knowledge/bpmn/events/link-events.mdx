@@ -1,0 +1,48 @@
+---
+title: "Link events"
+description: "How link events connect two points of the same process level like an off-page connector, the rules for pairing them, and when they help or harm readability."
+sidebar:
+  order: 18
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A link event is marked with an arrow. It is unlike every other event in BPMN, because it does not represent anything that happens in the business. It is a drawing aid: a way to connect two points of a diagram without drawing a long sequence flow between them. Anyone who has worked with flowcharts on paper knows the idea as an off-page connector: the line ends with a circle marked "A" on one page and continues from a circle marked "A" on another.
+
+## How a link works
+
+Link events always come in pairs, or more precisely in groups with one target. A **link throwing event**, with a filled arrow, ends a piece of the path. A **link catching event**, with an empty arrow, starts another piece. The two are paired by name. When a token reaches the throwing event, it jumps immediately to the catching event with the same name and continues from there. Nothing waits, nothing is sent, and no time passes. For the execution of the process, the pair behaves exactly as if a sequence flow connected the two points.
+
+Several throwing events can lead to the same catching event, which is a way to merge several paths in one place without drawing all the lines. The opposite is not allowed: a throwing event has exactly one target, so there must be only one catching event with a given name in a given process level.
+
+## Where a link event can appear
+
+A link event can only be an intermediate event on the path of a process. The throwing one has an incoming flow and no outgoing flow. The catching one has an outgoing flow and no incoming flow. A link cannot start or end a process, cannot be attached to the border of an activity and cannot start an event sub-process.
+
+Most importantly, a link works only within one process level. The two events of a pair must lie in the same process, or in the same sub-process. A link cannot jump into a sub-process, out of a sub-process, or into another pool. It is a substitute for a sequence flow, and a sequence flow cannot cross these boundaries either.
+
+## Example
+
+The diagram below shows an order process split into two rows.
+
+<BpmnViewer src="/diagrams/bpmn/link-events.bpmn" title="Order handling: link events" height="380px" />
+
+The upper row receives the order, checks it and reserves the goods, and then ends with the link throwing event "To packing". The lower row starts with the link catching event of the same name, packs and ships the goods. For the process, this is one continuous path. For the reader, it is a long process laid out in two rows instead of one very wide one.
+
+## When links help and when they harm
+
+Links are useful in three situations. In a long process that does not fit on one screen or one printed page, they let you break the diagram into parts. In a diagram where a sequence flow would have to cross half the picture and cross several other lines, a pair of links removes the clutter. And when several paths need to return to the same point, for example to a common step that repeats an earlier part of the process, links can make the return visible without a tangle of lines.
+
+The same features make links dangerous. A diagram with many links can only be read by searching for matching names, which is what "go to" statements did to early programs. A reader looking at the lower row of the example does not see where the token came from without finding the matching name. Loops built with links are particularly hard to follow. A good rule is to use links sparingly, give them names that describe the destination ("To packing", not "A"), and first ask whether the diagram would not be better split into sub-processes.
+
+:::note[How engines handle it]
+Link events are supported by most engines, including Camunda 7 and Camunda 8, and they execute exactly like a sequence flow. Modelling tools can usually highlight or jump to the matching event, which makes larger diagrams easier to navigate.
+:::
+
+## Common mistakes
+
+The first mistake is a link that tries to cross into a sub-process or another pool, which is not allowed. The second is two catching events with the same name, which makes the target ambiguous. The third is using links instead of structure: a diagram held together by a dozen links is usually a sign that it should be divided into sub-processes. The fourth is confusing a link with a signal or message, as if a link could start work somewhere else. A link only moves a token within the same process level.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Link Event Definition and the rules for intermediate events in normal flow
