@@ -63,7 +63,18 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | uncontrolled flow | przepływ niekontrolowany | Several unconditional flows leaving an activity, which is an implicit parallel split. |
 | association / data association | asocjacja / asocjacja danych | A dotted line connecting artifacts to elements, or data to activities. See [map of elements](/knowledge/bpmn/fundamentals/element-families/). |
 | text annotation / group | adnotacja tekstowa / grupa | Artifacts: a comment for the reader and a visual grouping of elements, with no effect on execution. |
-| terminate end event | zdarzenie końcowe zakończenia (terminate) | An end event that immediately ends the whole instance, including all work still running in it. |
+| terminate end event | zdarzenie końcowe zakończenia (terminate) | An end event that immediately ends the whole scope it is in, including all work still running there; at the top level, the whole instance. See [end events](/knowledge/bpmn/events/end-events/). |
 | correlation | korelacja | The mechanism that matches an incoming message to the right instance that is already running. |
 | deadlock | zakleszczenie | A situation in which a token waits for something that will never happen, for example a parallel join after an exclusive split. See [tokens](/knowledge/bpmn/fundamentals/tokens/). |
 | happy path | ścieżka szczęśliwa | The most typical flow of a process, without exceptions. See [how to read a diagram](/knowledge/bpmn/fundamentals/reading-a-diagram/). |
+
+## Events
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| trigger | wyzwalacz | What causes a catching event to occur, or what a throwing event produces: message, timer, error, signal and so on. Shown by the icon inside the circle. See [events overview](/knowledge/bpmn/events/). |
+| catching event / throwing event | zdarzenie łapiące / rzucające | A catching event waits for or reacts to something (empty icon); a throwing event sends or announces something (filled icon). See [intermediate events](/knowledge/bpmn/events/intermediate-events/). |
+| interrupting / non-interrupting event | zdarzenie przerywające / nieprzerywające | An interrupting event cancels the work it is attached to (solid border); a non-interrupting one starts an additional path while the work carries on (dashed border). See [boundary events](/knowledge/bpmn/events/boundary-events/). |
+| event sub-process | podproces zdarzeniowy | A sub-process with no incoming or outgoing flows, started by its triggered start event while its enclosing scope is running. See [start events](/knowledge/bpmn/events/start-events/). |
+| milestone | kamień milowy | A none intermediate throwing event used to mark that the process has reached a certain state. |
+| end of a path / end of an instance | koniec ścieżki / koniec instancji | An end event consumes only the token that reached it; the instance ends when no token is left. See [end events](/knowledge/bpmn/events/end-events/). |

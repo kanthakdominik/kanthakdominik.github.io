@@ -1,0 +1,74 @@
+---
+title: "Zdarzenia końcowe"
+description: "Jak zdarzenia końcowe kończą ścieżkę procesu, czym koniec ścieżki różni się od końca instancji i jakie rezultaty może mieć zdarzenie końcowe."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zdarzenie końcowe pokazuje, gdzie kończy się ścieżka procesu i z jakim wynikiem. Rysuje się je jako okrąg z grubą pojedynczą krawędzią. Wydaje się najprostszym elementem BPMN, ale kryje jedną z najczęściej źle rozumianych reguł: zdarzenie końcowe kończy ścieżkę, a nie cały proces. Ta strona wyjaśnia tę regułę i przedstawia wszystkie rodzaje rezultatów, które zdarzenie końcowe może mieć.
+
+## Rola zdarzenia końcowego
+
+Gdy token dociera do zdarzenia końcowego, zdarzenie wykonuje swój rezultat, jeśli go ma, na przykład wysyła komunikat, a następnie zabiera token i go niszczy. Ścieżka, którą szedł ten token, jest zakończona.
+
+Zdarzenie końcowe zawsze jest zdarzeniem rzucającym, bo jeśli coś robi, to ogłasza wynik na zewnątrz. Ikona w środku, jeśli jest, zawsze jest wypełniona. Zdarzenie końcowe nie może mieć przepływów wychodzących. Może mieć kilka przepływów wchodzących, ale dla czytelności lepiej, żeby każda ścieżka miała własne zdarzenie końcowe albo żeby ścieżki były wcześniej jawnie scalone.
+
+Nazwa zdarzenia końcowego powinna opisywać stan, w jakim kończy się praca: „Zamówienie wysłane”, „Wniosek odrzucony”, „Szkoda rozliczona”. Proces z kilkoma zdarzeniami końcowymi o różnych nazwach od razu pokazuje, jakie wyniki biznesowe są możliwe, a silniki zapisują, przez które zdarzenie końcowe zakończyła się instancja, co ułatwia raportowanie.
+
+## Koniec ścieżki a koniec instancji
+
+Instancja procesu kończy się wtedy, gdy nie ma w niej już żadnego tokenu. Jeśli w instancji jest tylko jeden token, zdarzenie końcowe, które go zabierze, kończy całą instancję. Jeśli jednak proces wcześniej rozdzielił się na kilka równoległych ścieżek, każda z nich ma własny token, a zdarzenie końcowe kończy tylko tę, która do niego dotarła. Instancja trwa dalej, dopóki pozostałe ścieżki nie dotrą do swoich końców.
+
+Poniższy diagram obsługi reklamacji pokazuje to na przykładzie.
+
+<BpmnViewer src="/diagrams/bpmn/end-events-pl.bpmn" title="Reklamacja: różne zdarzenia końcowe" height="460px" />
+
+Jeśli reklamacja zostanie uznana, bramka równoległa rozdziela token na dwa: jeden idzie do zwrotu płatności, drugi do wysłania bonu rabatowego. Każda ścieżka ma własne zdarzenie końcowe. Gdy bon zostanie wysłany, ścieżka bonu się kończy, ale instancja trwa, bo token wciąż jest w zadaniu zwrotu. Instancja zakończy się dopiero wtedy, gdy także zwrot zostanie wykonany. Nie trzeba więc scalać równoległych ścieżek przed końcem, żeby instancja zakończyła się poprawnie, choć czasem robi się to dla czytelności.
+
+## Rezultaty zdarzeń końcowych
+
+Zdarzenie końcowe może mieć jeden z dziewięciu rezultatów. Każdy z nich szczegółowo opisuję w drugiej części rozdziału, a tutaj przedstawiam je krótko, z naciskiem na to, co dzieje się z instancją.
+
+Zdarzenie **puste** (none), bez ikony, po prostu kończy ścieżkę. To zdecydowanie najczęstsze zdarzenie końcowe.
+
+Zdarzenie **komunikatu** (message), z wypełnioną kopertą, wysyła komunikat do innego uczestnika, a potem kończy ścieżkę. Na diagramie w ten sposób kończy się ścieżka odrzucenia reklamacji: klient dostaje odmowę.
+
+Zdarzenie **sygnału** (signal), z wypełnionym trójkątem, rozgłasza sygnał i kończy ścieżkę.
+
+Zdarzenie **błędu** (error), z wypełnioną błyskawicą, rzuca błąd. Błąd kończy cały zakres, w którym wystąpił, czyli podproces albo proces, i jest przekazywany w górę, do najbliższego miejsca, które potrafi go obsłużyć: zdarzenia brzegowego błędu na tym podprocesie albo podprocesu zdarzeniowego błędu. To sposób na zakomunikowanie procesowi nadrzędnemu, że pewien fragment pracy zakończył się niepowodzeniem biznesowym.
+
+Zdarzenie **eskalacji** (escalation), z wypełnioną strzałką w górę, zgłasza eskalację do zakresu nadrzędnego i kończy ścieżkę. W odróżnieniu od błędu nie przerywa automatycznie pracy w zakresie nadrzędnym; o tym, czy praca ma być przerwana, decyduje to, kto eskalację łapie.
+
+Zdarzenie **anulowania** (cancel), z wypełnionym znakiem X, może wystąpić tylko wewnątrz podprocesu transakcyjnego. Anuluje transakcję, co uruchamia kompensację wykonanych w niej czynności.
+
+Zdarzenie **kompensacji** (compensation), z wypełnionymi strzałkami jak przy przewijaniu, uruchamia kompensację, czyli cofnięcie skutków wcześniej zakończonych czynności, a potem kończy ścieżkę.
+
+Zdarzenie **zakończenia** (terminate), rysowane jako gruby okrąg z wypełnionym kołem w środku, natychmiast kończy cały zakres, w którym się znajduje, razem ze wszystkimi innymi trwającymi w nim pracami. Omawiam je dokładniej poniżej.
+
+Zdarzenie **wielokrotne** (multiple), z wypełnionym pięciokątem, wykonuje kilka z powyższych rezultatów naraz, na przykład wysyła komunikat i rozgłasza sygnał.
+
+## Zdarzenie zakończenia
+
+Zdarzenie zakończenia (terminate) jest jedynym zdarzeniem końcowym, które ma wpływ na inne ścieżki. Gdy dotrze do niego token, wszystkie inne tokeny w tym samym zakresie zostają usunięte, a wszystkie trwające czynności przerwane. Jeśli zdarzenie leży w procesie najwyższego poziomu, kończy się cała instancja. Jeśli leży w podprocesie, kończy się tylko podproces, a proces nadrzędny idzie dalej zwykłym przepływem wychodzącym z podprocesu.
+
+Na diagramie reklamacji ścieżka nadużycia kończy się zdarzeniem zakończenia. W tym konkretnym przypadku działa ono tak samo jak zwykłe zdarzenie końcowe, bo po bramce wykluczającej w instancji jest tylko jeden token. Zdarzenie zakończenia jest tam jednak użyte celowo, jako sygnał dla czytelnika: ta ścieżka zamyka sprawę definitywnie. Gdyby w przyszłości ktoś dodał przed bramką równoległą pracę, na przykład wysyłanie przypomnień, zdarzenie zakończenia ją przerwie.
+
+Zdarzenia zakończenia warto używać rozważnie. Jest przydatne, gdy kilka równoległych ścieżek ściga się o wynik i po osiągnięciu go przez jedną pozostałe nie mają sensu, albo gdy jakaś ścieżka oznacza definitywne zamknięcie sprawy. Nie jest natomiast dobrym sposobem na „posprzątanie” procesu, w którym nie wiadomo, gdzie zostały tokeny. Jeśli autor modelu nie wie, dlaczego instancja się nie kończy, zdarzenie zakończenia ukryje problem, zamiast go rozwiązać.
+
+:::note[W praktyce silników]
+Silniki zapisują w historii instancji, które zdarzenie końcowe zostało osiągnięte, a w przypadku zdarzenia zakończenia także to, że inne prace zostały przerwane. Zdarzenia końcowe błędu i eskalacji są wspierane powszechnie, zdarzenie anulowania tylko w silnikach obsługujących podprocesy transakcyjne, a zdarzenie wielokrotne rzadko.
+:::
+
+## Ile zdarzeń końcowych
+
+Specyfikacja nie wymaga, żeby proces miał zdarzenie końcowe; jeśli w procesie jest zdarzenie początkowe, to jednak musi być też co najmniej jedno końcowe. W praktyce każdy proces powinien mieć jawne zdarzenia końcowe na końcu każdej ścieżki. Pytanie, czy lepiej mieć jedno wspólne zdarzenie końcowe, czy osobne dla każdego wyniku, ma prostą odpowiedź: osobne dla każdego różnego wyniku biznesowego. Jeśli dwie ścieżki kończą się tym samym wynikiem, można je połączyć jednym zdarzeniem końcowym, ale nie wolno łączyć w jednym zdarzeniu wyników różnych, na przykład zatwierdzenia i odrzucenia, bo wtedy nazwa zdarzenia nie mówi prawdy o połowie przypadków.
+
+## Typowe błędy
+
+Pierwszy błąd to przekonanie, że zdarzenie końcowe kończy cały proces, i w konsekwencji zaskoczenie, że instancja trwa, bo jakaś równoległa ścieżka wciąż czeka. Drugi to brak zdarzenia końcowego na którejś ścieżce, na przykład na ścieżce obsługi zdarzenia brzegowego. Trzeci to używanie zdarzenia zakończenia wszędzie „na wszelki wypadek”, co ukrywa błędy synchronizacji. Czwarty to zdarzenie końcowe błędu w miejscu, gdzie nikt go nie łapie: błąd przejdzie wtedy aż do procesu najwyższego poziomu, a jeśli i tam nie ma obsługi, specyfikacja nie określa dalszego zachowania, a silnik zwykle zgłosi incydent.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o zdarzeniach końcowych (End Event) oraz o kończeniu instancji procesu w rozdziale o semantyce wykonania

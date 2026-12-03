@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_EventsOverview"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_EventsOverview" isExecutable="false">
+    <bpmn:startEvent id="OrderPlaced" name="Zamówienie złożone">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="OrderPlaced_def" />
+    </bpmn:startEvent>
+    <bpmn:sendTask id="RequestPayment" name="Poproś o płatność">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="PaymentReceived" name="Płatność otrzymana">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="PaymentReceived_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:task id="ShipOrder" name="Wyślij zamówienie">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:boundaryEvent id="AddressChanged" name="Zmiana adresu" attachedToRef="ShipOrder" cancelActivity="false">
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="AddressChanged_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="OutOfStock" name="Brak towaru" attachedToRef="ShipOrder">
+      <bpmn:outgoing>F8</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="OutOfStock_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:task id="UpdateAddress" name="Zaktualizuj adres">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="AddressUpdated" name="Adres zaktualizowany">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="InformCustomer" name="Poinformuj klienta">
+      <bpmn:incoming>F8</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="OrderCancelled" name="Zamówienie anulowane">
+      <bpmn:incoming>F9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateThrowEvent id="ShippingNotice" name="Awizo wysłane">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="ShippingNotice_def" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="OrderCompleted" name="Zamówienie zrealizowane">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="OrderPlaced" targetRef="RequestPayment" />
+    <bpmn:sequenceFlow id="F2" sourceRef="RequestPayment" targetRef="PaymentReceived" />
+    <bpmn:sequenceFlow id="F3" sourceRef="PaymentReceived" targetRef="ShipOrder" />
+    <bpmn:sequenceFlow id="F4" sourceRef="ShipOrder" targetRef="ShippingNotice" />
+    <bpmn:sequenceFlow id="F5" sourceRef="ShippingNotice" targetRef="OrderCompleted" />
+    <bpmn:sequenceFlow id="F6" sourceRef="AddressChanged" targetRef="UpdateAddress" />
+    <bpmn:sequenceFlow id="F7" sourceRef="UpdateAddress" targetRef="AddressUpdated" />
+    <bpmn:sequenceFlow id="F8" sourceRef="OutOfStock" targetRef="InformCustomer" />
+    <bpmn:sequenceFlow id="F9" sourceRef="InformCustomer" targetRef="OrderCancelled" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_EventsOverview">
+    <bpmndi:BPMNPlane id="Plane_EventsOverview" bpmnElement="Process_EventsOverview">
+      <bpmndi:BPMNShape id="OrderPlaced_di" bpmnElement="OrderPlaced">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RequestPayment_di" bpmnElement="RequestPayment">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentReceived_di" bpmnElement="PaymentReceived">
+        <dc:Bounds x="382" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="350" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShipOrder_di" bpmnElement="ShipOrder">
+        <dc:Bounds x="460" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AddressChanged_di" bpmnElement="AddressChanged">
+        <dc:Bounds x="492" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="400" y="120" width="90" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OutOfStock_di" bpmnElement="OutOfStock">
+        <dc:Bounds x="492" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="420" y="262" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UpdateAddress_di" bpmnElement="UpdateAddress">
+        <dc:Bounds x="580" y="40" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AddressUpdated_di" bpmnElement="AddressUpdated">
+        <dc:Bounds x="732" y="62" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="104" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InformCustomer_di" bpmnElement="InformCustomer">
+        <dc:Bounds x="580" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderCancelled_di" bpmnElement="OrderCancelled">
+        <dc:Bounds x="732" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="344" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShippingNotice_di" bpmnElement="ShippingNotice">
+        <dc:Bounds x="622" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="590" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderCompleted_di" bpmnElement="OrderCompleted">
+        <dc:Bounds x="732" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="382" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="418" y="200" />
+        <di:waypoint x="460" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="560" y="200" />
+        <di:waypoint x="622" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="658" y="200" />
+        <di:waypoint x="732" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="510" y="142" />
+        <di:waypoint x="510" y="80" />
+        <di:waypoint x="580" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="732" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8">
+        <di:waypoint x="510" y="258" />
+        <di:waypoint x="510" y="320" />
+        <di:waypoint x="580" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9">
+        <di:waypoint x="680" y="320" />
+        <di:waypoint x="732" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

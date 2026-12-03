@@ -38,6 +38,11 @@ export default defineConfig({
 							translations: { pl: 'Podstawy' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/fundamentals' } }],
 						},
+						{
+							label: 'Events',
+							translations: { pl: 'Zdarzenia' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/events' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

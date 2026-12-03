@@ -1,0 +1,78 @@
+---
+title: "Start events"
+description: "How start events create process instances, what several start events mean, and how start events work in sub-processes and event sub-processes."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A start event answers the question every reader of a diagram asks first: where does this begin? It is drawn as a circle with a thin single border, and the icon inside says what the trigger is. This page describes how start events work in a top-level process, in a sub-process and in an event sub-process, and how to use them well.
+
+## The role of a start event
+
+A start event in a top-level process does two things at once. First, it defines the trigger: what must happen for a new process instance to be created. Second, when the trigger occurs, it creates the instance and places the first token in it on its outgoing flow.
+
+A start event is always a catching event: it reacts to something that has arrived or happened. It cannot have incoming flows, because there is nothing before the start of the process. It can have one or more outgoing flows. Several unconditional outgoing flows mean the process splits into parallel paths right after the start, as after a parallel gateway. This is allowed, but an explicit gateway after the event is more readable.
+
+The name of a start event should describe the state that has been reached and that starts the process: "Order placed", "Application received", "First day of the month". A good name lets you understand what one instance of the process is before you read the rest of the diagram.
+
+## Triggers available at the start
+
+Seven kinds of start event can be used in a top-level process. I describe each of them on its own page in the second part of this chapter; here I only introduce them briefly.
+
+The **none** start event, with no icon, does not define a trigger. It means the process is started by someone or something the model does not describe: a person clicking a button in an application, another system calling the engine, or a parent process. In descriptive models the none start event is very common, because it does not force you to settle the technical details of starting.
+
+The **message** start event, with an empty envelope, starts the process when a message is received from another participant, for example an order from a customer or a request from another system.
+
+The **timer** start event, with a clock, starts the process at a certain time or periodically: once, on a particular date, or on a schedule, such as every day at six.
+
+The **conditional** start event, with an icon of a lined sheet, starts the process when a condition on data becomes true, for example when stock falls below a minimum.
+
+The **signal** start event, with an empty triangle, starts the process when a signal broadcast by anyone is received. Unlike a message, a signal is not addressed to a specific recipient.
+
+The **multiple** start event, with an empty pentagon, starts the process when any one of several defined triggers occurs. The **parallel multiple** start event, with an empty plus sign, starts it only when all of them have occurred.
+
+## Several start events
+
+A process can have more than one start event. Each is a separate way of starting the process, and each, when it occurs, creates a new, independent instance. The diagram below shows a report-preparation process that starts automatically on the first day of every month, but can also be started manually when someone needs the report earlier.
+
+<BpmnViewer src="/diagrams/bpmn/start-events.bpmn" title="Report: two ways to start" height="340px" />
+
+The two paths meet at an exclusive gateway, and from there the process is shared. An exclusive gateway is right here, because in any one instance only one start event is ever active: an instance started by the timer has nothing to do with an instance started manually. If a parallel gateway stood here, it would wait for a token from the other path that will never come in this instance, and the process would get stuck.
+
+Several start events are useful when the same process has several entry channels and the work that follows is the same. Be careful not to overdo it, though. If the process runs completely differently after different starts, these are really different processes and are better kept apart. If, on the other hand, the difference between starts is only technical, for example an order comes in through an API or through a form but it is the same thing for the business, one message start event is often enough.
+
+The specification also allows a process with no start event at all, in which execution begins at every element without incoming flows. That option is hard to read, rarely supported by engines, and I do not recommend it. Good practice is for every process to have at least one explicit start event.
+
+## Waiting for several things at the start
+
+A common problem is a process that should start only when two different things have arrived, for example an order and a payment. Two start events will not do this, because each creates its own instance. There are two correct solutions.
+
+The first is a parallel multiple start event, which creates an instance only when all the defined triggers have occurred. This is standard-conformant, but rarely supported by engines and harder to read for people who do not know the symbol.
+
+The second, more common in practice, is to start from one of these events and then wait for the other with an intermediate catching event. The process starts when the order is received and then waits for the payment. This requires deciding which comes first and thinking about what happens if the order is reversed, but it is readable and executable on any engine.
+
+## The start event in a sub-process
+
+An embedded sub-process, one whose inside is part of the parent process, has its own start event. The rule here is simple: the start event of an embedded sub-process must be a none start event. The sub-process is not started by an external trigger but by a token that reached it in the parent process. The start event inside only shows where the inner flow begins.
+
+This rule often surprises people who would like a sub-process to "wait for a message" at its start. If a sub-process should wait for something, put a none start event in it, followed immediately by a message catching event.
+
+## The start event in an event sub-process
+
+An event sub-process is a special kind of sub-process that has no incoming or outgoing flows. It sits inside a process or another sub-process and waits for an event. When the event occurs, the event sub-process starts. So its start event is not a none event; it always has a trigger, and that trigger decides when the sub-process starts.
+
+The start event of an event sub-process can be interrupting or non-interrupting, which you recognise by the border: solid means interrupting, dashed means non-interrupting. An interrupting one ends all work in the scope where the sub-process sits and replaces it with its own flow. A non-interrupting one runs its flow alongside the work in progress. More triggers are available here than in a top-level process, because error, escalation and compensation are added: events that can arise inside the scope. I cover the event sub-process in detail in the chapter on activities, and a comparison with boundary events is on the page about [boundary events](/knowledge/bpmn/events/boundary-events/).
+
+:::note[How engines handle it]
+Engines usually support none, message, timer and signal start events in a top-level process, and often conditional ones too. Multiple and parallel multiple are rarely supported. In an engine, a none start event means a start through an API call or from an application, for example from a form in a task list.
+:::
+
+## Common mistakes
+
+The most common mistake is a start event that is really an activity, such as "Customer places order". Placing an order is the customer's work, which happens in the customer's process; the shop's process starts from the fact that the order has been received. The second common mistake is using a none start event where the trigger is well known. If the process always starts when an application is received, a message start event tells the reader much more. The third is joining several start events with a parallel gateway, which, as shown above, leads to a deadlock.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Start Event sub-clause and process instantiation in the Execution Semantics clause

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_BoundaryEvents"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_BoundaryEvents" isExecutable="false">
+    <bpmn:startEvent id="OfferRequested" name="Prośba o ofertę">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="PrepareOffer" name="Przygotuj ofertę">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="CustomerQuestion" name="Pytanie klienta" attachedToRef="PrepareOffer" cancelActivity="false">
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="CustomerQuestion_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="FiveDays" name="5 dni" attachedToRef="PrepareOffer">
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="FiveDays_def" />
+    </bpmn:boundaryEvent>
+    <bpmn:task id="AnswerQuestion" name="Odpowiedz na pytanie">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="QuestionAnswered" name="Odpowiedź udzielona">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="SendOffer" name="Wyślij ofertę">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="OfferSent" name="Oferta wysłana">
+      <bpmn:incoming>F3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Escalate" name="Przekaż kierownikowi sprzedaży">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="Escalated" name="Oferta przekazana wyżej">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="OfferRequested" targetRef="PrepareOffer" />
+    <bpmn:sequenceFlow id="F2" sourceRef="PrepareOffer" targetRef="SendOffer" />
+    <bpmn:sequenceFlow id="F3" sourceRef="SendOffer" targetRef="OfferSent" />
+    <bpmn:sequenceFlow id="F4" sourceRef="CustomerQuestion" targetRef="AnswerQuestion" />
+    <bpmn:sequenceFlow id="F5" sourceRef="AnswerQuestion" targetRef="QuestionAnswered" />
+    <bpmn:sequenceFlow id="F6" sourceRef="FiveDays" targetRef="Escalate" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Escalate" targetRef="Escalated" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_BoundaryEvents">
+    <bpmndi:BPMNPlane id="Plane_BoundaryEvents" bpmnElement="Process_BoundaryEvents">
+      <bpmndi:BPMNShape id="OfferRequested_di" bpmnElement="OfferRequested">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PrepareOffer_di" bpmnElement="PrepareOffer">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CustomerQuestion_di" bpmnElement="CustomerQuestion">
+        <dc:Bounds x="262" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="170" y="118" width="90" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FiveDays_di" bpmnElement="FiveDays">
+        <dc:Bounds x="262" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="200" y="262" width="56" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AnswerQuestion_di" bpmnElement="AnswerQuestion">
+        <dc:Bounds x="330" y="40" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="QuestionAnswered_di" bpmnElement="QuestionAnswered">
+        <dc:Bounds x="482" y="62" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="104" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendOffer_di" bpmnElement="SendOffer">
+        <dc:Bounds x="400" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OfferSent_di" bpmnElement="OfferSent">
+        <dc:Bounds x="552" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="520" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Escalate_di" bpmnElement="Escalate">
+        <dc:Bounds x="330" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Escalated_di" bpmnElement="Escalated">
+        <dc:Bounds x="482" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="354" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="400" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="500" y="200" />
+        <di:waypoint x="552" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="280" y="142" />
+        <di:waypoint x="280" y="80" />
+        <di:waypoint x="330" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="430" y="80" />
+        <di:waypoint x="482" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="280" y="258" />
+        <di:waypoint x="280" y="330" />
+        <di:waypoint x="330" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="430" y="330" />
+        <di:waypoint x="482" y="330" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
