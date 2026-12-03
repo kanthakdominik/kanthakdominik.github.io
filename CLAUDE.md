@@ -56,17 +56,18 @@ src/content/docs/
     index.md                    knowledge overview
     bpmn/                       BPMN 2.0 as a standard, one subfolder per chapter (introduction/, then
                                 fundamentals, events, activities, gateways, ...), glossary, dmn-feel
-    camunda/                    camunda-7, camunda-8/ (zeebe, operate, tasklist, connectors, job-workers),
+    camunda/                    camunda-7/ (overview; its course is in public/), camunda-8/ (zeebe, operate,
+                                tasklist, connectors, job-workers),
                                 migration (7 → 8), advanced
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
-  courses/                      courses landing (lists the standalone courses in public/courses/)
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
 public/diagrams/                .bpmn / .dmn files shown on pages (BPMN section: public/diagrams/bpmn/,
                                 Polish-labelled variants end in -pl.bpmn)
-public/courses/<slug>/index.html standalone interactive courses, served as-is at /courses/<slug>/
+public/knowledge/<area>/course/index.html standalone interactive course of a knowledge area, served
+                                as-is (e.g. /knowledge/camunda/camunda-7/course/)
 ```
 
 Each section is meant to be developed in its own thread/PR. Keep changes scoped to one section.
@@ -111,21 +112,26 @@ with `sidebar.order` set so that newer posts come first. If the blog grows, cons
 Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
 `localStorage`) and are **not** built by Starlight:
 
-- The course file lives at `public/courses/<slug>/index.html` and is served unchanged at
-  `/courses/<slug>/`. Keep it one file; external dependencies are limited to CDN assets
-  (e.g. highlight.js from cdnjs, Google Fonts) and must load over https from any path.
-- One file per course, shared by both languages. Course slugs are English
-  (`camunda-7`), like all paths. Write `<slug>-en/` or a language switch inside the file only
-  when a second language version actually exists.
-- `src/content/docs/courses/index.mdx` and `pl/courses/index.mdx` list the courses with a
-  `LinkCard` and state the course language. Add each course there and as a link item in the
-  "Courses" sidebar group in `astro.config.mjs`.
+- There is no separate "Courses" section. A course belongs to the knowledge area it teaches,
+  so the site stays organised by topic: the area becomes a folder with an `index.md` overview,
+  and the course file lives at `public/knowledge/<area>/course/index.html`, served unchanged at
+  `/knowledge/<area>/course/` (Camunda 7: `/knowledge/camunda/camunda-7/course/`). Keep it one
+  file; external dependencies are limited to CDN assets (e.g. highlight.js from cdnjs, Google
+  Fonts) and must load over https from any path.
+- One file per course, shared by both languages. Write `course-en/` or a language switch inside
+  the file only when a second language version actually exists.
+- The area's overview page (EN and PL) describes the course in prose and states its language,
+  and the area's sidebar group gets a link item to it in `astro.config.mjs`. Starlight prefixes
+  sidebar links with `/pl/` on Polish pages, so add a redirect from
+  `/pl/knowledge/<area>/course/` to the shared file in the `redirects` block, or the Polish
+  sidebar link 404s.
+- Old `/courses/...` URLs redirect to the new locations; keep those redirects.
 - Each course's `localStorage` key must be unique (e.g. `c7course.v1`), since all courses
   share the site origin.
 - Same authorship rule as the rest of the site: own material, not copied from Camunda Academy
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
-- Current courses: `camunda-7` (Polish, 20 modules).
+- Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`.
 
 ### Playground
 

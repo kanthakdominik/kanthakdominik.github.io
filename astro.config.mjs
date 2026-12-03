@@ -5,6 +5,16 @@ import starlight from '@astrojs/starlight';
 // User site (kanthakdominik.github.io) is served from the domain root, so no `base`.
 export default defineConfig({
 	site: 'https://kanthakdominik.github.io',
+	// The Courses section was folded into Camunda 7; keep the old URLs working.
+	redirects: {
+		'/courses/': '/knowledge/camunda/camunda-7/',
+		'/courses/camunda-7/': '/knowledge/camunda/camunda-7/course/',
+		'/pl/courses/': '/pl/knowledge/camunda/camunda-7/',
+		'/pl/courses/camunda-7/': '/knowledge/camunda/camunda-7/course/',
+		// Starlight prefixes sidebar links with /pl/ on Polish pages, but the course is one
+		// shared file, so send the Polish path to it.
+		'/pl/knowledge/camunda/camunda-7/course/': '/knowledge/camunda/camunda-7/course/',
+	},
 	integrations: [
 		starlight({
 			title: 'BPMN & Camunda',
@@ -47,7 +57,18 @@ export default defineConfig({
 					translations: { pl: 'Camunda' },
 					items: [
 						'knowledge/camunda',
-						'knowledge/camunda/camunda-7',
+						{
+							label: 'Camunda 7',
+							translations: { pl: 'Camunda 7' },
+							items: [
+								'knowledge/camunda/camunda-7',
+								{
+									label: 'Course (in Polish)',
+									translations: { pl: 'Kurs' },
+									link: '/knowledge/camunda/camunda-7/course/',
+								},
+							],
+						},
 						{
 							label: 'Camunda 8',
 							translations: { pl: 'Camunda 8' },
@@ -66,18 +87,6 @@ export default defineConfig({
 					label: 'Playground',
 					translations: { pl: 'Playground' },
 					items: [{ autogenerate: { directory: 'playground' } }],
-				},
-				{
-					label: 'Courses',
-					translations: { pl: 'Kursy' },
-					items: [
-						'courses',
-						{
-							label: 'Camunda 7 (PL)',
-							translations: { pl: 'Camunda 7' },
-							link: '/courses/camunda-7/',
-						},
-					],
 				},
 				{
 					label: 'Blog',
