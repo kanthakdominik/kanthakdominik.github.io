@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_EventBasedGateway"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_EventBasedGateway" isExecutable="false">
+    <bpmn:startEvent id="Requested" name="Oferta zamówiona">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sendTask id="SendQuote" name="Wyślij ofertę">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Wait">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Accepted" name="Oferta przyjęta">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Accepted_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Rejected" name="Oferta odrzucona">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F8</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Rejected_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Days30" name="30 dni">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Days30_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Contract" name="Przygotuj umowę">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Won" name="Sprzedaż zawarta">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Lost" name="Sprzedaż utracona">
+      <bpmn:incoming>F8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="Remind" name="Zamknij ofertę">
+      <bpmn:incoming>F9</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Expired" name="Oferta wygasła">
+      <bpmn:incoming>F10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Requested" targetRef="SendQuote" />
+    <bpmn:sequenceFlow id="F2" sourceRef="SendQuote" targetRef="Wait" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Wait" targetRef="Accepted" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Wait" targetRef="Rejected" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Wait" targetRef="Days30" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Accepted" targetRef="Contract" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Contract" targetRef="Won" />
+    <bpmn:sequenceFlow id="F8" sourceRef="Rejected" targetRef="Lost" />
+    <bpmn:sequenceFlow id="F9" sourceRef="Days30" targetRef="Remind" />
+    <bpmn:sequenceFlow id="F10" sourceRef="Remind" targetRef="Expired" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_EventBasedGateway">
+    <bpmndi:BPMNPlane id="Plane_EventBasedGateway" bpmnElement="Process_EventBasedGateway">
+      <bpmndi:BPMNShape id="Requested_di" bpmnElement="Requested">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendQuote_di" bpmnElement="SendQuote">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Wait_di" bpmnElement="Wait">
+        <dc:Bounds x="380" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Accepted_di" bpmnElement="Accepted">
+        <dc:Bounds x="482" y="62" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="104" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Rejected_di" bpmnElement="Rejected">
+        <dc:Bounds x="482" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Days30_di" bpmnElement="Days30">
+        <dc:Bounds x="482" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="344" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Contract_di" bpmnElement="Contract">
+        <dc:Bounds x="580" y="40" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Won_di" bpmnElement="Won">
+        <dc:Bounds x="732" y="62" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="104" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lost_di" bpmnElement="Lost">
+        <dc:Bounds x="732" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Remind_di" bpmnElement="Remind">
+        <dc:Bounds x="580" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Expired_di" bpmnElement="Expired">
+        <dc:Bounds x="732" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="344" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="405" y="175" />
+        <di:waypoint x="405" y="80" />
+        <di:waypoint x="482" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="430" y="200" />
+        <di:waypoint x="482" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="405" y="225" />
+        <di:waypoint x="405" y="320" />
+        <di:waypoint x="482" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="518" y="80" />
+        <di:waypoint x="580" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="732" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8">
+        <di:waypoint x="518" y="200" />
+        <di:waypoint x="732" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9">
+        <di:waypoint x="518" y="320" />
+        <di:waypoint x="580" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10">
+        <di:waypoint x="680" y="320" />
+        <di:waypoint x="732" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

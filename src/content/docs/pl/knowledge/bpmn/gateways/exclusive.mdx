@@ -1,0 +1,68 @@
+---
+title: "Bramka wykluczająca"
+description: "Jak bramka wykluczająca wybiera dokładnie jedną ścieżkę, w jakiej kolejności oblicza warunki, dlaczego przepływ domyślny ma znaczenie i jak scalenie wykluczające przepuszcza tokeny bez czekania."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Bramka wykluczająca to bramka dla alternatyw. Gdy dociera do niej token, wybierana jest dokładnie jedna ze ścieżek wyjściowych, nigdy więcej i nigdy mniej. Rysuje się ją jako romb z literą X w środku albo jako pusty romb; obie formy znaczą to samo. To zdecydowanie najczęściej używana bramka, a w wielu procesach jedyna. Często nazywa się ją bramką XOR, od operacji logicznej „albo, albo”.
+
+## Pusty romb i X
+
+Specyfikacja pozwala pominąć znak X. Pusty romb jest bramką wykluczającą, a narzędzia do modelowania zapisują w układzie diagramu, czy znacznik ma być widoczny. Większość przewodników stylu zaleca mimo to zawsze pokazywać X. Pusty romb łatwo wziąć za niedokończony model, a czytelnik, który wie, że inne bramki mają znaczniki, może się zastanawiać, czy znacznika po prostu nie zapomniano. Jednoznaczność nic nie kosztuje.
+
+## Wybór jednej ścieżki
+
+Rozgałęziająca bramka wykluczająca ma warunki na przepływach wyjściowych. Gdy dociera do niej token, warunki są obliczane jeden po drugim, a token idzie pierwszym przepływem, którego warunek jest prawdziwy. Pozostałych warunków w ogóle się nie oblicza. Jeśli żaden warunek nie jest prawdziwy, token idzie przepływem domyślnym. Jeśli nie ma także przepływu domyślnego, proces nie może iść dalej; specyfikacja traktuje to jako wyjątek, a silnik zwykle zatrzymuje w tym miejscu instancję i zgłasza problem, który ktoś musi rozwiązać.
+
+<BpmnViewer src="/diagrams/bpmn/exclusive-gateway-pl.bpmn" title="Szkoda ubezpieczeniowa: rozgałęzienie i scalenie wykluczające" height="400px" />
+
+W przykładzie ubezpieczyciel ocenia szkodę, a potem kieruje ją dalej według kwoty. Małe szkody są wypłacane automatycznie, średnie weryfikuje likwidator, a wszystkie pozostałe trafiają do rzeczoznawcy. Przepływ do rzeczoznawcy jest przepływem domyślnym, oznaczonym kreską. Jakakolwiek okaże się kwota, łącznie z ujemną liczbą wpisaną przez pomyłkę albo kwotą, której nikt nie przewidział, szkoda zawsze ma dokąd pójść.
+
+## Kolejność obliczania
+
+Ponieważ wygrywa pierwszy prawdziwy warunek, kolejność obliczania ma znaczenie zawsze wtedy, gdy dwa warunki mogą być prawdziwe jednocześnie. Specyfikacja mówi, że warunki są obliczane po kolei, ale ta kolejność nie wynika z rysunku. Wynika z kolejności przepływów w pliku modelu, której czytelnik diagramu nie widzi i którą narzędzie do modelowania może zmienić, gdy przepływy są usuwane i rysowane od nowa.
+
+Dlatego dobrą praktyką jest pisanie warunków, które się wzajemnie wykluczają, tak żeby dla dowolnych danych prawdziwy był co najwyżej jeden z nich. „Do 1000” i „od 1000 do 10 000” nakładają się dokładnie w punkcie 1000, a to, czy taka szkoda zostanie wypłacona automatycznie, zależy wtedy od niewidocznej kolejności. Zapis „do 1000” i „powyżej 1000, ale nie więcej niż 10 000” usuwa ten problem. Model, w którym warunki się wykluczają, zachowuje się tak samo niezależnie od kolejności obliczania, a jego zachowanie da się odczytać z diagramu.
+
+## Przepływ domyślny
+
+Przepływ domyślny jest wybierany tylko wtedy, gdy żaden inny warunek nie jest prawdziwy. Nie ma własnego warunku; nadanie mu go nie ma sensu, a narzędzia albo tego zabraniają, albo warunek ignorują. Bramka może mieć co najwyżej jeden przepływ domyślny.
+
+Są dwa dobre powody, żeby używać przepływu domyślnego prawie zawsze. Pierwszy to bezpieczeństwo. Warunki piszą ludzie, a dane potrafią przyjąć wartości, których nikt się nie spodziewał: puste pole, nową kategorię produktu, kwotę w innej walucie. Bez przepływu domyślnego takie dane zatrzymują proces. Z nim proces idzie dalej ścieżką, którą ktoś świadomie wybrał jako awaryjną, zwykle tą, na której jest człowiek mogący przyjrzeć się nietypowemu przypadkowi.
+
+Drugi powód to czytelność. „W pozostałych przypadkach” jasno mówi, że wszystko inne idzie tędy. Zestaw jawnych warunków, które razem mają pokrywać wszystko, na przykład „do 1000”, „od 1000 do 10 000” i „powyżej 10 000”, zmusza czytelnika do sprawdzenia, czy rzeczywiście pokrywają.
+
+Niektóre zespoły w jednej konkretnej sytuacji wybierają inaczej: gdy każda możliwa wartość jest naprawdę pokryta, na przykład pole tak/nie, które nie może być puste, piszą oba warunki jawnie i pomijają przepływ domyślny, żeby nieoczekiwana wartość głośno zatrzymała proces, zamiast zostać po cichu gdzieś skierowana. Oba podejścia da się obronić; ważne, żeby wybór był świadomy.
+
+## Scalenie wykluczające
+
+Scalająca bramka wykluczająca ma kilka przepływów wejściowych i jeden wyjściowy. Nie czeka i niczego nie synchronizuje. Każdy token, który dotrze dowolnym przepływem wejściowym, przechodzi przez nią od razu i idzie dalej przepływem wyjściowym. Jeśli dotrą dwa tokeny, jeden po drugim, wyjdą też dwa, jeden po drugim, a wszystko za scaleniem wykona się dwa razy.
+
+Właśnie tego chcemy po rozgałęzieniu wykluczającym, gdzie w danej instancji wybierana jest tylko jedna z alternatywnych ścieżek, więc do scalenia może dotrzeć tylko jeden token. W przykładzie, którąkolwiek z trzech ścieżek poszła szkoda, do scalenia dociera raz i klient jest powiadamiany raz.
+
+Scalenie wykluczające jest też właściwą bramką na początku pętli. Token trafia tam albo z początku procesu, albo ze ścieżki powrotnej, nigdy z obu naraz, więc nie ma na co czekać.
+
+Scalenia wykluczającego nie wolno natomiast używać do łączenia ścieżek, które biegną równolegle. Wtedy naprawdę docierają dwa tokeny, a kroki za scaleniem wykonują się dwa razy. Ten błąd, i to, dlaczego potrzebne jest wtedy scalenie równoległe, opisuje strona o [bramce równoległej](/pl/knowledge/bpmn/gateways/parallel/).
+
+Scalenie wykluczające często można pominąć, bo czynność z kilkoma przepływami wejściowymi zachowuje się tak samo: uruchamia się raz dla każdego tokenu, który do niej dotrze. W przykładzie trzy przepływy mogłyby wchodzić bezpośrednio do „Powiadom klienta”. Wielu modelujących i tak rysuje scalenie, bo pokazuje ono koniec fragmentu z alternatywami; inni wolą zwięźlejszą formę. Obie są poprawne, a stronę o [rozgałęzianiu i scalaniu bez bramek](/pl/knowledge/bpmn/gateways/implicit-flows/) poświęciłem temu wyborowi.
+
+## Bramki wykluczające a decyzje
+
+Bramka wykluczająca z wieloma przepływami wyjściowymi i długimi warunkami jest zwykle znakiem, że logika biznesowa trafiła w złe miejsce. Jeśli kierowanie zależy od kombinacji kwoty, segmentu klienta, rodzaju produktu i historii, warunki na bramce stają się tabelą decyzyjną narysowaną strzałkami, trudną w czytaniu i w zmianie. Lepsza forma to zadanie reguły biznesowej przed bramką, które oblicza decyzję, na przykład w DMN, i zwraca jeden wynik, taki jak „automatycznie”, „likwidator” albo „rzeczoznawca”. Bramka kieruje wtedy tylko według tej jednej wartości, a reguły można zmieniać bez dotykania procesu. Ten podział pracy opisuje strona o [zadaniu reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/).
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obliczają warunki w kolejności przepływów w pliku modelu i wybierają pierwszy przepływ z prawdziwym warunkiem. W obu przepływ bez warunku nie staje się automatycznie domyślnym; przepływ domyślny trzeba ustawić na bramce. Jeśli żaden warunek nie jest prawdziwy i nie ma przepływu domyślnego, Camunda 8 tworzy incydent na instancji, który operator może rozwiązać po poprawieniu danych, a Camunda 7 zgłasza wyjątek w wywołaniu silnika, które doprowadziło token do bramki.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to nakładające się warunki, których wynik zależy od niewidocznej kolejności obliczania. Drugi to bramka bez przepływu domyślnego, której warunki nie pokrywają wszystkich możliwych danych, przez co nieoczekiwana wartość zatrzymuje instancję. Trzeci to bramka nazwana tak, jakby wykonywała pracę, na przykład „Sprawdź zamówienie”, zamiast czynności, po której stoi bramka z pytaniem. Czwarty to scalenie wykluczające użyte do łączenia ścieżek równoległych, przez co następne kroki wykonują się więcej niż raz.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o bramce wykluczającej (Exclusive Gateway) i jej semantyka wykonania
+- [Dokumentacja Camunda 8: bramka wykluczająca](https://docs.camunda.io/docs/components/modeler/bpmn/exclusive-gateways/)
+- [Dokumentacja Camunda 7: bramka wykluczająca](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/exclusive-gateway/)

@@ -47,7 +47,7 @@ Use milestones sparingly. A few well-chosen events on a long process improve rea
 
 Every catching event on the path of a process is a place where an instance can get stuck for any length of time. The message may never come; the condition may never become true. So for every catching event it is worth asking: what happens if this event never occurs?
 
-An intermediate event on the path cannot have boundary events, so you cannot attach a timeout to it. The tool for this situation is the event-based gateway, which lets you wait for several events at once and take the path of whichever occurs first. A typical construct is a gateway followed by the message event "Documents received" and the timer event "30 days passed": if the documents do not arrive in time, the process takes the path for handling the missing reply. Another option is to replace the event with a receive task, to which a timer boundary event can be attached. I cover the event-based gateway in detail in the chapter on gateways.
+An intermediate event on the path cannot have boundary events, so you cannot attach a timeout to it. The tool for this situation is the event-based gateway, which lets you wait for several events at once and take the path of whichever occurs first. A typical construct is a gateway followed by the message event "Documents received" and the timer event "30 days passed": if the documents do not arrive in time, the process takes the path for handling the missing reply. Another option is to replace the event with a receive task, to which a timer boundary event can be attached. The [event-based gateway](/knowledge/bpmn/gateways/event-based/) page describes this construct in detail.
 
 ## A throwing event versus a send task
 

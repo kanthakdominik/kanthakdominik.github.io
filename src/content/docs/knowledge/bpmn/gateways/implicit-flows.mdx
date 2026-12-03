@@ -1,0 +1,61 @@
+---
+title: "Splitting and merging without gateways"
+description: "What happens when several sequence flows leave or enter an activity directly, how such implicit splits and merges correspond to gateways, and when they are a useful shortcut and when a mistake."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A process can split and merge without a single diamond on the diagram. It is enough to draw several sequence flows out of an activity, or several flows into one. BPMN gives such constructions a precise meaning, and each of them behaves like one of the gateways described in this chapter. The difficulty is that the meaning is not written on the diagram: the reader has to know the rules. This page sets them out and explains when the shortcut is worth taking.
+
+The [sequence flow](/knowledge/bpmn/fundamentals/sequence-flow/) page in the fundamentals chapter introduces these rules briefly. Here they are described in full, in the context of the gateways they replace.
+
+<BpmnViewer src="/diagrams/bpmn/implicit-flows.bpmn" title="Order handling: implicit split, conditional flows and implicit merge" height="400px" />
+
+The example shows all three constructions in one process. After an order is registered, two plain flows leave the activity: confirmation and stock reservation start in parallel. After packing, one flow with a condition and one default flow leave the activity: an express courier or a standard one. Finally, two flows enter "Hand over parcel" directly, without a merging gateway.
+
+## Several flows leaving an activity
+
+When an activity with several outgoing flows without conditions completes, a token is placed on each of them. The process splits into parallel paths, exactly as after a parallel gateway. The specification calls this **uncontrolled flow**, because no gateway controls it.
+
+In the example, "Register order" has two such flows. When it completes, the confirmation is sent and the stock is reserved in parallel. The confirmation path ends separately at its own end event, so no merge is needed.
+
+An implicit parallel split is valid and reasonably safe. Its weakness is readability: a reader who is not looking carefully may see the two arrows as alternatives, which is what most people intuitively assume when a line forks. An explicit parallel gateway removes the ambiguity at the cost of one more symbol. The same rule applies to start events and intermediate events, which may also have several outgoing flows.
+
+## Conditional flows leaving an activity
+
+A flow leaving an activity can also have a condition, shown by a small diamond at its start, and one of the flows can be the default flow, shown by a slash. When the activity completes, each condition is evaluated independently, and a token goes on every flow whose condition is true. The default flow is taken only if no condition is true.
+
+This is the behaviour of an inclusive gateway, not of an exclusive one, which surprises many readers. If two conditions are true at the same time, two paths start. In the example, there is only one condition, "express", and a default flow, so exactly one of the two couriers is booked; but if a second conditional flow were added, for example "fragile goods" leading to "Add insurance", both could be taken at once.
+
+Conditional flows on activities are useful for a side path that applies only in some cases, alongside a main path that is the default. When the paths are real alternatives of equal importance, an explicit exclusive gateway says so much more clearly, and it guarantees that only one of them is taken.
+
+## Several flows entering an activity
+
+An activity with several incoming flows does not wait for all of them. It starts each time a token arrives on any of its incoming flows. This is the behaviour of an exclusive merge, which lets every token pass without synchronisation.
+
+In the example, "Hand over parcel" has two incoming flows, one from each courier booking. Only one of the two paths is ever taken, so the activity starts once. Here the implicit merge is a perfectly good shortcut: the merging exclusive gateway it replaces would add nothing.
+
+The same construction becomes a serious mistake when the incoming paths run in parallel. Then several tokens arrive, and the activity runs once for each. If "Hand over parcel" were reached both from the stock reservation path and from the confirmation path, the parcel would be handed over twice. The implicit merge never synchronises; when synchronisation is needed, a parallel or inclusive merging gateway has to be drawn.
+
+The same rule applies to end events with several incoming flows: each arriving token reaches the end event separately, and the end event is reached as many times as tokens arrive.
+
+## When the shortcut is worth it
+
+The three constructions are not equally risky. The implicit merge of alternative paths is the most widely accepted shortcut; many experienced modellers use it routinely, because it makes diagrams smaller without hiding anything that matters. The implicit parallel split is valid but often misread, so it suits technical audiences better than business ones. Conditional flows on activities are the most likely to be misunderstood, because their inclusive behaviour is counter-intuitive, and they are best kept for clearly secondary paths.
+
+Many teams adopt a simpler rule for the whole organisation: every split and every merge is drawn with an explicit gateway. Diagrams become slightly larger, but every branching point is visible, every type of branching is named by its marker, and no reader needs to remember the implicit rules. For models that will be executed by an engine and maintained by different people over years, this rule is a good default. For quick sketches and discussions, the shortcuts are perfectly acceptable.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 both execute implicit splits and merges according to the specification: several unconditioned flows leaving an activity start parallel paths, conditional flows leaving an activity are evaluated independently, and an activity with several incoming flows starts once for every arriving token. Camunda's own modelling guidance recommends explicit gateways for readability.
+:::
+
+## Common mistakes
+
+The first mistake is reading two flows leaving an activity as alternatives, when they actually start parallel paths. The second is conditional flows on an activity whose conditions can both be true, written by a modeller who expected exclusive behaviour. The third is parallel paths merged directly at an activity, which then runs once for each path. The fourth is mixing implicit and explicit styles at random within one diagram, so that the reader cannot rely on either.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Sequence Flow sub-clause (uncontrolled flow, conditional and default flows) and the Activities part of the Execution Semantics clause
+- [Camunda documentation: creating readable process models](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models/)

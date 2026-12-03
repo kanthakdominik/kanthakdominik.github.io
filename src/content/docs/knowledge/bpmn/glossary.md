@@ -112,3 +112,18 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | multi-instance activity | czynność wielu instancji | An activity run once for each element of a collection, sequentially (three horizontal bars) or in parallel (three vertical bars). See [multi-instance activities](/knowledge/bpmn/activities/multi-instance/). |
 | loop counter | licznik pętli | The number that tells each run of a loop or each instance of a multi-instance activity which one it is. |
 | compensation activity | czynność kompensująca | An activity marked as for compensation, which runs only to undo completed work and is not part of the normal flow. See [compensation activity](/knowledge/bpmn/activities/compensation-activity/). |
+
+## Gateways
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| diverging / converging gateway | bramka rozgałęziająca / scalająca | A gateway with one input and several outputs, which splits the flow, or with several inputs and one output, which merges it. See [gateways overview](/knowledge/bpmn/gateways/). |
+| block-structured model | model blokowo ustrukturyzowany | A model in which every split is closed by a merge of the same type, nested like brackets. |
+| exclusive gateway (XOR) | bramka wykluczająca (XOR) | Chooses exactly one path: the first whose condition is true, otherwise the default flow. As a merge, lets every token through without waiting. See [exclusive gateway](/knowledge/bpmn/gateways/exclusive/). |
+| parallel gateway (AND) | bramka równoległa (AND) | Starts all outgoing paths; as a merge, waits for a token on every incoming flow. See [parallel gateway](/knowledge/bpmn/gateways/parallel/). |
+| synchronisation | synchronizacja | Waiting at a merge until all paths that are expected have arrived, so that the next step runs once. |
+| inclusive gateway (OR) | bramka włączająca (OR) | Starts every path whose condition is true; as a merge, waits for the paths that can still arrive. See [inclusive gateway](/knowledge/bpmn/gateways/inclusive/). |
+| event-based gateway | bramka oparta na zdarzeniach | Waits for several events and takes the path of the one that occurs first. See [event-based gateway](/knowledge/bpmn/gateways/event-based/). |
+| instantiating event-based gateway | bramka oparta na zdarzeniach tworząca instancję | A variant without incoming flows that starts a process instance when the first of its events occurs, in an exclusive or a parallel form. |
+| complex gateway / activation condition | bramka złożona / warunek aktywacji | A gateway with a custom rule, for example continuing after two of three paths; the activation condition decides when it fires. See [complex gateway](/knowledge/bpmn/gateways/complex/). |
+| implicit split / implicit merge | niejawne rozgałęzienie / niejawne scalenie | Several flows leaving or entering an activity directly, without a gateway. See [splitting and merging without gateways](/knowledge/bpmn/gateways/implicit-flows/). |

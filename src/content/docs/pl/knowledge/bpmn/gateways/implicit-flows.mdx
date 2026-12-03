@@ -1,0 +1,61 @@
+---
+title: "Rozgałęzianie i scalanie bez bramek"
+description: "Co się dzieje, gdy kilka przepływów sekwencji wychodzi bezpośrednio z czynności albo do niej wchodzi, jak takie niejawne rozgałęzienia i scalenia odpowiadają bramkom i kiedy są przydatnym skrótem, a kiedy błędem."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Proces może się rozgałęziać i scalać bez ani jednego rombu na diagramie. Wystarczy narysować kilka przepływów sekwencji wychodzących z czynności albo kilka wchodzących do jednej. BPMN nadaje takim konstrukcjom dokładne znaczenie i każda z nich zachowuje się jak jedna z bramek opisanych w tym rozdziale. Trudność polega na tym, że znaczenie nie jest zapisane na diagramie: czytelnik musi znać reguły. Ta strona je przedstawia i wyjaśnia, kiedy warto iść na skrót.
+
+Strona o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/) w rozdziale o podstawach krótko wprowadza te reguły. Tutaj są opisane w całości, w kontekście bramek, które zastępują.
+
+<BpmnViewer src="/diagrams/bpmn/implicit-flows-pl.bpmn" title="Obsługa zamówienia: niejawne rozgałęzienie, przepływy warunkowe i niejawne scalenie" height="400px" />
+
+Przykład pokazuje wszystkie trzy konstrukcje w jednym procesie. Po zarejestrowaniu zamówienia z czynności wychodzą dwa zwykłe przepływy: potwierdzenie i rezerwacja towaru ruszają równolegle. Po spakowaniu z czynności wychodzą jeden przepływ z warunkiem i jeden domyślny: kurier ekspresowy albo zwykły. Wreszcie dwa przepływy wchodzą bezpośrednio do „Przekaż paczkę”, bez scalającej bramki.
+
+## Kilka przepływów wychodzących z czynności
+
+Gdy kończy się czynność z kilkoma przepływami wyjściowymi bez warunków, na każdym z nich umieszczany jest token. Proces rozgałęzia się na ścieżki równoległe, dokładnie tak jak po bramce równoległej. Specyfikacja nazywa to **przepływem niekontrolowanym** (uncontrolled flow), bo nie kontroluje go żadna bramka.
+
+W przykładzie „Zarejestruj zamówienie” ma dwa takie przepływy. Gdy czynność się kończy, potwierdzenie jest wysyłane, a towar rezerwowany równolegle. Ścieżka potwierdzenia kończy się osobno, własnym zdarzeniem końcowym, więc scalenie nie jest potrzebne.
+
+Niejawne rozgałęzienie równoległe jest poprawne i dość bezpieczne. Jego słabością jest czytelność: czytelnik, który nie patrzy uważnie, może wziąć dwie strzałki za alternatywy, bo tak większość ludzi intuicyjnie odczytuje rozwidlenie linii. Jawna bramka równoległa usuwa tę dwuznaczność kosztem jednego symbolu więcej. Ta sama reguła dotyczy zdarzeń początkowych i pośrednich, które również mogą mieć kilka przepływów wyjściowych.
+
+## Przepływy warunkowe wychodzące z czynności
+
+Przepływ wychodzący z czynności może mieć też warunek, oznaczony małym rombem przy jego początku, a jeden z przepływów może być domyślny, oznaczony kreską. Gdy czynność się kończy, każdy warunek jest obliczany niezależnie, a token trafia na każdy przepływ, którego warunek jest prawdziwy. Przepływ domyślny jest wybierany tylko wtedy, gdy żaden warunek nie jest prawdziwy.
+
+To zachowanie bramki włączającej, a nie wykluczającej, co zaskakuje wielu czytelników. Jeśli dwa warunki są prawdziwe jednocześnie, ruszają dwie ścieżki. W przykładzie jest tylko jeden warunek, „ekspres”, i przepływ domyślny, więc zamawiany jest dokładnie jeden z dwóch kurierów; ale gdyby dodać drugi przepływ warunkowy, na przykład „towar delikatny” prowadzący do „Dodaj ubezpieczenie”, oba mogłyby zostać wybrane naraz.
+
+Przepływy warunkowe na czynnościach przydają się dla ścieżki pobocznej, która dotyczy tylko niektórych przypadków, obok ścieżki głównej, która jest domyślna. Gdy ścieżki są prawdziwymi alternatywami o równym znaczeniu, jawna bramka wykluczająca mówi to dużo wyraźniej i gwarantuje, że zostanie wybrana tylko jedna.
+
+## Kilka przepływów wchodzących do czynności
+
+Czynność z kilkoma przepływami wejściowymi nie czeka na wszystkie. Uruchamia się za każdym razem, gdy token dotrze którymkolwiek z jej przepływów wejściowych. To zachowanie scalenia wykluczającego, które przepuszcza każdy token bez synchronizacji.
+
+W przykładzie „Przekaż paczkę” ma dwa przepływy wejściowe, po jednym od każdego zamówienia kuriera. Zawsze wybierana jest tylko jedna z tych dwóch ścieżek, więc czynność uruchamia się raz. Tutaj niejawne scalenie to całkiem dobry skrót: scalająca bramka wykluczająca, którą zastępuje, nic by nie dodała.
+
+Ta sama konstrukcja staje się poważnym błędem, gdy ścieżki wejściowe biegną równolegle. Wtedy dociera kilka tokenów, a czynność wykonuje się raz dla każdego. Gdyby do „Przekaż paczkę” prowadziła zarówno ścieżka rezerwacji towaru, jak i ścieżka potwierdzenia, paczka zostałaby przekazana dwa razy. Niejawne scalenie nigdy nie synchronizuje; gdy synchronizacja jest potrzebna, trzeba narysować scalającą bramkę równoległą albo włączającą.
+
+Ta sama reguła dotyczy zdarzeń końcowych z kilkoma przepływami wejściowymi: każdy docierający token osiąga zdarzenie końcowe osobno, a zdarzenie końcowe jest osiągane tyle razy, ile tokenów dotrze.
+
+## Kiedy skrót się opłaca
+
+Te trzy konstrukcje nie są jednakowo ryzykowne. Niejawne scalenie ścieżek alternatywnych to najszerzej akceptowany skrót; wielu doświadczonych modelujących używa go rutynowo, bo zmniejsza diagramy, nie ukrywając niczego istotnego. Niejawne rozgałęzienie równoległe jest poprawne, ale często źle odczytywane, więc lepiej pasuje do odbiorców technicznych niż biznesowych. Przepływy warunkowe na czynnościach najłatwiej źle zrozumieć, bo ich włączające zachowanie jest sprzeczne z intuicją, i najlepiej zostawić je dla wyraźnie pobocznych ścieżek.
+
+Wiele zespołów przyjmuje dla całej organizacji prostszą regułę: każde rozgałęzienie i każde scalenie rysuje się jawną bramką. Diagramy są nieco większe, ale każdy punkt rozgałęzienia jest widoczny, każdy rodzaj rozgałęzienia nazywa jego znacznik i żaden czytelnik nie musi pamiętać niejawnych reguł. Dla modeli, które będzie wykonywał silnik, a utrzymywać różni ludzie przez lata, to dobra reguła domyślna. Dla szybkich szkiców i dyskusji skróty są w pełni do przyjęcia.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 wykonują niejawne rozgałęzienia i scalenia zgodnie ze specyfikacją: kilka przepływów bez warunków wychodzących z czynności uruchamia ścieżki równoległe, przepływy warunkowe wychodzące z czynności są obliczane niezależnie, a czynność z kilkoma przepływami wejściowymi uruchamia się raz dla każdego docierającego tokenu. Wytyczne modelowania Camundy zalecają jawne bramki ze względu na czytelność.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to odczytanie dwóch przepływów wychodzących z czynności jako alternatyw, podczas gdy w rzeczywistości uruchamiają one ścieżki równoległe. Drugi to przepływy warunkowe na czynności, których warunki mogą być prawdziwe jednocześnie, napisane przez modelującego, który spodziewał się zachowania wykluczającego. Trzeci to ścieżki równoległe scalone bezpośrednio w czynności, która wykonuje się wtedy raz dla każdej ścieżki. Czwarty to przypadkowe mieszanie stylu niejawnego i jawnego w jednym diagramie, przez co czytelnik nie może polegać na żadnym z nich.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o przepływie sekwencji (przepływ niekontrolowany, przepływy warunkowe i domyślne) oraz część o czynnościach w rozdziale o semantyce wykonania
+- [Dokumentacja Camunda: tworzenie czytelnych modeli procesów](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models/)

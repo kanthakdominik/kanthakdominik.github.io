@@ -15,13 +15,13 @@ SIZE = {
     'task': (100, 80), 'userTask': (100, 80), 'serviceTask': (100, 80), 'sendTask': (100, 80),
     'receiveTask': (100, 80), 'manualTask': (100, 80), 'scriptTask': (100, 80), 'businessRuleTask': (100, 80),
     'exclusiveGateway': (50, 50), 'parallelGateway': (50, 50), 'inclusiveGateway': (50, 50),
-    'eventBasedGateway': (50, 50), 'subProcess': (350, 200), 'transaction': (350, 200), 'adHocSubProcess': (350, 200), 'callActivity': (100, 80),
+    'eventBasedGateway': (50, 50), 'complexGateway': (50, 50), 'subProcess': (350, 200), 'transaction': (350, 200), 'adHocSubProcess': (350, 200), 'callActivity': (100, 80),
     'startEvent': (36, 36), 'endEvent': (36, 36), 'boundaryEvent': (36, 36),
     'intermediateCatchEvent': (36, 36), 'intermediateThrowEvent': (36, 36),
     'dataObjectReference': (36, 50), 'dataStoreReference': (50, 50),
 }
 EVENTS = {'startEvent', 'endEvent', 'boundaryEvent', 'intermediateCatchEvent', 'intermediateThrowEvent'}
-GATEWAYS = {'exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'eventBasedGateway'}
+GATEWAYS = {'exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'eventBasedGateway', 'complexGateway'}
 DATA = {'dataObjectReference', 'dataStoreReference'}
 
 HEAD = '''<?xml version="1.0" encoding="UTF-8"?>
@@ -167,6 +167,10 @@ class Diagram:
                 attrs += ' isForCompensation="true"'
             if n.get('default'):
                 attrs += f' default="{n["default"]}"'
+            if n.get('instantiate'):
+                attrs += ' instantiate="true"'
+            if n.get('gwtype'):
+                attrs += f' eventGatewayType="{n["gwtype"]}"'
             i2 = ind + '  '
             body = ''.join(f'{i2}<bpmn:incoming>{f["id"]}</bpmn:incoming>\n' for f in self.flows if f['tgt'] == n['id'])
             body += ''.join(f'{i2}<bpmn:outgoing>{f["id"]}</bpmn:outgoing>\n' for f in self.flows if f['src'] == n['id'])

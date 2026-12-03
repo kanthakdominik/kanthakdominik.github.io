@@ -1,0 +1,67 @@
+---
+title: "Bramka włączająca"
+description: "Jak bramka włączająca uruchamia jedną, kilka albo wszystkie ścieżki zależnie od warunków, jak scalenie włączające rozstrzyga, na które ścieżki musi jeszcze czekać, i dlaczego to najtrudniejszy element standardu."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Bramka włączająca łączy dwie pozostałe podstawowe bramki. Jako rozgałęzienie uruchamia każdą ścieżkę, której warunek jest prawdziwy: jedną, kilka albo wszystkie. Jako scalenie czeka dokładnie na te ścieżki, które są jeszcze w drodze, i na żadne inne. Rysuje się ją jako romb z okręgiem w środku i często nazywa bramką OR. Rozgałęzienie łatwo zrozumieć. Scalenie to najbardziej wymagający element całego BPMN, zarówno dla czytelników, jak i dla silników, i to jemu poświęcona jest większość tej strony.
+
+## Rozgałęzienie: każda ścieżka z prawdziwym warunkiem
+
+Gdy token dociera do rozgałęziającej bramki włączającej, obliczane są warunki na wszystkich przepływach wyjściowych, a token trafia na każdy przepływ, którego warunek jest prawdziwy. W odróżnieniu od bramki wykluczającej obliczanie nie zatrzymuje się na pierwszym prawdziwym warunku, więc kolejność przepływów nie ma znaczenia. Jeśli prawdziwe są warunki na trzech przepływach, ruszają równolegle trzy ścieżki.
+
+Jeśli żaden warunek nie jest prawdziwy, token idzie przepływem domyślnym. Jeśli nie ma przepływu domyślnego, proces nie może iść dalej, a specyfikacja traktuje to jako wyjątek, tak samo jak przy bramce wykluczającej. Przepływ domyślny jest wybierany tylko wtedy, gdy nie jest wybrany żaden inny; nie dochodzi do pozostałych ścieżek, gdy któraś z nich zostanie wybrana.
+
+<BpmnViewer src="/diagrams/bpmn/inclusive-gateway-pl.bpmn" title="Wyjazd służbowy: rozgałęzienie i scalenie włączające" height="400px" />
+
+W przykładzie wyjazd służbowy jest planowany, a potem robione są potrzebne rezerwacje. Wyjazd może wymagać lotu, samochodu, obu albo żadnego z nich; hotel jest rezerwowany domyślnie, gdy nic innego nie jest potrzebne, na przykład przy wyjeździe własnym autem z noclegiem. Możliwa jest każda kombinacja lotu i samochodu i właśnie to wyraża bramka włączająca. Przy użyciu samych bramek wykluczających i równoległych to samo zachowanie wymagałoby albo osobnej ścieżki dla każdej kombinacji, albo łańcucha pytań tak/nie, a jedno i drugie czyta się trudniej.
+
+## Scalenie: czekanie na to, co jeszcze nadchodzi
+
+Scalająca bramka włączająca ma trudne zadanie. Musi czekać na wszystkie ścieżki, które ruszyły, ale nie na te, które nie ruszyły. Gdy token dociera jednym z jej przepływów wejściowych, bramka musi wiedzieć, czy jakiś inny token jest jeszcze w drodze do niej.
+
+Specyfikacja definiuje to dokładnie. Scalenie uruchamia się, gdy co najmniej jeden przepływ wejściowy ma token, a dla każdego przepływu wejściowego bez tokenu nie istnieje w procesie żaden inny token, który mógłby jeszcze do tego przepływu dotrzeć, idąc przepływami sekwencji. Innymi słowy, bramka patrzy w górę procesu: jeśli jakiś token może jeszcze dotrzeć, czeka; jeśli żaden nie może, idzie dalej z tokenami, które ma.
+
+W przykładzie, jeśli wyjazd wymaga lotu i samochodu, z rozgałęzienia wychodzą dwa tokeny. Gdy lot zostanie zarezerwowany pierwszy, jego token dociera do scalenia. Bramka patrzy na puste przepływy wejściowe. Na ścieżce samochodu wciąż jest token, w „Wynajmij samochód”, i ten token może dotrzeć do scalenia, więc bramka czeka. Na ścieżce hotelu nigdzie nie ma tokenu i żaden już tam nie dotrze, bo rozgałęzienie jest już za nami, więc bramka na nią nie czeka. Gdy samochód zostanie wynajęty, jego token dociera, nic więcej nie może już dotrzeć, a bramka wysyła jeden token dalej, do „Wyślij plan podróży”.
+
+Ta reguła jest elegancka, ale ma konsekwencję, którą łatwo przeoczyć. Zachowanie scalenia nie zależy od rozgałęzienia, które do niego należy, tylko od stanu całej instancji procesu w chwili, gdy dociera token. Bramka nie pamięta, które ścieżki uruchomiło rozgałęzienie; patrzy, gdzie są tokeny teraz. Dopóki rozgałęzienie i scalenie tworzą czystą parę i nic innego się nie dzieje, oba spojrzenia dają ten sam wynik. W bardziej skomplikowanym modelu mogą dać różne.
+
+## Kiedy scalenie staje się trudne do przewidzenia
+
+Trzy sytuacje sprawiają, że scalenie włączające jest trudne.
+
+Pierwsza to token, który jest gdzie indziej w procesie, ale mógłby dotrzeć do scalenia okrężną drogą. Wyobraźmy sobie ścieżkę równoległą, która biegnie obok całego fragmentu z bramką włączającą i dużo później mogłaby wrócić pętlą do miejsca przed scaleniem. Jej token w zasadzie może jeszcze dotrzeć do któregoś z przepływów wejściowych scalenia, więc scalenie czeka, choć modelujący chciał, żeby obie części były niezależne. Proces nie zawiesza się na zawsze, ale czeka dużo dłużej, niż ktokolwiek się spodziewał.
+
+Druga to pętla, która przechodzi przez scalenie. Gdy token jest odsyłany do miejsca przed rozgałęzieniem, scalenie może być zapytane, czy token „może jeszcze dotrzeć”, w chwili, gdy ten sam token jest w środku pętli, a odpowiedź zależy od tego, gdzie dokładnie się znajduje. Specyfikacja ma na to dokładne reguły, ale czytelnik nie sprawdzi ich, patrząc na diagram.
+
+Trzecia to dwa scalenia włączające, które czekają na siebie nawzajem. Jeśli ścieżki do każdego z nich przechodzą przez to drugie, każda bramka widzi, że token może jeszcze przyjść od drugiej, i żadna się nie rusza. Ta sytuacja, omawiana w literaturze naukowej pod nazwą „błędnego koła” (vicious circle), w praktyce zdarza się rzadko, ale pokazuje, że scalenie włączające nie jest elementem czysto lokalnym.
+
+Praktyczna rada jest prosta: używaj scalenia włączającego tylko w postaci blokowej, jako elementu zamykającego parę z rozgałęzieniem włączającym, bez niczego, co wskakuje do fragmentu między nimi albo z niego wyskakuje. W takiej parze scalenie zachowuje się dokładnie tak, jak podpowiada intuicja.
+
+## Rozgałęzienie włączające bez scalenia włączającego
+
+Po rozgałęzieniu włączającym nie musi stać scalenie włączające. Jeśli uruchomione ścieżki kończą się osobno, własnymi zdarzeniami końcowymi, albo prowadzą do części procesu, które nie muszą się znowu spotkać, scalenie nie jest potrzebne. Unikać należy natomiast scalania ścieżek po rozgałęzieniu włączającym scaleniem równoległym, które zakleszcza się, gdy nie wszystkie ścieżki ruszyły, albo scaleniem wykluczającym, które uruchamia następne kroki raz dla każdej ścieżki, która ruszyła.
+
+## Kiedy używać bramki włączającej
+
+Bramka włączająca dobrze pasuje tam, gdzie rzeczywista sytuacja brzmi „dowolna kombinacja tych rzeczy”: opcjonalne rezerwacje, dodatkowe kontrole zależne od cech sprawy, powiadomienia do kilku grup w zależności od treści. Mniej pasuje tam, gdzie kombinacje są w rzeczywistości ograniczone, na przykład możliwe jest albo A, albo B i C razem, ale nigdy samo B; wtedy bramki wykluczające i równoległe opisują rzeczywistość dokładniej.
+
+Niektóre zespoły w ogóle unikają scalenia włączającego i zastępują fragment włączający ścieżkami równoległymi, z których każda zaczyna się własną bramką wykluczającą, która albo wykonuje pracę, albo ją pomija. Każda ścieżka zawsze dochodzi wtedy do scalenia równoległego, a synchronizacja jest trywialna. Diagram jest trochę większy, ale zachowanie jest oczywiste dla każdego, kto go czyta. To kwestia gustu i odbiorców; dla czytelników biznesowych bramka włączająca bywa łatwiejsza do uchwycenia, a dla zespołów technicznych jawna forma jest łatwiejsza do zweryfikowania.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 obsługuje zarówno rozgałęziającą, jak i scalającą bramkę włączającą. Jej scalenie uruchamia się, gdy otrzyma tyle tokenów, ile ma przepływów wejściowych, nawet jeśli kilka z nich przyszło tym samym przepływem, albo gdy żaden kolejny token nie może już dotrzeć; dokumentacja wymienia przypadki, w których takie liczenie różni się od specyfikacji, na przykład kilka tokenów na jednym przepływie uruchamiające scalenie więcej niż raz. Camunda 8 też obsługuje obie role. Jej dokumentacja opisuje scalenie jako kończące się, gdy każdy przepływ wejściowy został przebyty co najmniej raz albo gdy nie istnieje ścieżka od żadnego aktywnego elementu do bramki, z pominięciem ścieżek przez już przebyte przepływy wejściowe. Starsze wersje Camundy 8 obsługiwały tylko rozgałęzienie, więc warto sprawdzić dokumentację dla używanej wersji. W obu silnikach rozgałęzienie bez prawdziwego warunku i bez przepływu domyślnego kończy się incydentem albo wyjątkiem, tak jak przy bramce wykluczającej.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to rozgałęzienie włączające bez przepływu domyślnego, przy którym w niektórych instancjach żaden warunek nie jest prawdziwy. Drugi to scalanie ścieżek po rozgałęzieniu włączającym bramką równoległą, która czeka bez końca na ścieżki, które nie ruszyły, albo bramką wykluczającą, która wykonuje następne kroki kilka razy. Trzeci to scalenie włączające we fragmencie z pętlami albo z przepływami wskakującymi i wyskakującymi, gdzie jego czekania nie da się już przewidzieć z diagramu. Czwarty to użycie bramki włączającej w sytuacji, która naprawdę ma tylko kilka dozwolonych kombinacji, przez co reguły o tym, które kombinacje są dozwolone, zostają ukryte.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o bramce włączającej (Inclusive Gateway) i jej semantyka wykonania
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), wzorce multi-choice i structured synchronizing merge
+- [Dokumentacja Camunda 8: bramka włączająca](https://docs.camunda.io/docs/components/modeler/bpmn/inclusive-gateways/)
+- [Dokumentacja Camunda 7: bramka włączająca](https://docs.camunda.org/manual/latest/reference/bpmn20/gateways/inclusive-gateway/)

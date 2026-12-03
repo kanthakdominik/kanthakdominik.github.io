@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_InclusiveGateway"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_InclusiveGateway" isExecutable="false">
+    <bpmn:startEvent id="Received" name="Wyjazd zgłoszony">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Plan" name="Zaplanuj wyjazd">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:inclusiveGateway id="What" name="Co zarezerwować?" default="F_Hotel">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F_Flight</bpmn:outgoing>
+      <bpmn:outgoing>F_Hotel</bpmn:outgoing>
+      <bpmn:outgoing>F_Car</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+    <bpmn:serviceTask id="Flight" name="Zarezerwuj lot">
+      <bpmn:incoming>F_Flight</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Hotel" name="Zarezerwuj hotel">
+      <bpmn:incoming>F_Hotel</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Car" name="Wynajmij samochód">
+      <bpmn:incoming>F_Car</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:inclusiveGateway id="Join">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+    <bpmn:sendTask id="Send" name="Wyślij plan podróży">
+      <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Done" name="Wyjazd zarezerwowany">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Received" targetRef="Plan" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Plan" targetRef="What" />
+    <bpmn:sequenceFlow id="F_Flight" name="potrzebny lot" sourceRef="What" targetRef="Flight">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" />
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_Hotel" name="hotel (domyślnie)" sourceRef="What" targetRef="Hotel" />
+    <bpmn:sequenceFlow id="F_Car" name="potrzebny samochód" sourceRef="What" targetRef="Car">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" />
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F3" sourceRef="Flight" targetRef="Join" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Hotel" targetRef="Join" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Car" targetRef="Join" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Join" targetRef="Send" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Send" targetRef="Done" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_InclusiveGateway">
+    <bpmndi:BPMNPlane id="Plane_InclusiveGateway" bpmnElement="Process_InclusiveGateway">
+      <bpmndi:BPMNShape id="Received_di" bpmnElement="Received">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Plan_di" bpmnElement="Plan">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="What_di" bpmnElement="What">
+        <dc:Bounds x="420" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="336" y="146" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Flight_di" bpmnElement="Flight">
+        <dc:Bounds x="580" y="40" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Hotel_di" bpmnElement="Hotel">
+        <dc:Bounds x="580" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Car_di" bpmnElement="Car">
+        <dc:Bounds x="580" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Join_di" bpmnElement="Join">
+        <dc:Bounds x="740" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Send_di" bpmnElement="Send">
+        <dc:Bounds x="840" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Done_di" bpmnElement="Done">
+        <dc:Bounds x="992" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="960" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="420" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Flight_di" bpmnElement="F_Flight">
+        <di:waypoint x="445" y="175" />
+        <di:waypoint x="445" y="80" />
+        <di:waypoint x="580" y="80" />
+        <bpmndi:BPMNLabel><dc:Bounds x="455" y="62" width="110" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Hotel_di" bpmnElement="F_Hotel">
+        <di:waypoint x="470" y="200" />
+        <di:waypoint x="580" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="474" y="182" width="104" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_Car_di" bpmnElement="F_Car">
+        <di:waypoint x="445" y="225" />
+        <di:waypoint x="445" y="320" />
+        <di:waypoint x="580" y="320" />
+        <bpmndi:BPMNLabel><dc:Bounds x="455" y="334" width="120" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="680" y="80" />
+        <di:waypoint x="765" y="80" />
+        <di:waypoint x="765" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="680" y="200" />
+        <di:waypoint x="740" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="680" y="320" />
+        <di:waypoint x="765" y="320" />
+        <di:waypoint x="765" y="225" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="790" y="200" />
+        <di:waypoint x="840" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="940" y="200" />
+        <di:waypoint x="992" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
