@@ -1,0 +1,67 @@
+---
+title: "Diagramy współpracy w praktyce"
+description: "Pełna współpraca klienta, sklepu internetowego i dostawcy, sposób modelowania partnera, którego procesu nie znamy, i rady, jak utrzymać czytelność diagramu współpracy."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Diagram współpracy łączy wszystko, co opisuje ten rozdział: kilka pul, proces wewnątrz co najmniej jednej z nich i przepływy komunikatów między nimi. Odpowiada na pytanie, na które diagram procesu odpowiedzieć nie potrafi: jak ten proces wpisuje się w otaczający go świat? Ta strona pokazuje pełny przykład, wyjaśnia decyzje, które za nim stoją, i daje rady dotyczące budowania takich diagramów w praktyce.
+
+## Pełny przykład
+
+<BpmnViewer src="/diagrams/bpmn/collaboration-diagram-pl.bpmn" title="Klient, sklep internetowy i dostawca" height="600px" />
+
+Diagram pokazuje trzech uczestników. Sklep internetowy pośrodku jest białą skrzynką: jego proces jest tematem diagramu. Klient na górze i dostawca na dole są czarnymi skrzynkami.
+
+Proces zaczyna się, gdy przychodzi zamówienie klienta. Sklep sprawdza stan magazynu. Jeśli towar jest dostępny, zamówienie idzie prosto do wysyłki. Jeśli nie, sklep wysyła zamówienie zakupu do dostawcy i czeka na dowód dostawy, który mówi, że towar dotarł. Obie ścieżki spotykają się przed wysyłką zamówienia, a proces kończy się wysłaniem klientowi awiza.
+
+Każdy z czterech przepływów komunikatów ma jasnego nadawcę i odbiorcę. Zamówienie dociera do zdarzenia początkowego komunikatu i to dzięki niemu proces w ogóle istnieje. Zamówienie zakupu wychodzi z zadania wysyłania. Dowód dostawy dociera do pośredniego zdarzenia komunikatu, dokładnie w miejscu, w którym proces nie ma nic do roboty poza czekaniem na niego. Awizo wychodzi ze zdarzenia końcowego komunikatu. Czytając same przepływy komunikatów, bez patrzenia na wewnętrzne kroki sklepu, dostajemy zewnętrzny obraz procesu: co sklep otrzymuje, co wysyła i w jakiej kolejności.
+
+## Dlaczego klient i dostawca są czarnymi skrzynkami
+
+Sklep nie wie, jak jego klienci decydują o zamówieniu, i nie musi tego wiedzieć. Wie tylko, że zamówienia przychodzą, a klienci oczekują awiza. Rysowanie procesu klienta, z krokami w rodzaju „Porównaj ceny” i „Wybierz sklep”, przedstawiałoby domysły jako fakty i odciągałoby uwagę od procesu samego sklepu.
+
+To samo dotyczy dostawcy. Sklep zna umowę: zamówienia zakupu wychodzą, dostawy wracają z dowodem dostawy. To, co dostawca robi w międzyczasie, w którym magazynie i z jakimi kontrolami, jest sprawą dostawcy. Jeśli się zmieni, diagram sklepu nie powinien musieć się zmieniać.
+
+To ogólna reguła: jako białe skrzynki rysuj tylko te procesy, które należą do ciebie i które możesz zmieniać, a wszystkich pozostałych jako czarne skrzynki, połączone komunikatami, które faktycznie z nimi wymieniasz.
+
+## Modelowanie partnera, którego procesu nie znamy
+
+Czasem zachowanie partnera ma znaczenie, choć jego proces jest nieznany. Dostawca może odpowiedzieć na zamówienie zakupu dostawą, ale też odmową, dostawą częściową albo wcale. Modelowanie wewnętrznego procesu dostawcy byłoby zgadywaniem, ale proces sklepu i tak musi być gotowy na każdy przypadek.
+
+Rozwiązaniem jest modelowanie możliwych odpowiedzi po stronie sklepu. Zamiast jednego zdarzenia pośredniego czekającego na dowód dostawy proces sklepu może użyć [bramki opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/) z trzema gałęziami: przychodzi dowód dostawy, przychodzi odmowa albo upływa czas, na przykład dziesięć dni. Każda gałąź ma własny przepływ komunikatów z puli dostawcy jako czarnej skrzynki, a gałąź czasowa nie ma żadnego. Dostawca pozostaje czarną skrzynką, ale umowa z nim, czyli każdy komunikat, który może wysłać, i czas, przez jaki sklep jest gotów czekać, staje się widoczna.
+
+Ta sama technika działa dla klientów, którzy mogą anulować zamówienie, urzędów, które mogą poprosić o dodatkowe dokumenty, i każdego innego partnera, którego zachowanie znamy tylko z zewnątrz.
+
+## Gdy obie strony są białymi skrzynkami
+
+Pokazanie dwóch pul w postaci białych skrzynek ma sens, gdy oba procesy należą do tej samej organizacji albo gdy dwie organizacje uzgadniają wspólny model. Typowy przypadek to dwa działy, które prowadzą niezależne procesy i komunikują się przez prośby, albo dwa systemy wymieniające komunikaty. Widać wtedy oba procesy, a przepływy komunikatów pokazują, jak do siebie pasują, tak jak na stronie o [przepływie komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/).
+
+Takie diagramy szybko się rozrastają. Jeśli każdy proces ma więcej niż kilka kroków, często lepiej zostawić diagram współpracy z czarnymi skrzynkami, pokazujący wymianę komunikatów, a każdy proces narysować na osobnym diagramie, gdzie da się go czytać bez drugiego.
+
+## Jak utrzymać czytelność diagramu współpracy
+
+Kilka nawyków pomaga utrzymać użyteczność diagramów współpracy.
+
+Pulę, której proces jest tematem diagramu, umieść pośrodku, albo na górze, jeśli partner jest tylko jeden, i daj jej najwięcej miejsca. Pule w postaci czarnych skrzynek mogą być wąskimi paskami.
+
+Rozmieszczaj elementy, które wysyłają i odbierają komunikaty, tak, żeby przepływy komunikatów były krótkie i pionowe. Przepływ komunikatów biegnący ukośnie przez pół diagramu trudno śledzić, a taki, który przecina kilka przepływów sekwencji, wygląda na błąd, nawet gdy jest poprawny.
+
+Nazywaj każdy przepływ komunikatów od komunikatu, który niesie: „zamówienie”, „zamówienie zakupu”, „dowód dostawy”. Diagram, na którym czytelnik musi zgadywać, co wędruje każdą przerywaną linią, stracił większość swojej wartości.
+
+Ogranicz liczbę pul. Trzech albo czterech uczestników mieści się na jednym diagramie, dziesięciu już nie. Większą sieć uczestników lepiej opisać diagramem konwersacji, który pokazuje tylko, kto z kim rozmawia, albo kilkoma diagramami współpracy, każdym skupionym na jednej relacji. Strona o [rodzajach diagramów](/pl/knowledge/bpmn/introduction/diagram-types/) we wprowadzeniu porównuje te możliwości.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 7 i Camundzie 8 diagram współpracy można wdrożyć bezpośrednio: wykonywalne pule w postaci białych skrzynek stają się definicjami procesów, a pule jako czarne skrzynki i przepływy komunikatów zostają jako dokumentacja. Częstą praktyką jest trzymanie diagramu współpracy jako głównego modelu udostępnianego biznesowi i oznaczanie jako wykonywalnej tylko puli własnej firmy. Komunikaty przychodzące od partnerów dostarcza do działającego procesu kod integracyjny, używając nazw komunikatów i kluczy korelacji zdefiniowanych na zdarzeniach odbierających.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to rysowanie wewnętrznych procesów partnerów na podstawie domysłów. Drugi to przepływy komunikatów bez nazw, przez co czytelnik musi zgadywać treść komunikacji. Trzeci to partner, który może odpowiedzieć na kilka sposobów, zamodelowany tak, jakby istniała tylko pomyślna odpowiedź. Czwarty to diagram współpracy z tyloma pulami i liniami, że proces, który miał wyjaśnić, ginie.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o współpracy (Collaboration) i przykłady diagramów współpracy
+- [Dokumentacja Camunda: tworzenie czytelnych modeli procesów](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models/)

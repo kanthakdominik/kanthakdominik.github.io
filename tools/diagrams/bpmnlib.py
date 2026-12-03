@@ -62,33 +62,40 @@ class Diagram:
         if self.pools:
             s += f'  <bpmn:collaboration id="Collab_{d}">\n'
             for p in self.pools:
-                ref = f' processRef="{pid}"' if p.get('process') else ''
+                ref = f' processRef="{self._pid(p)}"' if p.get('process') else ''
                 s += f'    <bpmn:participant id="{p["id"]}" name="{a(p["name"][L])}"{ref} />\n'
             for m in self.msgflows:
                 nm = f' name="{a(m["name"][L])}"' if m.get('name') else ''
                 s += f'    <bpmn:messageFlow id="{m["id"]}"{nm} sourceRef="{m["src"]}" targetRef="{m["tgt"]}" />\n'
             s += '  </bpmn:collaboration>\n'
-        s += f'  <bpmn:process id="{pid}" isExecutable="false">\n'
-        if self.lanes:
-            s += f'    <bpmn:laneSet id="LaneSet_{d}">\n'
-            for ln in self.lanes:
-                s += f'      <bpmn:lane id="{ln["id"]}" name="{a(ln["name"][L])}">\n'
-                for n in self.nodes:
-                    if n.get('lane') == ln['id']:
-                        s += f'        <bpmn:flowNodeRef>{n["id"]}</bpmn:flowNodeRef>\n'
-                s += '      </bpmn:lane>\n'
-            s += '    </bpmn:laneSet>\n'
-        s += self._elements(None, '    ')
-        for t in self.annotations:
-            s += f'    <bpmn:textAnnotation id="{t["id"]}">\n      <bpmn:text>{escape(t["text"][L])}</bpmn:text>\n    </bpmn:textAnnotation>\n'
-        for x in self.assocs:
-            if x.get('kind', 'plain') == 'plain':
-                s += f'    <bpmn:association id="{x["id"]}" sourceRef="{x["src"]}" targetRef="{x["tgt"]}" />\n'
-            elif x['kind'] == 'comp':
-                s += f'    <bpmn:association id="{x["id"]}" associationDirection="One" sourceRef="{x["src"]}" targetRef="{x["tgt"]}" />\n'
-        for g in self.groups:
-            s += f'    <bpmn:group id="{g["id"]}" categoryValueRef="CV_{g["id"]}" />\n'
-        s += '  </bpmn:process>\n'
+        procs = [p for p in self.pools if p.get('process')]
+        multi = len(procs) > 1
+        for k, proc in enumerate(procs if multi else [None]):
+            self._pool = proc['id'] if multi else None
+            first = k == 0
+            s += f'  <bpmn:process id="{self._pid(proc) if multi else pid}" isExecutable="false">\n'
+            lanes = [ln for ln in self.lanes if not multi or ln.get('pool') == self._pool]
+            if lanes:
+                lsid = f'LaneSet_{d}_{self._pool}' if multi else f'LaneSet_{d}'
+                s += f'    <bpmn:laneSet id="{lsid}">\n'
+                for ln in lanes:
+                    s += f'      <bpmn:lane id="{ln["id"]}" name="{a(ln["name"][L])}">\n'
+                    for n in self.nodes:
+                        if n.get('lane') == ln['id']:
+                            s += f'        <bpmn:flowNodeRef>{n["id"]}</bpmn:flowNodeRef>\n'
+                    s += '      </bpmn:lane>\n'
+                s += '    </bpmn:laneSet>\n'
+            s += self._elements(None, '    ')
+            for t in (self.annotations if first else []):
+                s += f'    <bpmn:textAnnotation id="{t["id"]}">\n      <bpmn:text>{escape(t["text"][L])}</bpmn:text>\n    </bpmn:textAnnotation>\n'
+            for x in (self.assocs if first else []):
+                if x.get('kind', 'plain') == 'plain':
+                    s += f'    <bpmn:association id="{x["id"]}" sourceRef="{x["src"]}" targetRef="{x["tgt"]}" />\n'
+                elif x['kind'] == 'comp':
+                    s += f'    <bpmn:association id="{x["id"]}" associationDirection="One" sourceRef="{x["src"]}" targetRef="{x["tgt"]}" />\n'
+            for g in (self.groups if first else []):
+                s += f'    <bpmn:group id="{g["id"]}" categoryValueRef="CV_{g["id"]}" />\n'
+            s += '  </bpmn:process>\n'
         # ---- DI
         plane = f'Collab_{d}' if self.pools else pid
         s += f'  <bpmndi:BPMNDiagram id="Diagram_{d}">\n    <bpmndi:BPMNPlane id="Plane_{d}" bpmnElement="{plane}">\n'
@@ -135,11 +142,16 @@ class Diagram:
         s += '    </bpmndi:BPMNPlane>\n  </bpmndi:BPMNDiagram>\n</bpmn:definitions>\n'
         return s
 
+    def _pid(self, p):
+        procs = [q for q in self.pools if q.get('process')]
+        return f'Process_{self.did}' if len(procs) <= 1 else f'Process_{p["id"]}'
+
     def _elements(self, parent, ind):
         """Flow elements and sequence flows of one container (process, sub-process or transaction)."""
         L = self._L
         out = ''
-        kids = [n for n in self.nodes if n.get('parent') == parent]
+        kids = [n for n in self.nodes if n.get('parent') == parent
+                and (parent is not None or getattr(self, '_pool', None) is None or n.get('pool') == self._pool)]
         ids = {n['id'] for n in kids}
         for n in kids:
             t = n['type']

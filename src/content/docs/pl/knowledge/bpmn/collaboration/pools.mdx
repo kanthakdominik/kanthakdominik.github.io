@@ -1,0 +1,61 @@
+---
+title: "Pule i uczestnicy"
+description: "Czym jest pula w BPMN, jak przedstawia uczestnika, czym różni się pula w postaci białej skrzynki od czarnej skrzynki i dlaczego jedna pula oznacza jeden proces."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Większość procesów nie dzieje się w odosobnieniu. Sklep ma klientów, bank ma wnioskodawców, ubezpieczyciel ma ubezpieczonych i warsztaty naprawcze, a prawie każda firma ma dostawców. BPMN opisuje te relacje za pomocą pul. Pulę rysuje się jako duży poziomy prostokąt z nazwą w pasku po lewej stronie, a reprezentuje ona jednego uczestnika współpracy. Ten rozdział opisuje pule, tory wewnątrz nich, przepływy komunikatów między nimi i diagramy współpracy, które to wszystko łączą.
+
+## Pula to uczestnik
+
+Specyfikacja odróżnia **uczestnika** (participant) od **puli** (pool). Uczestnik to strona, która bierze udział we współpracy: firma, dział działający samodzielnie, osoba w określonej roli, na przykład „klient”, albo system. Pula to graficzna reprezentacja uczestnika na diagramie. W codziennej rozmowie oba słowa są używane zamiennie i nie szkodzi to, dopóki pamiętamy, że pula jest rysunkiem, a uczestnik tym, co rysunek przedstawia.
+
+Uczestnika można określić na dwa sposoby. Może to być **rola**, na przykład „Klient” albo „Dostawca”, która mówi, jaki rodzaj strony bierze udział, ale nie która konkretnie. Może to też być konkretny **podmiot**, na przykład firma o określonej nazwie. Modele procesów prawie zawsze używają ról, bo ten sam proces działa dla każdego klienta. Konkretny podmiot ma sens, gdy model opisuje określoną relację, na przykład między firmą a jej jedynym partnerem logistycznym.
+
+Najważniejszą cechą uczestników jest ich **niezależność**. Żaden uczestnik nie steruje procesem innego. Sklep nie może zmusić klienta do zapłaty; może tylko wysłać fakturę i czekać. Klient nie może zmusić sklepu do wysyłki; może tylko złożyć zamówienie. Z tej niezależności wynikają ścisłe reguły łączenia pul, które szczegółowo opisuje strona o [przepływie komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/): między pulami są tylko komunikaty, nigdy przepływ sekwencji.
+
+## Jedna pula, jeden proces
+
+Pula, która ma zawartość, zawiera dokładnie jeden proces: proces danego uczestnika. Wszystko wewnątrz puli należy do tego procesu, a proces kończy się na granicy puli. Przepływ sekwencji nie może przekroczyć tej granicy, bo przepływ sekwencji znaczy „to dzieje się jako następne w tym samym procesie”, a następny krok w innej puli należy do innego procesu, prowadzonego przez inną stronę.
+
+Ta reguła ma praktyczną konsekwencję dla tego, jak dzielić procesy. Jeśli dwa działy jednej firmy prowadzą każdy własny proces, niezależnie, i tylko wysyłają sobie prośby, to są dwie pule. Jeśli pracują razem nad jednym procesem, a praca przechodzi od jednego do drugiego w ustalonej kolejności, to są dwa tory w jednej puli. Pytanie, które warto zadać, nie brzmi „czy to różne działy?”, tylko „czy jeden z nich steruje kolejnością pracy drugiego?”. Tory opisuje [osobna strona](/pl/knowledge/bpmn/collaboration/lanes/).
+
+Diagram procesu bez żadnej puli też jest poprawny. Pokazuje wtedy jeden proces, a pula jest domyślna. Wiele diagramów w tej bazie wiedzy jest narysowanych w ten sposób, bo skupiają się na jednym procesie, a uczestnik jest oczywisty. Pulę rysuje się wtedy, gdy diagram ma pokazać, do kogo proces należy, albo gdy pojawiają się inni uczestnicy.
+
+## Pule jako biała i czarna skrzynka
+
+Pulę można narysować na dwa sposoby. Pula w postaci **białej skrzynki** (white box) pokazuje proces w środku: zdarzenia, czynności, bramki i przepływy. Pula w postaci **czarnej skrzynki** (black box) jest pusta. Pokazuje tylko, że uczestnik istnieje i wymienia komunikaty z innymi, nie zdradzając niczego o tym, jak działa wewnątrz.
+
+<BpmnViewer src="/diagrams/bpmn/pools-pl.bpmn" title="Sklep internetowy z pulą klienta jako czarną skrzynką" height="360px" />
+
+W przykładzie sklep jest białą skrzynką: widać jego proces, od otrzymania zamówienia do wysłania awiza. Klient jest czarną skrzynką. Diagram pokazuje, że klient wysyła zamówienie i otrzymuje potwierdzenie oraz awizo, ale nie pokazuje, co klient robi w międzyczasie. To dokładnie tyle, ile sklep wie, i tyle, ile musi wiedzieć. Przepływy komunikatów kończą się na granicy czarnej skrzynki, bo w środku nie ma niczego, z czym można by je połączyć.
+
+Pula jako czarna skrzynka to właściwy wybór w trzech sytuacjach. Pierwsza to taka, w której wewnętrzny proces drugiej strony jest nieznany, co jest normalne w przypadku klientów, urzędów i partnerów zewnętrznych. Druga to taka, w której jest znany, ale bez znaczenia dla celu diagramu. Trzecia to taka, w której nie wolno go pokazać, na przykład w modelu udostępnianym partnerowi, gdzie własne wewnętrzne kroki mają pozostać poufne. Strona o [diagramach współpracy](/pl/knowledge/bpmn/collaboration/collaboration-diagrams/) omawia, jak modelować partnera, którego procesu nie znamy.
+
+Pulę jako czarną skrzynkę rysuje się często mniejszą niż białą, jako wąski pasek, co sprawia, że diagram jest zwięźlejszy, i podkreśla, że uwaga skupia się gdzie indziej. Jej rozmiar nie ma znaczenia.
+
+## Nazywanie pul
+
+Pulę nazywa się od uczestnika, a nie od procesu. „Sklep internetowy”, „Klient” i „Dostawca” to dobre nazwy pul; „Obsługa zamówienia” to nazwa procesu i należy do procesu, a nie do puli. Gdy uczestnik jest rolą, nazwa jest rzeczownikiem w liczbie pojedynczej, mimo że proces będzie działał dla wielu klientów: pula opisuje rolę, a w każdej instancji procesu bierze udział jeden konkretny klient.
+
+Niektóre zespoły umieszczają w puli także nazwę procesu, na przykład „Sklep internetowy: obsługa zamówienia”. Nie jest to błąd i pomaga, gdy jeden uczestnik ma kilka procesów pokazanych na różnych diagramach. Unikać należy natomiast puli nazwanej od działu, gdy proces w rzeczywistości obejmuje kilka działów, bo sugeruje to własność, której nie ma.
+
+## Wielu uczestników tego samego rodzaju
+
+Pulę można oznaczyć znacznikiem wielu instancji, trzema pionowymi kreskami na dole pośrodku, żeby pokazać, że we współpracy bierze udział kilku uczestników tego samego rodzaju. Typowe przykłady to przetarg z wieloma oferentami albo broker, który kontaktuje się z kilkoma ubezpieczycielami. Znacznik mówi czytelnikowi, że komunikaty do tej puli i z niej trafiają do wielu odrębnych stron i od nich przychodzą, a z każdą toczy się osobna wymiana.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 7 i Camundzie 8 każda pula w postaci białej skrzynki oznaczona jako wykonywalna jest wdrażana jako osobna definicja procesu, z identyfikatorem procesu tej puli. Pule jako czarne skrzynki i pule niewykonywalne silnik po prostu pomija; pozostają dokumentacją. Diagram współpracy może więc być jednocześnie obrazem udostępnianym biznesowi i plikiem wdrażanym do silnika, pod warunkiem że jako wykonywalne oznaczone są tylko pule, które firma faktycznie prowadzi.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to rysowanie działów jednej firmy jako osobnych pul połączonych przepływem sekwencji, co miesza dwie sprzeczne idee: niezależnych uczestników i jeden wspólny proces. Drugi to rysowanie wewnętrznego procesu klienta albo partnera tak, jakby był znany, przez co domysły zaczynają wyglądać jak fakty. Trzeci to nazwanie puli od procesu zamiast od uczestnika. Czwarty to rysowanie puli wokół pojedynczego procesu bez powodu, co dodaje ramkę, ale nie dodaje informacji.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o współpracy (Collaboration), w tym uczestnicy i pule
+- [Dokumentacja Camunda 8: zgodność z BPMN](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)

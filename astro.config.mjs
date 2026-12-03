@@ -63,6 +63,11 @@ export default defineConfig({
 							translations: { pl: 'Bramki' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/gateways' } }],
 						},
+						{
+							label: 'Participants and collaboration',
+							translations: { pl: 'Uczestnicy i współpraca' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/collaboration' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

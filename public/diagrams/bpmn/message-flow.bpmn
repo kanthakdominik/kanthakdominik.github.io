@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_MessageFlow"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:collaboration id="Collab_MessageFlow">
+    <bpmn:participant id="Customer" name="Customer" processRef="Process_Customer" />
+    <bpmn:participant id="Shop" name="Online shop" processRef="Process_Shop" />
+    <bpmn:messageFlow id="M1" name="order" sourceRef="Place" targetRef="Received" />
+    <bpmn:messageFlow id="M2" name="confirmation" sourceRef="SendConf" targetRef="Confirmed" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Customer" isExecutable="false">
+    <bpmn:startEvent id="Need" name="Product needed">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sendTask id="Place" name="Place order">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="Confirmed" name="Confirmation received">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Confirmed_def" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="Placed" name="Order placed">
+      <bpmn:incoming>F3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Need" targetRef="Place" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Place" targetRef="Confirmed" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Confirmed" targetRef="Placed" />
+  </bpmn:process>
+  <bpmn:process id="Process_Shop" isExecutable="false">
+    <bpmn:startEvent id="Received" name="Order received">
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Received_def" />
+    </bpmn:startEvent>
+    <bpmn:task id="Check" name="Check order">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sendTask id="SendConf" name="Send confirmation">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Accepted" name="Order accepted">
+      <bpmn:incoming>F6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F4" sourceRef="Received" targetRef="Check" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Check" targetRef="SendConf" />
+    <bpmn:sequenceFlow id="F6" sourceRef="SendConf" targetRef="Accepted" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_MessageFlow">
+    <bpmndi:BPMNPlane id="Plane_MessageFlow" bpmnElement="Collab_MessageFlow">
+      <bpmndi:BPMNShape id="Customer_di" bpmnElement="Customer" isHorizontal="true">
+        <dc:Bounds x="130" y="40" width="640" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shop_di" bpmnElement="Shop" isHorizontal="true">
+        <dc:Bounds x="130" y="260" width="640" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Need_di" bpmnElement="Need">
+        <dc:Bounds x="192" y="112" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="160" y="154" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Place_di" bpmnElement="Place">
+        <dc:Bounds x="260" y="90" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Confirmed_di" bpmnElement="Confirmed">
+        <dc:Bounds x="552" y="112" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="520" y="84" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Placed_di" bpmnElement="Placed">
+        <dc:Bounds x="672" y="112" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="640" y="154" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Received_di" bpmnElement="Received">
+        <dc:Bounds x="292" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="222" y="382" width="90" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Check_di" bpmnElement="Check">
+        <dc:Bounds x="370" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendConf_di" bpmnElement="SendConf">
+        <dc:Bounds x="520" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Accepted_di" bpmnElement="Accepted">
+        <dc:Bounds x="672" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="640" y="384" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="228" y="130" />
+        <di:waypoint x="260" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="360" y="130" />
+        <di:waypoint x="552" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="588" y="130" />
+        <di:waypoint x="672" y="130" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="328" y="360" />
+        <di:waypoint x="370" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="470" y="360" />
+        <di:waypoint x="520" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="620" y="360" />
+        <di:waypoint x="672" y="360" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M1_di" bpmnElement="M1">
+        <di:waypoint x="310" y="170" />
+        <di:waypoint x="310" y="342" />
+        <bpmndi:BPMNLabel><dc:Bounds x="316" y="232" width="60" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M2_di" bpmnElement="M2">
+        <di:waypoint x="570" y="320" />
+        <di:waypoint x="570" y="148" />
+        <bpmndi:BPMNLabel><dc:Bounds x="576" y="232" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

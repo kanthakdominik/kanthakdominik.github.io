@@ -127,3 +127,15 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | instantiating event-based gateway | bramka oparta na zdarzeniach tworząca instancję | A variant without incoming flows that starts a process instance when the first of its events occurs, in an exclusive or a parallel form. |
 | complex gateway / activation condition | bramka złożona / warunek aktywacji | A gateway with a custom rule, for example continuing after two of three paths; the activation condition decides when it fires. See [complex gateway](/knowledge/bpmn/gateways/complex/). |
 | implicit split / implicit merge | niejawne rozgałęzienie / niejawne scalenie | Several flows leaving or entering an activity directly, without a gateway. See [splitting and merging without gateways](/knowledge/bpmn/gateways/implicit-flows/). |
+
+## Participants and collaboration
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| participant (role / entity) | uczestnik (rola / podmiot) | An independent party in a collaboration, described either as a role such as "Customer" or as a specific organisation. See [pools and participants](/knowledge/bpmn/collaboration/pools/). |
+| white-box pool / black-box pool | pula jako biała skrzynka / czarna skrzynka | A pool that shows the participant's process, and an empty pool that shows only that the participant exists and exchanges messages. See [pools and participants](/knowledge/bpmn/collaboration/pools/). |
+| multi-instance participant | uczestnik wielu instancji | A pool marked with three vertical lines, standing for several participants of the same kind, such as many bidders. |
+| nested lane | tor zagnieżdżony | A lane divided into further lanes, for example a department into teams. See [lanes](/knowledge/bpmn/collaboration/lanes/). |
+| handover | przekazanie | The point where a sequence flow crosses from one lane to another and the work changes hands. |
+| message | komunikat | Any communication from one participant to another, whatever the channel; the content that a message flow carries. See [message flow](/knowledge/bpmn/collaboration/message-flow/). |
+| initiating / non-initiating message | komunikat inicjujący / odpowiadający | A message that starts an exchange (white envelope) and one that answers it (grey envelope). |

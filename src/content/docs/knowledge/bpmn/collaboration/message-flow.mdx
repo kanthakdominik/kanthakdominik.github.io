@@ -1,0 +1,62 @@
+---
+title: "Message flow"
+description: "How message flow shows communication between pools, which elements it may connect, why it never appears inside a pool and sequence flow never crosses between pools, and how it relates to message events and tasks."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Message flow is the only connection allowed between pools. It is drawn as a dashed line with a small empty circle at its start and an empty arrowhead at its end, and it shows that one participant sends a message to another. Where sequence flow describes the order of work within one process, message flow describes communication between independent processes. Mixing the two up is one of the most common errors in BPMN, and the rules on this page exist to prevent it.
+
+## What a message is
+
+In BPMN, a message is any communication between participants: a letter, an email, a call to an API, a form submitted on a website, a phone call or a document handed over at a counter. The specification does not care about the technical channel. What makes something a message is that it goes from one participant to another, has a recipient, and carries information that the recipient can react to.
+
+A message is not the same as a message flow. The message is the content, which can be defined once and reused, for example "Order" with its data. The message flow is the line on a diagram that shows that this message travels between two specific points. A message flow can be labelled with the name of the message, and modelling tools can also show the message itself as a small envelope attached to the line, white when the message starts an exchange and grey when it answers one.
+
+## What message flow may connect
+
+A message flow always connects two different pools. Its source can be a pool itself (when it is a black box), a throwing message event (intermediate or end), a send task, or any other activity that sends something. Its target can be a pool (when it is a black box), a catching message event (start, intermediate or boundary), a receive task, or another activity that receives something.
+
+<BpmnViewer src="/diagrams/bpmn/message-flow.bpmn" title="Customer and shop exchanging messages" height="460px" />
+
+In the example, both pools are white boxes. The customer's send task "Place order" is connected to the shop's message start event, which is how the shop's process begins. Later the shop's send task "Send confirmation" is connected to the customer's intermediate message event, which is what the customer's process is waiting for. Each message flow leads from an element that sends to an element that receives, and both ends say the same thing: this is where the message leaves, and this is where it arrives.
+
+The ends must fit together. A message flow into a message start event, a message catch event or a receive task is natural, because these elements exist to receive. A message flow into an ordinary task is allowed and means that the task receives information while it runs, for example a clerk who gets a phone call; it is useful on descriptive diagrams, but an engine cannot do anything with it. A message flow leaving a message catch event, or arriving at a message throw event, is wrong, because the direction contradicts the element.
+
+## What is forbidden
+
+Two rules are absolute.
+
+**Message flow never connects elements within the same pool.** If two steps belong to the same process, the participant controls their order, and the connection between them is a sequence flow. A dashed line between two tasks of the same pool, meant as "the first sends something to the second", is a modelling error. If the information really travels, it is data, shown with data objects; if the order matters, it is a sequence flow.
+
+**Sequence flow never crosses the border of a pool.** A solid arrow from a task in one pool to a task in another would mean that one participant decides when the other participant's work starts. That is exactly what independence between participants rules out. The right model is a message from the first to the second, and an element in the second process that waits for it.
+
+The same rule applies to lanes in the opposite way: between lanes of the same pool, there is only sequence flow, because all lanes belong to one process.
+
+## Message flow and the processes it connects
+
+A message flow does not move a token. It is not part of the execution of either process, and the processes do not wait for each other just because a line connects them. The waiting happens inside each process: a receive task or a message catch event holds the token until the message arrives. The message flow only documents which message that element waits for and where it comes from.
+
+This has a practical consequence. Every message flow arriving in a white-box pool should land on an element that can wait for it, and that element should be placed in the process exactly where the process needs the message. If a message can arrive at any time, it should land on a boundary event or an event sub-process; if it arrives at a defined point, on a receive task or an intermediate catch event. A message flow that ends on an ordinary task in the middle of a process suggests that the process somehow notices the message during that task, which an engine will not do.
+
+A black-box pool has no such element, so message flows simply end at its border. The diagram then says that the participant sends or receives the message without saying how.
+
+## Message flow and message events
+
+The [message events](/knowledge/bpmn/events/message-events/) page and the [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/) page describe the elements at the two ends of a message flow. A message flow without those elements is possible on descriptive diagrams, especially when one side is a black box. On an executable diagram, every message that the process receives needs a receiving element, and every message it sends is sent by some activity or event; the message flow is then the visual confirmation that both ends were thought through.
+
+:::note[How engines handle it]
+Neither Camunda 7 nor Camunda 8 executes message flows. They are documentation. What the engines execute are the elements at the ends: a message catch event or receive task subscribes to a message by name and correlation key, and the message is delivered by an API call (in Camunda 8, publishing or correlating a message; in Camunda 7, message correlation). On the sending side, Camunda 8 implements message throw events and send tasks like service tasks, with a job worker that actually sends the message; Camunda 7 uses a delegate or an external task. A message flow drawn between two executable pools does not by itself connect them.
+:::
+
+## Common mistakes
+
+The first mistake is a dashed message flow between two elements of the same pool. The second is a solid sequence flow across the border of two pools. The third is a message flow that arrives at an ordinary task in the middle of an executable process, where nothing waits for it. The fourth is a message flow whose direction contradicts the element at its end, such as a flow leaving a catch event.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Message Flow sub-clause and its connection rules
+- [Camunda 8 documentation: messages](https://docs.camunda.io/docs/components/concepts/messages/)
+- [Camunda 7 documentation: message events](https://docs.camunda.org/manual/latest/reference/bpmn20/events/message-events/)

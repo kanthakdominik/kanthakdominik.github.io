@@ -127,3 +127,15 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | instantiating event-based gateway | bramka oparta na zdarzeniach tworząca instancję | Wariant bez przepływów wejściowych, który tworzy instancję procesu, gdy nastąpi pierwsze z jego zdarzeń, w formie wykluczającej albo równoległej. |
 | complex gateway / activation condition | bramka złożona / warunek aktywacji | Bramka z własną regułą, na przykład dalszy ciąg po dwóch z trzech ścieżek; warunek aktywacji rozstrzyga, kiedy się uruchamia. Zob. [bramka złożona](/pl/knowledge/bpmn/gateways/complex/). |
 | implicit split / implicit merge | niejawne rozgałęzienie / niejawne scalenie | Kilka przepływów wychodzących z czynności albo wchodzących do niej bezpośrednio, bez bramki. Zob. [rozgałęzianie i scalanie bez bramek](/pl/knowledge/bpmn/gateways/implicit-flows/). |
+
+## Uczestnicy i współpraca
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| participant (role / entity) | uczestnik (rola / podmiot) | Niezależna strona współpracy, opisana jako rola, na przykład „Klient”, albo jako konkretna organizacja. Zob. [pule i uczestnicy](/pl/knowledge/bpmn/collaboration/pools/). |
+| white-box pool / black-box pool | pula jako biała skrzynka / czarna skrzynka | Pula, która pokazuje proces uczestnika, oraz pusta pula, która pokazuje tylko, że uczestnik istnieje i wymienia komunikaty. Zob. [pule i uczestnicy](/pl/knowledge/bpmn/collaboration/pools/). |
+| multi-instance participant | uczestnik wielu instancji | Pula oznaczona trzema pionowymi kreskami, reprezentująca kilku uczestników tego samego rodzaju, na przykład wielu oferentów. |
+| nested lane | tor zagnieżdżony | Tor podzielony na kolejne tory, na przykład dział na zespoły. Zob. [tory](/pl/knowledge/bpmn/collaboration/lanes/). |
+| handover | przekazanie | Miejsce, w którym przepływ sekwencji przechodzi z jednego toru do drugiego, a praca zmienia ręce. |
+| message | komunikat | Każda forma komunikacji od jednego uczestnika do drugiego, niezależnie od kanału; treść niesiona przez przepływ komunikatów. Zob. [przepływ komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/). |
+| initiating / non-initiating message | komunikat inicjujący / odpowiadający | Komunikat, który rozpoczyna wymianę (biała koperta), i taki, który na niego odpowiada (szara koperta). |

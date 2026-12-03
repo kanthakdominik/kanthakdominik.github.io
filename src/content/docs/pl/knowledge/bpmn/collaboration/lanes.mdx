@@ -1,0 +1,65 @@
+---
+title: "Tory"
+description: "Jak tory dzielą pulę według ról, działów albo systemów, jak działają tory zagnieżdżone, czego tory nie oznaczają i dlaczego nie mają wpływu na wykonanie procesu."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Tor (lane) to poziomy pas wewnątrz puli. Tory dzielą pulę na obszary, najczęściej według tego, kto odpowiada za pracę: rola, dział albo system. Każdy element umieszczony w torze do niego należy. To od torów takie diagramy często nazywa się diagramami torów pływackich (swimlane), przez analogię do basenu podzielonego na tory.
+
+## Co pokazują tory
+
+Tory odpowiadają na pytanie „kto to robi?” w obrębie jednego procesu. Proces, który przechodzi przez kilka działów, a praca wędruje od jednego do drugiego, rysuje się jako jedną pulę z torem dla każdego działu. Czytelnik widzi wtedy od razu, które kroki wykonuje każda strona i, co równie ważne, gdzie praca zmienia ręce.
+
+<BpmnViewer src="/diagrams/bpmn/lanes-pl.bpmn" title="Szkoda ubezpieczeniowa obsługiwana w trzech torach" height="440px" />
+
+W przykładzie towarzystwo ubezpieczeniowe obsługuje szkodę w trzech torach. Obsługa klienta rejestruje szkodę, likwidator ocenia szkodę i rozstrzyga, czy roszczenie jest zasadne, a potem albo obsługa klienta wysyła odmowę, albo system płatności wypłaca odszkodowanie. Każda strzałka, która przekracza granicę toru, to przekazanie: sprawa przechodzi z jednego biurka na drugie albo od człowieka do systemu. To właśnie przy przekazaniach procesy najczęściej zwalniają, gubią się albo wymagają wyjaśnień, więc pokazanie ich to jedna z głównych korzyści z torów.
+
+Inaczej niż między pulami, przepływ sekwencji swobodnie przechodzi między torami. Wszystkie tory należą do tego samego procesu, którym steruje ten sam uczestnik, więc kolejność pracy jest określona ponad nimi.
+
+## Co mogą przedstawiać tory
+
+Specyfikacja celowo nie mówi, co oznaczają tory. Definiuje je jako sposób podziału i porządkowania elementów procesu, a kryterium zostawia modelującemu. W praktyce tory najczęściej przedstawiają jedną z poniższych rzeczy.
+
+**Role** to najczęstszy i zwykle najlepszy wybór. „Likwidator szkód”, „Obsługa klienta” czy „Zatwierdzający” opisują odpowiedzialność niezależnie od aktualnego schematu organizacyjnego, który zmienia się zwykle częściej niż proces.
+
+**Działy albo jednostki organizacyjne** są częste na diagramach dla kierownictwa, które chce zobaczyć, jak praca przepływa przez organizację. Są bardziej kruche, bo reorganizacja sprawia, że diagram staje się nieaktualny, nawet jeśli proces się nie zmienił.
+
+**Systemy** przydają się, gdy znaczna część pracy jest zautomatyzowana. Tor dla systemu płatności albo systemu obiegu dokumentów jasno pokazuje, których kroków nie wykonuje żaden człowiek. W przykładzie system płatności ma własny tor właśnie z tego powodu.
+
+Dobrą praktyką jest jedno kryterium na pulę. Pula, w której część torów to role, część działy, a część systemy, zostawia czytelnika w niepewności, co znaczy tor, a element może należeć tylko do jednego toru, więc kategorie ze sobą konkurują.
+
+## Tory zagnieżdżone
+
+Tor można podzielić na kolejne tory. Tor „Sprzedaż” może zawierać „Sprzedaż wewnętrzną” i „Przedstawicieli terenowych”, a tor „Zaplecze” kilka zespołów. Specyfikacja pozwala na dowolną głębokość zagnieżdżenia, a narzędzia do modelowania rysują tory zagnieżdżone jako węższe pasy wewnątrz toru nadrzędnego, każdy z własną nazwą.
+
+Zagnieżdżenie pomaga, gdy diagram czyta się na dwóch poziomach: ktoś zainteresowany działami patrzy na tory zewnętrzne, a ktoś zainteresowany zespołami na wewnętrzne. Powyżej dwóch poziomów zwykle trudno go czytać i lepiej podzielić diagram na kilka diagramów albo proces na podprocesy.
+
+## Czego tory nie oznaczają
+
+Tory należą do najczęściej źle rozumianych elementów BPMN i warto nazwać trzy nieporozumienia.
+
+Pierwsze to przekonanie, że tory **przydzielają pracę**. W modelu dla ludzi tor mówi, kto odpowiada. Ale BPMN nie definiuje dla torów żadnej semantyki wykonania: nie rozstrzygają, która osoba dostanie zadanie użytkownika, nie sprawdzają uprawnień, a przeniesienie zadania do innego toru nie zmienia tego, kto może je wykonać w działającym systemie. Pracę przydziela się właściwościami samego zadania, takimi jak jego potencjalni właściciele.
+
+Drugie to przekonanie, że tory to **osobne procesy**. Nie są. Proces z pięcioma torami to jeden proces z jednym zbiorem instancji. Jeśli strony w torach pracują niezależnie i tylko wysyłają sobie komunikaty, powinny być osobnymi pulami.
+
+Trzecie to przekonanie, że element **musi** być w torze. To częste, ale nieobowiązkowe. Pula bez torów jest w pełni poprawna i często czytelniejsza, zwłaszcza w procesach zautomatyzowanych, gdzie pytanie „kto?” ma tylko jedną odpowiedź.
+
+## Tory a czytelność
+
+Tory powiększają diagram, zwłaszcza w pionie, a każde przejście między torami dodaje załamanie strzałek. W procesie z wieloma drobnymi przekazaniami tory mogą zdominować diagram. Pomagają dwie techniki. Pierwsza to takie ułożenie torów, żeby główna ścieżka biegła głównie w jednym kierunku, zwykle od lewego górnego rogu do prawego dolnego. Druga to zastanowienie się, czy każde przekazanie naprawdę ma znaczenie dla odbiorców; czasem jeden tor z zadaniami nazwanymi od roli, na przykład „Likwidator: oceń szkodę”, przekazuje to samo zwięźlej. Obie formy są poprawne, a wybór zależy od tego, czy przekazania są tym, co diagram ma pokazać.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 pomijają tory przy wykonywaniu procesu. To, kto może pracować nad zadaniem użytkownika, określają własne właściwości przydziału zadania: wykonawca (assignee), użytkownicy kandydujący i grupy kandydujące. Tory pozostają widoczne w narzędziach do modelowania i monitorowania, gdzie pomagają ludziom zrozumieć model, ale przeniesienie zadania między torami niczego nie zmienia w trakcie wykonania.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to oczekiwanie, że tory przydzielą zadania w działającym systemie. Drugi to mieszanie kryteriów: część torów dla ról, część dla działów, a część dla systemów w tej samej puli. Trzeci to używanie torów dla niezależnych stron, które powinny być osobnymi pulami. Czwarty to tworzenie toru dla każdej osoby, co zamienia diagram w schemat organizacyjny, który trzeba przerysować za każdym razem, gdy ktoś zmienia stanowisko.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o torach (Lanes)
+- [Dokumentacja Camunda 8: zadania użytkownika](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)

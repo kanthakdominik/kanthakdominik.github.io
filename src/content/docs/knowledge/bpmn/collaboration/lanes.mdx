@@ -1,0 +1,65 @@
+---
+title: "Lanes"
+description: "How lanes divide a pool by role, department or system, how nested lanes work, what lanes do not mean, and why they have no effect on how a process runs."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A lane is a horizontal band inside a pool. Lanes divide a pool into areas, most often by who is responsible for the work: a role, a department or a system. Every element placed in a lane belongs to it. Lanes are the reason diagrams of this kind are often called swimlane diagrams, by analogy with a swimming pool divided into lanes.
+
+## What lanes show
+
+Lanes answer the question "who does this?" within one process. A process that crosses several departments, with work passing from one to another, is drawn as one pool with a lane for each department. The reader can then see at a glance which steps each party performs and, just as importantly, where the work changes hands.
+
+<BpmnViewer src="/diagrams/bpmn/lanes.bpmn" title="Insurance claim handled across three lanes" height="440px" />
+
+In the example, an insurance company handles a claim in three lanes. Customer service registers the claim, the claims adjuster assesses the damage and decides whether the claim is justified, and then either customer service sends a rejection or the payment system pays out the compensation. Every arrow that crosses a lane border is a handover: the claim moves from one desk to another, or from a person to a system. Handovers are where processes most often slow down, get lost or need clarification, so making them visible is one of the main benefits of lanes.
+
+Unlike between pools, sequence flow crosses freely between lanes. All the lanes belong to the same process, controlled by the same participant, so the order of work is defined across them.
+
+## What lanes can represent
+
+The specification deliberately does not say what lanes mean. It defines them as a way of partitioning and organising the elements of a process, and leaves the criterion to the modeller. In practice lanes most often represent one of the following.
+
+**Roles** are the most common and usually the best choice. "Claims adjuster", "Customer service" or "Approver" describe responsibility independently of the current organisation chart, which tends to change more often than the process.
+
+**Departments or organisational units** are common on diagrams intended for management, which want to see how work flows across the organisation. They are more fragile, because a reorganisation makes the diagram wrong even if the process has not changed.
+
+**Systems** are useful when a significant part of the work is automated. A lane for the payment system or the document management system shows clearly which steps no person performs. In the example, the payment system has its own lane for this reason.
+
+It is good practice to use one criterion per pool. A pool in which some lanes are roles, some departments and some systems leaves the reader unsure what a lane means, and an element can be in only one lane, so the categories compete.
+
+## Nested lanes
+
+A lane can be divided into further lanes. A "Sales" lane might contain "Inside sales" and "Field sales", or a "Back office" lane might contain several teams. The specification allows any depth of nesting, and the modelling tools draw nested lanes as narrower bands inside the parent lane, each with its own name.
+
+Nesting helps when the diagram is read at two levels: someone interested in departments looks at the outer lanes, someone interested in teams at the inner ones. Beyond two levels it usually becomes hard to read, and the diagram is better split into several diagrams or the process into sub-processes.
+
+## What lanes do not mean
+
+Lanes are among the most misunderstood elements of BPMN, and three misconceptions are worth naming.
+
+The first is that lanes **assign work**. In a model meant for people, a lane says who is responsible. But BPMN defines no execution semantics for lanes: they do not decide which person gets a user task, they do not check authorisation, and moving a task to another lane does not change who can perform it in a running system. Assigning work is done with the properties of the task itself, such as its potential owners.
+
+The second is that lanes are **separate processes**. They are not. A process with five lanes is one process, with one set of instances. If the parties in the lanes work independently and only send each other messages, they should be separate pools.
+
+The third is that an element **must** be in a lane. It is common, but optional. A pool without lanes is perfectly valid and often clearer, especially for automated processes where the question "who?" has only one answer.
+
+## Lanes and readability
+
+Lanes make a diagram larger, especially in height, and every lane crossing adds a bend to the arrows. For a process with many small handovers, the lanes can dominate the diagram. Two techniques help. The first is to order the lanes so that the main path flows mostly in one direction, typically from the top left to the bottom right. The second is to ask whether each handover really matters to the audience; sometimes a single lane with tasks named after the role, such as "Adjuster: assess damage", communicates the same thing more compactly. Both forms are valid, and the choice depends on whether the handovers are the point of the diagram.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 ignore lanes when executing a process. Who can work on a user task is defined by the task's own assignment properties: assignee, candidate users and candidate groups. Lanes stay visible in the modelling tools and in monitoring, where they help people understand the model, but moving a task between lanes changes nothing at run time.
+:::
+
+## Common mistakes
+
+The first mistake is expecting lanes to assign tasks in a running system. The second is mixing criteria, with some lanes for roles, some for departments and some for systems in the same pool. The third is using lanes for independent parties that should be separate pools. The fourth is creating a lane for every person, which turns the diagram into an organisation chart and has to be redrawn every time someone changes jobs.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Lanes sub-clause
+- [Camunda 8 documentation: user tasks](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)
