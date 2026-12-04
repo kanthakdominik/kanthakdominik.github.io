@@ -16,7 +16,7 @@ const { items } = Astro.props;
 		items.map((i) => (
 			<li>
 				<span class="dl-n">{i.n}</span>
-				<strong>{i.title}</strong>
+				<strong set:html={i.title} />
 				<span class="dl-text" set:html={i.text} />
 			</li>
 		))

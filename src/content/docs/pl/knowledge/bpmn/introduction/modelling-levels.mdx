@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Specyfikacja BPMN 2.0 opisuje bardzo wiele elementów, a każdy z nich ma jeszcze szereg atrybutów. Nikt nie używa ich wszystkich naraz i nikt nie powinien. Ten sam proces można narysować prosto, żeby pokazać ogólny przebieg pracy, albo bardzo szczegółowo, żeby silnik mógł go wykonać. Ta strona wyjaśnia, jakie poziomy modelowania wyróżnia się w praktyce, jak specyfikacja formalizuje je w postaci klas zgodności i jak dobrać poziom szczegółu do tego, kto będzie diagram czytał.
 
@@ -17,9 +20,16 @@ Najłatwiej zrozumieć różnicę między poziomami na przykładzie. Poniżej je
 
 Taki diagram wystarczy, żeby uzgodnić z zespołem, kto co robi i w jakiej kolejności. Nie odpowiada jednak na wiele pytań, które pojawią się, gdy ktoś zechce ten proces usprawnić albo zautomatyzować. Skąd właściwie przychodzi faktura? Co się dzieje, jeśli kierownik nie zatwierdzi jej przez tydzień? Kto płaci fakturę i co, jeśli bank odrzuci przelew? Poniżej ten sam proces narysowany bardziej szczegółowo.
 
-<BpmnViewer src="/diagrams/bpmn/invoice-analytic-pl.bpmn" title="Obsługa faktury: model analityczny" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/invoice-analytic-pl.bpmn" title="Obsługa faktury: model analityczny" height="460px" markers={[{ element: 'InvoiceReceived', n: 1 }, { element: 'CheckInvoice', n: 2 }, { element: 'ApprovalOverdue', n: 3 }, { element: 'PaymentFailed', n: 4 }]} />
 
-Zdarzenie początkowe ma teraz typ komunikatu, co mówi, że proces startuje w chwili otrzymania faktury od kogoś z zewnątrz. Zadania mają typy: sprawdzenie i zatwierdzenie wykonuje człowiek w systemie (zadanie użytkownika), a płatność wykonuje system (zadanie usługi). Na zadaniu zatwierdzenia pojawiło się nieprzerywające zdarzenie czasowe: po trzech dniach system wysyła przypomnienie, ale zadanie dalej czeka na decyzję. Na zadaniu płatności jest zdarzenie błędu, które przekierowuje proces do wyjaśnienia problemu, jeśli płatność się nie powiedzie. Ten diagram mówi znacznie więcej, ale wymaga też od czytelnika znajomości większej liczby symboli.
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie początkowe komunikatu', text: 'Proces startuje w chwili otrzymania faktury od kogoś z zewnątrz.' },
+  { n: 2, title: 'Zadania z typem', text: 'Sprawdzenie i zatwierdzenie wykonuje człowiek w systemie (zadania użytkownika), a płatność wykonuje system (zadanie usługi).' },
+  { n: 3, title: 'Nieprzerywające zdarzenie czasowe', text: 'Po trzech dniach system wysyła przypomnienie, ale zadanie zatwierdzenia dalej czeka na decyzję.' },
+  { n: 4, title: 'Zdarzenie błędu', text: 'Jeśli płatność się nie powiedzie, proces przechodzi do wyjaśnienia problemu.' },
+]} />
+
+Ten diagram mówi znacznie więcej, ale wymaga też od czytelnika znajomości większej liczby symboli.
 
 Gdyby ten proces miał trafić do silnika, kolejnym krokiem byłoby uzupełnienie go o informacje, których na diagramie nie widać: definicję komunikatu i sposób jego korelacji, wyrażenie czasu dla zdarzenia czasowego, warunki na przepływach wychodzących z bramki, kod błędu, dane wejściowe i wyjściowe zadań oraz konfigurację techniczną zależną od silnika. Graficznie diagram prawie by się nie zmienił, ale stałby się kompletną specyfikacją wykonania.
 
@@ -27,13 +37,17 @@ Gdyby ten proces miał trafić do silnika, kolejnym krokiem byłoby uzupełnieni
 
 W środowisku praktyków utrwalił się podział na trzy poziomy modelowania, który najszerzej spopularyzował Bruce Silver w swoich książkach i szkoleniach. Nazwy bywają różne, ale sens jest wszędzie podobny.
 
-Poziom **opisowy** służy do pokazania ogólnego przebiegu procesu. Używa niewielkiego zestawu elementów, który rozumie każdy po krótkim wprowadzeniu, i skupia się na tym, co się dzieje i kto to robi. Pomija większość wyjątków i nie wnika w to, jak zadania są realizowane. To poziom typowy dla dokumentacji, map procesów i rozmów z kierownictwem.
+| Poziom | Co pokazuje | Typowe zastosowanie |
+| --- | --- | --- |
+| **Opisowy** | Ogólny przebieg, niewielkim zestawem elementów, który każdy rozumie po krótkim wprowadzeniu; większość wyjątków jest pominięta | Dokumentacja, mapy procesów, rozmowy z kierownictwem |
+| **Analityczny** | Proces dokładnie, z ważnymi wyjątkami, zdarzeniami czasowymi, komunikacją z innymi uczestnikami i typami zadań, ale bez szczegółów technicznych | Analiza procesów, projektowanie procesu docelowego, przekazanie wymagań zespołowi technicznemu |
+| **Wykonywalny** | Model analityczny uzupełniony o wszystko, czego potrzebuje silnik; większość tego nie widać na diagramie, bo żyje w atrybutach w pliku XML | Programiści automatyzujący proces |
 
-Poziom **analityczny** pokazuje proces dokładnie, łącznie z najważniejszymi wyjątkami, zdarzeniami czasowymi, komunikacją z innymi uczestnikami i typami zadań. Taki diagram powinien być na tyle precyzyjny, żeby dało się go jednoznacznie przeczytać bez autora obok, ale nadal nie zawiera szczegółów technicznych. To poziom typowy dla analizy procesów, projektowania procesu docelowego i przekazania wymagań zespołowi technicznemu.
+<Rule>
+Trzy poziomy to etapy jednego rosnącego modelu, a nie trzy osobne modele.
+</Rule>
 
-Poziom **wykonywalny** to model analityczny uzupełniony o wszystko, czego potrzebuje silnik. Większość dodatkowych informacji jest niewidoczna na diagramie, bo żyje w atrybutach elementów w pliku XML. To poziom, na którym pracują programiści automatyzujący proces.
-
-Ważne jest to, że te poziomy nie są trzema różnymi modelami, które trzeba utrzymywać osobno. W dobrze prowadzonym projekcie model rośnie: zaczyna jako opisowy, staje się analityczny, a potem wykonywalny, i przez cały czas pozostaje czytelny dla wszystkich, którzy uczestniczyli we wcześniejszych etapach. Nie zawsze się to udaje, bo model wykonywalny czasem wymaga kroków technicznych, których biznes nie chce oglądać, ale warto do tego dążyć, bo to właśnie wspólny model jest główną przewagą BPMN nad innymi podejściami.
+W dobrze prowadzonym projekcie model rośnie: zaczyna jako opisowy, staje się analityczny, a potem wykonywalny, i przez cały czas pozostaje czytelny dla wszystkich, którzy uczestniczyli we wcześniejszych etapach. Nie zawsze się to udaje, bo model wykonywalny czasem wymaga kroków technicznych, których biznes nie chce oglądać, ale warto do tego dążyć, bo to właśnie wspólny model jest główną przewagą BPMN nad innymi podejściami.
 
 ## Klasy zgodności w specyfikacji
 
@@ -57,11 +71,11 @@ Silniki w praktyce wspierają pewien podzbiór elementów, zwykle bardzo szeroki
 
 Najczęstszym błędem nie jest wybór złego poziomu, ale mieszanie poziomów na jednym diagramie albo pokazywanie odbiorcy poziomu, który go przerasta. Kilka zasad, które sprawdzają się w praktyce, wynika wprost z tego, co opisałem wyżej.
 
-Jeśli diagram ma trafić do zarządu albo do osób, które BPMN widzą pierwszy raz, trzymaj się poziomu opisowego. Każdy dodatkowy symbol wymaga wyjaśnienia, a odbiorca, który nie rozumie połowy znaków, przestaje ufać całemu diagramowi. Szczegóły można przenieść do podprocesów, które rozwija się tylko na życzenie.
-
-Jeśli diagram ma być podstawą do decyzji projektowych albo do przekazania wymagań, potrzebujesz poziomu analitycznego. Tu ukrywanie wyjątków jest szkodliwe, bo to właśnie one najczęściej generują koszty i błędy. Lepiej pokazać na diagramie, co się dzieje, gdy klient nie odpowiada, niż zostawić to do ustalenia w trakcie implementacji.
-
-Jeśli model ma być wykonywany, pamiętaj, że jego czytelność nadal ma znaczenie. Model wykonywalny jest czytany przez ludzi częściej, niż się wydaje: przy analizie incydentów, przy zmianach procesu, przy audycie. Szczegóły techniczne warto trzymać w atrybutach i konfiguracji, a nie dokładać na diagram dodatkowe kroki, które nie mają sensu biznesowego.
+<ElementCards items={[
+  { symbol: 'task', title: 'Zarząd albo nowi czytelnicy: opisowy', text: 'Każdy dodatkowy symbol wymaga wyjaśnienia, a odbiorca, który nie rozumie połowy znaków, przestaje ufać całemu diagramowi. Szczegóły można przenieść do podprocesów, które rozwija się tylko na życzenie.' },
+  { symbol: 'event-boundary-timer', title: 'Decyzje projektowe i wymagania: analityczny', text: 'Tu ukrywanie wyjątków jest szkodliwe, bo to one najczęściej generują koszty i błędy. Lepiej pokazać, co się dzieje, gdy klient nie odpowiada, niż zostawić to do ustalenia w trakcie implementacji.' },
+  { symbol: 'task-service', title: 'Model wykonywany: nadal czytelny', text: 'Model wykonywalny jest czytany przez ludzi częściej, niż się wydaje: przy analizie incydentów, przy zmianach procesu, przy audycie. Szczegóły techniczne warto trzymać w atrybutach i konfiguracji, a nie dokładać kroków bez sensu biznesowego.' },
+]} />
 
 Wreszcie niezależnie od poziomu każdy element, który pojawia się na diagramie, powinien być użyty zgodnie ze swoim znaczeniem. Model opisowy nie jest wymówką do niechlujstwa. Prosty diagram z poprawnie użytymi kilkoma elementami jest znacznie lepszy od rozbudowanego diagramu, w którym połowa symboli znaczy coś innego, niż sugeruje specyfikacja.
 

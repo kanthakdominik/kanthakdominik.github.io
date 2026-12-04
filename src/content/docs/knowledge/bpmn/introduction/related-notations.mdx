@@ -5,6 +5,9 @@ sidebar:
   order: 6
 ---
 
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 BPMN did not appear in a vacuum, and it is not the only way to describe processes. Several other notations existed before it and alongside it, and some are still widely used. This page sorts out those relationships: which standards complement BPMN, which compete with it, and when it makes sense to reach for something else.
 
 ## Siblings from the OMG: DMN and CMMN
@@ -15,7 +18,13 @@ The Object Management Group looks after three standards that together cover most
 
 **CMMN** (Case Management Model and Notation) is for modelling work whose course cannot be fixed in advance. Version 1.0 came out in May 2014 and 1.1 in December 2016. In CMMN, instead of a sequence of steps, you model a case: a set of tasks that may be performed, conditions that make them available, and milestones that mark progress. What actually gets done and in what order is largely decided by the person handling the case. Typical examples are handling an insurance claim, managing a patient's care or investigating a complaint. CMMN never became as popular as BPMN and DMN, and some vendors that supported it have dropped that support, but the idea of separating structured from unstructured work remains very valuable.
 
-The three standards touch at well-defined points. A BPMN process can invoke a DMN decision through a business rule task. A CMMN case can start a BPMN process as one of its tasks, and some engines also let a BPMN process start a case through their own extensions. So within one organisation, the predictable part of the work can be described as a process, the flexible part as a case and the rules as decisions, each in the notation that fits it.
+The three standards touch at well-defined points, summarised in the table below. So within one organisation, the predictable part of the work can be described as a process, the flexible part as a case and the rules as decisions, each in the notation that fits it.
+
+| Standard | Models | First version | Where it meets BPMN |
+| --- | --- | --- | --- |
+| **BPMN** | Processes: an ordered flow of work | 1.0 in 2004; 2.0.2, the current one, in 2014 | |
+| **DMN** | Decisions: decision tables and FEEL expressions | 1.0 in September 2015 | A BPMN process invokes a decision through a business rule task |
+| **CMMN** | Cases: work whose order is decided by the person handling it | 1.0 in May 2014, 1.1 in December 2016 | A case can start a BPMN process as one of its tasks; some engines also let a process start a case through their own extensions |
 
 ## EPC: the event-driven process chain
 
@@ -23,7 +32,16 @@ The EPC notation (Event-driven Process Chain, in German Ereignisgesteuerte Proze
 
 An EPC diagram consists of alternating events (hexagons), which describe states, and functions (rounded rectangles), which describe activities. They are connected by AND, OR and XOR logical operators. A characteristic rule is that every function is followed by an event and vice versa, which makes EPC diagrams rather long-winded. The extended version, eEPC, adds organisational units, systems and data.
 
-BPMN took a few ideas from EPC, but differs from it in important ways. It does not require an event between every pair of activities, it has a rich system of event and task types, it distinguishes sequence flow from message flow, and above all it has a standard file format and defined execution semantics. EPC is not the standard of any standards body and has no single official semantics, which makes exchanging and automating models harder. If you meet an organisation with a large repository of EPC models, migrating to BPMN is usually possible, but it takes more than a mechanical translation of symbols.
+BPMN took a few ideas from EPC, but differs from it in important ways.
+
+| | EPC | BPMN |
+| --- | --- | --- |
+| Between two activities | An event is required after every function and before the next one | Activities can follow each other directly |
+| Element types | Events, functions and AND, OR and XOR operators | A rich system of event, task and gateway types |
+| Kinds of flow | One kind of connection | Sequence flow inside a process, message flow between participants |
+| Standard and semantics | Not the standard of any standards body, with no single official semantics | An OMG and ISO standard with a file format and defined execution semantics |
+
+The last row matters most in practice, because it makes exchanging and automating EPC models harder. If you meet an organisation with a large repository of EPC models, migrating to BPMN is usually possible, but it takes more than a mechanical translation of symbols.
 
 ## UML activity diagram
 
@@ -51,9 +69,21 @@ Both formats lost importance after BPMN 2.0, which has its own file format and i
 
 ## When to choose what
 
-If you are describing a flow of work in which you can identify the order of steps, the participants and the decisions, choose BPMN. If the decision logic is complex and should be managed by the business, describe it in DMN and invoke it from the process. If the work is largely unpredictable and depends on expert judgement, consider CMMN or an ad-hoc sub-process in BPMN, and in practice often a solution outside the standards. If you first want to see the whole value chain and find waste, start with a value stream map. If you are describing an algorithm inside a single system, a UML activity diagram or a plain flowchart is enough.
+The table below sums up the page as a set of starting points. Each row is a situation you are likely to meet and the notation that fits it best.
 
-Choosing a notation is not a choice for life, and in a mature organisation all these techniques can live side by side. What matters is that each one is used for what it was designed to do.
+| Situation | Reach for | Note |
+| --- | --- | --- |
+| A flow of work with a clear order of steps, participants and decisions | <BpmnSymbol name="task" size={26} /> BPMN | The default for anything with a describable flow |
+| Complex decision logic that the business should manage | <BpmnSymbol name="task-business-rule" size={26} /> DMN | Invoked from the process through a business rule task |
+| Largely unpredictable work that depends on expert judgement | <BpmnSymbol name="ad-hoc" size={26} /> CMMN | Or an ad-hoc sub-process in BPMN, and in practice often a solution outside the standards |
+| Seeing the whole value chain and finding waste | Value stream map | A first step, before designing processes in detail |
+| An algorithm inside a single system | UML or a flowchart | A UML activity diagram or a plain flowchart is enough |
+
+Choosing a notation is not a choice for life, and in a mature organisation all these techniques can live side by side.
+
+<Rule>
+Use each notation for what it was designed to do.
+</Rule>
 
 ## Sources
 

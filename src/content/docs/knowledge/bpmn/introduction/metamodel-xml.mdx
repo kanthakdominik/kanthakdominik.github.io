@@ -5,6 +5,10 @@ sidebar:
   order: 5
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+
 The BPMN diagram you see on screen is only one side of a model. Underneath is an XML file that describes the same process in a form tools and engines understand. Since version 2.0 the structure of this file is part of the standard, which is why the same file can be opened in different modelers and deployed to different engines. This page explains how such a file is built and shows why it pays to be able to read it, even if you normally work only with the diagram.
 
 ## Metamodel: what it actually means
@@ -15,7 +19,20 @@ Thanks to the metamodel, every element of a diagram has a precise definition tha
 
 ## Two layers: semantics and graphics
 
-The most important thing to understand about a `.bpmn` file is that it is split into two independent layers. The first, the **semantic layer**, describes what the process does: which elements it contains, how they are connected, which types and attributes they have. The second, the **graphical layer**, defined in the part of the specification called BPMN Diagram Interchange (BPMN DI), describes how the model looks: where each shape is, how big it is and where the lines run.
+The most important thing to understand about a `.bpmn` file is that it is split into two independent layers, stored side by side in the same file.
+
+<Compare kind="options" wrong="Semantic layer" right="Graphical layer (BPMN DI)">
+<div slot="wrong">
+
+Describes what the process does: which elements it contains, how they are connected, and which types and attributes they have. This is the part an engine reads.
+
+</div>
+<div slot="right">
+
+Defined in the part of the specification called BPMN Diagram Interchange. Describes how the model looks: where each shape is, how big it is and where the lines run.
+
+</div>
+</Compare>
 
 The layers are linked only by identifiers. Every shape in the graphical layer points to the semantic element it represents. This split has important consequences. A process engine needs only the semantic layer and usually ignores the graphical one. A file without the graphical layer is a valid model, but it cannot be drawn without automatic layout. And one semantic model can have several diagrams, for example a separate view for each sub-process.
 
@@ -70,11 +87,13 @@ Below is a shortened file for a very simple process: a start event, one user tas
 </bpmn:definitions>
 ```
 
-The root of the file is always the **`definitions`** element. It declares the namespaces the file uses and the `targetNamespace`, the namespace the definitions in this file belong to. The namespace `http://www.omg.org/spec/BPMN/20100524/MODEL` is shared by all 2.0.x versions: releases 2.0.1 and 2.0.2 kept the same namespace. The `definitions` element is a container and can hold many top-level elements: processes, collaborations, definitions of messages, signals and errors, and diagrams.
+The file has three main parts, read from the outside in.
 
-The **`process`** element holds the semantic layer of a process. Its children are the flow elements (events, activities and gateways) and the sequence flows that connect them. Note that a sequence flow is a separate element with `sourceRef` and `targetRef` attributes, and the `incoming` and `outgoing` elements inside events and tasks only repeat that information from the other side. The `isExecutable` attribute says whether the process is meant to be executed. Engines usually skip processes with this attribute set to `false` when deploying.
-
-The **`BPMNDiagram`** element opens the graphical layer. It contains exactly one plane, `BPMNPlane`, which points to the top-level element shown on the diagram: a process or a collaboration. On the plane there are shapes, `BPMNShape`, each with a `Bounds` rectangle giving its position and size, and edges, `BPMNEdge`, each with a list of `waypoint` points the line passes through. The `bpmnElement` attribute links every shape and every edge to a semantic element.
+<DiagramLegend items={[
+  { n: 1, title: '<code>definitions</code>: the root', text: 'It declares the namespaces the file uses and the <code>targetNamespace</code> its definitions belong to. The namespace <code>http://www.omg.org/spec/BPMN/20100524/MODEL</code> is shared by all 2.0.x versions, because 2.0.1 and 2.0.2 kept it. The element is a container for many top-level elements: processes, collaborations, definitions of messages, signals and errors, and diagrams.' },
+  { n: 2, title: '<code>process</code>: the semantic layer', text: 'Its children are the flow elements (events, activities and gateways) and the sequence flows between them. A sequence flow is a separate element with <code>sourceRef</code> and <code>targetRef</code>; the <code>incoming</code> and <code>outgoing</code> elements inside events and tasks only repeat that from the other side. Engines usually skip processes whose <code>isExecutable</code> is <code>false</code> when deploying.' },
+  { n: 3, title: '<code>BPMNDiagram</code>: the graphical layer', text: 'It holds exactly one <code>BPMNPlane</code>, which points to the process or collaboration shown. On the plane lie shapes (<code>BPMNShape</code>, each with a <code>Bounds</code> rectangle) and edges (<code>BPMNEdge</code>, each with a list of <code>waypoint</code> points). The <code>bpmnElement</code> attribute links every shape and edge to its semantic element.' },
+]} />
 
 ## Collaboration, pools and lanes in XML
 
@@ -90,15 +109,33 @@ Some things are defined at the `definitions` level and only referenced from the 
 
 The specification anticipates that tools and engines will need information the standard does not define. For that there is the **`extensionElements`** element, which can appear inside almost any element, as well as the ability to add attributes from your own namespaces. Engines use this heavily: assigning a task to a particular group of users, naming a Java class or a job type for a worker, mapping variables, configuring retries and many other settings are all stored as extensions.
 
-:::note[How engines handle it]
-In files prepared for Camunda 7 the extensions use the `camunda:` namespace prefix, and for Camunda 8 the `zeebe:` prefix. Flowable uses `flowable:`. These extensions are not portable, so moving an executable model between engines always requires reviewing and rewriting the configuration, even if the diagram itself stays the same.
-:::
+Each engine has its own namespace for extensions, and the configuration stored there differs from engine to engine.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Extensions use the `zeebe:` prefix. A service task, for example, carries a `zeebe:taskDefinition` element whose `type` names the job type that a job worker subscribes to, and variable mappings are stored as `zeebe:ioMapping`.
+</TabItem>
+<TabItem label="Camunda 7">
+Extensions use the `camunda:` prefix, mostly as attributes: `camunda:class` or `camunda:delegateExpression` on a service task, `camunda:assignee` or `camunda:candidateGroups` on a user task, `camunda:asyncBefore` for transaction boundaries.
+</TabItem>
+<TabItem label="Specification">
+The standard only provides the mechanism: `extensionElements` and attributes from other namespaces. What goes inside is up to each vendor, so other engines have their own prefixes too, for example `flowable:` in Flowable.
+</TabItem>
+</Tabs>
+
+These extensions are not portable, so moving an executable model between engines always requires reviewing and rewriting the configuration, even if the diagram itself stays the same.
 
 Extensions have one good property: a tool that does not understand them should skip them and keep them. A model with one engine's extensions can therefore usually be opened and viewed in any standard-conformant modeler.
 
 ## Why it pays to read the XML
 
-Most of the time you work with the diagram in a modeler and do not need to look into the file. But there are situations where knowing its structure is very useful. Reviewing changes in version control is the most common: the difference between two versions of a process is a difference in XML, and being able to tell a semantic change from a shape moved by a few pixels saves a lot of time. The second is troubleshooting: when an engine rejects a model or behaves unexpectedly, the answer is almost always in attributes you cannot see on the diagram. The third is processing models automatically, for example generating documentation, checking naming rules or migrating models between engines.
+Most of the time you work with the diagram in a modeler and do not need to look into the file. There are three situations, though, where knowing its structure saves a lot of time.
+
+| Situation | What the XML tells you |
+| --- | --- |
+| Reviewing changes in version control | The difference between two versions of a process is a difference in XML. Being able to tell a semantic change from a shape moved by a few pixels makes a review much faster. |
+| Troubleshooting | When an engine rejects a model or behaves unexpectedly, the answer is almost always in attributes you cannot see on the diagram. |
+| Processing models automatically | Generating documentation, checking naming rules or migrating models between engines all work on the file, not on the picture. |
 
 ## Sources
 

@@ -5,6 +5,9 @@ sidebar:
   order: 6
 ---
 
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 BPMN nie powstał w próżni i nie jest jedynym sposobem opisywania procesów. Przed nim i obok niego funkcjonuje kilka innych notacji, a niektóre z nich nadal są powszechnie używane. Ta strona porządkuje te relacje: pokazuje, które standardy uzupełniają BPMN, które z nim konkurują i w jakich sytuacjach warto sięgnąć po coś innego.
 
 ## Rodzeństwo z OMG: DMN i CMMN
@@ -15,7 +18,13 @@ Object Management Group opiekuje się trzema standardami, które razem obejmują
 
 **CMMN** (Case Management Model and Notation) służy do modelowania pracy, której przebiegu nie da się z góry ustalić. Wersja 1.0 ukazała się w maju 2014 roku, a 1.1 w grudniu 2016 roku. W CMMN zamiast sekwencji kroków modeluje się sprawę, czyli zbiór zadań, które mogą być wykonane, warunków, które je udostępniają, i kamieni milowych, które oznaczają postęp. To, co faktycznie zostanie zrobione i w jakiej kolejności, decyduje w dużej mierze człowiek prowadzący sprawę. Typowe przykłady to obsługa szkody ubezpieczeniowej, prowadzenie pacjenta czy dochodzenie w sprawie reklamacji. CMMN nie zyskał takiej popularności jak BPMN i DMN, a część producentów, którzy go wspierali, wycofała się z tego wsparcia, ale sam pomysł oddzielenia pracy ustrukturyzowanej od nieustrukturyzowanej pozostaje bardzo wartościowy.
 
-Te trzy standardy mają wspólne punkty styku. Proces BPMN może wywołać decyzję DMN przez zadanie reguły biznesowej. Sprawa CMMN może uruchomić proces BPMN jako jedno ze swoich zadań, a niektóre silniki pozwalają też procesowi BPMN uruchomić sprawę przez własne rozszerzenia. Dzięki temu w jednej organizacji można opisać przewidywalną część pracy procesem, elastyczną częścią sprawą, a reguły decyzjami, i każdą z tych rzeczy w notacji, która do niej pasuje.
+Te trzy standardy mają wspólne punkty styku, zebrane w tabeli poniżej. Dzięki temu w jednej organizacji można opisać przewidywalną część pracy procesem, elastyczną część sprawą, a reguły decyzjami, i każdą z tych rzeczy w notacji, która do niej pasuje.
+
+| Standard | Co modeluje | Pierwsza wersja | Punkt styku z BPMN |
+| --- | --- | --- | --- |
+| **BPMN** | Procesy: uporządkowany przebieg pracy | 1.0 w 2004; aktualna 2.0.2 w 2014 | |
+| **DMN** | Decyzje: tabele decyzyjne i wyrażenia FEEL | 1.0 we wrześniu 2015 | Proces BPMN wywołuje decyzję przez zadanie reguły biznesowej |
+| **CMMN** | Sprawy: pracę, której kolejność ustala prowadzący sprawę | 1.0 w maju 2014, 1.1 w grudniu 2016 | Sprawa może uruchomić proces BPMN jako jedno ze swoich zadań; niektóre silniki pozwalają też procesowi uruchomić sprawę przez własne rozszerzenia |
 
 ## EPC: łańcuch procesów sterowany zdarzeniami
 
@@ -23,7 +32,16 @@ Notacja EPC (Event-driven Process Chain, po niemiecku Ereignisgesteuerte Prozess
 
 Diagram EPC składa się z naprzemiennych zdarzeń (sześciokąty), które opisują stany, oraz funkcji (prostokąty z zaokrąglonymi rogami), które opisują czynności. Łączą je operatory logiczne AND, OR i XOR. Charakterystyczna jest zasada, że po każdej funkcji następuje zdarzenie i odwrotnie, co sprawia, że diagramy EPC są dość rozwlekłe. Rozszerzona wersja, eEPC, dodaje jednostki organizacyjne, systemy i dane.
 
-BPMN przejął z EPC kilka idei, ale różni się od niego w ważnych punktach. Nie wymaga zdarzenia między każdą parą czynności, ma bogaty system typów zdarzeń i zadań, rozróżnia przepływ sekwencji i przepływ komunikatów, a przede wszystkim ma standardowy format zapisu i opisaną semantykę wykonania. EPC nie jest standardem żadnej organizacji normalizacyjnej i nie ma jednej oficjalnej semantyki, co utrudnia wymianę modeli i ich automatyzację. Jeśli trafisz na organizację z dużym repozytorium modeli EPC, migracja do BPMN jest zwykle możliwa, ale wymaga więcej niż mechanicznego przetłumaczenia symboli.
+BPMN przejął z EPC kilka idei, ale różni się od niego w ważnych punktach.
+
+| | EPC | BPMN |
+| --- | --- | --- |
+| Między dwiema czynnościami | Po każdej funkcji musi wystąpić zdarzenie, a dopiero po nim kolejna funkcja | Czynności mogą następować bezpośrednio po sobie |
+| Rodzaje elementów | Zdarzenia, funkcje i operatory AND, OR, XOR | Bogaty system typów zdarzeń, zadań i bramek |
+| Rodzaje przepływów | Jeden rodzaj połączenia | Przepływ sekwencji wewnątrz procesu, przepływ komunikatów między uczestnikami |
+| Standard i semantyka | Nie jest standardem żadnej organizacji normalizacyjnej i nie ma jednej oficjalnej semantyki | Standard OMG i ISO z formatem zapisu i opisaną semantyką wykonania |
+
+Ostatni wiersz ma w praktyce największe znaczenie, bo utrudnia wymianę modeli EPC i ich automatyzację. Jeśli trafisz na organizację z dużym repozytorium modeli EPC, migracja do BPMN jest zwykle możliwa, ale wymaga więcej niż mechanicznego przetłumaczenia symboli.
 
 ## Diagram aktywności UML
 
@@ -51,9 +69,21 @@ Oba formaty straciły na znaczeniu po wydaniu BPMN 2.0, który ma własny format
 
 ## Kiedy co wybrać
 
-Jeśli opisujesz przebieg pracy, w którym da się wskazać kolejność kroków, uczestników i decyzje, wybierz BPMN. Jeśli logika decyzji jest złożona i ma być zarządzana przez biznes, opisz ją w DMN i wywołaj z procesu. Jeśli praca jest w dużej mierze nieprzewidywalna i zależy od oceny eksperta, rozważ CMMN albo podproces ad hoc w BPMN, a w praktyce często także rozwiązanie spoza standardów. Jeśli chcesz najpierw zobaczyć cały łańcuch wartości i znaleźć marnotrawstwo, zacznij od mapy strumienia wartości. Jeśli opisujesz algorytm wewnątrz jednego systemu, wystarczy diagram aktywności UML albo zwykły schemat blokowy.
+Tabela poniżej podsumowuje stronę jako zestaw punktów wyjścia. Każdy wiersz to sytuacja, którą prawdopodobnie spotkasz, i notacja, która najlepiej do niej pasuje.
 
-Wybór notacji nie jest wyborem na zawsze, a w dojrzałej organizacji wszystkie te techniki mogą żyć obok siebie. Ważne jest tylko to, żeby każda była używana do tego, do czego została zaprojektowana.
+| Sytuacja | Po co sięgnąć | Uwagi |
+| --- | --- | --- |
+| Przebieg pracy z wyraźną kolejnością kroków, uczestnikami i decyzjami | <BpmnSymbol name="task" size={26} /> BPMN | Wybór domyślny dla wszystkiego, co ma opisywalny przebieg |
+| Złożona logika decyzji, którą ma zarządzać biznes | <BpmnSymbol name="task-business-rule" size={26} /> DMN | Wywoływany z procesu przez zadanie reguły biznesowej |
+| Praca w dużej mierze nieprzewidywalna, zależna od oceny eksperta | <BpmnSymbol name="ad-hoc" size={26} /> CMMN | Albo podproces ad hoc w BPMN, a w praktyce często rozwiązanie spoza standardów |
+| Zobaczenie całego łańcucha wartości i znalezienie marnotrawstwa | Mapa strumienia wartości | Pierwszy krok, przed szczegółowym projektowaniem procesów |
+| Algorytm wewnątrz jednego systemu | UML albo schemat blokowy | Wystarczy diagram aktywności UML albo zwykły schemat blokowy |
+
+Wybór notacji nie jest wyborem na zawsze, a w dojrzałej organizacji wszystkie te techniki mogą żyć obok siebie.
+
+<Rule>
+Każdej notacji używaj do tego, do czego została zaprojektowana.
+</Rule>
 
 ## Źródła
 

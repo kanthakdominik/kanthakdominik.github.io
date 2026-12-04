@@ -1,0 +1,73 @@
+---
+/**
+ * Vertical timeline: a year (or date) and one or two sentences per entry.
+ * `highlight` marks the entry that matters most today (shown with the accent colour).
+ *
+ *   <Timeline items={[{ when: '2004', text: 'BPMI.org releases BPMN 1.0.' }, { when: '2014', text: '...', highlight: true }]} />
+ */
+interface Props {
+	items: { when: string; text: string; highlight?: boolean }[];
+}
+const { items } = Astro.props;
+---
+
+<ol class="timeline not-content">
+	{
+		items.map((i) => (
+			<li class:list={{ highlight: i.highlight }}>
+				<span class="tl-when">{i.when}</span>
+				<span class="tl-text" set:html={i.text} />
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.timeline {
+		list-style: none;
+		margin: 1.5rem 0 2rem;
+		padding: 0;
+		border-inline-start: 2px solid var(--fj-p-low);
+	}
+	li {
+		position: relative;
+		display: grid;
+		grid-template-columns: 4.5rem 1fr;
+		gap: 0.75rem;
+		padding: 0.45rem 0 0.45rem 1.25rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.55;
+	}
+	li::before {
+		content: '';
+		position: absolute;
+		inset-inline-start: -0.4rem;
+		top: 0.85rem;
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 50%;
+		background: var(--sl-color-bg);
+		border: 2px solid var(--fj-p);
+	}
+	li.highlight::before {
+		background: var(--fj-a);
+		border-color: var(--fj-a);
+	}
+	.tl-when {
+		font-weight: 600;
+		color: var(--fj-p-text);
+		font-variant-numeric: tabular-nums;
+	}
+	li.highlight .tl-when {
+		color: var(--fj-a-text);
+	}
+	.tl-text {
+		color: var(--sl-color-gray-2);
+	}
+	@media (max-width: 30rem) {
+		li {
+			grid-template-columns: 1fr;
+			gap: 0.1rem;
+		}
+	}
+</style>

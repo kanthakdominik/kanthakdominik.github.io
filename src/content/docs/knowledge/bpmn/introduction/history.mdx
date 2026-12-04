@@ -5,7 +5,31 @@ sidebar:
   order: 1
 ---
 
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Timeline from '../../../../../components/Timeline.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+
 BPMN is more than twenty years old. Over that time it changed from a graphical notation meant simply to make process drawings consistent into a full standard with a metamodel, a file interchange format and a description of how a process should execute. You do not need this history to draw a correct diagram, but it helps a great deal in understanding why some elements look the way they do, and why older material, tools and discussions use terms that changed meaning or disappeared in version 2.0.
+
+<AtAGlance facts={[
+  { term: 'First version', value: 'BPMN 1.0, BPMI.org, May 2004' },
+  { term: 'Maintained by', value: 'The Object Management Group (OMG)' },
+  { term: 'Current version', value: 'BPMN 2.0.2, formally adopted in January 2014' },
+  { term: 'ISO standard', value: 'ISO/IEC 19510:2013, identical to 2.0.1' },
+]} />
+
+<Timeline items={[
+  { when: '2004', text: 'BPMI.org releases BPMN 1.0 (May).' },
+  { when: '2005', text: 'BPMI.org\'s activities are combined with the OMG.' },
+  { when: '2007', text: 'The OMG publishes the formal BPMN 1.0.' },
+  { when: '2008', text: 'BPMN 1.1 (January).' },
+  { when: '2009', text: 'BPMN 1.2 (January), the last version named Business Process Modeling Notation.' },
+  { when: '2010', text: 'BPMN 2.0 beta 2 (September) and the formal 2.0 specification (December, document formal/11-01-03).' },
+  { when: '2013', text: 'ISO/IEC 19510:2013 (July, identical to 2.0.1), BPMN 2.0.1 (September) and 2.0.2 (December).' },
+  { when: '2014', text: 'Formal adoption of BPMN 2.0.2 (January), still the current version.', highlight: true },
+]} />
+
+The sections below tell the story behind these dates.
 
 ## The starting point: every tool had its own symbols
 
@@ -47,20 +71,13 @@ The current OMG specification is BPMN 2.0.2. The OMG has not released a newer ve
 
 ## What this means in practice
 
-Three practical conclusions follow from this history. First, if you come across material that talks about "Business Process Modeling Notation", a mapping to BPEL or storage in XPDL, it most likely refers to version 1.x and should be read with that in mind. Second, when people say "BPMN" today they mean BPMN 2.0, or more precisely 2.0.2, and that is the version this whole knowledge base describes. Third, the specification itself has not changed for years, so knowledge of the standard is durable, and the differences you meet in practice come from which elements a given tool supports and which extensions it adds, not from the standard evolving.
+Three practical conclusions follow from this history.
 
-## Timeline
-
-| Year | Event |
-| --- | --- |
-| 2004 | BPMI.org releases BPMN 1.0 (May). |
-| 2005 | BPMI.org's activities are combined with the OMG. |
-| 2007 | The OMG publishes the formal BPMN 1.0. |
-| 2008 | BPMN 1.1 (January). |
-| 2009 | BPMN 1.2 (January), the last version named Business Process Modeling Notation. |
-| 2010 | BPMN 2.0 beta 2 (September) and the formal 2.0 specification (December, document formal/11-01-03). |
-| 2013 | ISO/IEC 19510:2013 (July, identical to 2.0.1), BPMN 2.0.1 (September) and 2.0.2 (December). |
-| 2014 | Formal adoption of BPMN 2.0.2 (January), still the current version. |
+<DiagramLegend items={[
+  { n: 1, title: 'Old material is easy to recognise', text: 'If you come across material that talks about "Business Process Modeling Notation", a mapping to BPEL or storage in XPDL, it most likely refers to version 1.x and should be read with that in mind.' },
+  { n: 2, title: '"BPMN" means 2.0.2', text: 'When people say "BPMN" today they mean BPMN 2.0, or more precisely 2.0.2, and that is the version this whole knowledge base describes.' },
+  { n: 3, title: 'The knowledge is durable', text: 'The specification has not changed for years. The differences you meet in practice come from which elements a tool supports and which extensions it adds, not from the standard evolving.' },
+]} />
 
 ## Sources
 

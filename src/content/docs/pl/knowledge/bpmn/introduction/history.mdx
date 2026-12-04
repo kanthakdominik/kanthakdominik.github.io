@@ -5,7 +5,31 @@ sidebar:
   order: 1
 ---
 
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Timeline from '../../../../../../components/Timeline.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+
 BPMN ma ponad dwadzieścia lat i w tym czasie zmienił się z notacji graficznej, która miała po prostu ujednolicić rysowanie procesów, w pełny standard z metamodelem, formatem wymiany plików i opisem tego, jak proces ma się wykonywać. Znajomość tej historii nie jest potrzebna, żeby narysować poprawny diagram, ale bardzo pomaga zrozumieć, dlaczego niektóre elementy wyglądają tak, a nie inaczej, i dlaczego w starszych materiałach, narzędziach i dyskusjach spotyka się pojęcia, które w wersji 2.0 zmieniły znaczenie albo zniknęły.
+
+<AtAGlance facts={[
+  { term: 'Pierwsza wersja', value: 'BPMN 1.0, BPMI.org, maj 2004' },
+  { term: 'Opiekun standardu', value: 'Object Management Group (OMG)' },
+  { term: 'Aktualna wersja', value: 'BPMN 2.0.2, formalnie przyjęta w styczniu 2014' },
+  { term: 'Norma ISO', value: 'ISO/IEC 19510:2013, równa wersji 2.0.1' },
+]} />
+
+<Timeline items={[
+  { when: '2004', text: 'BPMI.org publikuje BPMN 1.0 (maj).' },
+  { when: '2005', text: 'Działalność BPMI.org zostaje połączona z OMG.' },
+  { when: '2007', text: 'OMG publikuje formalną wersję BPMN 1.0.' },
+  { when: '2008', text: 'BPMN 1.1 (styczeń).' },
+  { when: '2009', text: 'BPMN 1.2 (styczeń), ostatnia wersja pod nazwą Business Process Modeling Notation.' },
+  { when: '2010', text: 'BPMN 2.0 beta 2 (wrzesień) i formalna specyfikacja 2.0 (grudzień, dokument formal/11-01-03).' },
+  { when: '2013', text: 'ISO/IEC 19510:2013 (lipiec, treść równa 2.0.1), BPMN 2.0.1 (wrzesień) i 2.0.2 (grudzień).' },
+  { when: '2014', text: 'Formalne przyjęcie BPMN 2.0.2 (styczeń), wersji aktualnej do dziś.', highlight: true },
+]} />
+
+Kolejne sekcje opowiadają historię, która stoi za tymi datami.
 
 ## Punkt wyjścia: każde narzędzie miało własne symbole
 
@@ -47,20 +71,13 @@ Aktualną wersją specyfikacji OMG jest BPMN 2.0.2. Od ponad dziesięciu lat OMG
 
 ## Co z tego wynika w praktyce
 
-Z tej historii płyną trzy praktyczne wnioski. Po pierwsze, jeśli trafisz na materiał, który mówi o „Business Process Modeling Notation”, odwzorowaniu na BPEL albo zapisie w XPDL, to najpewniej dotyczy wersji 1.x i trzeba go czytać z tą świadomością. Po drugie, gdy dziś mówimy „BPMN”, mamy na myśli BPMN 2.0, a dokładniej 2.0.2, i to wersja, którą opisuje cała ta baza wiedzy. Po trzecie, sama specyfikacja od lat się nie zmienia, więc wiedza o standardzie jest trwała, a różnice, które spotkasz w praktyce, wynikają z tego, które elementy dane narzędzie wspiera i jakie rozszerzenia dodaje, a nie z tego, że standard ewoluuje.
+Z tej historii płyną trzy praktyczne wnioski.
 
-## Oś czasu
-
-| Rok | Wydarzenie |
-| --- | --- |
-| 2004 | BPMI.org publikuje BPMN 1.0 (maj). |
-| 2005 | Działalność BPMI.org zostaje połączona z OMG. |
-| 2007 | OMG publikuje formalną wersję BPMN 1.0. |
-| 2008 | BPMN 1.1 (styczeń). |
-| 2009 | BPMN 1.2 (styczeń), ostatnia wersja pod nazwą Business Process Modeling Notation. |
-| 2010 | BPMN 2.0 beta 2 (wrzesień) i formalna specyfikacja 2.0 (grudzień, dokument formal/11-01-03). |
-| 2013 | ISO/IEC 19510:2013 (lipiec, treść równa 2.0.1), BPMN 2.0.1 (wrzesień) i 2.0.2 (grudzień). |
-| 2014 | Formalne przyjęcie BPMN 2.0.2 (styczeń), wersji aktualnej do dziś. |
+<DiagramLegend items={[
+  { n: 1, title: 'Stare materiały łatwo rozpoznać', text: 'Jeśli trafisz na materiał, który mówi o „Business Process Modeling Notation”, odwzorowaniu na BPEL albo zapisie w XPDL, to najpewniej dotyczy wersji 1.x i trzeba go czytać z tą świadomością.' },
+  { n: 2, title: '„BPMN” znaczy 2.0.2', text: 'Gdy dziś mówimy „BPMN”, mamy na myśli BPMN 2.0, a dokładniej 2.0.2, i to wersja, którą opisuje cała ta baza wiedzy.' },
+  { n: 3, title: 'Ta wiedza jest trwała', text: 'Specyfikacja od lat się nie zmienia. Różnice, które spotkasz w praktyce, wynikają z tego, które elementy dane narzędzie wspiera i jakie rozszerzenia dodaje, a nie z tego, że standard ewoluuje.' },
+]} />
 
 ## Źródła
 

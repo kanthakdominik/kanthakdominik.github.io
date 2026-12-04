@@ -6,20 +6,47 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import NotationFigure from '../../../../../../components/NotationFigure.astro';
 
 Kiedy ktoś mówi „diagram BPMN”, prawie zawsze ma na myśli diagram procesu: zdarzenia, zadania i bramki połączone strzałkami. To jednak tylko jeden z czterech rodzajów diagramów, które definiuje BPMN 2.0. Pozostałe trzy opisują współpracę wielu uczestników, każdy z innej perspektywy. Ta strona pokazuje, czym te diagramy się różnią, jak wiążą się ze sobą i dlaczego w praktyce spotyka się głównie dwa z nich.
 
+<ElementCards items={[
+  { href: '#diagram-procesu', symbol: 'task', title: 'Diagram procesu', text: 'Przebieg pracy w ramach jednego uczestnika. Zdecydowanie najczęściej używany rodzaj.' },
+  { href: '#diagram-współpracy', symbol: 'pool', title: 'Diagram współpracy', text: 'Kilku uczestników jako pule, połączonych wyłącznie komunikatami. Drugi najczęstszy rodzaj.' },
+  { href: '#diagram-choreografii', symbol: 'choreography-task', title: 'Diagram choreografii', text: 'Sam przebieg wymiany komunikatów, jako scenariusz między stronami, bez ich wewnętrznych procesów.' },
+  { href: '#diagram-konwersacji', symbol: 'conversation', title: 'Diagram konwersacji', text: 'Kto z kim rozmawia i o czym, bez kolejności i bez treści komunikatów.' },
+]} />
+
 ## Orkiestracja i choreografia
 
-Żeby zrozumieć podział na rodzaje diagramów, warto zacząć od dwóch pojęć, które dobrze opisują różnicę w perspektywie. **Orkiestracja** to opis procesu z punktu widzenia jednego uczestnika, który kontroluje jego przebieg. Jak dyrygent orkiestry, który decyduje, kto i kiedy gra, uczestnik wie, co robi w każdej chwili, na co czeka i jakie decyzje podejmuje. Diagram procesu i diagram współpracy to diagramy orkiestracji.
+Żeby zrozumieć podział na rodzaje diagramów, warto zacząć od dwóch pojęć, które dobrze opisują różnicę w perspektywie.
 
-**Choreografia** to opis interakcji między uczestnikami, w którym nikt nie jest dyrygentem. Jak tancerze, którzy znają kolejność kroków i reagują na siebie nawzajem, uczestnicy wymieniają komunikaty według ustalonego scenariusza, ale żaden z nich nie steruje całością. Diagram choreografii opisuje właśnie taki scenariusz: jakie komunikaty i w jakiej kolejności przepływają między stronami, bez pokazywania, co każda z nich robi wewnątrz.
+<Compare kind="options" wrong="Orkiestracja" right="Choreografia">
+<div slot="wrong">
+
+Opis procesu z punktu widzenia jednego uczestnika, który kontroluje jego przebieg. Jak dyrygent, który decyduje, kto i kiedy gra, uczestnik wie, co robi w każdej chwili, na co czeka i jakie decyzje podejmuje. Diagram procesu i diagram współpracy to diagramy orkiestracji.
+
+</div>
+<div slot="right">
+
+Opis interakcji między uczestnikami, w którym nikt nie jest dyrygentem. Jak tancerze, którzy znają kolejność kroków i reagują na siebie nawzajem, uczestnicy wymieniają komunikaty według ustalonego scenariusza, ale żaden z nich nie steruje całością. Diagram choreografii opisuje właśnie taki scenariusz.
+
+</div>
+</Compare>
 
 ## Diagram procesu
 
 Diagram procesu pokazuje przebieg pracy w ramach jednego uczestnika. Składa się ze zdarzeń, czynności i bramek połączonych przepływami sekwencji, może zawierać obiekty danych i artefakty, a czynności mogą być pogrupowane w tory. Jeśli na diagramie jest tylko jeden proces, pula wokół niego jest opcjonalna i często się ją pomija.
 
-Specyfikacja rozróżnia trzy rodzaje procesów. **Proces prywatny niewykonywalny** to proces wewnętrzny organizacji, modelowany w celach dokumentacyjnych lub analitycznych. Może być niekompletny pod względem technicznym, bo nikt nie zamierza go uruchamiać. **Proces prywatny wykonywalny** to proces wewnętrzny, który ma działać w silniku, więc musi być kompletny i precyzyjny. W pliku XML różnica między nimi sprowadza się do atrybutu `isExecutable` elementu `process`, ale w praktyce oznacza zupełnie inny poziom staranności. Trzeci rodzaj to **proces publiczny**, który pokazuje tylko te czynności i zdarzenia, które służą komunikacji z innymi uczestnikami. Wewnętrzne kroki są pominięte, a zostaje swego rodzaju interfejs procesu, który można pokazać partnerowi bez ujawniania szczegółów.
+Specyfikacja rozróżnia trzy rodzaje procesów. W pliku XML różnica między dwoma pierwszymi sprowadza się do atrybutu `isExecutable` elementu `process`, ale w praktyce oznacza zupełnie inny poziom staranności.
+
+| Rodzaj | Czym jest | Jak kompletny musi być |
+| --- | --- | --- |
+| **Prywatny niewykonywalny** | Proces wewnętrzny organizacji, modelowany w celach dokumentacyjnych lub analitycznych | Może być technicznie niekompletny, bo nikt nie zamierza go uruchamiać |
+| **Prywatny wykonywalny** | Proces wewnętrzny, który ma działać w silniku | Kompletny i precyzyjny |
+| **Publiczny** | Tylko czynności i zdarzenia służące komunikacji z innymi uczestnikami; wewnętrzne kroki są pominięte | Swego rodzaju interfejs, który można pokazać partnerowi bez ujawniania szczegółów |
 
 Diagram procesu jest zdecydowanie najczęściej używanym rodzajem diagramu i to on jest tematem większości tej bazy wiedzy. Przykład procesu obsługi faktury, z pulą i torami, znajdziesz na stronie o [poziomach modelowania](/pl/knowledge/bpmn/introduction/modelling-levels/).
 
@@ -37,12 +64,14 @@ W tym przykładzie klient jest czarną skrzynką. Sklep otrzymuje od niego zamó
 
 Diagram choreografii pokazuje tę samą współpracę z zupełnie innej perspektywy. Zamiast rysować proces każdego uczestnika i łączyć je komunikatami, rysuje się sam przebieg wymiany komunikatów. Głównym elementem jest **zadanie choreografii**: prostokąt z zaokrąglonymi rogami, w którym na górze i na dole są pasma z nazwami dwóch uczestników, a w środku nazwa interakcji. Jasne pasmo oznacza uczestnika, który inicjuje wymianę, a zacienione tego, który odpowiada. Zadania choreografii łączy się przepływami sekwencji i bramkami, podobnie jak zadania w diagramie procesu.
 
-W naszym przykładzie diagram choreografii zawierałby zadanie „Złożenie zamówienia” między klientem a sklepem, po nim bramkę wykluczającą, a za nią dwa zadania: „Potwierdzenie zamówienia” i „Odmowa”. Czytelnik widzi wtedy kontrakt między stronami, ale nie widzi, jak każda z nich ten kontrakt realizuje.
+W naszym przykładzie diagram choreografii zawierałby zadanie „Złożenie zamówienia” między klientem a sklepem, po nim bramkę wykluczającą, a za nią dwa zadania: „Potwierdzenie zamówienia” i „Odmowa”. Czytelnik widzi wtedy kontrakt między stronami, ale nie widzi, jak każda z nich ten kontrakt realizuje. Rysunek poniżej, z rozdziału o choreografiach, pokazuje podobną wymianę między klientem a dostawcą.
+
+<NotationFigure src="/diagrams/bpmn/choreography-pl.svg" title="Choreografia: oferta i zamówienie między klientem a dostawcą" />
 
 Choreografie mają jedno ważne ograniczenie, które wynika z ich natury. Ponieważ nie ma centralnego dyrygenta, każda decyzja w choreografii musi być podjęta przez uczestnika, który ma potrzebne do niej informacje, a pozostali uczestnicy muszą się o niej dowiedzieć z komunikatu. Specyfikacja wprowadza dlatego szereg reguł dotyczących tego, kto może inicjować kolejne zadanie i jak można używać bramek. Szczegółowo omówię je w rozdziale o choreografiach i konwersacjach.
 
 :::note[Wsparcie w narzędziach]
-Diagramy choreografii są rzadko wspierane przez narzędzia. Biblioteka bpmn-js, której używa ta strona do wyświetlania diagramów, nie potrafi ich renderować, dlatego przykład opisuję tu słowami; rozdział o [choreografiach](/pl/knowledge/bpmn/choreography/choreography-diagrams/) pokazuje je na statycznych rysunkach. Popularne silniki procesów nie wykonują choreografii, bo z definicji nie ma w nich jednego uczestnika, który mógłby nimi sterować.
+Diagramy choreografii są rzadko wspierane przez narzędzia. Biblioteka bpmn-js, której używa ta strona do wyświetlania diagramów, nie potrafi ich renderować, dlatego rysunki na tej stronie i w rozdziale o [choreografiach](/pl/knowledge/bpmn/choreography/choreography-diagrams/) są statyczne. Popularne silniki procesów nie wykonują choreografii, bo z definicji nie ma w nich jednego uczestnika, który mógłby nimi sterować.
 :::
 
 ## Diagram konwersacji
@@ -50,6 +79,8 @@ Diagramy choreografii są rzadko wspierane przez narzędzia. Biblioteka bpmn-js,
 Diagram konwersacji to najbardziej ogólny widok współpracy. Pokazuje uczestników jako pule, a między nimi **węzły konwersacji**, rysowane jako sześciokąty. Każdy węzeł reprezentuje logicznie powiązaną grupę wymienianych komunikatów, na przykład całą wymianę dotyczącą jednego zamówienia. Linie łączące węzeł z pulami pokazują, którzy uczestnicy biorą udział w danej konwersacji.
 
 Taki diagram nie mówi nic o kolejności ani o treści komunikatów. Odpowiada tylko na pytanie, kto z kim rozmawia i o czym. Przydaje się, gdy uczestników jest wielu, na przykład w łańcuchu dostaw z producentem, dystrybutorem, przewoźnikiem, bankiem i klientem, i chcemy najpierw pokazać mapę relacji, zanim zaczniemy modelować szczegóły. Każdy węzeł konwersacji może być później rozwinięty w diagram współpracy albo choreografii.
+
+<NotationFigure src="/diagrams/bpmn/conversation-pl.svg" title="Diagram konwersacji zamówienia internetowego" />
 
 ## Jak te diagramy się łączą
 
