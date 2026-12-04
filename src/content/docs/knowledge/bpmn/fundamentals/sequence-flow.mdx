@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Sequence flow is the most used element in BPMN and at the same time the one we think about least. It seems obvious: an arrow from one element to another says what comes next. In practice it carries several rules that have a huge effect on how a process behaves, and a few traps that even experienced modellers fall into. This page covers every variant of sequence flow and the rules for using them.
+
+<AtAGlance symbol="sequence-flow" facts={[
+  { term: 'Drawn as', value: 'A solid line with a filled arrowhead' },
+  { term: 'Connects', value: 'Events, activities and gateways of one process' },
+  { term: 'Variants', value: 'Normal, conditional and default' },
+  { term: 'Duration', value: 'None: it only states order' },
+]} />
 
 ## What sequence flow is
 
@@ -19,31 +31,55 @@ A sequence flow itself takes no time. It does not mean handing over documents, t
 
 Sequence flow works only within one process and on one level of that process. Several rules follow from this, and they are worth knowing by heart.
 
-A sequence flow cannot cross a pool boundary. Pools represent independent participants, each with its own process. Message flow is what connects them. A solid line between two pools is one of the most common errors in models, and any standard-conformant tool should refuse it.
-
-A sequence flow cannot cross a sub-process boundary either. A sub-process has its own inside, with its own start and end event, and from the outside it connects only through its border: the flow enters the sub-process as a whole and leaves it as a whole. You cannot draw an arrow from an element inside a sub-process to an element outside.
-
-A sequence flow can, however, cross freely between lanes of the same pool, because lanes share one process. Handing work over from sales to the warehouse is an ordinary arrow that crosses the lane line.
-
-There are also rules about the elements themselves. A start event cannot have incoming flows, because nothing precedes the start. An end event cannot have outgoing flows. A boundary event, attached to the border of an activity, cannot have incoming flows, because what triggers it is what happens in the activity, not the arrival of a token. Data elements and artifacts never connect through sequence flow at all, only through associations.
+| Where | Allowed? | Why |
+| --- | --- | --- |
+| <BpmnSymbol name="lane" size={28} /> Between lanes of one pool | Yes | Lanes share one process, so handing work from sales to the warehouse is an ordinary arrow across the lane line. |
+| <BpmnSymbol name="pool" size={28} /> Between pools | No | Pools are independent participants with their own processes, connected by message flow. A solid line between pools is one of the most common errors, and a standard-conformant tool should refuse it. |
+| <BpmnSymbol name="subprocess" size={28} /> Across a sub-process | No | A sub-process has its own inside with its own start and end. Flow enters and leaves it as a whole, through its border. |
+| <BpmnSymbol name="event-start" size={28} /> Into a start event | No | Nothing precedes the start. |
+| <BpmnSymbol name="event-end" size={28} /> Out of an end event | No | Nothing follows the end. |
+| <BpmnSymbol name="event-boundary-timer" size={28} /> Into a boundary event | No | What triggers it is what happens in the activity, not the arrival of a token. |
+| <BpmnSymbol name="data-object" size={28} /> To data or artifacts | No | They connect only through associations. |
 
 ## Conditional and default flow
 
 A normal sequence flow is unconditional: whenever the source element completes, the token moves on. BPMN also has two variants that make the move depend on a condition. Both are shown on the insurance claim diagram below.
 
-<BpmnViewer src="/diagrams/bpmn/sequence-flow.bpmn" title="Insurance claim handling: conditional and default flows" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/sequence-flow.bpmn" title="Insurance claim handling: conditional and default flows" height="420px" markers={[{ element: 'AssessClaim', n: 1 }, { element: 'AmountGw', n: 2 }]} />
 
-A **conditional flow** has a condition expression and is taken only if the condition is true. When it leaves a gateway, it looks like a normal flow, and the condition is usually written as its name. On the diagram, both flows leaving the "Amount?" gateway look like this. When it leaves an activity directly, a small diamond is drawn at its start. On the diagram, the "fraud suspected" flow leaving the claim assessment task is marked this way.
+| Flow | Drawn as | Taken when |
+| --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={28} /> Normal | A plain arrow | Always, when the source element completes |
+| <BpmnSymbol name="conditional-flow" size={28} /> Conditional | A plain arrow when it leaves a gateway, usually named after its condition; a small diamond at its start when it leaves an activity | Only if its condition expression is true |
+| <BpmnSymbol name="default-flow" size={28} /> Default | A short slash near its start | No other conditional flow leaving the same element has been taken |
 
-A **default flow** is marked with a short slash near its start. It is taken when no other conditional flow leaving the same element has been taken. It protects against the situation where no condition is true and the token has nowhere to go. A default flow can leave an exclusive, inclusive or complex gateway, or an activity. An element can have at most one default flow, and a default flow has no condition of its own.
+The default flow protects against the situation where no condition is true and the token has nowhere to go. It can leave an exclusive, inclusive or complex gateway, or an activity. An element can have at most one default flow, and a default flow has no condition of its own.
 
-On the diagram, two flows leave the assessment task: a conditional one to the fraud team and a default one to the gateway. If the assessment finds suspected fraud, the token goes to the fraud team. Otherwise it continues along the default flow. The "Amount?" gateway has a conditional flow for amounts up to 1,000 and a default flow to the expert. So the expert gets everything that does not qualify for automatic payment, including cases the model's author did not think of.
+<DiagramLegend items={[
+  { n: 1, title: 'Two flows leave the assessment task', text: 'A conditional one, "fraud suspected", with a diamond at its start, leads to the fraud team. The default one continues to the gateway whenever no fraud is suspected.' },
+  { n: 2, title: 'The "Amount?" gateway', text: 'A conditional flow for amounts up to 1,000 leads to automatic payment, and the default flow leads to the expert. So the expert gets everything that does not qualify for automatic payment, including cases the model\'s author did not think of.' },
+]} />
 
 ## Conditions on flows leaving an activity
 
 Conditional flows leaving an activity directly behave in a way that surprises many people. Each of them is evaluated independently of the others. If the conditions on two flows are both true, a token is placed on both, and the process splits into two parallel paths. The default flow is taken only if no condition is true. This behaviour corresponds to an inclusive gateway, not an exclusive one.
 
-For this reason many practitioners avoid conditions on flows leaving activities and always put an explicit gateway after the activity. The diagram gets one element longer, but the reader immediately sees whether one path or several are taken. On the diagram above the condition on the activity makes sense, because suspected fraud is an exception off to the side of the main path, but if both paths could be taken at once, the model would need careful thought.
+For this reason many practitioners avoid conditions on flows leaving activities.
+
+<Compare wrong="Conditions on an activity's flows" right="An explicit gateway after the activity">
+<div slot="weaker">
+
+The diagram is one element shorter, but the reader has to know that each condition is evaluated on its own and that several paths may be taken at once.
+
+</div>
+<div slot="better">
+
+The diagram gets one element longer, but the gateway's marker tells the reader immediately whether one path or several are taken.
+
+</div>
+</Compare>
+
+On the diagram above the condition on the activity makes sense, because suspected fraud is an exception off to the side of the main path. If both paths could be taken at once, the model would need careful thought.
 
 ## Order of evaluation on an exclusive gateway
 
@@ -51,11 +87,19 @@ An exclusive gateway chooses exactly one path. The specification says that the c
 
 ## Implicit splits and merges
 
-An activity can have several outgoing flows without conditions. When it completes, a token goes onto each of them and the process splits into parallel paths, exactly as after a parallel gateway. The specification calls this uncontrolled flow. It is valid, but less readable than an explicit parallel gateway, because the reader has to notice that two arrows leave the activity.
+An activity can have several outgoing or incoming flows without any gateway. Each case behaves like one of the gateways, and it is worth knowing which.
 
-An activity can also have several incoming flows. This is much trickier. An activity with several inputs does not wait for all of them; it starts every time a token arrives on any of its inputs. So if two parallel paths meet directly at one activity, that activity runs twice. If alternative paths meet there, of which only one is ever taken in a given instance, it runs once and everything is fine. This behaviour corresponds to an exclusive merge.
+| Drawn as | Behaves like | What to watch for |
+| --- | --- | --- |
+| Several unconditional flows leave an activity | <BpmnSymbol name="gateway-parallel" size={28} /> A parallel split | Valid, and called uncontrolled flow by the specification, but less readable: the reader has to notice that two arrows leave the activity. |
+| Several conditional flows leave an activity | <BpmnSymbol name="gateway-inclusive" size={28} /> An inclusive split | Every true condition gets a token, as described above. |
+| Several flows enter an activity | <BpmnSymbol name="gateway-exclusive" size={28} /> An exclusive merge | The activity does not wait for all inputs; it starts for every token. Two parallel paths meeting here make it run twice. Alternative paths, of which only one is taken, are fine. |
 
-A safe rule is: always merge parallel paths with an explicit parallel gateway, and merge alternative paths either directly at an activity or with an explicit exclusive gateway, whichever is more readable at that point. Many teams adopt the simpler rule that every split and every merge uses an explicit gateway.
+<Rule>
+Always merge parallel paths with an explicit parallel gateway.
+</Rule>
+
+Alternative paths can be merged either directly at an activity or with an explicit exclusive gateway, whichever is more readable at that point. Many teams adopt the simpler rule that every split and every merge uses an explicit gateway.
 
 ## Loops
 

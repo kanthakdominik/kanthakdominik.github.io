@@ -6,6 +6,8 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
 
 Knowing the individual symbols is not yet the same as being able to read a diagram. Reading a diagram is more like reading a text: you need to know where to start, in what order to go, what to pay attention to and which questions to ask yourself. On this page I go step by step through one realistic diagram and show how I read it and what follows from it.
 
@@ -13,7 +15,9 @@ Knowing the individual symbols is not yet the same as being able to read a diagr
 
 The diagram describes how a leave request is handled. An employee submits a request, the manager reviews it, and depending on the decision the employee gets a rejection, or the leave is entered in the calendar and the team is notified.
 
-<BpmnViewer src="/diagrams/bpmn/leave-request.bpmn" title="Handling a leave request" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/leave-request.bpmn" title="Handling a leave request" height="420px" markers={[{ element: 'RequestSubmitted', n: 2 }, { element: 'ReviewRequest', n: 3 }, { element: 'Approved', n: 4 }, { element: 'InformRejection', n: 5 }, { element: 'Split', n: 6 }]} />
+
+The numbers on the diagram match the steps below. Step 1 looks at the diagram as a whole, so it has no number of its own.
 
 ## Step 1: the overall view
 
@@ -33,7 +37,22 @@ The event's name is a state, "Leave request submitted", not an action. That foll
 
 The token reaches the "Review leave request" task. The person icon in the top-left corner means a user task: human work supported by a system. The manager will see the request in their task list and make a decision. Exactly who is not stated on the diagram, but the name and context point to the manager.
 
-A clock event is attached to the bottom border of the task. It is a timer boundary event. Its border is dashed, which means it is non-interrupting. I read it like this: if the review has been going on for two days, an additional path starts, but the task itself continues. If the border were solid, the event would be interrupting: after two days the task would be cancelled and the process would continue only along the new path. That difference in a single line changes the process's behaviour completely, which is why I always look for it when reading.
+A clock event is attached to the bottom border of the task. It is a timer boundary event, and its border is dashed. How I read it depends entirely on that border.
+
+<Compare kind="options" wrong="Dashed border: non-interrupting" right="Solid border: interrupting">
+<div slot="weaker">
+
+If the review has been going on for two days, an additional path starts, but the task itself continues. This is what the diagram shows.
+
+</div>
+<div slot="better">
+
+After two days the task would be cancelled, and the process would continue only along the new path.
+
+</div>
+</Compare>
+
+That difference in a single line changes the process's behaviour completely, which is why I always look for it when reading.
 
 The path started by the timer leads to the "Remind manager" task. The filled envelope icon means a send task: a message is sent out. After the reminder is sent, the token reaches the "Reminder sent" end event and disappears. Only this side path ends. The main token is still waiting in the review task.
 
@@ -61,11 +80,34 @@ You could ask whether the join is needed at all. Without it, each of the two pat
 
 Having read the diagram, I can describe its behaviour in a few sentences. Each submitted leave request starts a separate instance. The manager reviews the request, and if they do not do so within two days, they get a reminder while the request keeps waiting for them. A rejection ends with the employee being informed. An approval leads to the leave being entered in the calendar automatically and the team being notified, in parallel, and the instance ends when both steps are done.
 
-I also have a list of questions for the author: is the reminder one-off, what about a manager's long absence, can the employee withdraw the request during the review, and does anyone else need to approve longer leave. Being able to spot such questions is as important as recognising the symbols, because a good diagram is not only correct but also complete for its purpose.
+I also have a list of questions for the author.
+
+| Question | Why the diagram does not answer it |
+| --- | --- |
+| Is the reminder sent once, or every two days? | A timer can be one-off or recurring, and that is not visible unless the author writes it in the name. |
+| What happens during a manager's long absence? | There is no escalation to anyone else. |
+| Can the employee withdraw the request during the review? | No event or path covers a withdrawal. |
+| Does longer leave need anyone else's approval? | There is one review and one decision for every request. |
+
+Being able to spot such questions is as important as recognising the symbols, because a good diagram is not only correct but also complete for its purpose.
 
 ## The general method
 
-To sum up, I read every diagram in the same order. First I look at the whole: start and end events, pools and lanes, the happy path. Then I follow the token from the start, element by element, and for each one I ask what type it is, who performs it, how long it may take and what happens if something goes wrong. At each gateway I check that the split and the join are of the same kind. At each boundary event I check whether it is interrupting. Finally I describe the process's behaviour in my own words and write down the questions the diagram does not answer.
+To sum up, I read every diagram in the same order.
+
+<Steps>
+
+1. **Look at the whole.** Find the start and end events, the pools and lanes, and the happy path before reading any single element.
+
+2. **Follow the token from the start.** Go element by element, and for each one ask what type it is, who performs it, how long it may take and what happens if something goes wrong.
+
+3. **Check every gateway pair.** At each gateway, check that the split and the join are of the same kind.
+
+4. **Check every boundary event.** Look at its border to see whether it is interrupting.
+
+5. **Describe the behaviour and list the gaps.** Write down the process's behaviour in your own words, together with the questions the diagram does not answer.
+
+</Steps>
 
 ## Sources
 

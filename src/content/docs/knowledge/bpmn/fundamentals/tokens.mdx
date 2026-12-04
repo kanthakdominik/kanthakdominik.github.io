@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A BPMN diagram is static: it is a picture in which nothing moves. The process it describes, however, is dynamic: in every instance something is happening, something is waiting, something is finishing. To talk about this movement precisely, the BPMN specification uses the concept of a token. This page introduces it intuitively. The full rules for how tokens move through every kind of element will be covered in the chapter on execution semantics.
 
@@ -17,41 +20,57 @@ The concept of a token has its roots in Petri nets, a mathematical model of conc
 
 The most important point is that a token always belongs to one process instance. If a hundred instances are running, each has its own tokens, and tokens from different instances never meet. When we say a parallel gateway waits for tokens on all of its inputs, we always mean tokens of the same instance.
 
+<Rule>
+A token always belongs to exactly one process instance, and tokens of different instances never meet.
+</Rule>
+
 ## The basic rules of movement
 
 The behaviour of most elements can be described in a few simple sentences.
 
-A start event, when it occurs, creates a new instance and places one token on its outgoing flow.
-
-An activity that a token reaches takes the token and starts its work. While the work is in progress, the token is in the activity. When the work finishes, the activity places a token on its outgoing flow. If there are several outgoing flows without conditions, it places a token on each of them.
-
-An exclusive gateway passes the token to exactly one outgoing flow, the one whose condition is true.
-
-A parallel gateway acting as a split takes one token and places one token on each outgoing flow. Acting as a join, it waits until a token has arrived on every incoming flow, takes them all and only then releases one token.
-
-An intermediate catch event that a token reaches holds it until the expected event occurs, for example a message arrives or time passes. Then it lets it through.
-
-An end event takes the token and destroys it. The instance ends when no token is left in it.
+| Element | What it does with a token |
+| --- | --- |
+| <BpmnSymbol name="event-start" size={28} /> Start event | When it occurs, it creates a new instance and places one token on its outgoing flow. |
+| <BpmnSymbol name="task" size={28} /> Activity | Takes the token and starts its work; while the work is in progress, the token is in the activity. When the work finishes, it places a token on its outgoing flow, or one on each of several unconditional outgoing flows. |
+| <BpmnSymbol name="gateway-exclusive" size={28} /> Exclusive gateway | Passes the token to exactly one outgoing flow, the one whose condition is true. |
+| <BpmnSymbol name="gateway-parallel" size={28} /> Parallel gateway, split | Takes one token and places one token on each outgoing flow. |
+| <BpmnSymbol name="gateway-parallel" size={28} /> Parallel gateway, join | Waits until a token has arrived on every incoming flow, takes them all and only then releases one token. |
+| <BpmnSymbol name="event-intermediate-message" size={28} /> Intermediate catch event | Holds the token until the expected event occurs, for example a message arrives or time passes, and then lets it through. |
+| <BpmnSymbol name="event-end" size={28} /> End event | Takes the token and destroys it. The instance ends when no token is left in it. |
 
 ## A step-by-step example
 
 The process below starts when a customer pays for an order. The shop confirms the order, then issues the invoice and packs the goods in parallel. Shipping happens only when both are done.
 
-<BpmnViewer src="/diagrams/bpmn/tokens-parallel.bpmn" title="Issuing the invoice and packing in parallel" height="360px" />
+<BpmnViewer src="/diagrams/bpmn/tokens-parallel.bpmn" title="Issuing the invoice and packing in parallel" height="360px" markers={[{ element: 'ConfirmOrder', n: 1 }, { element: 'Split', n: 2 }, { element: 'Join', n: 3 }, { element: 'OrderShipped', n: 4 }]} />
 
-Let us follow one instance. The customer pays, so the start event creates an instance and one token. The token reaches the "Confirm order" task. Until the order is confirmed, there is one token in the instance, and it is right there.
+Let us follow one instance. The numbers on the diagram match the steps below.
 
-After confirmation the token reaches the parallel gateway. The gateway takes it and creates two new ones: one goes to issuing the invoice, the other to packing. From now on there are two tokens in the instance, and both activities can run at the same time. Different people can do them, at different speeds.
+<Steps>
 
-Suppose the invoice is ready after five minutes and packing takes an hour. The invoice token reaches the joining gateway and waits. The gateway will not let it through, because nothing has arrived on the other input yet. After an hour the second token arrives. Now the gateway has tokens on both inputs, takes them and releases one token to shipping. There is one token in the instance again.
+1. **One token waits in "Confirm order".** The customer pays, so the start event creates an instance and one token, which moves to the confirmation task. Until the order is confirmed, there is one token in the instance, and it is right there.
 
-After shipping, the token reaches the end event and disappears. No token is left in the instance, so the instance ends.
+2. **The parallel gateway turns one token into two.** After confirmation the gateway takes the token and creates two new ones, one for issuing the invoice and one for packing. Both activities can now run at the same time, done by different people at different speeds.
+
+3. **The joining gateway waits for the slower path.** Suppose the invoice is ready after five minutes and packing takes an hour. The invoice token reaches the join and waits, because nothing has arrived on the other input yet. When the second token arrives an hour later, the gateway takes both and releases one token to shipping.
+
+4. **The end event removes the last token.** After shipping, the token reaches the end event and disappears. No token is left in the instance, so the instance ends.
+
+</Steps>
 
 ## What tokens let you see
 
 Following tokens is the best way to check whether a model behaves the way its author intended. Many errors that are not obvious at first glance become obvious when you move tokens across the diagram in your head.
 
-If you replace the joining gateway in the example above with an exclusive gateway, each of the two tokens passes through it separately and the order is shipped twice. If you remove the joining gateway and draw both arrows straight to the shipping task, the effect is the same, because an activity with several inputs starts for each token. If, on the other hand, you make the split an exclusive gateway and the join a parallel one, the join will wait forever for a token that never comes, and the instance gets stuck. These situations are called lack of synchronisation and deadlock respectively, and detecting them is one of the main reasons to think in tokens.
+Here is what happens to the example above after three small changes.
+
+| Change | What the tokens do | Name |
+| --- | --- | --- |
+| The join becomes an exclusive gateway | Each of the two tokens passes through it separately, and the order is shipped twice | Lack of synchronisation |
+| The join is removed and both arrows lead straight to shipping | The same: an activity with several inputs starts for each token that arrives | Lack of synchronisation |
+| The split becomes exclusive, the join stays parallel | The join waits forever for a token that never comes, and the instance gets stuck | Deadlock |
+
+Detecting such situations is one of the main reasons to think in tokens.
 
 Tokens also help you understand when an instance really ends. As long as any token is moving through the process, the instance is still running, even if the main path has already reached its end. If a side path, such as sending reminders, falls into an endless loop, the instance will never end.
 

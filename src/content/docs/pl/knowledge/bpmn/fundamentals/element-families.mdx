@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Compare from '../../../../../../components/Compare.astro';
 
 BPMN ma dużo elementów, ale wszystkie należą do jednej z pięciu rodzin. Znajomość tego podziału bardzo ułatwia naukę, bo każda rodzina ma inny cel, inny wygląd i inne reguły użycia. Ta strona jest mapą: krótko przedstawia każdą rodzinę, pokazuje wszystkie na jednym diagramie i wskazuje, gdzie w tej bazie wiedzy znajdziesz szczegóły.
+
+<ElementCards items={[
+  { href: '#obiekty-przepływu', symbol: 'gateway-exclusive', title: 'Obiekty przepływu', text: 'Zdarzenia, czynności i bramki: szkielet procesu i jedyne elementy, przez które przechodzi wykonanie.' },
+  { href: '#dane', symbol: 'data-object', title: 'Dane', text: 'Informacje, których proces potrzebuje albo które wytwarza, z jednej instancji albo przechowywane trwale.' },
+  { href: '#obiekty-łączące', symbol: 'message-flow', title: 'Obiekty łączące', text: 'Cztery rodzaje linii, każdy z własnym znaczeniem: kolejność, komunikaty, notatki i dane.' },
+  { href: '#tory', symbol: 'pool', title: 'Tory', text: 'Pule i tory, które mówią, kto za co odpowiada.' },
+  { href: '#artefakty', symbol: 'annotation', title: 'Artefakty', text: 'Adnotacje i grupy, które pomagają czytelnikowi, ale nie zmieniają przebiegu procesu.' },
+]} />
 
 ## Wszystkie rodziny na jednym diagramie
 
@@ -23,6 +34,12 @@ Obiekty przepływu (flow objects) to elementy, które tworzą szkielet procesu i
 
 **Zdarzenia** rysuje się jako okręgi. Zdarzenie to coś, co się dzieje: przychodzi zamówienie, mija termin, pojawia się błąd, proces dochodzi do końca. Rodzaj krawędzi mówi, gdzie zdarzenie występuje. Cienka pojedyncza linia oznacza zdarzenie początkowe, podwójna linia zdarzenie pośrednie, a gruba linia zdarzenie końcowe. Ikona w środku mówi, jaki jest wyzwalacz albo rezultat zdarzenia: koperta oznacza komunikat, zegar oznacza czas i tak dalej. Na diagramie są cztery zdarzenia: komunikat na początku, zdarzenie czasowe w środku ścieżki magazynu, zdarzenie końcowe z komunikatem po stronie odmowy i zwykłe zdarzenie końcowe po wysyłce.
 
+| Krawędź | Rodzaj zdarzenia | Przykład |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start" size={28} /> Cienka pojedyncza linia | Początkowe: tu proces się zaczyna | <BpmnSymbol name="event-start-message" size={28} /> Przychodzi zamówienie |
+| <BpmnSymbol name="event-intermediate" size={28} /> Podwójna linia | Pośrednie: coś dzieje się po drodze | <BpmnSymbol name="event-intermediate-timer" size={28} /> Czekaj do 15:00 |
+| <BpmnSymbol name="event-end" size={28} /> Gruba linia | Końcowe: tu kończy się ścieżka | <BpmnSymbol name="event-end-message" size={28} /> Wyślij odmowę |
+
 **Czynności** rysuje się jako prostokąty z zaokrąglonymi rogami. Czynność to praca, którą ktoś albo coś wykonuje. Może być zadaniem, czyli pracą niepodzielną z punktu widzenia modelu, albo podprocesem, który ma w środku własny przebieg. Na diagramie są trzy zadania: sprawdzenie zamówienia, spakowanie towaru i przekazanie kurierowi.
 
 **Bramki** rysuje się jako romby. Bramka steruje przebiegiem: rozdziela ścieżki, łączy je albo wybiera jedną z nich. Sama bramka nie wykonuje żadnej pracy i nie podejmuje decyzji w sensie biznesowym, tylko kieruje wykonaniem na podstawie danych albo zdarzeń. Znak w środku rombu mówi, jakiego rodzaju jest bramka. Na diagramie jest jedna bramka wykluczająca, oznaczona znakiem X, która wybiera ścieżkę zależnie od tego, czy zamówienie jest poprawne.
@@ -35,21 +52,33 @@ Na diagramie zadanie sprawdzenia zamówienia tworzy obiekt danych „Zamówienie
 
 ## Obiekty łączące
 
-Obiekty łączące (connecting objects) to linie, które łączą elementy diagramu. Każda z czterech rodzajów linii ma inne znaczenie i nie wolno ich ze sobą mylić.
+Obiekty łączące (connecting objects) to linie, które łączą elementy diagramu. Każdy z czterech rodzajów linii ma inne znaczenie i nie wolno ich ze sobą mylić.
 
-**Przepływ sekwencji** to linia ciągła z pełnym grotem. Wyznacza kolejność wykonywania obiektów przepływu wewnątrz jednego procesu i jest najważniejszym łącznikiem w całej notacji. Szczegółowo omawiam go na stronie o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/).
-
-**Przepływ komunikatów** to linia przerywana z pustym kółkiem na początku i pustym grotem na końcu. Pokazuje komunikat wysyłany przez jednego uczestnika do drugiego, dlatego zawsze przecina granicę między pulami. Na diagramie są dwa: zamówienie od klienta i odmowa wysyłana klientowi.
-
-**Asocjacja** to linia kropkowana. Łączy artefakty, na przykład adnotację tekstową, z elementami, których dotyczą. Na diagramie łączy notatkę o kurierze ze zdarzeniem czasowym.
-
-**Asocjacja danych** to również linia kropkowana, ale z grotem. Pokazuje przepływ informacji między czynnościami a obiektami lub magazynami danych: grot wskazuje, w którą stronę płyną dane. Na diagramie jedna asocjacja prowadzi od zadania do obiektu danych, a druga od magazynu danych do zadania.
+| Linia | Rodzaj | Co oznacza | Na diagramie |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={28} /> | **Przepływ sekwencji**: ciągła, pełny grot | Kolejność wykonywania obiektów przepływu wewnątrz jednego procesu; najważniejszy łącznik w notacji, omówiony na stronie o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/) | Każda strzałka w puli sklepu |
+| <BpmnSymbol name="message-flow" size={28} /> | **Przepływ komunikatów**: przerywana, puste kółko i pusty grot | Komunikat wysyłany przez jednego uczestnika do drugiego, dlatego zawsze przecina granicę między pulami | Zamówienie od klienta i odmowa wysyłana z powrotem |
+| <BpmnSymbol name="association" size={28} /> | **Asocjacja**: kropkowana | Łączy artefakt, na przykład adnotację tekstową, z elementem, którego dotyczy | Notatka o kurierze i zdarzenie czasowe |
+| <BpmnSymbol name="association" size={28} /> | **Asocjacja danych**: kropkowana, z grotem | Przepływ informacji między czynnością a obiektem lub magazynem danych; grot pokazuje, w którą stronę płyną dane | Od zadania sprawdzenia do zamówienia i od systemu magazynowego do pakowania |
 
 ## Tory
 
-Rodzina torów (swimlanes) służy do porządkowania elementów według tego, kto za nie odpowiada. **Pula** reprezentuje uczestnika współpracy, czyli firmę, organizację albo system, który ma własny proces. **Tor** to podział wewnątrz puli, najczęściej według ról, działów albo systemów. Na diagramie są dwie pule: klient, przedstawiony jako czarna skrzynka, bo jego proces nas nie interesuje, oraz sklep internetowy, podzielony na tory sprzedaży i magazynu.
+Rodzina torów (swimlanes) służy do porządkowania elementów według tego, kto za nie odpowiada. Pule i tory odpowiadają na pytanie „kto?”, ale robią to na różnym poziomie.
 
-Pule i tory odpowiadają na pytanie „kto?”, ale robią to na różnym poziomie. Między pulami komunikują się niezależni uczestnicy, którzy nie sterują sobą nawzajem, dlatego łączą je tylko komunikaty. Tory należą do jednego procesu, więc przepływ sekwencji swobodnie między nimi przechodzi.
+<Compare kind="options" wrong="Pula" right="Tor">
+<div slot="weaker">
+
+Uczestnik współpracy, czyli firma, organizacja albo system, który ma własny proces. Pule są niezależne i nie sterują sobą nawzajem, dlatego łączą je tylko komunikaty.
+
+</div>
+<div slot="better">
+
+Podział wewnątrz puli, najczęściej według ról, działów albo systemów. Tory należą do jednego procesu, więc przepływ sekwencji swobodnie między nimi przechodzi.
+
+</div>
+</Compare>
+
+Na diagramie są dwie pule: klient, przedstawiony jako czarna skrzynka, bo jego proces nas nie interesuje, oraz sklep internetowy, podzielony na tory sprzedaży i magazynu.
 
 ## Artefakty
 

@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Diagram BPMN jest statyczny: to rysunek, na którym nic się nie rusza. Proces, który ten diagram opisuje, jest natomiast dynamiczny: w każdej instancji coś się dzieje, coś czeka, coś się kończy. Żeby móc mówić o tym ruchu precyzyjnie, specyfikacja BPMN posługuje się pojęciem tokenu. Ta strona wprowadza je intuicyjnie. Pełne reguły ruchu tokenów przez każdy rodzaj elementu będą opisane w rozdziale o semantyce wykonania.
 
@@ -17,41 +20,57 @@ Pojęcie tokenu ma korzenie w sieciach Petriego, matematycznym modelu systemów 
 
 Najważniejsze jest to, że token należy zawsze do jednej instancji procesu. Jeśli w systemie trwa sto instancji, to w każdej z nich krążą własne tokeny, a tokeny różnych instancji nigdy się ze sobą nie spotykają. Kiedy mówimy, że bramka równoległa czeka na tokeny ze wszystkich wejść, chodzi zawsze o tokeny tej samej instancji.
 
+<Rule>
+Token należy zawsze do dokładnie jednej instancji procesu, a tokeny różnych instancji nigdy się nie spotykają.
+</Rule>
+
 ## Podstawowe reguły ruchu
 
 Zachowanie większości elementów da się opisać kilkoma prostymi zdaniami.
 
-Zdarzenie początkowe, gdy zajdzie, tworzy nową instancję i umieszcza jeden token na swoim przepływie wychodzącym.
-
-Czynność, do której dociera token, zabiera go i zaczyna pracę. Dopóki praca trwa, token jest w czynności. Gdy praca się kończy, czynność umieszcza token na swoim przepływie wychodzącym. Jeśli przepływów wychodzących jest kilka bez warunków, umieszcza po tokenie na każdym z nich.
-
-Bramka wykluczająca przepuszcza token na dokładnie jeden przepływ wychodzący, ten, którego warunek jest spełniony.
-
-Bramka równoległa w roli rozgałęzienia zabiera jeden token i umieszcza po jednym tokenie na każdym przepływie wychodzącym. W roli scalenia czeka, aż na każdym przepływie wchodzącym pojawi się token, zabiera je wszystkie i dopiero wtedy wypuszcza jeden token dalej.
-
-Zdarzenie pośrednie łapiące, do którego dociera token, zatrzymuje go do chwili, gdy zajdzie oczekiwane zdarzenie, na przykład gdy przyjdzie komunikat albo minie czas. Potem przepuszcza go dalej.
-
-Zdarzenie końcowe zabiera token i go niszczy. Instancja kończy się wtedy, gdy nie zostanie w niej żaden token.
+| Element | Co robi z tokenem |
+| --- | --- |
+| <BpmnSymbol name="event-start" size={28} /> Zdarzenie początkowe | Gdy zajdzie, tworzy nową instancję i umieszcza jeden token na swoim przepływie wychodzącym. |
+| <BpmnSymbol name="task" size={28} /> Czynność | Zabiera token i zaczyna pracę; dopóki praca trwa, token jest w czynności. Gdy praca się kończy, umieszcza token na przepływie wychodzącym, a przy kilku przepływach bez warunków po tokenie na każdym z nich. |
+| <BpmnSymbol name="gateway-exclusive" size={28} /> Bramka wykluczająca | Przepuszcza token na dokładnie jeden przepływ wychodzący, ten, którego warunek jest spełniony. |
+| <BpmnSymbol name="gateway-parallel" size={28} /> Bramka równoległa, rozgałęzienie | Zabiera jeden token i umieszcza po jednym tokenie na każdym przepływie wychodzącym. |
+| <BpmnSymbol name="gateway-parallel" size={28} /> Bramka równoległa, scalenie | Czeka, aż na każdym przepływie wchodzącym pojawi się token, zabiera je wszystkie i dopiero wtedy wypuszcza jeden token dalej. |
+| <BpmnSymbol name="event-intermediate-message" size={28} /> Zdarzenie pośrednie łapiące | Zatrzymuje token do chwili, gdy zajdzie oczekiwane zdarzenie, na przykład przyjdzie komunikat albo minie czas, a potem przepuszcza go dalej. |
+| <BpmnSymbol name="event-end" size={28} /> Zdarzenie końcowe | Zabiera token i go niszczy. Instancja kończy się wtedy, gdy nie zostanie w niej żaden token. |
 
 ## Przykład krok po kroku
 
 Poniższy proces zaczyna się, gdy klient opłaci zamówienie. Sklep potwierdza zamówienie, a potem równolegle wystawia fakturę i pakuje towar. Wysyłka następuje dopiero wtedy, gdy obie te rzeczy są gotowe.
 
-<BpmnViewer src="/diagrams/bpmn/tokens-parallel-pl.bpmn" title="Równoległe wystawienie faktury i pakowanie" height="360px" />
+<BpmnViewer src="/diagrams/bpmn/tokens-parallel-pl.bpmn" title="Równoległe wystawienie faktury i pakowanie" height="360px" markers={[{ element: 'ConfirmOrder', n: 1 }, { element: 'Split', n: 2 }, { element: 'Join', n: 3 }, { element: 'OrderShipped', n: 4 }]} />
 
-Prześledźmy jedną instancję. Klient opłaca zamówienie, więc zdarzenie początkowe tworzy instancję i jeden token. Token dociera do zadania „Potwierdź zamówienie”. Dopóki zamówienie nie zostanie potwierdzone, w instancji jest jeden token i stoi właśnie tam.
+Prześledźmy jedną instancję. Numery na diagramie odpowiadają krokom poniżej.
 
-Po potwierdzeniu token trafia do bramki równoległej. Bramka zabiera go i tworzy dwa nowe: jeden idzie do wystawienia faktury, drugi do pakowania. Od tej chwili w instancji są dwa tokeny, a obie czynności mogą trwać jednocześnie. Mogą je wykonywać różne osoby, w różnym tempie.
+<Steps>
 
-Załóżmy, że faktura jest gotowa po pięciu minutach, a pakowanie trwa godzinę. Token z faktury dociera do bramki scalającej i czeka. Bramka nie przepuści go dalej, bo na drugim wejściu jeszcze nic nie ma. Po godzinie dociera drugi token. Teraz bramka ma tokeny na obu wejściach, zabiera je i wypuszcza jeden token do wysyłki. W instancji znowu jest jeden token.
+1. **Jeden token czeka w „Potwierdź zamówienie”.** Klient opłaca zamówienie, więc zdarzenie początkowe tworzy instancję i jeden token, który przechodzi do zadania potwierdzenia. Dopóki zamówienie nie zostanie potwierdzone, w instancji jest jeden token i stoi właśnie tam.
 
-Po wysyłce token dociera do zdarzenia końcowego i znika. W instancji nie ma już żadnego tokenu, więc instancja się kończy.
+2. **Bramka równoległa zamienia jeden token w dwa.** Po potwierdzeniu bramka zabiera token i tworzy dwa nowe, jeden do wystawienia faktury, drugi do pakowania. Obie czynności mogą teraz trwać jednocześnie, wykonywane przez różne osoby w różnym tempie.
+
+3. **Bramka scalająca czeka na wolniejszą ścieżkę.** Załóżmy, że faktura jest gotowa po pięciu minutach, a pakowanie trwa godzinę. Token z faktury dociera do scalenia i czeka, bo na drugim wejściu jeszcze nic nie ma. Gdy po godzinie dociera drugi token, bramka zabiera oba i wypuszcza jeden token do wysyłki.
+
+4. **Zdarzenie końcowe usuwa ostatni token.** Po wysyłce token dociera do zdarzenia końcowego i znika. W instancji nie ma już żadnego tokenu, więc instancja się kończy.
+
+</Steps>
 
 ## Co token pozwala zobaczyć
 
 Śledzenie tokenów to najlepszy sposób, żeby sprawdzić, czy model zachowuje się tak, jak zamierzał autor. Wiele błędów, których nie widać na pierwszy rzut oka, staje się oczywistych, gdy w myślach przesuwa się tokeny po diagramie.
 
-Jeśli w przykładzie powyżej zamienić bramkę scalającą na bramkę wykluczającą, każdy z dwóch tokenów przejdzie przez nią osobno i zamówienie zostanie wysłane dwa razy. Jeśli usunąć bramkę scalającą i poprowadzić obie strzałki bezpośrednio do zadania wysyłki, efekt będzie taki sam, bo czynność z kilkoma wejściami uruchamia się za każdym tokenem. Jeśli z kolei rozgałęzienie zrobić bramką wykluczającą, a scalenie równoległą, scalenie będzie czekać w nieskończoność na token, który nigdy nie przyjdzie, a instancja utknie. Takie sytuacje nazywa się odpowiednio brakiem synchronizacji i zakleszczeniem, a ich wykrywanie to jeden z głównych powodów, dla których warto myśleć tokenami.
+Oto co dzieje się z przykładem powyżej po trzech drobnych zmianach.
+
+| Zmiana | Co robią tokeny | Nazwa |
+| --- | --- | --- |
+| Scalenie staje się bramką wykluczającą | Każdy z dwóch tokenów przechodzi przez nią osobno i zamówienie zostaje wysłane dwa razy | Brak synchronizacji |
+| Scalenie zostaje usunięte, a obie strzałki prowadzą wprost do wysyłki | To samo: czynność z kilkoma wejściami uruchamia się za każdym tokenem, który do niej dotrze | Brak synchronizacji |
+| Rozgałęzienie staje się wykluczające, scalenie zostaje równoległe | Scalenie czeka w nieskończoność na token, który nigdy nie przyjdzie, a instancja utyka | Zakleszczenie |
+
+Wykrywanie takich sytuacji to jeden z głównych powodów, dla których warto myśleć tokenami.
 
 Tokeny pomagają też zrozumieć, kiedy instancja naprawdę się kończy. Dopóki jakikolwiek token krąży w procesie, instancja trwa, nawet jeśli główna ścieżka dotarła już do końca. Jeśli boczna ścieżka, na przykład wysyłanie przypomnień, wpadnie w nieskończoną pętlę, instancja nigdy się nie zakończy.
 
