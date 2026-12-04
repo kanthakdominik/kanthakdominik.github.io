@@ -6,6 +6,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Every process can be described at many levels of detail. "Handle order" is a true description of an order process, and so is a diagram of two hundred elements with every validation and every system call. Neither is wrong, but each serves a different reader. Choosing the level of detail, and splitting a large process into manageable parts, are among the most consequential decisions in modelling. The page about [modelling levels](/knowledge/bpmn/introduction/modelling-levels/) introduced the idea; this page gives practical guidance.
 
@@ -17,21 +21,64 @@ The practical answer is layering. The top level shows the process as a sequence 
 
 ## Decomposition with sub-processes and call activities
 
-<BpmnViewer src="/diagrams/bpmn/decomposition.bpmn" title="The top level of an order process: four steps, each with its own detail" height="340px" />
+<BpmnViewer src="/diagrams/bpmn/decomposition.bpmn" title="The top level of an order process: four steps, each with its own detail" height="340px" markers={[{ element: 'Check', n: 1 }, { element: 'Credit', n: 2 }, { element: 'Fulfil', n: 3 }, { element: 'Invoice', n: 4 }]} />
 
 In the example, the top level of an order process has only four steps. "Check order" and "Fulfil order" are collapsed sub-processes, marked with a plus: their details belong to this process and can be opened in place. "Check credit" and "Invoice customer" are call activities, drawn with a thick border: they call separate processes that are also used elsewhere, by other processes that need a credit check or an invoice.
 
-The choice between the two follows from the questions on the pages about the [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/) and the [call activity](/knowledge/bpmn/activities/call-activity/). A sub-process is part of its parent: it shares its data and its lifecycle, and it exists to group and to scope. A call activity refers to an independent process: it has its own versions and its own owner, and it exists to reuse. A good rule is to use a sub-process by default and a call activity when the same piece of work is needed in more than one place, or when it is owned and changed by a different team.
+<DiagramLegend items={[
+  { n: 1, title: 'Check order', text: 'A collapsed sub-process: its details belong to this process.' },
+  { n: 2, title: 'Check credit', text: 'A call activity: a separate process, also used by others.' },
+  { n: 3, title: 'Fulfil order', text: 'A collapsed sub-process, opened in place.' },
+  { n: 4, title: 'Invoice customer', text: 'A call activity, owned and versioned on its own.' },
+]} />
+
+The choice between the two follows from the questions on the pages about the [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/) and the [call activity](/knowledge/bpmn/activities/call-activity/). A sub-process is part of its parent: it shares its data and its lifecycle, and it exists to group and to scope. A call activity refers to an independent process: it has its own versions and its own owner, and it exists to reuse.
+
+<Compare kind="options" wrong="Sub-process" right="Call activity">
+<div slot="weaker">
+
+Part of its parent: it shares its data and its lifecycle, and it exists to group and to scope.
+
+</div>
+<div slot="better">
+
+Refers to an independent process with its own versions and owner; it exists to reuse.
+
+</div>
+</Compare>
+
+<Rule>
+Use a sub-process by default, and a call activity when the same work is needed in more than one place, or is owned and changed by another team.
+</Rule>
 
 ## Where to cut
 
 A good sub-process has a clear purpose that can be named with one verb and object, one way in and a small number of outcomes, and a meaning that people use in conversation. "Check order", "Arrange delivery", "Settle claim" are good cuts, because people already speak of them as units. Cuts made only to reduce the number of elements, "Steps 5 to 12", produce sub-processes that nobody can name and nobody understands on their own.
+
+<Compare wrong="Cut to save space" right="Cut along a meaning">
+<div slot="weaker">
+
+"Steps 5 to 12": a sub-process that nobody can name and nobody understands on its own.
+
+</div>
+<div slot="better">
+
+"Check order", "Arrange delivery", "Settle claim": units people already speak of, with one way in and a few outcomes.
+
+</div>
+</Compare>
 
 Scopes are also a strong reason to cut. If several activities share a deadline, an error handler or a cancellation, putting them into a sub-process gives them that shared behaviour at once, as described on the page about [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/).
 
 ## How many elements per diagram
 
 There is no exact limit, but research on model comprehension gives a useful order of magnitude. Errors and misunderstandings increase markedly as models grow, and the widely cited Seven Process Modelling Guidelines recommend decomposing a model with more than about fifty elements. In practice, a diagram of twenty to thirty elements is comfortable to read on a screen; beyond fifty, a reader has to scroll and zoom, and the overview is lost.
+
+| Elements in one diagram | How it reads |
+| --- | --- |
+| About 10 | A management overview: phases and outcomes |
+| 20 to 30 | Comfortable on one screen |
+| Around 50 and more | Scrolling and zooming; the overview is lost, and the guidelines recommend decomposing |
 
 The opposite mistake also exists: decomposing so finely that every sub-process contains two tasks, and the reader has to open ten levels to follow one case. Each level should add enough to be worth opening.
 
