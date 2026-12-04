@@ -38,7 +38,7 @@ Rozdział **Wzorce** zbiera sprawdzone rozwiązania powtarzających się problem
 
 Rozdział **Dobre praktyki** przechodzi od tego, co znaczy notacja, do tego, jak dobrze jej używać: [nazewnictwo](/pl/knowledge/bpmn/good-practices/naming/), [układ i czytelność](/pl/knowledge/bpmn/good-practices/layout/), [poziom szczegółu i dekompozycja](/pl/knowledge/bpmn/good-practices/decomposition/), [modelowanie pod automatyzację](/pl/knowledge/bpmn/good-practices/executable-models/) oraz [lista kontrolna przeglądu modelu](/pl/knowledge/bpmn/good-practices/review-checklist/).
 
-Ostatni rozdział, **Złe praktyki i antywzorce**, jest w przygotowaniu; pokaże każdy problem na parze diagramów: źle i dobrze.
+Ostatni rozdział, **Złe praktyki i antywzorce**, zbiera najczęściej popełniane błędy i pokazuje każdy z nich na parze diagramów: źle i dobrze. Po [przeglądzie](/pl/knowledge/bpmn/anti-patterns/) przyczyn powstawania złych modeli omawia [błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/), [błędy w zdarzeniach](/pl/knowledge/bpmn/anti-patterns/event-mistakes/), [błędy we współpracy](/pl/knowledge/bpmn/anti-patterns/collaboration-mistakes/) oraz [diagramy-spaghetti](/pl/knowledge/bpmn/anti-patterns/spaghetti/).
 
 Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
 

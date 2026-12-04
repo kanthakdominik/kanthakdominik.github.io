@@ -38,7 +38,7 @@ The **Patterns** chapter collects proven solutions to recurring problems. After 
 
 The **Good practices** chapter turns from what the notation means to how to use it well: [naming](/knowledge/bpmn/good-practices/naming/), [layout and readability](/knowledge/bpmn/good-practices/layout/), [level of detail and decomposition](/knowledge/bpmn/good-practices/decomposition/), [modelling for automation](/knowledge/bpmn/good-practices/executable-models/) and a [model review checklist](/knowledge/bpmn/good-practices/review-checklist/).
 
-The last chapter, **Bad practices and anti-patterns**, is being written; it will show every problem as a pair of diagrams: wrong and right.
+The last chapter, **Bad practices and anti-patterns**, collects the mistakes that occur most often and shows each of them as a pair of diagrams, wrong and right. After an [overview](/knowledge/bpmn/anti-patterns/) of why bad models are created, it covers [mistakes in the flow](/knowledge/bpmn/anti-patterns/flow-mistakes/), [mistakes with events](/knowledge/bpmn/anti-patterns/event-mistakes/), [mistakes in collaboration](/knowledge/bpmn/anti-patterns/collaboration-mistakes/) and [spaghetti diagrams](/knowledge/bpmn/anti-patterns/spaghetti/).
 
 At the end of the section there is a [glossary](/knowledge/bpmn/glossary/) that pairs the English terms from the specification with the Polish terms used in the Polish version of this site. It grows with each chapter.
 

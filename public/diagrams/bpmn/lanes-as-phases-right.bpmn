@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_LanesRoles"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:collaboration id="Collab_LanesRoles">
+    <bpmn:participant id="Insurer" name="Insurance company" processRef="Process_LanesRoles" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_LanesRoles" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_LanesRoles">
+      <bpmn:lane id="L1" name="Customer service">
+        <bpmn:flowNodeRef>Reported</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Inform</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Done</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L2" name="Claims adjuster">
+        <bpmn:flowNodeRef>Assess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Decide</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Reported" name="Claim reported">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Reported_def" />
+    </bpmn:startEvent>
+    <bpmn:task id="Register" name="Register claim">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:userTask id="Assess" name="Assess damage">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Decide" name="Decide on claim">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="Inform" name="Inform customer">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Done" name="Claim decided">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Reported" targetRef="Register" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Register" targetRef="Assess" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Assess" targetRef="Decide" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Decide" targetRef="Inform" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Inform" targetRef="Done" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_LanesRoles">
+    <bpmndi:BPMNPlane id="Plane_LanesRoles" bpmnElement="Collab_LanesRoles">
+      <bpmndi:BPMNShape id="Insurer_di" bpmnElement="Insurer" isHorizontal="true">
+        <dc:Bounds x="130" y="40" width="800" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L1_di" bpmnElement="L1" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="770" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L2_di" bpmnElement="L2" isHorizontal="true">
+        <dc:Bounds x="160" y="170" width="770" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Reported_di" bpmnElement="Reported">
+        <dc:Bounds x="212" y="87" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="180" y="129" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Register_di" bpmnElement="Register">
+        <dc:Bounds x="290" y="65" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Assess_di" bpmnElement="Assess">
+        <dc:Bounds x="440" y="195" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decide_di" bpmnElement="Decide">
+        <dc:Bounds x="590" y="195" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Inform_di" bpmnElement="Inform">
+        <dc:Bounds x="740" y="65" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Done_di" bpmnElement="Done">
+        <dc:Bounds x="872" y="87" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="840" y="129" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="248" y="105" />
+        <di:waypoint x="290" y="105" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="390" y="105" />
+        <di:waypoint x="415" y="105" />
+        <di:waypoint x="415" y="235" />
+        <di:waypoint x="440" y="235" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="540" y="235" />
+        <di:waypoint x="590" y="235" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="690" y="235" />
+        <di:waypoint x="715" y="235" />
+        <di:waypoint x="715" y="105" />
+        <di:waypoint x="740" y="105" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="840" y="105" />
+        <di:waypoint x="872" y="105" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

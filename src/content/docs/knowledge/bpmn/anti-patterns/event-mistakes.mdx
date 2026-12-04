@@ -1,0 +1,65 @@
+---
+title: "Mistakes with events"
+description: "Common misuses of BPMN events, each shown wrong and right: an error event for a normal outcome, a signal where a message is meant, intermediate events without business meaning, and other event mix-ups."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+BPMN has a rich set of events, and each type has precise semantics: who receives it, whether it interrupts, whether it propagates. That richness is also a source of mistakes, because events that look similar behave very differently. This page describes the most common ones. The event types themselves are described in the chapter on [events](/knowledge/bpmn/events/).
+
+## An error for a normal outcome
+
+**What it looks like.** An activity whose result can be yes or no, such as an assessment, throws an error for the negative outcome, which is caught by an error boundary event.
+
+<BpmnViewer src="/diagrams/bpmn/error-as-outcome-wrong.bpmn" title="Wrong: a rejection, one of two normal outcomes, modelled as an error" height="420px" />
+
+**What goes wrong.** An error means that the activity ended abnormally: it did not achieve what it was for. A rejected application is not a failure of the assessment; it is one of its two regular results, probably as common as the other. Modelling it as an error makes the model say that every rejection is an exception, hides the decision in the boundary of the task, and in an executable model puts business logic into error handling, where it is harder to test and to report on. Monitoring that counts errors will report half of all applications as failures.
+
+**Why people do it.** The boundary event gives a convenient way out of the task without drawing a gateway, and in code, exceptions are often used for "the unhappy case".
+
+<BpmnViewer src="/diagrams/bpmn/error-as-outcome-right.bpmn" title="Right: the assessment completes, and a gateway routes on its result" height="420px" />
+
+**The fix.** Let the activity complete normally with its result in the data, and route on that result with an exclusive gateway. Keep errors for outcomes that really end the activity abnormally and that the business treats as exceptions, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/). A useful test is frequency and expectation: if the outcome is expected in a normal share of cases and has its own regular continuation, it is a result, not an error.
+
+## A signal where a message is meant
+
+**What it looks like.** A process waits for "Payment received" with a signal catch event, and the payment system throws a signal when a payment arrives.
+
+<BpmnViewer src="/diagrams/bpmn/signal-for-message-wrong.bpmn" title="Wrong: a signal catch event waits for a payment meant for one order" height="340px" />
+
+**What goes wrong.** A signal is a broadcast. It has no recipient and no correlation: every element waiting for a signal with that name receives it. When the payment for one order arrives and the signal is thrown, every order waiting for payment continues, as if all of them had been paid. In a test with one instance, the mistake is invisible.
+
+**Why people do it.** The signal is easier to set up: it needs no correlation key, and the thrower does not have to know who is waiting.
+
+**The fix.** Use a message catch event, or a receive task, and correlate the message to the right instance with a key such as the order number. The corrected diagram differs only in the symbol, an envelope instead of a triangle, which is exactly why the mistake is easy to make and easy to overlook. Signals are right for genuine broadcasts, where everyone waiting should react, such as "Price list updated" or "System shutting down". The pages about [signal events](/knowledge/bpmn/events/signal-events/) and [message events](/knowledge/bpmn/events/message-events/) compare the two.
+
+## Events without business meaning
+
+**What it looks like.** Intermediate none events are placed between activities as milestones, named "Data loaded", "Step 2 done", and the process ends in an end event called "End".
+
+<BpmnViewer src="/diagrams/bpmn/noise-events-wrong.bpmn" title="Wrong: intermediate events that mark technical steps" height="340px" />
+
+**What goes wrong.** An intermediate none event does nothing at runtime; it only marks a state. When the state it marks is meaningful to the business, such as "Contract signed", it helps a reader. When it marks a technical moment, it adds shapes without information and makes the model longer. The same goes for end events with generic names, which tell the reader nothing about the outcome.
+
+<BpmnViewer src="/diagrams/bpmn/noise-events-right.bpmn" title="Right: no technical markers, and an end event that names the outcome" height="340px" />
+
+**The fix.** Remove intermediate events that mark nothing of business value, and name the remaining events after real states. If a milestone is needed for reporting, a none event named after a business state, such as "Application complete", is a good way to mark it.
+
+## Other event mix-ups
+
+**An escalation expected to stop the process.** An uncaught escalation has no effect, unlike an uncaught error. A process that throws an escalation to "stop" will continue as if nothing happened. The page about [escalation events](/knowledge/bpmn/events/escalation-events/) explains the difference.
+
+**A terminate end event used to clean up.** A terminate end event ends everything in its scope, including work that should have completed. Using it to get rid of leftover tokens hides a structural problem, as described on the page about [soundness](/knowledge/bpmn/execution/soundness/).
+
+**An interrupting boundary event where a non-interrupting one was meant.** A reminder timer with a solid border cancels the task it was supposed to remind about. The difference between solid and dashed borders is small on screen and large in effect.
+
+**A wait without a timeout.** A message catch event or receive task that waits for an outside party with no timer will wait for ever when the message is lost. The page about [time patterns](/knowledge/bpmn/patterns/time/) shows the alternatives.
+
+**A message start event used for every incoming message.** If a message refers to a case that is already running, a start event creates a duplicate instance instead of delivering the message to the existing one.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Events clause
+- [Camunda 8 documentation: signal events](https://docs.camunda.io/docs/components/modeler/bpmn/signal-events/)

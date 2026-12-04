@@ -1,0 +1,81 @@
+---
+title: "Błędy w przepływie"
+description: "Najczęstsze błędy strukturalne w modelach BPMN, każdy pokazany źle i dobrze: brak synchronizacji, zakleszczenie bramki równoległej po rozgałęzieniu wykluczającym, bramka użyta jako czynność i inne decyzje ukryte w niewłaściwym miejscu."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Błędy w przepływie sekwencji to najgroźniejsze antywzorce, ponieważ zmieniają to, co proces robi. Myląca nazwa dezorientuje czytelnika, a niewłaściwe scalenie sprawia, że silnik wysyła zamówienie dwa razy albo czeka w nieskończoność. Ta strona opisuje najczęściej spotykane błędy w przepływie, każdy z wersją poprawioną. Ich przyczyny wyjaśniają strony o [poprawności (soundness)](/pl/knowledge/bpmn/execution/soundness/) i [grze w tokeny](/pl/knowledge/bpmn/execution/token-game/).
+
+## Brak synchronizacji
+
+**Jak to wygląda.** Ścieżki równoległe, rozpoczęte bramką równoległą albo kilkoma przepływami wychodzącymi, są scalane bramką wykluczającą lub prowadzone wprost do wspólnej czynności.
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-pl.bpmn" title="Źle: równoległe sprawdzenia scalone bramką wykluczającą" height="380px" />
+
+**Co idzie nie tak.** Scalenie wykluczające nie czeka; przepuszcza każdy token, który do niego dotrze. Oba sprawdzenia wytwarzają token, oba przechodzą dalej i zamówienie zostaje wysłane dwa razy. Model wygląda porządnie, a w szybkim teście, w którym być może przechodzi się tylko jedną ścieżką, błąd może się nawet nie ujawnić.
+
+**Dlaczego ludzie to robią.** W schemacie blokowym scalenie to po prostu linie, które się spotykają, a romb wykluczający jest domyślnym kształtem dla „miejsca, w którym ścieżki się łączą”.
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-fixed-pl.bpmn" title="Dobrze: scalenie równoległe czeka na oba sprawdzenia" height="380px" />
+
+**Jak to naprawić.** Rozgałęzienie równoległe zamykaj scaleniem równoległym, które czeka na wszystkie przychodzące ścieżki. Ogólna zasada brzmi: każde rozgałęzienie zamykaj scaleniem tego samego typu.
+
+## Zakleszczenie: scalenie równoległe po rozgałęzieniu wykluczającym
+
+**Jak to wygląda.** Bramka wykluczająca wybiera jedną z dwóch ścieżek, a ścieżki są scalane bramką równoległą.
+
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock-pl.bpmn" title="Źle: scalenie równoległe czeka na ścieżkę, która nigdy nie została wybrana" height="400px" />
+
+**Co idzie nie tak.** Bramka wykluczająca wysyła dokładnie jeden token jedną ścieżką. Scalenie równoległe czeka na token na każdym przepływie przychodzącym, a drugi nigdy nie nadejdzie. Instancja zatrzymuje się na scaleniu i zostaje tam na zawsze, bez żadnego błędu, przez co trudno to zauważyć.
+
+**Dlaczego ludzie to robią.** To lustrzane odbicie poprzedniego błędu: romb równoległy zostaje wybrany jako „bezpieczne” scalenie, w przekonaniu, że po prostu łączy ścieżki.
+
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock-fixed-pl.bpmn" title="Dobrze: ścieżki alternatywne scala bramka wykluczająca" height="400px" />
+
+**Jak to naprawić.** Rozgałęzienie wykluczające zamknij scaleniem wykluczającym. Jeśli model naprawdę musi czekać na niektóre ścieżki, a na inne nie, właściwym narzędziem jest bramka inkluzywna, opisana na stronie o [zaawansowanym rozgałęzianiu](/pl/knowledge/bpmn/patterns/advanced-branching/).
+
+## Bramka, która wykonuje pracę
+
+**Jak to wygląda.** Bramka nazwana jest czynnością, „Sprawdź limit kredytowy”, a przepływy wychodzące nazywają się „OK” i „nie OK”. Przed nią nie ma żadnej czynności, która wykonywałaby sprawdzenie.
+
+<BpmnViewer src="/diagrams/bpmn/gateway-as-task-wrong-pl.bpmn" title="Źle: bramka nazwana tak, jakby wykonywała sprawdzenie" height="380px" />
+
+**Co idzie nie tak.** Bramka nie wykonuje żadnej pracy; kieruje token wyłącznie na podstawie danych, które już istnieją. W tym modelu nic nie wytwarza wyniku sprawdzenia: nikt za nie nie odpowiada, nie zajmuje ono czasu, a w modelu wykonywalnym warunek nie ma czego obliczyć. Czytelnik nie wie też, czy sprawdzenie wykonuje człowiek, system czy reguła.
+
+**Dlaczego ludzie to robią.** W schematach blokowych romb decyzyjny jest jednocześnie sprawdzeniem i rozgałęzieniem.
+
+<BpmnViewer src="/diagrams/bpmn/gateway-as-task-right-pl.bpmn" title="Dobrze: czynność wykonuje sprawdzenie, bramka pyta o jego wynik" height="380px" />
+
+**Jak to naprawić.** Oddziel pracę od kierowania. Sprawdzenie wykonuje czynność, w tym przypadku zadanie reguły biznesowej, które oblicza tabelę decyzyjną, a bramka nazwana pytaniem kieruje według jego wyniku. Nazwy uwidaczniają różnicę: czynność ma czasownik, bramka znak zapytania.
+
+## Decyzja ukryta w czynności
+
+**Jak to wygląda.** Czynność ma kilka przepływów wychodzących z warunkami, „zaakceptowano” i „odrzucono”, i nie ma bramki. Albo zadanie o nazwie „Zaakceptuj lub odrzuć wniosek” prowadzi do jednego przepływu, a decyzja kryje się gdzieś w kolejnych krokach.
+
+**Co idzie nie tak.** Przepływy warunkowe wychodzące z czynności są w BPMN dozwolone, ale ukrywają decyzję: czytelnik widzi linie wychodzące z prostokąta i musi wypatrzyć małe znaczniki rombów, aby zauważyć, że są warunkowe. Jeśli warunki nie wykluczają się wzajemnie, kilka ścieżek może wystartować naraz, czego spodziewa się niewielu czytelników. Z kolei zadanie, które łączy pracę z decyzją, ukrywa, ile ma możliwych wyników.
+
+**Jak to naprawić.** Umieść po czynności jawną bramkę wykluczającą, nazwaną pytaniem, jak w poprawionym diagramie powyżej. Czynność nazwij od wykonywanej pracy, „Oceń wniosek”, a nie od jej wyników.
+
+## Niejawne rozgałęzienia i scalenia
+
+**Jak to wygląda.** Czynność ma kilka przepływów wychodzących bez warunków albo kilka przepływów przychodzących bez bramki.
+
+**Co idzie nie tak.** Kilka bezwarunkowych przepływów wychodzących to niejawne rozgałęzienie równoległe, a kilka przepływów przychodzących to niejawne scalenie wykluczające, jak opisuje strona o [przepływach niejawnych](/pl/knowledge/bpmn/gateways/implicit-flows/). Oba są poprawne, ale czytelnicy często interpretują je inaczej niż specyfikacja, a niejawne scalenie ścieżek równoległych to w przebraniu ten sam brak synchronizacji.
+
+**Jak to naprawić.** Dla każdego rozgałęzienia i scalenia używaj jawnych bramek. Każda kosztuje jeden kształt i rozwiewa wszelkie wątpliwości.
+
+## Pętle bez wyjścia
+
+**Jak to wygląda.** Odrzucenie prowadzi z powrotem do poprawek, które prowadzą z powrotem do przeglądu, bez limitu liczby rund i bez timera.
+
+**Co idzie nie tak.** Formalnie model jest poprawny, ponieważ z pętli można wyjść, ale w praktyce sprawa może krążyć bez końca, a nic w modelu nie mówi, co powinno się wtedy stać.
+
+**Jak to naprawić.** Każdej pętli, która zależy od człowieka lub strony zewnętrznej, nadaj limit: maksymalną liczbę rund, timer albo eskalację po określonej liczbie odrzuceń, jak opisuje strona o [akceptacjach](/pl/knowledge/bpmn/patterns/approvals/).
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Gateways i rozdział Execution Semantics
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint), którego reguły automatycznie wykrywają kilka z tych błędów

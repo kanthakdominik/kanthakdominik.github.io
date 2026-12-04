@@ -1,0 +1,59 @@
+---
+title: "Diagramy-spaghetti"
+description: "Modele zbyt duże, zbyt splątane lub zbyt techniczne, aby dało się je zrozumieć: jak powstają, dlaczego szkodzą i jak zamienić je w czytelne modele, pokazane źle i dobrze."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Diagram-spaghetti to model, który rozrósł się tak, że nikt nie potrafi go prześledzić. Przepływy krzyżują się we wszystkich kierunkach, nie da się odnaleźć ścieżki szczęśliwej, kroki techniczne wypierają kroki biznesowe, a każda zmiana grozi zepsuciem czegoś, czego nikt nie rozumiał. Żaden pojedynczy błąd nie robi z modelu spaghetti; jest ono wynikiem wielu drobnych decyzji, z których każda z osobna była rozsądna. Ta strona opisuje, jak takie modele powstają i jak je rozplątać.
+
+## Jak to wygląda
+
+<BpmnViewer src="/diagrams/bpmn/spaghetti-wrong-pl.bpmn" title="Źle: proces biznesowy pogrzebany pod krokami technicznymi" height="480px" />
+
+Przykład jest mały jak na diagram-spaghetti, ale pokazuje typowe objawy. Kroki są techniczne, „Parsuj JSON”, „GET /crm/customer”, „Zapisz log audytowy”, a czytelnik musi zgadywać, jakiemu celowi biznesowemu służą. W proces wrysowano pętlę ponowień dla błędu HTTP. Przepływ biegnie w prawo, potem w dół, potem w lewo. Zdarzenia końcowe nazywają się „Koniec” i „Koniec 2”, więc nikt nie wie, jakie są wyniki. Prawdziwe diagramy-spaghetti mają te same cechy, tyle że ze stoma elementami zamiast trzynastu.
+
+## Jak powstaje spaghetti
+
+**Rozrost bez przebudowy.** Każda zmiana dodaje kilka elementów tam, gdzie jest miejsce. Po dwudziestu zmianach struktura, która kiedyś istniała, znika, a nikt nie chce rysować modelu od nowa.
+
+**Szczegóły techniczne w procesie.** Gdy model jest wykonywany, kusi narysowanie każdego kroku technicznego: każdego wywołania, każdego mapowania, każdego wpisu w logu, każdego ponowienia. Te kroki należą do implementacji zadań usług, gdzie programiści mogą je testować i zmieniać, a nie do diagramu, gdzie zasłaniają przepływ biznesowy i zmieniają się przy każdej decyzji technicznej.
+
+**Wyjątki dodawane jako łatki.** Każdy nowo odkryty wyjątek dostaje własną ścieżkę, poprowadzoną od miejsca, w którym występuje, do miejsca, w którym się kończy, bez zastanowienia się nad wspólną obsługą albo zakresem.
+
+**Jeden model do wszystkiego.** Od jednego diagramu oczekuje się, że posłuży kierownictwu, utrzymaniu i silnikowi, i rośnie on, aż nie służy nikomu.
+
+## Dlaczego to ma znaczenie
+
+Modelu, którego nie da się przeczytać, nie da się przejrzeć, więc jego błędy zostają. Nie da się go omówić z biznesem, więc oddala się od tego, co biznes faktycznie robi. Nie da się go bezpiecznie zmienić, więc zmian się unika albo wprowadza się je obejściami. A w utrzymaniu osoby, które patrzą na zablokowaną instancję w narzędziu do monitoringu, muszą zrozumieć, gdzie ona jest i dlaczego, często pod presją czasu. Spaghetti zamienia każde z tych zadań w powolne i podatne na błędy.
+
+## Jak je rozplątać
+
+<BpmnViewer src="/diagrams/bpmn/spaghetti-right-pl.bpmn" title="Dobrze: kroki biznesowe, z pracą techniczną w ich wnętrzu" height="340px" />
+
+Poprawiona wersja pokazuje ten sam proces tak, jak opisałby go czytelnik z biznesu: sprawdź zdolność kredytową klienta, zarezerwuj towar, potwierdź zamówienie. Parsowanie, wywołania HTTP, mapowanie, logowanie i ponowienia nie zniknęły; znajdują się w implementacjach zadań usług i w mechanizmie ponowień silnika, jak mówi adnotacja. Model jest krótszy, mówi więcej i nie zmienia się, gdy ktoś zmieni nazwę endpointu.
+
+Ogólne kroki rozplątywania modelu-spaghetti są następujące.
+
+**Znajdź ścieżkę szczęśliwą.** Wskaż przypadek typowy, od wyzwalacza do głównego wyniku, i ułóż go na prostej linii. Wszystko inne rozmieść wokół niej, jak opisuje strona o [układzie diagramu](/pl/knowledge/bpmn/good-practices/layout/).
+
+**Podnieś poziom abstrakcji.** Zastąp sekwencje kroków technicznych krokiem biznesowym, któremu służą. Dobrym testem jest pytanie, czy każdą czynność dałoby się wyjaśnić użytkownikowi biznesowemu w jednym zdaniu.
+
+**Wyprowadź obsługę techniczną z przepływu.** Ponowienia, logowanie, mapowanie i wywołania należą do implementacji oraz do mechanizmów ponowień i incydentów silnika. W modelu jako ścieżki zostają tylko błędy biznesowe, jak opisuje strona o [obsłudze wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
+
+**Grupuj za pomocą zakresów.** Wyjątki, które dotyczą kilku kroków, przypinaj do podprocesu, który je obejmuje, a nie do każdego kroku z osobna.
+
+**Dekomponuj.** Gdy model nadal jest za duży, podziel go na poziom główny oraz podprocesy lub czynności wywołania, jak opisuje strona o [dekompozycji](/pl/knowledge/bpmn/good-practices/decomposition/).
+
+**Nazwij wszystko porządnie.** Czynności czasownikami, zdarzenia stanami, bramki pytaniami, zdarzenia końcowe wynikami. Wiele diagramów-spaghetti staje się wyraźnie czytelniejszych po samej zmianie nazw.
+
+## Zapobieganie
+
+Spaghetti łatwiej zapobiec niż je naprawić. Regularne przeglądy z [listą kontrolną](/pl/knowledge/bpmn/good-practices/review-checklist/), uzgodniony w zespole limit wielkości modelu, zasada, że kroki techniczne trafiają do implementacji, oraz nawyk przebudowywania modelu co kilka zmian, zamiast wyłącznie dokładania do niego, utrzymują modele czytelnymi przez lata.
+
+## Źródła
+
+- [Jan Mendling, Hajo Reijers i Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN)

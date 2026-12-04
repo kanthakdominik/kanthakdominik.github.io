@@ -1,0 +1,59 @@
+---
+title: "Spaghetti diagrams"
+description: "Models that are too large, too tangled or too technical to be understood: how they arise, what makes them harmful, and how to turn them into readable models, shown wrong and right."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A spaghetti diagram is a model that has grown until nobody can follow it. Flows cross in every direction, the happy path cannot be found, technical steps crowd out business steps, and every change risks breaking something nobody understood. No single mistake makes a model spaghetti; it is the result of many small decisions, each reasonable on its own. This page describes how such models arise and how to untangle them.
+
+## What it looks like
+
+<BpmnViewer src="/diagrams/bpmn/spaghetti-wrong.bpmn" title="Wrong: a business process buried in technical steps" height="480px" />
+
+The example is small for a spaghetti diagram, but it shows the typical symptoms. The steps are technical, "Parse JSON", "GET /crm/customer", "Write audit log", and the reader has to guess what business purpose they serve. A retry loop for an HTTP error is drawn into the process. The flow runs right, then down, then left. The end events are called "End" and "End 2", so nobody can tell what the outcomes are. Real spaghetti diagrams have the same features with a hundred elements instead of thirteen.
+
+## How spaghetti arises
+
+**Growth without restructuring.** Every change adds a few elements where there is room. After twenty changes, the structure that once existed is gone, and nobody wants to redraw it.
+
+**Technical detail in the process.** When a model is executed, it is tempting to draw every technical step: each call, each mapping, each log entry, each retry. These steps belong in the implementation of service tasks, where developers can test and change them, not in the diagram, where they hide the business flow and change with every technical decision.
+
+**Exceptions added as patches.** Each newly discovered exception gets its own path, drawn from wherever it occurs to wherever it ends, without considering a shared handler or a scope.
+
+**One model for everything.** A single diagram is expected to serve managers, operations and the engine, and grows until it serves none of them.
+
+## Why it matters
+
+A model that cannot be read cannot be reviewed, so its errors stay. It cannot be discussed with the business, so it drifts from what the business does. It cannot be changed safely, so changes are avoided or made by workarounds. And in operations, people looking at a stuck instance in a monitoring tool need to understand where it is and why, often under time pressure. Spaghetti turns each of these into a slow and error-prone task.
+
+## How to untangle it
+
+<BpmnViewer src="/diagrams/bpmn/spaghetti-right.bpmn" title="Right: the business steps, with the technical work inside them" height="340px" />
+
+The corrected version shows the same process as a reader from the business would describe it: check the customer's credit, reserve the stock, confirm the order. The parsing, the HTTP calls, the mapping, the logging and the retries have not disappeared; they live in the implementations of the service tasks and in the engine's retry mechanism, as the annotation says. The model is shorter, says more, and does not change when an endpoint is renamed.
+
+The general steps of untangling a spaghetti model are these.
+
+**Find the happy path.** Identify the normal case, from the trigger to the main outcome, and lay it out on a straight line. Everything else is arranged around it, as described on the page about [layout](/knowledge/bpmn/good-practices/layout/).
+
+**Lift the level of abstraction.** Replace sequences of technical steps with the business step they serve. A good test is whether each activity could be explained to a business user in one sentence.
+
+**Move technical handling out of the flow.** Retries, logging, mapping and calls belong in the implementation and in the engine's retry and incident mechanisms. Only business errors stay as paths in the model, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/).
+
+**Group with scopes.** Exceptions that apply to several steps go onto a sub-process around them, not onto each step.
+
+**Decompose.** When the model is still too large, split it into a top level and sub-processes or call activities, as described on the page about [decomposition](/knowledge/bpmn/good-practices/decomposition/).
+
+**Name everything properly.** Activities with verbs, events with states, gateways with questions, end events with outcomes. Many spaghetti diagrams become noticeably easier to read from renaming alone.
+
+## Preventing it
+
+Spaghetti is easier to prevent than to fix. Regular reviews with the [checklist](/knowledge/bpmn/good-practices/review-checklist/), a size limit agreed in the team, a rule that technical steps go into the implementation, and the habit of restructuring a model after every few changes rather than only adding to it keep models readable over years.
+
+## Sources
+
+- [Jan Mendling, Hajo Reijers and Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN)

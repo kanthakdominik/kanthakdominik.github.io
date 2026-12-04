@@ -210,3 +210,13 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | wait state | stan oczekiwania | Miejsce, w którym wykonywana instancja czeka, a silnik zapisuje jej stan, na przykład zadanie użytkownika, zdarzenie przechwytujące albo timer. Zob. [modelowanie pod automatyzację](/pl/knowledge/bpmn/good-practices/executable-models/). |
 | idempotence | idempotencja | Własność kroku, którego dwukrotne wykonanie ma ten sam skutek co jednokrotne. |
 | process instance migration | migracja instancji procesu | Przeniesienie działających instancji z jednej wersji procesu do innej. |
+
+## Antywzorce
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| anti-pattern | antywzorzec | Rozwiązanie, które wygląda rozsądnie i jest często stosowane, ale sprawia kłopoty. Zob. [antywzorce](/pl/knowledge/bpmn/anti-patterns/). |
+| deadlock | zakleszczenie | Stan, w którym instancja czeka w nieskończoność, na przykład na scaleniu równoległym po rozgałęzieniu wykluczającym. Zob. [błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/). |
+| black-box pool | pula jako czarna skrzynka | Pusta pula reprezentująca uczestnika, którego wewnętrzny proces nie jest modelowany. |
+| spaghetti diagram | diagram-spaghetti | Model zbyt duży, splątany lub techniczny, aby dało się go prześledzić. Zob. [diagramy-spaghetti](/pl/knowledge/bpmn/anti-patterns/spaghetti/). |
+| linting | linting | Automatyczne sprawdzanie modelu według zestawu reguł już w trakcie jego rysowania. |

@@ -93,6 +93,11 @@ export default defineConfig({
 							translations: { pl: 'Dobre praktyki' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/good-practices' } }],
 						},
+						{
+							label: 'Bad practices and anti-patterns',
+							translations: { pl: 'Złe praktyki i antywzorce' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/anti-patterns' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

@@ -210,3 +210,13 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | wait state | stan oczekiwania | A point where an executing instance waits and the engine saves its state, such as a user task, a catching event or a timer. See [modelling for automation](/knowledge/bpmn/good-practices/executable-models/). |
 | idempotence | idempotencja | The property of a step that doing it twice has the same effect as doing it once. |
 | process instance migration | migracja instancji procesu | Moving running instances from one version of a process to another. |
+
+## Anti-patterns
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| anti-pattern | antywzorzec | A solution that looks reasonable and is used often, but causes problems. See [anti-patterns](/knowledge/bpmn/anti-patterns/). |
+| deadlock | zakleszczenie | A state in which an instance waits for ever, for example at a parallel merge after an exclusive split. See [mistakes in the flow](/knowledge/bpmn/anti-patterns/flow-mistakes/). |
+| black-box pool | pula jako czarna skrzynka | An empty pool that stands for a participant whose internal process is not modelled. |
+| spaghetti diagram | diagram-spaghetti | A model too large, tangled or technical to be followed. See [spaghetti diagrams](/knowledge/bpmn/anti-patterns/spaghetti/). |
+| linting | linting | Automated checking of a model against a set of rules while it is being drawn. |

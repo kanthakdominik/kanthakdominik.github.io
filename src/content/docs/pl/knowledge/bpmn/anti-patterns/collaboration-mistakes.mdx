@@ -1,0 +1,72 @@
+---
+title: "Błędy we współpracy"
+description: "Typowe błędy w pulach, torach i przepływach komunikatów, każdy pokazany źle i dobrze: jedna pula dla całego świata, przepływy sekwencji między uczestnikami, tory użyte jako etapy i przepływy komunikatów, które nie mówią, co przenoszą."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Pule, tory i przepływy komunikatów odpowiadają na pytanie, kto co robi i kto z kim się komunikuje. Błędy w tym obszarze rzadko psują proces w czasie wykonania, ale sprawiają, że model mówi coś nieprawdziwego o odpowiedzialności, a odpowiedzialność jest często dokładnie tym, co model ma wyjaśnić. Notację opisuje rozdział o [uczestnikach i współpracy](/pl/knowledge/bpmn/collaboration/pools/).
+
+## Jedna pula dla całego świata
+
+**Jak to wygląda.** Jedna pula zawiera wszystkich: klient, firma i przewoźnik dostają po torze, a przepływy sekwencji biegną od jednego do drugiego, jakby byli działami jednej organizacji.
+
+<BpmnViewer src="/diagrams/bpmn/one-pool-wrong-pl.bpmn" title="Źle: klient, sklep i przewoźnik jako tory jednego procesu" height="460px" />
+
+**Co idzie nie tak.** Pula to jeden proces z jednym sterującym, a przepływy sekwencji w jej wnętrzu znaczą „po tym dzieje się tamto, a proces tego pilnuje”. Sklep nie kontroluje ani tego, co robi klient, ani tego, kiedy przewoźnik doręczy przesyłkę. Model deklaruje kontrolę, której nie ma, i ukrywa rzeczywistą komunikację: skąd sklep dowiaduje się o zamówieniu, skąd przewoźnik o paczce? W modelu wykonywalnym silnik przydzielałby kroki klienta jako zadania w systemie sklepu.
+
+**Dlaczego ludzie to robią.** Tory to znany sposób pokazania, „kto co robi”, a jedną pulę łatwiej narysować niż trzy.
+
+<BpmnViewer src="/diagrams/bpmn/one-pool-right-pl.bpmn" title="Dobrze: osobni uczestnicy połączeni przepływami komunikatów" height="460px" />
+
+**Jak to naprawić.** Każdemu niezależnemu uczestnikowi daj własną pulę i połącz je przepływami komunikatów. Szczegółowo modeluj tylko proces, którego jesteś właścicielem lub za który odpowiadasz, tutaj proces sklepu; pozostałe mogą być pustymi pulami, czarnymi skrzynkami. Tory pozostają właściwym narzędziem dla ról w ramach jednej organizacji, które dzielą jeden proces.
+
+## Przepływy sekwencji między pulami
+
+**Jak to wygląda.** Przepływ sekwencji prowadzi od czynności w jednej puli do czynności w innej.
+
+**Co idzie nie tak.** W BPMN jest to niedozwolone: przepływy sekwencji pozostają wewnątrz puli, a komunikacja między pulami odbywa się przepływami komunikatów. Narzędzia zwykle nie pozwalają takiego przepływu narysować, ale pojawia się on w modelach rysowanych ręcznie i w narzędziach, które nie walidują. Jego znaczenie jest takie samo jak w poprzednim antywzorcu: kontrola, której nie ma.
+
+**Jak to naprawić.** Zastąp go przepływem komunikatu, a w puli odbiorcy, jeśli jej proces jest modelowany, umieść element odbierający komunikat: startowe zdarzenie komunikatu, zdarzenie przechwytujące albo zadanie odbioru.
+
+## Tory jako etapy
+
+**Jak to wygląda.** Tory puli nazwano od etapów procesu, „Etap 1: przyjęcie”, „Etap 2: ocena”, „Etap 3: decyzja”, a przepływ schodzi z toru na tor.
+
+<BpmnViewer src="/diagrams/bpmn/lanes-as-phases-wrong-pl.bpmn" title="Źle: tory nazwane od etapów" height="460px" />
+
+**Co idzie nie tak.** Tory w BPMN wyrażają odpowiedzialność: czynności w torze wykonuje rola, którą tor nazywa. Tory nazwane od etapów nic nie mówią o tym, kto wykonuje pracę, a to zwykle jest jedyny powód, dla którego w ogóle są tory. Powielają też to, co pokazuje już kolejność czynności, i wymuszają układ schodkowy, który marnuje miejsce i rozpada się, gdy tylko późniejszy krok wraca do wcześniejszego etapu.
+
+<BpmnViewer src="/diagrams/bpmn/lanes-as-phases-right-pl.bpmn" title="Dobrze: tory nazwane od ról, które wykonują pracę" height="360px" />
+
+**Jak to naprawić.** Nazywaj tory od ról lub jednostek organizacyjnych. Jeśli etapy są ważne, pokaż je grupami, adnotacjami tekstowymi albo podprocesami, które do tego służą.
+
+## Tory dla konkretnych osób
+
+**Jak to wygląda.** Tory nazwane „Anna”, „Marek” i „Piotr”.
+
+**Co idzie nie tak.** Model staje się nieaktualny w dniu, w którym ktoś zmienia stanowisko albo idzie na urlop, i ukrywa rolę, której proces faktycznie potrzebuje. W modelach wykonywalnych przydział do osób to sprawa reguł przydzielania zadań, a nie diagramu.
+
+**Jak to naprawić.** Nazwij tor od roli, którą ta osoba pełni, na przykład „Likwidator szkód”. Jeśli jedna osoba pełni kilka ról, jest to fakt organizacyjny, a nie modelowy.
+
+## Przepływy komunikatów, które nie mówią, co przenoszą
+
+**Jak to wygląda.** Przepływy komunikatów bez nazw albo wszystkie nazwane „komunikat” lub „dane”.
+
+**Co idzie nie tak.** Diagram współpracy rysuje się często właśnie po to, aby pokazać interfejsy między uczestnikami. Nienazwane przepływy komunikatów pokazują, że komunikacja istnieje, ale nie jaka, przez co pomijają najbardziej użyteczną informację.
+
+**Jak to naprawić.** Nazwij każdy przepływ komunikatu od komunikatu, „zamówienie”, „faktura”, „zlecenie przesyłki”, a w modelach wykonywalnych zadbaj o to, by komunikat miał nazwę, którą odbiorca potrafi skorelować.
+
+## Zbyt wielu uczestników na jednym diagramie
+
+**Jak to wygląda.** Dziesięć pul i dziesiątki przepływów komunikatów, które się krzyżują.
+
+**Co idzie nie tak.** Diagram staje się nieczytelny, a zasadnicze pytanie, kto z kim się komunikuje, ginie w szczegółach.
+
+**Jak to naprawić.** Zacznij od [diagramu konwersacji](/pl/knowledge/bpmn/choreography/conversation-diagrams/), który pokazuje uczestników i tematy ich komunikacji, a dla każdej konwersacji narysuj osobny diagram współpracy.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Collaboration, części o pulach, torach i przepływach komunikatów

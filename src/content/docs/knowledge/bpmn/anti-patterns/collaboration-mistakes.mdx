@@ -1,0 +1,72 @@
+---
+title: "Mistakes in collaboration"
+description: "Common mistakes with pools, lanes and message flows, each shown wrong and right: one pool for the whole world, sequence flows between participants, lanes used as phases, and message flows that do not say what they carry."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Pools, lanes and message flows answer the question of who does what and who talks to whom. Mistakes here rarely break a process at runtime, but they make the model say something wrong about responsibility, and responsibility is often exactly what a model is drawn to clarify. The notation is described in the chapter on [participants and collaboration](/knowledge/bpmn/collaboration/pools/).
+
+## One pool for the whole world
+
+**What it looks like.** A single pool contains everybody: the customer, the company and the carrier each get a lane, and sequence flows run from one to the next as if they were departments of one organisation.
+
+<BpmnViewer src="/diagrams/bpmn/one-pool-wrong.bpmn" title="Wrong: customer, shop and carrier as lanes of one process" height="460px" />
+
+**What goes wrong.** A pool is one process with one controller, and the sequence flows inside it mean "after this, that happens, and the process makes sure of it". The shop does not control what the customer does, nor when the carrier delivers. The model claims a control that does not exist, and it hides the actual communication: how does the shop learn about the order, how does the carrier learn about the parcel? In an executable model, the engine would assign the customer's steps as tasks in the shop's system.
+
+**Why people do it.** Lanes are the familiar way to show "who does what", and one pool is simpler to draw than three.
+
+<BpmnViewer src="/diagrams/bpmn/one-pool-right.bpmn" title="Right: separate participants, connected by message flows" height="460px" />
+
+**The fix.** Give each independent participant its own pool and connect them with message flows. Model in detail only the process you own or are responsible for, here the shop's; the others can be empty pools, black boxes. Lanes remain the right tool for roles within one organisation that share a process.
+
+## Sequence flows between pools
+
+**What it looks like.** A sequence flow leads from an activity in one pool to an activity in another.
+
+**What goes wrong.** This is not allowed in BPMN: sequence flows stay inside a pool, and communication between pools uses message flows. Tools usually refuse to draw it, but it appears in hand-drawn models and in tools that do not validate. Its meaning is the same as in the previous anti-pattern: a control that does not exist.
+
+**The fix.** Replace it with a message flow, and give the receiving pool an element that receives the message, a message start event, a catching event or a receive task, if its process is modelled.
+
+## Lanes as phases
+
+**What it looks like.** The lanes of a pool are named after the stages of the process, "Phase 1: intake", "Phase 2: assessment", "Phase 3: decision", and the flow steps down from lane to lane.
+
+<BpmnViewer src="/diagrams/bpmn/lanes-as-phases-wrong.bpmn" title="Wrong: lanes named after phases" height="460px" />
+
+**What goes wrong.** Lanes in BPMN express responsibility: the activities in a lane are performed by the role it names. Lanes named after phases say nothing about who does the work, which is usually the reason for having lanes at all. They also duplicate what the order of activities already shows, and they force a staircase layout that wastes space and breaks as soon as a later step returns to an earlier phase.
+
+<BpmnViewer src="/diagrams/bpmn/lanes-as-phases-right.bpmn" title="Right: lanes named after the roles that do the work" height="360px" />
+
+**The fix.** Name lanes after roles or organisational units. If the phases matter, show them with groups, text annotations or sub-processes, which are designed for that purpose.
+
+## Lanes for individual people
+
+**What it looks like.** Lanes named "Anna", "Mark" and "Piotr".
+
+**What goes wrong.** The model becomes wrong the day someone changes jobs or goes on holiday, and it hides the role, which is what the process actually needs. In executable models, assignment to people is a matter of task assignment rules, not of the diagram.
+
+**The fix.** Name the lane after the role the person plays, such as "Claims adjuster". If one person holds several roles, that is an organisational fact, not a modelling one.
+
+## Message flows that do not say what they carry
+
+**What it looks like.** Message flows without names, or all named "message" or "data".
+
+**What goes wrong.** A collaboration diagram is often drawn precisely to show the interfaces between participants. Unnamed message flows show that there is communication, but not what it is, which leaves out the most useful information.
+
+**The fix.** Name each message flow after the message, "order", "invoice", "shipping order", and, in executable models, make sure the message has a name that the receiver can correlate.
+
+## Too many participants on one diagram
+
+**What it looks like.** Ten pools with dozens of message flows crossing each other.
+
+**What goes wrong.** The diagram becomes unreadable, and the essential question of who talks to whom is lost in the detail.
+
+**The fix.** Start with a [conversation diagram](/knowledge/bpmn/choreography/conversation-diagrams/) that shows the participants and the topics of their communication, and draw separate collaboration diagrams for each conversation.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Collaboration clause, sections on pools, lanes and message flows

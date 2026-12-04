@@ -1,0 +1,81 @@
+---
+title: "Mistakes in the flow"
+description: "The most common structural mistakes in BPMN models, each shown wrong and right: missing synchronisation, the deadlock of a parallel merge after an exclusive split, a gateway used as an activity, and other decisions hidden in the wrong place."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Mistakes in the sequence flow are the most dangerous anti-patterns, because they change what the process does. A misleading name confuses a reader; a wrong merge makes an engine ship an order twice or wait for ever. This page describes the flow mistakes that occur most often, each with a corrected version. The reasons behind them are explained on the pages about [soundness](/knowledge/bpmn/execution/soundness/) and the [token game](/knowledge/bpmn/execution/token-game/).
+
+## Missing synchronisation
+
+**What it looks like.** Parallel paths, started by a parallel gateway or by several outgoing flows, are merged by an exclusive gateway or led directly into a common activity.
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation.bpmn" title="Wrong: parallel checks merged by an exclusive gateway" height="380px" />
+
+**What goes wrong.** An exclusive merge does not wait; it passes on every token that arrives. Both checks produce a token, both pass through, and the order is shipped twice. The model looks tidy, and in a quick test, where perhaps only one path is followed, the error may not even show.
+
+**Why people do it.** In a flowchart, a merge is just lines coming together, and the exclusive diamond is the default shape for "a point where paths meet".
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-fixed.bpmn" title="Right: a parallel merge waits for both checks" height="380px" />
+
+**The fix.** Close a parallel split with a parallel merge, which waits for all its incoming paths. The general rule is to close every split with a merge of the same type.
+
+## The deadlock: a parallel merge after an exclusive split
+
+**What it looks like.** An exclusive gateway chooses one of two paths, and the paths are merged by a parallel gateway.
+
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock.bpmn" title="Wrong: a parallel merge waits for a path that was never taken" height="400px" />
+
+**What goes wrong.** The exclusive gateway sends exactly one token down one path. The parallel merge waits for a token on every incoming flow, and the second one never comes. The instance stops at the merge and stays there for ever, without an error, which makes it hard to notice.
+
+**Why people do it.** It is the mirror image of the previous mistake: the parallel diamond is chosen as the "safe" merge, in the belief that it simply joins paths.
+
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock-fixed.bpmn" title="Right: alternative paths are merged by an exclusive gateway" height="400px" />
+
+**The fix.** Close the exclusive split with an exclusive merge. If the model really needs to wait for some paths and not others, the inclusive gateway is the right tool, as described on the page about [advanced branching](/knowledge/bpmn/patterns/advanced-branching/).
+
+## The gateway that does the work
+
+**What it looks like.** A gateway is named with an action, "Check credit limit", and the outgoing flows are named "OK" and "not OK". There is no activity before it that does the checking.
+
+<BpmnViewer src="/diagrams/bpmn/gateway-as-task-wrong.bpmn" title="Wrong: the gateway is named as if it performed the check" height="380px" />
+
+**What goes wrong.** A gateway does no work; it only routes the token based on data that already exists. In this model, nothing produces the result of the check: no one is responsible for it, no time is spent on it, and in an executable model the condition has nothing to evaluate. The reader also cannot tell whether the check is done by a person, a system or a rule.
+
+**Why people do it.** In flowcharts, the decision diamond is both the check and the branch.
+
+<BpmnViewer src="/diagrams/bpmn/gateway-as-task-right.bpmn" title="Right: an activity performs the check, the gateway asks about its result" height="380px" />
+
+**The fix.** Separate the work from the routing. An activity performs the check, in this case a business rule task that evaluates a decision table, and a gateway named as a question routes on its result. The names make the difference visible: the activity has a verb, the gateway a question mark.
+
+## The decision hidden in an activity
+
+**What it looks like.** An activity has several outgoing flows with conditions, "approved" and "rejected", and no gateway. Or a task named "Approve or reject request" leads to one flow, and the decision is somewhere in the next steps.
+
+**What goes wrong.** Conditional flows leaving an activity are allowed in BPMN, but they hide the decision: the reader sees lines leaving a box and has to read the small diamond markers to notice that they are conditional. If the conditions are not mutually exclusive, several paths may start at once, which few readers expect. And a task that combines the work with the decision hides how many outcomes it has.
+
+**The fix.** Put an explicit exclusive gateway after the activity, named with the question, as in the corrected diagram above. Name the activity after the work, "Assess request", not after the outcomes.
+
+## Implicit splits and merges
+
+**What it looks like.** An activity has several outgoing flows without conditions, or several incoming flows without a gateway.
+
+**What goes wrong.** Several unconditional outgoing flows are an implicit parallel split; several incoming flows are an implicit exclusive merge, as described on the page about [implicit flows](/knowledge/bpmn/gateways/implicit-flows/). Both are valid, but readers often interpret them differently from the specification, and an implicit merge of parallel paths is the missing synchronisation in disguise.
+
+**The fix.** Use explicit gateways for every split and merge. They cost one shape each and remove every doubt.
+
+## Loops without an exit
+
+**What it looks like.** A rejection leads back to a revision, which leads back to the review, with no limit on the number of rounds and no timer.
+
+**What goes wrong.** Formally the model is sound, because the loop can be left, but in practice a case can go round indefinitely, and nothing in the model says what should happen if it does.
+
+**The fix.** Give every loop that depends on a person or an outside party a limit: a maximum number of rounds, a timer, or an escalation after a number of rejections, as described on the page about [approvals](/knowledge/bpmn/patterns/approvals/).
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Gateways clause and the Execution Semantics clause
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint), whose rules detect several of these mistakes automatically
