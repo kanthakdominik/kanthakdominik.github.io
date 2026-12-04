@@ -1,0 +1,63 @@
+---
+title: "Starting and ending instances"
+description: "When a process instance is created, how several start events and the event-based gateway create it, when an instance ends, and what happens to tokens that are left over."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A process model describes many possible runs. A process instance is one of them: a specific order, application or claim being handled. This page describes the two moments that frame every instance, its creation and its end, and the rules that decide them. The difference between a process and its instances is introduced on the [process and instance](/knowledge/bpmn/fundamentals/process-and-instance/) page.
+
+## How an instance is created
+
+An instance is created when one of the process's start events is triggered. A none start event is triggered explicitly, by a person or a system that starts the process. A message start event is triggered by the arrival of a message, a timer start event by the passing of a time, a signal start event by a signal, a conditional start event when its condition becomes true. Each trigger creates a new, independent instance; ten messages create ten instances.
+
+The specification also allows two less common ways to create an instance. An **instantiating receive task**, a receive task with no incoming flow marked to instantiate, creates an instance when its message arrives. An **instantiating event-based gateway**, described on the page about the [event-based gateway](/knowledge/bpmn/gateways/event-based/), creates an instance when the first of its events occurs.
+
+A process without any start event is allowed in some situations, for example a process started only as a sub-process or one whose activities have no incoming flows. In that case every activity and gateway without incoming flows receives a token when the instance starts. This form is unusual and hard to read; in practice every process should have an explicit start event.
+
+## Several start events
+
+A process can have several start events. Each describes a different way in which the process can begin, and each creates its own instance when triggered. They are alternatives, not a combination: an instance started by one start event does not wait for the others.
+
+<BpmnViewer src="/diagrams/bpmn/instance-lifecycle.bpmn" title="Order process with two start events and two end events" height="380px" />
+
+In the example, an order can arrive from the web shop or by phone. Each arrival creates a new instance through its own start event. Both paths lead to the same task, "Process order", which therefore handles orders from both channels. The diagram makes the two channels visible, which a single none start event would not.
+
+If the process really needs several things to happen before it starts, for example two documents from two different senders, several start events are the wrong tool, because each document would create its own instance. The right tools are a single start event followed by a wait for the remaining events, or the parallel instantiating event-based gateway, or a parallel multiple start event, which requires all of its triggers.
+
+## When an instance ends
+
+An instance ends when it contains no more tokens. This is the central rule, and it has several consequences.
+
+An end event does not end the instance; it only consumes the token that reached it. In the example, after the parallel split, one token goes to "Ship order" and its end event, the other to "Send survey" and its end event. When the order is shipped, the first token is consumed, but the instance continues, because the survey token is still alive. Only when the survey has been sent and the second token is consumed does the instance end.
+
+The same applies to tokens waiting in catching events, in user tasks or inside sub-processes. As long as any token exists anywhere in the instance, including inside a sub-process or at a non-interrupting boundary path, the instance is running.
+
+An instance whose last token is stuck, for example at a parallel merge that waits for a token that will never come, never ends. It does not fail and it does not report anything; it simply remains active for ever. This is why deadlocks, described on the page about [soundness](/knowledge/bpmn/execution/soundness/), are so treacherous.
+
+## Ending early: terminate and errors
+
+Two mechanisms end an instance before all paths have finished.
+
+A **terminate end event** consumes its token and removes every other token in its scope at the same time. At the top level of a process, it ends the whole instance immediately, cancelling all activities still running. Inside a sub-process, it ends only that sub-process, which then completes normally. The page about [terminate events](/knowledge/bpmn/events/terminate-events/) describes it in detail.
+
+An **error** that is not caught anywhere also ends the instance, but as a failure. The specification treats an uncaught error as an exception; engines usually stop the instance at the point of the error and report it, rather than discarding it silently.
+
+## Instances that end themselves and instances that are ended
+
+An instance ends **normally** when its last token is consumed by an end event, whether that took one path or many. It ends **abnormally** when it is terminated by a terminate end event, cancelled from outside by an administrator or a system, or stopped by an unhandled error. The distinction matters for history and reporting: a monitoring tool shows whether an instance completed or was cancelled, and the two mean very different things to the business.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 create instances through start events: a none start event through an API call, a message start event through message correlation, a timer start event on schedule, a signal start event through a broadcast signal. An instance ends when no tokens are left; until then it appears as active in Cockpit or Operate. Both engines also allow an operator to cancel an instance, and both keep history that distinguishes completed instances from cancelled ones. An error that no boundary event or event sub-process catches does not end the instance silently: Camunda 8 raises an incident, and Camunda 7 raises an exception to the caller or creates an incident in an asynchronous job.
+:::
+
+## Common mistakes
+
+The first mistake is expecting an end event to end the whole instance while other paths are still running. The second is using several start events where the process needs several things to happen before it begins, which creates several instances instead of one. The third is a parallel path without a merge that keeps an instance alive long after the main work is done, without anyone noticing. The fourth is using a terminate end event to "clean up" parallel paths that should have been merged properly.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause, sections on process instantiation and termination
+- [Camunda 8 documentation: process instance creation](https://docs.camunda.io/docs/components/concepts/process-instance-creation/)

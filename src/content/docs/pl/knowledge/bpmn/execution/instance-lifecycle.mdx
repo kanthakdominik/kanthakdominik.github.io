@@ -1,0 +1,63 @@
+---
+title: "Rozpoczęcie i zakończenie instancji"
+description: "Kiedy powstaje instancja procesu, jak tworzy ją kilka zdarzeń startowych i bramka oparta na zdarzeniach, kiedy instancja się kończy i co dzieje się z pozostałymi tokenami."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Model procesu opisuje wiele możliwych przebiegów. Instancja procesu to jeden z nich: konkretne zamówienie, wniosek albo szkoda w trakcie obsługi. Ta strona opisuje dwa momenty, które wyznaczają ramy każdej instancji, jej powstanie i jej koniec, oraz zasady, które o nich decydują. Różnicę między procesem a jego instancjami wprowadza strona o [procesie i instancji](/pl/knowledge/bpmn/fundamentals/process-and-instance/).
+
+## Jak powstaje instancja
+
+Instancja powstaje, gdy zostaje wyzwolone jedno ze zdarzeń startowych procesu. Zdarzenie startowe bez typu wyzwala się jawnie, przez osobę albo system, który uruchamia proces. Zdarzenie startowe komunikatu wyzwala nadejście komunikatu, zdarzenie startowe czasowe upływ czasu, zdarzenie startowe sygnału sygnał, a zdarzenie startowe warunkowe spełnienie warunku. Każde wyzwolenie tworzy nową, niezależną instancję; dziesięć komunikatów to dziesięć instancji.
+
+Specyfikacja dopuszcza też dwa rzadsze sposoby utworzenia instancji. **Zadanie odbioru tworzące instancję**, czyli zadanie odbioru bez przepływu wejściowego oznaczone jako instancjonujące, tworzy instancję, gdy nadejdzie jego komunikat. **Bramka oparta na zdarzeniach tworząca instancję**, opisana na stronie o [bramce opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/), tworzy instancję, gdy wystąpi pierwsze z jej zdarzeń.
+
+Proces bez żadnego zdarzenia startowego jest w niektórych sytuacjach dozwolony, na przykład gdy jest uruchamiany wyłącznie jako podproces albo gdy jego czynności nie mają przepływów wejściowych. Wtedy każda czynność i bramka bez przepływów wejściowych dostaje token w chwili startu instancji. Ta forma jest nietypowa i trudna do czytania; w praktyce każdy proces powinien mieć jawne zdarzenie startowe.
+
+## Kilka zdarzeń startowych
+
+Proces może mieć kilka zdarzeń startowych. Każde opisuje inny sposób, w jaki proces może się zacząć, i każde po wyzwoleniu tworzy własną instancję. Są alternatywami, a nie połączeniem: instancja uruchomiona przez jedno zdarzenie startowe nie czeka na pozostałe.
+
+<BpmnViewer src="/diagrams/bpmn/instance-lifecycle-pl.bpmn" title="Proces zamówienia z dwoma zdarzeniami startowymi i dwoma zdarzeniami końcowymi" height="380px" />
+
+W przykładzie zamówienie może przyjść ze sklepu internetowego albo telefonicznie. Każde nadejście tworzy nową instancję przez własne zdarzenie startowe. Obie ścieżki prowadzą do tego samego zadania, „Przetwórz zamówienie”, które obsługuje więc zamówienia z obu kanałów. Diagram pokazuje oba kanały wprost, czego jedno zdarzenie startowe bez typu by nie zrobiło.
+
+Jeśli proces naprawdę potrzebuje kilku rzeczy, zanim się zacznie, na przykład dwóch dokumentów od dwóch różnych nadawców, kilka zdarzeń startowych jest złym narzędziem, bo każdy dokument utworzyłby własną instancję. Właściwe narzędzia to jedno zdarzenie startowe, po którym proces czeka na pozostałe zdarzenia, równoległa bramka oparta na zdarzeniach tworząca instancję albo równoległe zdarzenie startowe wielokrotne, które wymaga wszystkich swoich wyzwalaczy.
+
+## Kiedy instancja się kończy
+
+Instancja kończy się, gdy nie ma w niej już żadnego tokenu. To zasada centralna i ma kilka konsekwencji.
+
+Zdarzenie końcowe nie kończy instancji; pochłania tylko token, który do niego dotarł. W przykładzie po równoległym rozgałęzieniu jeden token idzie do „Wyślij zamówienie” i jego zdarzenia końcowego, drugi do „Wyślij ankietę” i jej zdarzenia końcowego. Gdy zamówienie zostaje wysłane, pierwszy token zostaje pochłonięty, ale instancja trwa, bo token ankiety wciąż żyje. Dopiero gdy ankieta zostanie wysłana, a drugi token pochłonięty, instancja się kończy.
+
+To samo dotyczy tokenów czekających w zdarzeniach przechwytujących, w zadaniach użytkownika albo wewnątrz podprocesów. Dopóki gdziekolwiek w instancji istnieje jakikolwiek token, także wewnątrz podprocesu albo na ścieżce nieprzerywającego zdarzenia brzegowego, instancja działa.
+
+Instancja, której ostatni token utknął, na przykład w równoległym scaleniu czekającym na token, który nigdy nie przyjdzie, nigdy się nie kończy. Nie kończy się błędem i niczego nie zgłasza; po prostu pozostaje aktywna na zawsze. Dlatego zakleszczenia, opisane na stronie o [poprawności](/pl/knowledge/bpmn/execution/soundness/), są tak zdradliwe.
+
+## Wcześniejsze zakończenie: terminate i błędy
+
+Dwa mechanizmy kończą instancję, zanim skończą się wszystkie ścieżki.
+
+**Zdarzenie końcowe zakończenia (terminate)** pochłania swój token i jednocześnie usuwa każdy inny token w swoim zakresie. Na najwyższym poziomie procesu natychmiast kończy całą instancję, anulując wszystkie wciąż trwające czynności. Wewnątrz podprocesu kończy tylko ten podproces, który potem kończy się normalnie. Szczegóły opisuje strona o [zdarzeniach zakończenia](/pl/knowledge/bpmn/events/terminate-events/).
+
+**Błąd**, którego nic nie przechwyci, również kończy instancję, ale jako porażkę. Specyfikacja traktuje nieprzechwycony błąd jak wyjątek; silniki zwykle zatrzymują instancję w miejscu błędu i go zgłaszają, zamiast po cichu ją porzucić.
+
+## Instancje, które kończą się same, i instancje, które ktoś kończy
+
+Instancja kończy się **normalnie**, gdy jej ostatni token zostaje pochłonięty przez zdarzenie końcowe, niezależnie od tego, czy przeszła jedną ścieżkę, czy wiele. Kończy się **nienormalnie**, gdy zostaje przerwana przez zdarzenie końcowe zakończenia, anulowana z zewnątrz przez administratora albo system, albo zatrzymana przez nieobsłużony błąd. To rozróżnienie ma znaczenie dla historii i raportów: narzędzie monitorujące pokazuje, czy instancja została zakończona, czy anulowana, a dla biznesu to dwie zupełnie różne rzeczy.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 tworzą instancje przez zdarzenia startowe: zdarzenie startowe bez typu przez wywołanie API, zdarzenie startowe komunikatu przez korelację komunikatu, zdarzenie startowe czasowe według harmonogramu, zdarzenie startowe sygnału przez rozgłoszenie sygnału. Instancja kończy się, gdy nie zostają w niej tokeny; do tego czasu widać ją jako aktywną w Cockpicie albo Operate. Oba silniki pozwalają też operatorowi anulować instancję i oba prowadzą historię, która odróżnia instancje zakończone od anulowanych. Błąd, którego nie przechwyci żadne zdarzenie brzegowe ani podproces zdarzeniowy, nie kończy instancji po cichu: Camunda 8 zgłasza incydent, a Camunda 7 rzuca wyjątek do wywołującego albo tworzy incydent w zadaniu asynchronicznym.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to oczekiwanie, że zdarzenie końcowe zakończy całą instancję, podczas gdy inne ścieżki wciąż trwają. Drugi to używanie kilku zdarzeń startowych tam, gdzie proces potrzebuje kilku rzeczy przed startem, co tworzy kilka instancji zamiast jednej. Trzeci to ścieżka równoległa bez scalenia, która niepostrzeżenie utrzymuje instancję przy życiu długo po zakończeniu głównej pracy. Czwarty to używanie zdarzenia końcowego zakończenia do „sprzątania” ścieżek równoległych, które powinny zostać poprawnie scalone.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Execution Semantics, sekcje o tworzeniu i kończeniu instancji procesu
+- [Dokumentacja Camunda 8: tworzenie instancji procesu](https://docs.camunda.io/docs/components/concepts/process-instance-creation/)

@@ -1,0 +1,67 @@
+---
+title: "Soundness: is the model correct?"
+description: "What makes a BPMN model sound: every instance can complete, nothing is left behind and every element can be reached; and the typical defects that break it: deadlocks, missing synchronisation, dead paths and endless loops."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A BPMN diagram can be perfectly valid, with every element correctly connected and every rule of the notation respected, and still describe a process that cannot work. A parallel merge that waits for a path that never starts, a step that runs twice, an activity that can never be reached: none of these breaks the syntax, but each breaks the process. Research on process models has a name for the property that rules them out: **soundness**. This page explains what it means and describes the typical defects that violate it.
+
+## What soundness means
+
+A process model is sound if it satisfies three conditions, which together express the intuitive idea that "the process always works".
+
+**The option to complete.** From any state that an instance can reach, it must still be possible to reach the end. No instance can get stuck in a situation from which no path leads to completion.
+
+**Proper completion.** When an instance completes, nothing is left behind. There is no token still waiting somewhere when the work is declared done.
+
+**No dead elements.** Every element of the model can be reached in at least one possible run. An activity that no instance can ever reach is a sign that something is wrong, or at least that something is superfluous.
+
+These conditions come from the analysis of workflow nets, a formal model related to Petri nets, and they have been adapted to BPMN in academic work. The specification itself does not use the word, but every modeller benefits from checking a model against these three questions.
+
+## Deadlock
+
+A deadlock is a state in which a token waits for something that can never happen. The classic case is a parallel merge after an exclusive split: the exclusive gateway sends one token down one path, the parallel merge waits for tokens on all paths, and the instance waits for ever. It violates the option to complete. The page about the [parallel gateway](/knowledge/bpmn/gateways/parallel/) shows an example.
+
+Other deadlocks come from events. An intermediate message event that waits for a message nobody sends, or a message that can only arrive before the process starts waiting for it, leaves the token stuck. Unlike the gateway case, these deadlocks depend on the behaviour of other participants and cannot be found by looking at one diagram alone, but they can be prevented by giving every wait a timeout, for example with an event-based gateway or a timer boundary event.
+
+## Missing synchronisation
+
+The opposite defect is a merge that does not wait when it should. Parallel paths merged by an exclusive gateway, or led directly into one activity, let every token through, so everything after the merge runs once per path.
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation.bpmn" title="Missing synchronisation: parallel paths merged by an exclusive gateway" height="380px" />
+
+In the example, the credit check and the stock check run in parallel, and both paths meet at an exclusive merge. Each check produces its own token, both pass through, and the order is shipped twice. The instance does complete, but it violates proper completion in spirit: work has been done more often than the process intended, and in a stricter analysis the second token reaching the end event while the first has already completed the work is exactly the kind of leftover the condition rules out. The fix is a parallel merge.
+
+## Dead paths and dead activities
+
+An element that can never be reached is dead. The most common causes are conditions that can never be true, such as "amount over 10,000" on a path that is only entered when the amount is under 5,000, and paths that start after an event that can never occur in that position. Dead elements do not break running instances, but they confuse readers, they hide the fact that a case the author meant to handle is not handled, and they tend to accumulate as processes are changed.
+
+A related problem is a path that can be taken but never reaches an end, such as a sequence flow leading into an activity with no outgoing flow and no end event after it. In BPMN this is allowed, the token is simply consumed, but it is usually an oversight, and many style guides require every path to end in an explicit end event.
+
+## Endless loops
+
+A loop that can run for ever violates the option to complete in practice, even if a theoretical exit exists. A document that goes back for correction every time a reviewer rejects it can, in principle, loop indefinitely. The model is formally sound if the exit can be reached, but real processes need more than that: a maximum number of rounds, an escalation after the third rejection, or a timer that ends the attempt. The page about [loops](/knowledge/bpmn/activities/loops/) describes how to give loops a reliable end.
+
+## Leftover tokens and lingering instances
+
+Proper completion is violated whenever a token is left behind after the main work is done: a parallel path that ends in a wait that nobody will ever satisfy, a non-interrupting boundary path that waits for a reply, an event sub-process that keeps the scope open. The instance appears active long after everyone considers it finished. In an engine this shows up as instances that never complete, and over time as a growing number of zombie instances that clutter monitoring and reports.
+
+The terminate end event is sometimes used to clean up such tokens. It does work, but it hides the problem rather than solving it; a model that needs a terminate end event to complete properly usually has a structure that should be fixed.
+
+## How to check a model
+
+Three techniques help in practice. The first is the [token game](/knowledge/bpmn/execution/token-game/): play every path by hand, including the unusual ones, and look at where tokens end up. The second is to keep models block-structured where possible, with every split closed by a merge of the same type, which rules out most deadlocks and missing synchronisations by construction. The third is tool support: modelling tools increasingly include linting rules that flag merges of the wrong type, missing default flows and unreachable elements, and research tools can verify soundness formally for models that are not too large.
+
+:::note[How engines handle it]
+Neither Camunda 7 nor Camunda 8 checks soundness when a model is deployed; a model with a deadlock deploys and runs, and the instance simply stays at the waiting gateway. Camunda Modeler includes linting rules that catch some structural problems, such as missing start or end events and conditional flows without conditions, and the token simulation mode helps to play the token game. In operation, instances that stay active far longer than expected, or tokens that wait at a parallel merge, are the usual symptoms of an unsound model.
+:::
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause
+- [Wil van der Aalst et al.: Soundness of workflow nets: classification, decidability, and analysis](https://doi.org/10.1007/s00165-010-0161-4), Formal Aspects of Computing, 2011
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), for the patterns behind synchronisation and merging
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint), the linting library used by bpmn.io-based modellers

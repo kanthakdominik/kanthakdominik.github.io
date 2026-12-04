@@ -1,0 +1,61 @@
+---
+title: "Scopes and event propagation"
+description: "What a scope is in BPMN, how errors and escalations travel outwards through nested scopes until something catches them, and what happens when a scope is interrupted."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A process is not a flat collection of elements. Sub-processes, event sub-processes, call activities and multi-instance activities create nested contexts, and each of those contexts has its own tokens, its own data and its own events. The specification calls such a context a **scope**. Scopes decide where an error can be caught, which tokens a terminate end event removes, how long data lives and which work is cancelled when something interrupts. This page describes scopes and the way events travel between them.
+
+## What creates a scope
+
+The process itself is the outermost scope. Every sub-process, embedded or transaction, creates a scope inside the scope that contains it. An event sub-process creates its own scope when it starts. A call activity starts a separate process instance, whose top level is a scope linked to the call activity. Each instance of a multi-instance activity runs in its own scope, so parallel instances do not share their local data.
+
+A scope contains the tokens moving inside it, the data objects defined in it, and the event handlers attached to it: its boundary events and its event sub-processes. A scope ends when no tokens are left inside it; then the activity that created it completes.
+
+## How an error travels
+
+When an error end event is reached, or an error is thrown in another way, the error is thrown in the scope where it happened. The search for a handler then works outwards.
+
+First, the scope itself is examined: if it contains an error event sub-process that matches the error, that event sub-process starts. Otherwise, the activity that created the scope is examined: if it has an error boundary event that matches, the boundary event fires. If neither catches it, the scope is ended as failed, and the search continues one level further out, in the scope that contained it, with the same two questions. The search continues until a handler is found or the top level of the process is reached. A call activity forms a bridge: an error not caught inside the called process continues to the call activity in the calling process.
+
+<BpmnViewer src="/diagrams/bpmn/scopes-propagation.bpmn" title="An error thrown in an inner sub-process and caught at the outer one" height="540px" />
+
+In the example, an order payment is handled by the "Handle payment" sub-process, which contains the "Charge card" sub-process. If the payment provider declines the card, the inner sub-process ends with the error "Card declined". The inner sub-process has no handler for it, so it fails, and the error continues outwards. "Handle payment" has an error boundary event that matches, so it catches the error: "Handle payment" is terminated, and the process continues by asking the customer for another payment method. The order is not shipped.
+
+The same error could have been caught at the inner sub-process, with a boundary event on "Charge card". The choice of level is a design decision: catching close to the source allows a local reaction, such as retrying with a different provider, while catching further out handles the failure of a larger piece of work at once.
+
+## Matching an error
+
+A handler catches an error if it is defined for the same error, identified by its error code, or if it is defined without a specific error, in which case it catches any error. The more specific handler is chosen when both exist at the same level. The page about [error events](/knowledge/bpmn/events/error-events/) describes the matching in more detail.
+
+## How an escalation travels
+
+An escalation travels in exactly the same way, outwards through the scopes, looking for an escalation event sub-process or an escalation boundary event that matches. There is one important difference. An escalation handler can be non-interrupting, so the scope where the escalation was raised may continue running while the handler deals with it. And if no handler is found at all, an escalation is not treated as a failure: the specification says that an uncaught escalation has no effect on the process. The page about [escalation events](/knowledge/bpmn/events/escalation-events/) compares the two.
+
+## Interrupting a scope
+
+When an interrupting event takes effect on a scope, whether an interrupting boundary event on the sub-process, an interrupting event sub-process inside it, or a caught error, everything inside the scope is cancelled. Every active activity in the scope is terminated, every waiting event is withdrawn, every token is removed, and the same happens recursively in all nested scopes. Only then does the handler start.
+
+A **terminate end event** removes all tokens in its own scope, but not beyond it. Reached inside a sub-process, it ends that sub-process, which then completes normally and lets the outer process continue. Reached at the top level, it ends the whole instance.
+
+Signals and messages do not travel through scopes in this way. A signal is broadcast to every element waiting for it, wherever it is; a message is delivered to the specific element that correlates with it. Only errors, escalations, compensation and cancellation propagate through the nesting of scopes.
+
+## Scopes as a design tool
+
+Because so much depends on scopes, they are one of the most useful design tools in BPMN. Drawing a sub-process around a group of activities gives them a shared timeout, a shared error handler, a shared cancellation and a shared data context, all at once, without repeating anything. A good rule is to look for the places where several activities should react to the same event, and to put a scope around exactly those activities. The page about the [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/) shows this in practice.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 propagate errors and escalations outwards through sub-processes and call activities in the way described here. An error that is not caught anywhere does not end the instance silently: Camunda 8 raises an incident at the point where the error was thrown, and Camunda 7 raises an exception, or creates an incident when the error comes from an asynchronous job. An escalation that is not caught is ignored and the process continues. Each scope in both engines also has its own variable scope, so variables created inside a sub-process are local to it unless they are explicitly propagated.
+:::
+
+## Common mistakes
+
+The first mistake is attaching an error boundary event to the wrong level, so that a failure meant to be handled locally ends a much larger piece of work. The second is expecting a terminate end event inside a sub-process to end the whole instance. The third is relying on an uncaught escalation to stop the process, when it has no effect. The fourth is repeating the same boundary event on many tasks instead of putting one scope around them.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause, sections on event handling, scopes and the propagation of errors and escalations
+- [Camunda 8 documentation: error events](https://docs.camunda.io/docs/components/modeler/bpmn/error-events/)

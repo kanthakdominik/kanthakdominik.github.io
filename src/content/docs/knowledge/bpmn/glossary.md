@@ -153,3 +153,18 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | property | właściwość | A variable of a process, activity or event that is not shown on the diagram, comparable to a local variable. |
 | item definition | definicja elementu | The reference to an external definition of the structure of a data element or message, typically an XML Schema type. |
 | category value | wartość kategorii | What a group formally represents: the elements inside it belong to the named category. See [artifacts](/knowledge/bpmn/data/artifacts/). |
+
+## Execution semantics
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| token game | gra w tokeny | Following tokens by hand through a diagram, element by element, to check what it really does. See [the token game](/knowledge/bpmn/execution/token-game/). |
+| scope | zakres | A context with its own tokens, data and event handlers, created by a process, sub-process, event sub-process, called process or multi-instance instance. See [scopes and event propagation](/knowledge/bpmn/execution/scopes-and-propagation/). |
+| propagation | propagacja | The outward search through nested scopes for a handler of an error or escalation. |
+| activity lifecycle | cykl życia czynności | The states an activity passes through: inactive, ready, active, completing, completed, and the alternatives failed, terminated, withdrawn and compensated. See [the activity lifecycle](/knowledge/bpmn/execution/activity-lifecycle/). |
+| withdrawn | wycofana | The state of an activity or event that was ready but never became active, for example the losers of an event-based gateway race. |
+| completing | kończenie | The state in which an activity's own work is done but work started on its behalf, such as a non-interrupting boundary path, is still running. |
+| hazard | hazard | The outcome of a transaction that cannot be undone cleanly; it ends with an error and no automatic compensation. See [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/). |
+| soundness | poprawność (soundness) | The property of a model in which every instance can complete, nothing is left behind at completion and every element is reachable. See [soundness](/knowledge/bpmn/execution/soundness/). |
+| missing synchronisation | brak synchronizacji | Parallel paths merged without waiting, so that everything after the merge runs once per path. |
+| dead element | martwy element | An element that no possible run can reach. |

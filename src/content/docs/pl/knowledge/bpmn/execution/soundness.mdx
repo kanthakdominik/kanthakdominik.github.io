@@ -1,0 +1,67 @@
+---
+title: "Poprawność: czy model jest prawidłowy?"
+description: "Co sprawia, że model BPMN jest poprawny (sound): każda instancja może się zakończyć, nic nie zostaje po zakończeniu i każdy element jest osiągalny; oraz typowe wady, które to psują: zakleszczenia, brak synchronizacji, martwe ścieżki i nieskończone pętle."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Diagram BPMN może być w pełni prawidłowy formalnie, z każdym elementem poprawnie połączonym i każdą regułą notacji zachowaną, a mimo to opisywać proces, który nie może działać. Równoległe scalenie czekające na ścieżkę, która nigdy się nie zaczyna, krok wykonywany dwa razy, czynność, do której nie da się dotrzeć: żadna z tych rzeczy nie łamie składni, ale każda łamie proces. Badania nad modelami procesów mają nazwę dla własności, która je wyklucza: **poprawność** (soundness). Ta strona wyjaśnia, co ona oznacza, i opisuje typowe wady, które ją naruszają.
+
+## Co oznacza poprawność
+
+Model procesu jest poprawny, jeśli spełnia trzy warunki, które razem wyrażają intuicyjną myśl, że „proces zawsze działa”.
+
+**Możliwość zakończenia.** Z każdego stanu, który instancja może osiągnąć, musi wciąż dać się dojść do końca. Żadna instancja nie może utknąć w sytuacji, z której nie prowadzi żadna droga do zakończenia.
+
+**Prawidłowe zakończenie.** Gdy instancja się kończy, nic po niej nie zostaje. Żaden token nie czeka jeszcze gdzieś, gdy praca zostaje uznana za wykonaną.
+
+**Brak martwych elementów.** Każdy element modelu jest osiągalny w co najmniej jednym możliwym przebiegu. Czynność, do której żadna instancja nigdy nie dotrze, to znak, że coś jest nie tak, a przynajmniej że coś jest zbędne.
+
+Te warunki pochodzą z analizy sieci przepływu pracy (workflow nets), formalnego modelu spokrewnionego z sieciami Petriego, i zostały przeniesione na BPMN w pracach naukowych. Sama specyfikacja nie używa tego pojęcia, ale każdy modelujący zyskuje na sprawdzeniu modelu pod kątem tych trzech pytań.
+
+## Zakleszczenie
+
+Zakleszczenie (deadlock) to stan, w którym token czeka na coś, co nigdy nie może się wydarzyć. Klasyczny przypadek to równoległe scalenie po rozgałęzieniu wykluczającym: bramka wykluczająca wysyła jeden token jedną ścieżką, równoległe scalenie czeka na tokeny na wszystkich ścieżkach, a instancja czeka w nieskończoność. Narusza to możliwość zakończenia. Przykład pokazuje strona o [bramce równoległej](/pl/knowledge/bpmn/gateways/parallel/).
+
+Inne zakleszczenia wynikają ze zdarzeń. Pośrednie zdarzenie komunikatu czekające na komunikat, którego nikt nie wysyła, albo komunikat, który może nadejść tylko zanim proces zacznie na niego czekać, zostawia token w martwym punkcie. W odróżnieniu od przypadku z bramkami te zakleszczenia zależą od zachowania innych uczestników i nie da się ich znaleźć, patrząc na jeden diagram, ale można im zapobiec, dając każdemu czekaniu limit czasu, na przykład bramką opartą na zdarzeniach albo brzegowym zdarzeniem czasowym.
+
+## Brak synchronizacji
+
+Wada odwrotna to scalenie, które nie czeka, choć powinno. Ścieżki równoległe scalone bramką wykluczającą albo wprowadzone bezpośrednio do jednej czynności przepuszczają każdy token, więc wszystko za scaleniem wykonuje się raz na każdą ścieżkę.
+
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-pl.bpmn" title="Brak synchronizacji: ścieżki równoległe scalone bramką wykluczającą" height="380px" />
+
+W przykładzie sprawdzenie zdolności płatniczej i sprawdzenie stanu magazynu biegną równolegle, a obie ścieżki spotykają się w wykluczającym scaleniu. Każde sprawdzenie wytwarza własny token, oba przechodzą, a zamówienie zostaje wysłane dwa razy. Instancja się kończy, ale w istocie narusza prawidłowe zakończenie: praca została wykonana częściej, niż proces zakładał, a w ściślejszej analizie drugi token docierający do zdarzenia końcowego, gdy pierwszy już wykonał pracę, to dokładnie ten rodzaj pozostałości, który warunek wyklucza. Naprawą jest równoległe scalenie.
+
+## Martwe ścieżki i martwe czynności
+
+Element, do którego nigdy nie da się dotrzeć, jest martwy. Najczęstsze przyczyny to warunki, które nigdy nie mogą być prawdziwe, takie jak „kwota powyżej 10 000” na ścieżce, w którą wchodzi się tylko przy kwocie poniżej 5 000, oraz ścieżki zaczynające się po zdarzeniu, które w tym miejscu nigdy nie może wystąpić. Martwe elementy nie psują działających instancji, ale mylą czytelników, ukrywają fakt, że przypadek, który autor chciał obsłużyć, nie jest obsłużony, i mają skłonność do gromadzenia się w miarę zmian procesu.
+
+Pokrewnym problemem jest ścieżka, którą można przejść, ale która nigdy nie dociera do końca, na przykład przepływ sekwencji prowadzący do czynności bez przepływu wyjściowego i bez zdarzenia końcowego za nią. W BPMN jest to dozwolone, token jest po prostu pochłaniany, ale zwykle jest to przeoczenie, a wiele wytycznych modelowania wymaga, by każda ścieżka kończyła się jawnym zdarzeniem końcowym.
+
+## Nieskończone pętle
+
+Pętla, która może trwać w nieskończoność, w praktyce narusza możliwość zakończenia, nawet jeśli teoretycznie istnieje wyjście. Dokument, który wraca do poprawki za każdym razem, gdy recenzent go odrzuci, może w zasadzie krążyć bez końca. Model jest formalnie poprawny, jeśli wyjście jest osiągalne, ale prawdziwe procesy potrzebują czegoś więcej: maksymalnej liczby rund, eskalacji po trzecim odrzuceniu albo timera, który kończy próbę. Strona o [pętlach](/pl/knowledge/bpmn/activities/loops/) opisuje, jak dać pętlom niezawodny koniec.
+
+## Pozostawione tokeny i niekończące się instancje
+
+Prawidłowe zakończenie jest naruszone zawsze, gdy po wykonaniu głównej pracy zostaje token: ścieżka równoległa kończąca się czekaniem, którego nikt nigdy nie zaspokoi, ścieżka nieprzerywającego zdarzenia brzegowego czekająca na odpowiedź, podproces zdarzeniowy, który utrzymuje zakres otwarty. Instancja wygląda na aktywną długo po tym, jak wszyscy uznali ją za zakończoną. W silniku objawia się to instancjami, które nigdy się nie kończą, a z czasem rosnącą liczbą instancji-zombie, które zaśmiecają monitoring i raporty.
+
+Zdarzenie końcowe zakończenia (terminate) bywa używane do sprzątania takich tokenów. Działa, ale ukrywa problem zamiast go rozwiązywać; model, który potrzebuje zdarzenia zakończenia, żeby poprawnie się skończyć, zwykle ma strukturę, którą należy naprawić.
+
+## Jak sprawdzić model
+
+W praktyce pomagają trzy techniki. Pierwsza to [gra w tokeny](/pl/knowledge/bpmn/execution/token-game/): rozegraj ręcznie każdą ścieżkę, także nietypowe, i zobacz, gdzie kończą tokeny. Druga to utrzymywanie modeli w strukturze blokowej tam, gdzie to możliwe, z każdym rozgałęzieniem zamkniętym scaleniem tego samego typu, co z założenia wyklucza większość zakleszczeń i braków synchronizacji. Trzecia to wsparcie narzędzi: narzędzia modelowania coraz częściej mają reguły lintujące, które wskazują scalenia niewłaściwego typu, brakujące przepływy domyślne i elementy nieosiągalne, a narzędzia badawcze potrafią formalnie zweryfikować poprawność modeli, które nie są zbyt duże.
+
+:::note[Jak to obsługują silniki]
+Ani Camunda 7, ani Camunda 8 nie sprawdzają poprawności przy wdrażaniu modelu; model z zakleszczeniem wdraża się i działa, a instancja po prostu zostaje przy czekającej bramce. Camunda Modeler ma reguły lintujące, które wyłapują część problemów strukturalnych, takich jak brak zdarzenia startowego albo końcowego czy przepływy warunkowe bez warunku, a tryb symulacji tokenów pomaga rozegrać grę w tokeny. W działaniu typowymi objawami niepoprawnego modelu są instancje, które pozostają aktywne znacznie dłużej niż oczekiwano, albo tokeny czekające przy równoległym scaleniu.
+:::
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Execution Semantics
+- [Wil van der Aalst i in.: Soundness of workflow nets: classification, decidability, and analysis](https://doi.org/10.1007/s00165-010-0161-4), Formal Aspects of Computing, 2011
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/patterns/control/), wzorce leżące u podstaw synchronizacji i scalania
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint), biblioteka lintująca używana przez modelery oparte na bpmn.io

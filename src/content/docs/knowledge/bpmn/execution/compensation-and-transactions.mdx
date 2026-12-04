@@ -1,0 +1,82 @@
+---
+title: "Compensation and transactions"
+description: "The complete mechanism of compensation and transaction cancellation in BPMN: which activities are compensated, in what order, with what data, and where the mechanism reaches its limits."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Long-running business processes cannot be rolled back the way a database transaction can. A flight booked yesterday cannot be "un-booked" by a database; it has to be cancelled by a new action, which may cost a fee and which the airline may refuse. BPMN models this reality with compensation: each completed activity can have a companion activity that undoes its effects in business terms. Transactions build on compensation to make a group of activities succeed or be undone together. The events and activities involved are described on their own pages, the [compensation events](/knowledge/bpmn/events/compensation-events/), the [compensation activity](/knowledge/bpmn/activities/compensation-activity/), the [cancel events](/knowledge/bpmn/events/cancel-events/) and the [transaction sub-process](/knowledge/bpmn/activities/transaction-subprocess/). This page puts the mechanism together.
+
+## The parts of the mechanism
+
+Compensation needs three things. An activity that can be compensated, with a **compensation boundary event** attached. A **compensation activity**, marked with the rewind symbol and connected to the boundary event by an association; it is not part of the normal flow. And a **trigger**: a compensation throwing event, an intermediate or end event, or the cancellation of a transaction.
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="Trip booking with compensation" height="420px" />
+
+In the example, a trip is booked in several steps, and each booking step has a compensation activity that cancels it. If a later step fails, a compensation throwing event triggers compensation, and the bookings already made are cancelled.
+
+## What gets compensated
+
+When compensation is triggered, the specification decides which activities are compensated by three rules.
+
+Only **completed** activities are compensated. An activity that is still running is not compensated; it is terminated, if the triggering event interrupts it. An activity that failed or was terminated is not compensated either, because from the model's point of view it did not finish its effect.
+
+Only activities in the **scope** where compensation was triggered, and in the scopes nested inside it, are compensated. A compensation event thrown inside a sub-process compensates the activities of that sub-process. A compensation event at the top level compensates the activities of the process, and a completed sub-process is compensated by compensating the activities inside it, unless the sub-process has its own compensation handler, which then replaces them.
+
+A compensation throwing event can also name a **specific activity**. Then only that activity is compensated, if it has completed. Without a name, all eligible activities in the scope are compensated.
+
+## In what order
+
+When several activities are compensated, the specification says they are compensated in the reverse order of their completion. The step completed last is undone first. This mirrors how people undo things in practice: you cancel the hotel booked on the basis of the flight before you cancel the flight.
+
+For activities that completed in parallel, there is no defined order between them, and their compensation activities may run in parallel too.
+
+An activity that ran several times, for example in a loop or as a multi-instance activity, is compensated once for each completed execution, again in reverse order.
+
+## With what data
+
+A compensation activity needs to know what it is undoing: which booking to cancel, which payment to refund. The specification says that the compensation activity sees the data as it was when the compensated activity completed, a snapshot of that moment, not the current data of the process. This matters in loops and multi-instance activities, where each execution has its own snapshot, and in processes where data changes later.
+
+## Waiting for compensation
+
+A compensation throwing event can wait for compensation to finish, or not. If it waits, which is the default for an intermediate throwing event, the token stays at the event until all triggered compensation activities have completed, and then moves on. A compensation end event in the same situation completes its path when compensation is done. This makes it possible to model "undo everything, then notify the customer" as a simple sequence.
+
+## Transactions
+
+A transaction sub-process, drawn with a double border, groups activities that must either all succeed or be undone together. It has three possible outcomes.
+
+**Successful completion.** All activities inside complete, and the transaction completes like any sub-process. The compensation handlers of its activities remain available, so the whole transaction can still be compensated later from outside.
+
+**Cancellation.** A cancel end event inside the transaction is reached, or a cancel message arrives from an external transaction protocol. All active work inside is terminated, all completed activities inside are compensated in reverse order, and then the process continues along the flow of the cancel boundary event attached to the transaction.
+
+**Hazard.** Something goes wrong in a way that cannot be undone cleanly, for example compensation itself fails. The transaction is ended by an error, without automatic compensation, and the error boundary event on the transaction handles the situation, usually by involving a person.
+
+<BpmnViewer src="/diagrams/bpmn/cancel-events.bpmn" title="Transaction with cancel and compensation" height="420px" />
+
+## The limits of compensation
+
+Compensation is a model of undoing, not a guarantee. Four limits are worth keeping in mind.
+
+A compensation activity can fail. A refund can be rejected, a cancellation can come too late. The model should say what happens then, typically through the hazard path of a transaction or an error boundary event on the compensation activity.
+
+Compensation does not isolate. While a booking exists, other processes may see it and act on it, before it is compensated. BPMN offers no locking; if isolation matters, it must be provided by the systems involved.
+
+Some effects cannot be undone at all. An email cannot be unsent. The compensation for it is a new email, which is a different thing and should be modelled as such.
+
+Compensation is triggered by the model, not by the engine automatically. If a step fails and the model does not throw a compensation event or cancel a transaction, nothing is compensated. Every path that should undo work must say so explicitly.
+
+:::note[How engines handle it]
+Camunda 7 supports compensation boundary events, compensation handlers, compensation throwing events and transaction sub-processes with cancel events. Camunda 8 supports compensation events and handlers since version 8.5; for transaction sub-processes and cancel events, check the BPMN coverage page for the version you run. In both engines, compensation handlers see the variables of the instance, so it is good practice to store what each step needs for its own undoing, such as a booking number, in a variable that is not overwritten later.
+:::
+
+## Common mistakes
+
+The first mistake is expecting compensation to happen automatically when something fails, without a compensation event in the model. The second is expecting a running activity to be compensated, when it is terminated instead. The third is forgetting that compensation runs in reverse order and designing compensation activities that depend on a different order. The fourth is assuming that compensation is a rollback that hides the original action from everyone else.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Compensation and Transaction sub-clauses and the Execution Semantics clause, sections on compensation and transactions
+- [Camunda 8 documentation: compensation events](https://docs.camunda.io/docs/components/modeler/bpmn/compensation-events/)
+- [Camunda 7 documentation: transaction sub-process](https://docs.camunda.org/manual/latest/reference/bpmn20/subprocesses/transaction-subprocess/)

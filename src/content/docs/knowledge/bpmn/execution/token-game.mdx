@@ -1,0 +1,87 @@
+---
+title: "The token game"
+description: "The complete rules by which tokens move through every kind of BPMN element, applied step by step to a process with parallel and alternative paths."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The specification describes the behaviour of a process with the help of an imaginary object, the token. A token is placed on the diagram when an instance starts, moves along sequence flows, is consumed and produced by the elements it passes, and disappears at end events. Following tokens by hand, element by element, is called playing the token game. It is the most reliable way to check what a diagram really says, as opposed to what its author meant, and it is how process engines think. The [tokens](/knowledge/bpmn/fundamentals/tokens/) page in the fundamentals introduced the idea; this page sets out the complete rules and applies them to an example.
+
+## The general rule
+
+Every flow node, that is every event, activity and gateway, follows the same pattern. It waits until the tokens it needs have arrived on its incoming sequence flows. It then consumes them, does whatever it does, and produces tokens on some or all of its outgoing sequence flows. The type of element decides three things: how many incoming tokens it needs, what it does in between, and which outgoing flows receive tokens.
+
+Sequence flows themselves do nothing but carry tokens. A token placed on a flow arrives at its target element. Conditions on flows are evaluated by the element that places the token, not by the flow.
+
+## Events
+
+A **start event** produces a token when its trigger occurs. A none start event does so when the instance is started explicitly; a message start event when the message arrives; a timer start event when the time comes. The token goes onto every outgoing flow of the start event; if there are several, the instance starts with several parallel tokens.
+
+An **intermediate catching event** consumes an arriving token and holds it until its trigger occurs. Then it produces a token on its outgoing flows. While it is holding the token, the instance is waiting at that point.
+
+An **intermediate throwing event** consumes the token, throws its result, such as a message or signal, and immediately produces a token on its outgoing flows.
+
+An **end event** consumes the token and produces none. It throws its result, if it has one: a message, an error, an escalation, a signal. A terminate end event is the exception: it also removes all other tokens in its scope.
+
+A **boundary event** is different from all others, because no token arrives at it through a sequence flow. While the activity it is attached to is active, the boundary event listens for its trigger. When the trigger occurs, it produces a token on its own outgoing flow. If it is interrupting, the activity is cancelled and its token is consumed; if it is non-interrupting, the activity carries on and there are now two tokens.
+
+## Activities
+
+A **task** consumes one token when it arrives, performs its work and, when the work is completed, produces a token on each of its outgoing flows that has no condition, or on each whose condition is true. If two tokens arrive at a task one after another, the task is performed twice, once for each token. This rule is the source of many surprises, and it is why parallel paths must be merged with a gateway before a common task.
+
+A **sub-process** consumes a token and starts its inner flow: a token appears at the inner start event. The sub-process completes when no tokens are left inside it, and then produces a token on its outgoing flows. The inner tokens and the outer token are separate: the outer token waits at the sub-process while the inner tokens move.
+
+A **call activity** behaves like a sub-process, except that the inner flow is a separate process instance.
+
+An activity with a **loop** or **multi-instance** marker consumes one token but performs its work several times, sequentially or in parallel, and produces outgoing tokens only once, when all the repetitions are finished or the completion condition is met.
+
+## Gateways
+
+An **exclusive gateway** used as a split consumes one token and produces one token on the first outgoing flow whose condition is true, or on the default flow. Used as a merge, it consumes every arriving token and immediately produces one on its outgoing flow.
+
+A **parallel gateway** used as a split consumes one token and produces one on every outgoing flow. Used as a merge, it waits until there is at least one token on every incoming flow, then consumes one token from each and produces one on its outgoing flow.
+
+An **inclusive gateway** used as a split consumes one token and produces one on every outgoing flow whose condition is true, or on the default flow if none is. Used as a merge, it waits until no further token can arrive on an empty incoming flow, then consumes the tokens present and produces one.
+
+An **event-based gateway** consumes one token and, in effect, passes it to all the catching events after it at once. The first event whose trigger occurs takes the token and produces a token on its outgoing flow; the others are withdrawn.
+
+A **complex gateway** used as a merge waits until its activation condition is true, then consumes the tokens present and produces one; tokens that arrive later are consumed without producing anything until the gateway resets.
+
+## A game, step by step
+
+<BpmnViewer src="/diagrams/bpmn/token-game.bpmn" title="Business trip: parallel and alternative paths" height="460px" />
+
+The example books a business trip. The flight and the hotel are booked in parallel; if no room is available, an alternative is found. When both bookings are done, the itinerary is sent.
+
+**Step 1.** The trip is approved and the start event produces one token. It moves to the parallel split.
+
+**Step 2.** The parallel split consumes the token and produces two: one on the flow to "Book flight", one on the flow to "Book hotel". From now on there are two tokens in the instance.
+
+**Step 3.** Both tasks are active at the same time. Suppose the flight is booked first. "Book flight" completes and produces a token that travels to the parallel merge. The merge now has a token on its upper incoming flow, but not on its lower one, so it waits. The instance still has two tokens: one at the merge and one in "Book hotel".
+
+**Step 4.** "Book hotel" completes and produces a token that reaches the exclusive gateway "Room available?". The gateway evaluates its conditions. Suppose no room is available: the token goes to "Find alternative".
+
+**Step 5.** When an alternative is found, the token reaches the exclusive merge, which lets it through immediately, and it arrives at the parallel merge on the lower flow.
+
+**Step 6.** The parallel merge now has a token on each incoming flow. It consumes both and produces one token, which goes to "Send itinerary". The instance is back to one token.
+
+**Step 7.** The itinerary is sent, the token reaches the end event and is consumed. No token is left, so the instance is complete.
+
+Had a room been available in step 4, the token would have gone straight from "Room available?" to the exclusive merge, and the rest would have been the same. Either way, exactly one token reaches the lower incoming flow of the parallel merge, which is why the model works.
+
+## What the game reveals
+
+Playing the token game on a new diagram answers the questions that matter most. Can every token reach an end? Does every merge receive exactly the tokens it expects? Can any activity receive two tokens when it should run once? Does the instance really end when the work is done, or does a token remain stuck somewhere? The page on [soundness](/knowledge/bpmn/execution/soundness/) describes the typical answers that reveal a broken model.
+
+It is worth playing the game for the unusual paths too, not only the happy path: the path where a timer fires, where an error is thrown, where the loop runs three times. Most modelling errors live there.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 implement the token semantics described here. Camunda's modelling tools offer a token simulation mode, which lets you click start events and gateways and watch tokens move through the diagram without deploying it; it is a convenient way to play the token game on a real model. In monitoring tools, Cockpit and Operate, the tokens of a running instance are shown as markers on the elements where they currently wait.
+:::
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause, in particular the sections on process instantiation, activities, gateways and events
+- [bpmn-js token simulation](https://github.com/bpmn-io/bpmn-js-token-simulation)

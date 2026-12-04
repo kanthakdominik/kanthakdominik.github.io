@@ -73,6 +73,11 @@ export default defineConfig({
 							translations: { pl: 'Dane i artefakty' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/data' } }],
 						},
+						{
+							label: 'Execution semantics',
+							translations: { pl: 'Semantyka wykonania' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/execution' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

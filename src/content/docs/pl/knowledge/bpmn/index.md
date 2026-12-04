@@ -30,7 +30,9 @@ Rozdział **Uczestnicy i współpraca** opisuje [pule i uczestników](/pl/knowle
 
 Rozdział **Dane i artefakty** zaczyna się od [przeglądu](/pl/knowledge/bpmn/data/) tego, co standard mówi o danych, a potem opisuje [obiekty danych](/pl/knowledge/bpmn/data/data-objects/), [wejścia i wyjścia danych](/pl/knowledge/bpmn/data/data-io/), [magazyny danych](/pl/knowledge/bpmn/data/data-stores/), [asocjacje danych i właściwości](/pl/knowledge/bpmn/data/data-associations/) oraz [artefakty](/pl/knowledge/bpmn/data/artifacts/).
 
-Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym. Rozdział **Semantyka wykonania** zbierze reguły ruchu tokenów, cykl życia czynności, propagację błędów i kompensację w jeden spójny obraz. Dalej będą **Choreografie i konwersacje**, **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
+Rozdział **Semantyka wykonania** zbiera reguły z wcześniejszych rozdziałów w jeden obraz tego, jak działa proces. Opisuje [grę w tokeny](/pl/knowledge/bpmn/execution/token-game/), [rozpoczęcie i zakończenie instancji](/pl/knowledge/bpmn/execution/instance-lifecycle/), [cykl życia czynności](/pl/knowledge/bpmn/execution/activity-lifecycle/), [zakresy i propagację zdarzeń](/pl/knowledge/bpmn/execution/scopes-and-propagation/), [kompensację i transakcje](/pl/knowledge/bpmn/execution/compensation-and-transactions/) oraz na koniec [poprawność](/pl/knowledge/bpmn/execution/soundness/), czyli pytanie, czy model w ogóle może działać.
+
+Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym: **Choreografie i konwersacje**, **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
 
 Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
 

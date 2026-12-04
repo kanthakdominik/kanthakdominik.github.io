@@ -153,3 +153,18 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | property | właściwość | Zmienna procesu, czynności albo zdarzenia, której nie pokazuje się na diagramie; odpowiednik zmiennej lokalnej. |
 | item definition | definicja elementu | Odwołanie do zewnętrznej definicji struktury elementu danych albo komunikatu, zwykle typu w XML Schema. |
 | category value | wartość kategorii | To, co formalnie reprezentuje grupa: elementy w jej wnętrzu należą do nazwanej kategorii. Zob. [artefakty](/pl/knowledge/bpmn/data/artifacts/). |
+
+## Semantyka wykonania
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| token game | gra w tokeny | Ręczne śledzenie tokenów na diagramie, element po elemencie, żeby sprawdzić, co naprawdę robi. Zob. [gra w tokeny](/pl/knowledge/bpmn/execution/token-game/). |
+| scope | zakres | Kontekst z własnymi tokenami, danymi i procedurami obsługi zdarzeń, tworzony przez proces, podproces, podproces zdarzeniowy, wywołany proces albo instancję czynności wielu instancji. Zob. [zakresy i propagacja zdarzeń](/pl/knowledge/bpmn/execution/scopes-and-propagation/). |
+| propagation | propagacja | Poszukiwanie procedury obsługi błędu albo eskalacji, postępujące na zewnątrz przez zagnieżdżone zakresy. |
+| activity lifecycle | cykl życia czynności | Stany, przez które przechodzi czynność: nieaktywna, gotowa, aktywna, kończenie, zakończona, oraz alternatywne: nieudana, przerwana, wycofana i skompensowana. Zob. [cykl życia czynności](/pl/knowledge/bpmn/execution/activity-lifecycle/). |
+| withdrawn | wycofana | Stan czynności albo zdarzenia, które było gotowe, ale nigdy nie stało się aktywne, na przykład przegranych w wyścigu przy bramce opartej na zdarzeniach. |
+| completing | kończenie | Stan, w którym praca samej czynności jest wykonana, ale praca uruchomiona w jej imieniu, na przykład ścieżka nieprzerywającego zdarzenia brzegowego, jeszcze trwa. |
+| hazard | hazard | Wynik transakcji, której nie da się czysto cofnąć; kończy się błędem, bez automatycznej kompensacji. Zob. [kompensacja i transakcje](/pl/knowledge/bpmn/execution/compensation-and-transactions/). |
+| soundness | poprawność (soundness) | Własność modelu, w którym każda instancja może się zakończyć, nic nie zostaje po zakończeniu i każdy element jest osiągalny. Zob. [poprawność](/pl/knowledge/bpmn/execution/soundness/). |
+| missing synchronisation | brak synchronizacji | Ścieżki równoległe scalone bez czekania, przez co wszystko za scaleniem wykonuje się raz na każdą ścieżkę. |
+| dead element | martwy element | Element, do którego nie dociera żaden możliwy przebieg. |
