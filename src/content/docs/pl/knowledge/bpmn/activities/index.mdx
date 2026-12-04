@@ -7,6 +7,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Czynności to praca procesu. Wszystko inne na diagramie, czyli zdarzenia, bramki, przepływy i dane, istnieje po to, żeby powiedzieć, kiedy ta praca się zaczyna, w jakiej kolejności się odbywa i od czego zależy. Czynność rysuje się jako prostokąt z zaokrąglonymi rogami, a symbole w jego wnętrzu i na krawędzi mówią, jaki to rodzaj pracy i jak jest wykonywana. Ten rozdział ma dwie części. Pierwsza, do której należy ta strona, przedstawia czynności ogólnie i opisuje każdy typ zadania. Druga opisuje podprocesy, czynności wywołania, pętle, czynności wielu instancji i czynności kompensujące.
 
@@ -20,17 +24,24 @@ Czynność nazywa się czasownikiem w trybie rozkazującym i dopełnieniem: „S
 
 BPMN ma trzy rodzaje czynności i każda czynność na diagramie jest jednym z nich.
 
-**Zadanie** (task) to czynność niepodzielna: jednostka pracy, której model dalej nie rozkłada. W rzeczywistości może być złożona, na przykład „Przygotuj raport roczny”, ale na poziomie szczegółowości tego diagramu nie interesuje nas, co jest w środku. Zadanie może mieć typ, pokazywany małą ikoną w lewym górnym rogu: użytkownika, ręczne, usługi, wysyłania, odbioru, skryptu albo reguły biznesowej. Zadanie bez ikony to zadanie ogólne, którego sposób wykonania nie jest określony.
-
-**Podproces** (sub-process) to czynność, która ma własny proces wewnętrzny: zdarzenia, czynności, bramki i przepływy. Można go narysować rozwinięty, z wewnętrznym przepływem widocznym w dużym prostokącie, albo zwinięty, jako prostokąt zwykłej wielkości z małym plusem na dole. Podproces jest częścią procesu, który go zawiera, i jest zdefiniowany w jego wnętrzu. Ma kilka szczególnych odmian: podproces zdarzeniowy, podproces transakcyjny i podproces ad hoc.
-
-**Czynność wywołania** (call activity) wywołuje proces albo zadanie globalne zdefiniowane gdzie indziej. Rysuje się ją z grubą krawędzią. Pozwala wielokrotnie używać tego samego procesu, na przykład „Wyślij zamówienie”, w wielu miejscach, tak jak funkcję wywołuje się z wielu miejsc programu.
+| Rodzaj | Czym jest | Jak się go rysuje |
+| --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> Zadanie | Czynność niepodzielna: jednostka pracy, której model dalej nie rozkłada. W rzeczywistości może być złożona, na przykład „Przygotuj raport roczny”, ale na tym poziomie szczegółowości nie interesuje nas, co jest w środku. | Zaokrąglony prostokąt; ikona w lewym górnym rogu podaje typ (użytkownika, ręczne, usługi, wysyłania, odbioru, skryptu albo reguły biznesowej). Bez ikony to zadanie ogólne. |
+| <BpmnSymbol name="subprocess" size={26} /> Podproces | Czynność z własnym procesem wewnętrznym ze zdarzeń, czynności, bramek i przepływów, zdefiniowanym we wnętrzu procesu, który ją zawiera. Szczególne odmiany to podproces zdarzeniowy, transakcyjny i ad hoc. | Rozwinięty, jako duży prostokąt z widocznym przepływem wewnętrznym, albo zwinięty, jako zwykły prostokąt z małym plusem na dole. |
+| <BpmnSymbol name="call-activity" size={26} /> Wywołanie | Czynność wywołania (call activity) uruchamia proces albo zadanie globalne zdefiniowane gdzie indziej, więc ten sam proces, na przykład „Wyślij zamówienie”, można używać w wielu miejscach, jak funkcję wywoływaną z wielu miejsc programu. | Zaokrąglony prostokąt z grubą krawędzią. |
 
 ## Znaczniki czynności
 
 Oprócz ikony typu czynność może mieć znaczniki na środku dolnej krawędzi prostokąta. Mówią one, jak czynność jest wykonywana, a nie co robi.
 
-Znacznik **pętli**, okrągła strzałka, oznacza, że czynność powtarza się, dopóki spełniony jest warunek. Znacznik **wielu instancji**, trzy kreski, oznacza, że czynność jest wykonywana kilka razy, raz dla każdego elementu kolekcji, na przykład dla każdej pozycji zamówienia: trzy kreski pionowe, gdy instancje biegną równolegle, trzy poziome, gdy biegną jedna po drugiej. Znacznik **kompensacji**, dwa małe trójkąty skierowane w lewo, oznacza, że czynność jest czynnością kompensującą, która cofa skutki innej czynności. Znacznik **ad hoc**, tylda, oznacza podproces, którego czynności można wykonywać w dowolnej kolejności. Znacznik **zwiniętego podprocesu**, plus w kwadracie, oznacza, że czynność ma proces wewnętrzny, którego tu nie pokazano.
+| Znacznik | Co oznacza |
+| --- | --- |
+| <BpmnSymbol name="task-loop" size={26} /> Pętla | Czynność powtarza się, dopóki spełniony jest warunek. |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Równoległe wiele instancji | Czynność wykonuje się raz dla każdego elementu kolekcji, na przykład każdej pozycji zamówienia, a instancje biegną jednocześnie. |
+| <BpmnSymbol name="task-mi-sequential" size={26} /> Sekwencyjne wiele instancji | To samo, ale instancje biegną jedna po drugiej. |
+| <BpmnSymbol name="subprocess" size={26} /> Zwinięty podproces | Czynność ma proces wewnętrzny, którego tu nie pokazano. |
+| <BpmnSymbol name="ad-hoc" size={26} /> Ad hoc | Podproces, którego czynności można wykonywać w dowolnej kolejności. |
+| Kompensacja | Dwa małe trójkąty skierowane w lewo: czynność cofa skutki innej czynności. |
 
 Czynność może mieć więcej niż jeden znacznik. Zwinięty podproces może mieć wiele instancji, a czynność kompensująca może być pętlą. Specyfikacja ustala kolejność, w jakiej znaczniki rysuje się obok siebie, ale znaczenie od kolejności nie zależy.
 
@@ -38,19 +49,36 @@ Czynność może mieć więcej niż jeden znacznik. Zwinięty podproces może mi
 
 Poniższy diagram obsługi zamówienia zawiera większość rodzajów czynności.
 
-<BpmnViewer src="/diagrams/bpmn/activities-overview-pl.bpmn" title="Obsługa zamówienia: rodzaje czynności" height="300px" />
+<BpmnViewer src="/diagrams/bpmn/activities-overview-pl.bpmn" title="Obsługa zamówienia: rodzaje czynności" height="300px" markers={[{ element: 'CheckOrder', n: 1 }, { element: 'ShippingMethod', n: 2 }, { element: 'ChargeCard', n: 3 }, { element: 'PickItems', n: 4 }, { element: 'PackParcel', n: 5 }, { element: 'ShipOrder', n: 6 }]} />
 
-Po nadejściu zamówienia pracownik sprawdza je w zadaniu użytkownika. Zadanie reguły biznesowej ustala potem sposób wysyłki według reguł przechowywanych poza procesem. Zadanie usługi obciąża kartę klienta przez system płatności. „Skompletuj pozycję” to zwinięty podproces ze znacznikiem równoległych wielu instancji: jego proces wewnętrzny wykonuje się raz dla każdej pozycji zamówienia, a wszystkie pozycje są kompletowane jednocześnie. Paczka jest pakowana w zadaniu ręcznym, bez wsparcia żadnego systemu. Na koniec czynność wywołania uruchamia osobny proces wysyłki, używany wielokrotnie.
+<DiagramLegend items={[
+  { n: 1, title: 'Zadanie użytkownika', text: 'Po nadejściu zamówienia pracownik sprawdza je w zadaniu, które pojawia się na jego liście zadań.' },
+  { n: 2, title: 'Zadanie reguły biznesowej', text: 'Sposób wysyłki jest ustalany według reguł przechowywanych poza procesem.' },
+  { n: 3, title: 'Zadanie usługi', text: 'System płatności obciąża kartę klienta, bez udziału człowieka.' },
+  { n: 4, title: 'Zwinięty podproces wielu instancji', text: '„Skompletuj pozycję” ma własny proces wewnętrzny, wykonywany raz dla każdej pozycji zamówienia; pionowe kreski mówią, że wszystkie pozycje są kompletowane jednocześnie.' },
+  { n: 5, title: 'Zadanie ręczne', text: 'Paczka jest pakowana ręcznie, bez wsparcia żadnego systemu.' },
+  { n: 6, title: 'Czynność wywołania', text: 'Gruba krawędź pokazuje, że tu wywoływany jest osobny proces wysyłki, używany wielokrotnie.' },
+]} />
 
 ## Cykl życia czynności
 
 W trakcie wykonania procesu każda czynność przechodzi przez ciąg stanów. Specyfikacja opisuje ten cykl życia dokładnie i choć modelujący rzadko potrzebuje wszystkich szczegółów, ich znajomość wyjaśnia wiele zachowań, które inaczej wydają się zaskakujące.
 
-Czynność zaczyna jako **nieaktywna** (inactive): żaden token do niej nie dotarł. Gdy token nadejdzie, czynność staje się **gotowa** (ready), czyli może się zacząć, gdy dostępne będzie to, czego potrzebuje, na przykład dane wejściowe. Gdy faktycznie się zacznie, staje się **aktywna** (active) i dopiero od tej chwili nasłuchują jej zdarzenia brzegowe. Gdy praca się skończy, przechodzi przez stan **kończenia** (completing), w którym czeka na zakończenie rozpoczętej przez siebie pracy nieprzerywającej, i staje się **zakończona** (completed). Jej przepływy wychodzące dostają wtedy tokeny.
+Czynność zaczyna jako **nieaktywna** (inactive): żaden token do niej nie dotarł. Gdy token nadejdzie, staje się **gotowa** (ready), czyli może się zacząć, gdy dostępne będzie to, czego potrzebuje, na przykład dane wejściowe. Dalej może pójść kilkoma drogami.
 
-Sprawy mogą też potoczyć się inaczej. Jeśli wystąpi błąd, czynność przechodzi przez stan **zawodzenia** (failing) do stanu **nieudana** (failed). Jeśli zostanie przerwana z zewnątrz, na przykład przez przerywające zdarzenie brzegowe albo zdarzenie końcowe zakończenia w innym miejscu jej zakresu, przechodzi przez stan **przerywania** (terminating) do stanu **przerwana** (terminated). Czynność zakończona pomyślnie może zostać później skompensowana i wtedy przechodzi przez stan **kompensowania** (compensating) do stanu **skompensowana** (compensated). Jest też stan **wycofana** (withdrawn), używany, gdy czynność była gotowa, ale inna ścieżka uczyniła ją niepotrzebną, jak za bramką opartą na zdarzeniach.
+| Droga | Stany | Kiedy |
+| --- | --- | --- |
+| Zwykła | aktywna → kończenie → zakończona | Praca jest wykonana. W stanie kończenia czynność czeka na rozpoczętą przez siebie pracę nieprzerywającą; potem jej przepływy wychodzące dostają tokeny. |
+| Niepowodzenie | aktywna → zawodzenie → nieudana | W trakcie pracy wystąpił błąd. |
+| Przerwanie | aktywna → przerywanie → przerwana | Coś z zewnątrz ją kończy: przerywające zdarzenie brzegowe albo zdarzenie końcowe zakończenia w innym miejscu jej zakresu. |
+| Kompensacja | zakończona → kompensowanie → skompensowana | Praca zakończona pomyślnie zostaje później cofnięta. |
+| Wycofanie | gotowa → wycofana | Inna ścieżka uczyniła czynność niepotrzebną, jak za bramką opartą na zdarzeniach. |
 
-Warto zapamiętać trzy konsekwencje cyklu życia. Zdarzenia brzegowe nasłuchują tylko wtedy, gdy czynność jest aktywna. Kompensacja dotyczy tylko czynności zakończonych. A historia silnika zapisuje stan, w którym zakończyła się każda czynność, więc można odróżnić zadanie wykonane od anulowanego.
+<Rule>
+Zdarzenia brzegowe nasłuchują tylko wtedy, gdy czynność jest aktywna, a kompensacja dotyczy tylko czynności zakończonych.
+</Rule>
+
+Warto zapamiętać jeszcze trzecią konsekwencję: historia silnika zapisuje stan, w którym zakończyła się każda czynność, więc można odróżnić zadanie wykonane od anulowanego.
 
 :::note[Jak to obsługują silniki]
 Silniki używają uproszczonych wersji tego cyklu życia. Zwykle rozróżniają czynności aktywowane, zakończone i przerwane albo anulowane, a do tego incydenty dla czynności, których wykonanie technicznie się nie powiodło. Te stany pokazują narzędzia monitorujące, takie jak Camunda Operate albo Cockpit, dla każdego elementu instancji.
@@ -58,9 +86,29 @@ Silniki używają uproszczonych wersji tego cyklu życia. Zwykle rozróżniają 
 
 ## Strony tego rozdziału
 
-Pierwsza część rozdziału opisuje typy zadań. [Zadanie ogólne](/pl/knowledge/bpmn/activities/abstract-task/) nie ma typu i zostawia otwartym sposób wykonania pracy. [Zadania użytkownika i ręczne](/pl/knowledge/bpmn/activities/user-and-manual-task/) opisują pracę ludzi, ze wsparciem silnika procesów i bez niego. [Zadanie usługi](/pl/knowledge/bpmn/activities/service-task/) opisuje pracę wykonywaną przez system. [Zadania wysyłania i odbioru](/pl/knowledge/bpmn/activities/send-and-receive-task/) opisują komunikację z innymi uczestnikami jako pracę. [Zadanie skryptu](/pl/knowledge/bpmn/activities/script-task/) uruchamia krótki fragment logiki wewnątrz silnika, a [zadanie reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/) oblicza reguły albo decyzję.
+Pierwsza część rozdziału opisuje typy zadań.
 
-Druga część rozdziału opisuje czynności, które zawierają albo powtarzają inną pracę. [Podproces osadzony](/pl/knowledge/bpmn/activities/embedded-subprocess/) wydziela część procesu w osobny zakres, a [podproces zdarzeniowy](/pl/knowledge/bpmn/activities/event-subprocess/) czeka wewnątrz zakresu na zdarzenie i je obsługuje. [Podproces transakcyjny](/pl/knowledge/bpmn/activities/transaction-subprocess/) sprawia, że grupa czynności kończy się powodzeniem albo zostaje wspólnie cofnięta, a [podproces ad hoc](/pl/knowledge/bpmn/activities/ad-hoc-subprocess/) zostawia kolejność czynności ludziom, którzy je wykonują. [Czynność wywołania](/pl/knowledge/bpmn/activities/call-activity/) uruchamia osobno zdefiniowany proces albo zadanie globalne. Strona o [pętlach](/pl/knowledge/bpmn/activities/loops/) porównuje znacznik pętli z pętlą zbudowaną z bramek, strona o [czynnościach wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/) pokazuje, jak jedna czynność jest wykonywana dla każdego elementu kolekcji, a strona o [czynności kompensującej](/pl/knowledge/bpmn/activities/compensation-activity/) opisuje czynności, które cofają zakończoną pracę.
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/activities/abstract-task/', symbol: 'task', title: 'Zadanie ogólne', text: 'Nie ma typu i zostawia otwartym sposób wykonania pracy.' },
+  { href: '/pl/knowledge/bpmn/activities/user-and-manual-task/', symbol: 'task-user', title: 'Zadania użytkownika i ręczne', text: 'Praca ludzi, ze wsparciem silnika procesów i bez niego.' },
+  { href: '/pl/knowledge/bpmn/activities/service-task/', symbol: 'task-service', title: 'Zadanie usługi', text: 'Praca systemu, z ponowieniami, incydentami i błędami biznesowymi.' },
+  { href: '/pl/knowledge/bpmn/activities/send-and-receive-task/', symbol: 'task-send', title: 'Zadania wysyłania i odbioru', text: 'Komunikacja z innymi uczestnikami zamodelowana jako praca.' },
+  { href: '/pl/knowledge/bpmn/activities/script-task/', symbol: 'task-script', title: 'Zadanie skryptu', text: 'Krótki fragment logiki uruchamiany wewnątrz silnika.' },
+  { href: '/pl/knowledge/bpmn/activities/business-rule-task/', symbol: 'task-business-rule', title: 'Zadanie reguły biznesowej', text: 'Oblicza reguły albo decyzję, zwykle tabelę DMN.' },
+]} />
+
+Druga część opisuje czynności, które zawierają albo powtarzają inną pracę.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/activities/embedded-subprocess/', symbol: 'subprocess', title: 'Podproces osadzony', text: 'Wydziela część procesu w osobny zakres.' },
+  { href: '/pl/knowledge/bpmn/activities/event-subprocess/', symbol: 'event-subprocess', title: 'Podproces zdarzeniowy', text: 'Czeka wewnątrz zakresu na zdarzenie i je obsługuje.' },
+  { href: '/pl/knowledge/bpmn/activities/transaction-subprocess/', symbol: 'transaction', title: 'Podproces transakcyjny', text: 'Grupa czynności kończy się powodzeniem albo zostaje wspólnie cofnięta.' },
+  { href: '/pl/knowledge/bpmn/activities/ad-hoc-subprocess/', symbol: 'ad-hoc', title: 'Podproces ad hoc', text: 'Kolejność czynności zostaje w rękach ludzi, którzy je wykonują.' },
+  { href: '/pl/knowledge/bpmn/activities/call-activity/', symbol: 'call-activity', title: 'Czynność wywołania', text: 'Uruchamia osobno zdefiniowany proces albo zadanie globalne.' },
+  { href: '/pl/knowledge/bpmn/activities/loops/', symbol: 'task-loop', title: 'Pętle', text: 'Znacznik pętli w porównaniu z pętlą zbudowaną z bramek.' },
+  { href: '/pl/knowledge/bpmn/activities/multi-instance/', symbol: 'task-mi-parallel', title: 'Wiele instancji', text: 'Jedna czynność wykonywana dla każdego elementu kolekcji.' },
+  { href: '/pl/knowledge/bpmn/activities/compensation-activity/', symbol: 'event-boundary-compensation', title: 'Czynność kompensująca', text: 'Czynności, które cofają zakończoną pracę.' },
+]} />
 
 ## Źródła
 

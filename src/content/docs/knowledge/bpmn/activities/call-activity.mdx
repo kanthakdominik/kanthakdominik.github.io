@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A call activity is an activity that calls something defined outside the current process: another process, or a global task. It is drawn like a task or a collapsed sub-process, but with a thick border. Where an embedded sub-process is like a block of code written inline, a call activity is like a function call: the called process has its own definition, and the same process can be called from many places.
+
+<AtAGlance symbol="call-activity" facts={[
+  { term: 'Drawn as', value: 'A task or collapsed sub-process with a thick border' },
+  { term: 'Calls', value: 'A separately defined process, or a global task' },
+  { term: 'Data', value: 'Passed explicitly in and out' },
+  { term: 'Versions', value: 'Resolved by the engine, not by BPMN' },
+]} />
 
 ## What a call activity calls
 
@@ -17,19 +27,38 @@ A call activity can also call a **global task**. The specification defines globa
 
 ## Why call instead of embed
 
-The main reason is reuse. If several processes include the same piece of work, such as collecting a payment, checking a customer against a sanctions list or shipping an order, defining it once and calling it everywhere means it is described, changed and tested in one place.
+<Compare kind="options" wrong="Embedded sub-process" right="Call activity">
+<div slot="weaker">
 
-The second reason is independence. A called process is deployed and versioned on its own. It can be developed by a different team, released on a different schedule and monitored separately. This is how large process landscapes are usually organised: a small number of top-level processes calling a library of shared processes.
+Like a block of code written inline. Defined inside its parent, it sees the parent's data and is deployed together with it. Right for work that belongs to this process only.
 
-The third reason is size. Even without reuse, splitting a very large process into a main process and called processes makes each of them easier to read and to work with.
+</div>
+<div slot="better">
+
+Like a function call. The called process has its own definition, data and versions, and the same process can be called from many places. Right for shared or independent work.
+
+</div>
+</Compare>
+
+There are three main reasons to call rather than embed.
+
+| Reason | What it gives |
+| --- | --- |
+| **Reuse** | Work that several processes share, such as collecting a payment, checking a customer against a sanctions list or shipping an order, is described, changed and tested in one place. |
+| **Independence** | A called process is deployed and versioned on its own, and can be developed by a different team, released on a different schedule and monitored separately. Large process landscapes are usually organised this way: a few top-level processes calling a library of shared ones. |
+| **Size** | Even without reuse, splitting a very large process into a main process and called processes makes each of them easier to read and work with. |
 
 ## Example
 
 The diagram below shows an order process that calls two shared processes.
 
-<BpmnViewer src="/diagrams/bpmn/call-activity.bpmn" title="Order: call activities" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/call-activity.bpmn" title="Order: call activities" height="420px" markers={[{ element: 'Collect', n: 1 }, { element: 'Failed', n: 2 }, { element: 'ShipOrder', n: 3 }]} />
 
-After the order is checked, the call activity "Collect payment" calls a separate payment process, which is also used by other processes of the company. If that process ends with an error end event "Payment failed", the error is passed to the call activity and caught by its error boundary event, and the order is cancelled. Otherwise, the call activity "Ship order" calls the shipping process. The order process does not know how payment or shipping are done; it only knows that they are done.
+<DiagramLegend items={[
+  { n: 1, title: 'Call activity "Collect payment"', text: 'After the order is checked, a separate payment process is called. Other processes of the company use it too.' },
+  { n: 2, title: 'Error boundary event "Payment failed"', text: 'If the payment process ends with this error and does not handle it, the error is passed to the call activity and caught here, and the order is cancelled.' },
+  { n: 3, title: 'Call activity "Ship order"', text: 'Otherwise the shipping process is called. The order process does not know how payment or shipping are done, only that they are done.' },
+]} />
 
 ## Data between caller and called
 
@@ -39,11 +68,24 @@ This explicit interface is a strength, not a burden. It makes clear what the cal
 
 ## Events between caller and called
 
-A call activity can have boundary events like any activity. A timer on a call activity limits how long the called process may run. An error boundary event catches an error that the called process throws with an error end event and does not handle itself, as in the example. An escalation boundary event catches an escalation raised in the called process. If the call activity is cancelled by an interrupting boundary event, the called instance is cancelled with it.
+A call activity can have boundary events like any activity.
+
+| Boundary event | What it does |
+| --- | --- |
+| Timer | Limits how long the called process may run |
+| Error | Catches an error that the called process throws with an error end event and does not handle itself, as in the example |
+| Escalation | Catches an escalation raised in the called process |
+| Any interrupting event | Cancels the called instance together with the call activity |
 
 ## Versions
 
-Because the called process is deployed separately, there is a question that does not arise with embedded sub-processes: which version of it should be called? BPMN does not answer it; the call activity only names the process. Engines offer options, typically calling the latest deployed version, the version deployed together with the caller, or a specific version. The latest version is convenient but means that a new deployment of the called process changes the behaviour of every caller immediately.
+Because the called process is deployed separately, there is a question that does not arise with embedded sub-processes: which version of it should be called? BPMN does not answer it; the call activity only names the process. Engines typically offer three options.
+
+| Version called | Consequence |
+| --- | --- |
+| The latest deployed | Convenient, but a new deployment of the called process changes the behaviour of every caller immediately |
+| The one deployed together with the caller | Caller and called change together, as a unit |
+| A specific version | Fully predictable, but every upgrade of the called process needs a change in the caller |
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 both create a separate child instance for each call, with its own variables, and both let the call activity define which variables are passed in and out, or pass all of them. Both let you choose how the version of the called process is resolved. Monitoring tools show the parent and child instances linked to each other.
@@ -51,7 +93,12 @@ Camunda 7 and Camunda 8 both create a separate child instance for each call, wit
 
 ## Common mistakes
 
-The first mistake is passing all variables in both directions by default, which ties the called process to the internals of every caller. The second is a called process that throws errors nobody catches at the call activity. The third is extracting every small fragment into a called process, which spreads one coherent piece of work across many files and makes it hard to read. The fourth is forgetting that changing a shared called process changes all its callers.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Passing all variables in both directions | The called process depends on the internals of every caller | Keep a small, explicit interface |
+| Errors from the called process that nobody catches | The error reaches the top of the caller, usually as an incident | Catch each known error on the call activity |
+| Every small fragment extracted into a called process | One coherent piece of work is spread over many files | Call what is shared or independent; embed the rest |
+| Forgetting that a shared process has many callers | A change meant for one caller changes all of them | Version deliberately and know who calls what |
 
 ## Sources
 

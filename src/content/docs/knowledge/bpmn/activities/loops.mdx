@@ -6,14 +6,29 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 Some work has to be repeated until it is good enough: a draft is revised until it is accepted, a measurement is taken until it is stable, a supplier is asked until it answers. BPMN offers two ways to show such repetition. The first is the **loop marker**, a small circular arrow at the bottom of an activity. The second is a loop drawn explicitly with gateways and sequence flows. This page describes both and helps you choose.
+
+<AtAGlance symbol="task-loop" facts={[
+  { term: 'Marker', value: 'A small circular arrow' },
+  { term: 'Repeats', value: 'While the loop condition holds' },
+  { term: 'Passes', value: 'Always one after another' },
+  { term: 'In an engine', value: 'Not executed by Camunda 7 or 8; use gateways' },
+]} />
 
 ## The standard loop marker
 
 An activity with the loop marker is performed repeatedly as long as its loop condition holds. The specification calls this standard loop characteristics, and gives it three attributes.
 
-The **loop condition** is an expression evaluated on each pass. The **test before** attribute says when it is evaluated. If it is false, which is the default, the activity is performed first and the condition is checked afterwards, so the activity always runs at least once; this corresponds to a do-while loop in programming. If it is true, the condition is checked first, and the activity may not run at all; this corresponds to a while loop. The optional **loop maximum** limits the number of passes, which protects against loops that never end.
+| Attribute | What it says |
+| --- | --- |
+| **Loop condition** | An expression evaluated on each pass. |
+| **Test before** = false (default) | The activity runs first and the condition is checked afterwards, so it always runs at least once: a do-while loop. |
+| **Test before** = true | The condition is checked first, and the activity may not run at all: a while loop. |
+| **Loop maximum** | An optional limit on the number of passes, which protects against loops that never end. |
 
 The passes of a standard loop always run one after another. If the activity must be done several times at once, that is a multi-instance activity, described on the [next page](/knowledge/bpmn/activities/multi-instance/).
 
@@ -21,15 +36,27 @@ The passes of a standard loop always run one after another. If the activity must
 
 The same behaviour can be drawn explicitly. A merging exclusive gateway before the activity, the activity itself, and a splitting exclusive gateway after it with two paths: one that leaves the loop, and one that goes back to the merging gateway.
 
-<BpmnViewer src="/diagrams/bpmn/loops.bpmn" title="Revising a draft: loop marker and gateway loop" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/loops.bpmn" title="Revising a draft: loop marker and gateway loop" height="420px" markers={[{ element: 'Revise1', n: 1 }, { element: 'Accepted', n: 2 }]} />
 
-The diagram above shows both forms for revising a draft. In the upper one, the loop is hidden inside the task: "Revise draft" repeats until its condition says that the draft is accepted. In the lower one, the loop is visible: after each revision, the gateway "Draft accepted?" either ends the process or sends the token back. The two are equivalent for a do-while loop with the condition checked after the activity.
+<DiagramLegend items={[
+  { n: 1, title: 'Loop marker', text: 'In the upper form, the loop is hidden inside the task: "Revise draft" repeats until its condition says that the draft is accepted.' },
+  { n: 2, title: 'Gateway loop', text: 'In the lower form, the loop is visible: after each revision, the gateway "Draft accepted?" either ends the process or sends the token back. For a do-while loop with the condition checked after the activity, the two are equivalent.' },
+]} />
 
 ## Which to choose
 
-The loop marker is compact. It keeps the diagram small and says, in one symbol, that this step may be done several times. It works well in descriptive models where the reader only needs to know that repetition happens.
+<Compare kind="options" wrong="Loop marker" right="Gateway loop">
+<div slot="weaker">
 
-The gateway loop is explicit. The reader sees the condition as the name of a gateway, sees what happens on each outcome and can follow the token. It also allows things that a marker cannot express: other activities inside the loop, different handling on different outcomes, or a path that leaves the loop for a reason other than the loop condition, such as escalating after the third rejection.
+Compact: it keeps the diagram small and says in one symbol that this step may be done several times. It works well in descriptive models where the reader only needs to know that repetition happens.
+
+</div>
+<div slot="better">
+
+Explicit: the condition is the name of a gateway, each outcome is visible and the token can be followed. It also allows what a marker cannot: other activities inside the loop, different handling per outcome, or leaving the loop for another reason, such as escalating after the third rejection.
+
+</div>
+</Compare>
 
 In practice, the gateway loop is used much more often, and in executable models almost always.
 
@@ -43,7 +70,12 @@ Whichever form is used, a loop repeats an activity in the same scope, so each pa
 
 ## Common mistakes
 
-The first mistake is a loop with no way out, either because the condition can never become false or because no maximum is set for a loop that depends on an external party. The second is a gateway loop drawn with a parallel gateway as the merge, which waits for a token that never comes. The third is using a loop where multi-instance was meant, so that work that could be done at once is done one item at a time. The fourth is a loop marker in an executable model for an engine that ignores it.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A loop with no way out | The condition never becomes false, or an external party never answers | Set a loop maximum, or add a counter and an exit path |
+| A parallel gateway as the merge of a gateway loop | The merge waits for a token that never comes | Merge loops with an exclusive gateway |
+| A loop where multi-instance was meant | Work that could run at once is done one item at a time | Use a multi-instance activity over the collection |
+| A loop marker in an executable model | The engine does not execute it | Draw the loop with gateways |
 
 ## Sources
 

@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 Most business processes still depend on people. BPMN has two task types for human work, and the difference between them is not whether a person is involved, but whether a process engine or another system supports the work. The **user task**, with a small person icon, is work done by a person with the help of software that knows about the process. The **manual task**, with a hand icon, is work done by a person without any such software.
+
+<AtAGlance symbol="task-user" facts={[
+  { term: 'Icons', value: 'A person (user task), a hand (manual task)' },
+  { term: 'Performed by', value: 'A person in both cases' },
+  { term: 'The difference', value: 'Whether software that knows the process supports the work' },
+  { term: 'In an engine', value: 'A user task waits; a manual task passes through' },
+]} />
 
 ## The user task
 
@@ -19,23 +29,46 @@ Forms are not defined by BPMN. The specification allows a user task to refer to 
 
 ## The manual task
 
-A manual task is work that a person performs without any system knowing about it as it happens: carrying a parcel to the post office, signing a paper document, checking goods on a shelf. No item appears in a task list, nobody fills in a form, and the process cannot know when the work was actually done.
+A manual task is work that a person performs without any system knowing about it as it happens: carrying a parcel to the post office, signing a paper document, checking goods on a shelf.
 
-The manual task exists mainly for descriptive and analytic models. It shows the reader that a step of the process happens outside the systems, which is important information: such a step cannot be measured, reminded about or automated without changing how it is done. In an executable model, a manual task is usually treated as a pass-through, since the engine has nothing to wait for. If the process really needs to wait until the work is done, the step is better modelled as a user task in which the person confirms that the work is finished.
+<Compare kind="options" wrong="User task" right="Manual task">
+<div slot="weaker">
+
+An item appears in someone's task list, the person opens a form with the data of the case, does the work and completes the task. The process waits for that moment, and the engine records who did what and when.
+
+</div>
+<div slot="better">
+
+No item appears in a task list, nobody fills in a form, and the process cannot know when the work was actually done. Such a step cannot be measured, reminded about or automated without changing how it is done.
+
+</div>
+</Compare>
+
+The manual task exists mainly for descriptive and analytic models, where it shows the reader that a step happens outside the systems. In an executable model it is usually treated as a pass-through, since the engine has nothing to wait for. If the process really needs to wait until the work is done, the step is better modelled as a user task in which the person confirms that the work is finished.
 
 ## Example
 
 The diagram below shows the approval of an expense report.
 
-<BpmnViewer src="/diagrams/bpmn/user-manual-task.bpmn" title="Expense report: user and manual tasks" height="440px" />
+<BpmnViewer src="/diagrams/bpmn/user-manual-task.bpmn" title="Expense report: user and manual tasks" height="440px" markers={[{ element: 'Approve', n: 1 }, { element: 'ThreeDays', n: 2 }, { element: 'File', n: 3 }]} />
 
-The approver receives the report as a user task in their task list. If they have not dealt with it after three days, a non-interrupting timer sends them a reminder, and the task stays in their list. If the report is approved, an employee files the paper receipts in the archive. This is a manual task: it happens on a shelf, not in a system, and the model only records that it is part of the process. If the report is rejected, the process ends with a different outcome.
+<DiagramLegend items={[
+  { n: 1, title: 'User task "Approve expense report"', text: 'The approver receives the report in their task list, and the instance waits until they complete it.' },
+  { n: 2, title: 'Non-interrupting timer', text: 'If the approver has not dealt with the report after three days, a reminder is sent, and the task stays in their list.' },
+  { n: 3, title: 'Manual task "File paper receipts"', text: 'If the report is approved, an employee files the receipts in the archive. This happens on a shelf, not in a system; the model only records that it is part of the process. A rejected report ends with a different outcome.' },
+]} />
 
 ## Assignment in the model
 
 In which lane a user task lies and to whom the engine assigns it are two different things. A lane is a visual grouping that tells the reader who is responsible. The assignment is a property of the task that tells the engine who may perform it. They should agree, but the model does not enforce that. A user task in the lane "Manager" assigned in the engine to the group "Clerks" is a source of confusion that no validation will catch.
 
-Assignment usually comes in three forms: to one named person, which is rare in a process definition because people change; to a group or role, whose members can claim the task; or to a person determined at runtime from the data of the case, such as the manager of the employee who submitted the report. The last is the most powerful and the most common in real processes.
+Assignment usually comes in three forms.
+
+| Assigned to | Example | In practice |
+| --- | --- | --- |
+| One named person | "Anna Nowak" | Rare in a process definition, because people change |
+| A group or role | "Accounting" | Any member can claim the task |
+| A person determined at runtime | The manager of the employee who submitted the report | The most powerful form, and the most common in real processes |
 
 ## Waiting and deadlines
 
@@ -47,7 +80,12 @@ In Camunda 7, user tasks are shown in Tasklist and assigned through an assignee,
 
 ## Common mistakes
 
-The first mistake is modelling human work in an executable process as a manual task and expecting the engine to wait for it. The second is the opposite: a user task for work that nobody will ever confirm in a system, which leaves the instance waiting forever. The third is assigning tasks to named individuals in the process definition. The fourth is a user task that is only a confirmation click with no real work behind it, added because "someone should check"; such tasks are a frequent cause of slow processes and are worth questioning.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Human work as a manual task in an executable process | The engine passes through it and does not wait for the work | Use a user task where the person confirms completion |
+| A user task that nobody will ever complete in a system | The instance waits forever | Use a manual task, or make sure someone owns the task |
+| Tasks assigned to named individuals in the definition | The process breaks when people change roles or leave | Assign to groups, or to a person derived from the case data |
+| A confirmation click with no real work behind it | The process slows down for a check that adds nothing | Question every "someone should check" task |
 
 ## Sources
 

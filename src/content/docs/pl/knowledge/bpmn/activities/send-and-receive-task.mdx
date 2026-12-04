@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zadanie wysyłania (send task), oznaczone wypełnioną kopertą, wysyła komunikat do innego uczestnika. Zadanie odbioru (receive task), oznaczone pustą kopertą, czeka na komunikat od innego uczestnika. Robią to samo co zdarzenia komunikatu, które rozdział o zdarzeniach opisuje na stronie o [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/). Różnica polega na tym, że zadanie jest czynnością: przedstawia komunikację jako porcję pracy, ze wszystkim, co czynność może mieć.
+
+<AtAGlance symbol="task-send" facts={[
+  { term: 'Ikony', value: 'Wypełniona koperta (wysyłanie), pusta koperta (odbiór)' },
+  { term: 'Zadanie wysyłania', value: 'Wysyła komunikat i się kończy; nie czeka na odpowiedź' },
+  { term: 'Zadanie odbioru', value: 'Czeka na skorelowany komunikat' },
+  { term: 'Odpowiednik', value: 'Zdarzenia komunikatu, ale zamodelowane jako praca' },
+]} />
 
 ## Zadanie wysyłania
 
@@ -25,19 +36,31 @@ Zadanie odbioru może też uruchomić proces. Jeśli nie ma przychodzącego prze
 
 Poniższy diagram pokazuje prośbę o wycenę od dostawcy.
 
-<BpmnViewer src="/diagrams/bpmn/send-receive-task-pl.bpmn" title="Wycena dostawcy: zadania wysyłania i odbioru" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/send-receive-task-pl.bpmn" title="Wycena dostawcy: zadania wysyłania i odbioru" height="420px" markers={[{ element: 'SendRequest', n: 1 }, { element: 'ReceiveQuote', n: 2 }, { element: 'FiveDays', n: 3 }]} />
 
-Zadanie wysyłania wysyła zapytanie do dostawcy. Zadanie odbioru czeka potem na wycenę. Ponieważ jest zadaniem, może mieć zdarzenie brzegowe: przerywające zdarzenie czasowe na pięć dni. Jeśli wycena nie nadejdzie na czas, czekanie zostaje anulowane, a zakupowiec wybiera innego dostawcę. Jeśli nadejdzie, jest oceniana.
+<DiagramLegend items={[
+  { n: 1, title: 'Zadanie wysyłania', text: 'Zapytanie o wycenę trafia do dostawcy. Zadanie kończy się, gdy komunikat zostanie wysłany; nie czeka na odpowiedź.' },
+  { n: 2, title: 'Zadanie odbioru', text: 'Proces czeka potem na wycenę. Jeśli nadejdzie, zostaje oceniona.' },
+  { n: 3, title: 'Czasowe zdarzenie brzegowe na czekaniu', text: 'Ponieważ odbiór jest zadaniem, może mieć przerywające zdarzenie czasowe pięciu dni. Jeśli wycena nie nadejdzie na czas, czekanie zostaje anulowane, a kupiec wybiera innego dostawcę.' },
+]} />
 
 ## Zadanie czy zdarzenie
 
 Wybór między zadaniem odbioru a łapiącym zdarzeniem komunikatu, albo między zadaniem wysyłania a rzucającym zdarzeniem komunikatu, zależy od tego, co model chce powiedzieć i czego potrzebuje.
 
-**Zadanie** mówi, że wysyłanie albo odbieranie jest pracą. Może mieć zdarzenia brzegowe, więc zadanie odbioru może mieć limit czasu, jak w przykładzie, albo nieprzerywające zdarzenie, które w czasie czekania reaguje na coś innego. Może mieć znaczniki pętli i wielu instancji, więc to samo zapytanie można wysłać naraz do wielu dostawców. Może być kompensowane. A w wielu silnikach ma własną konfigurację i własny wpis w historii.
+| | <BpmnSymbol name="task-receive" size={26} /> Zadanie | <BpmnSymbol name="event-intermediate-message" size={26} /> Zdarzenie |
+| --- | --- | --- |
+| Mówi | Wysyłanie albo odbieranie jest pracą, krokiem, nad którym trzeba panować | Coś dzieje się w jednej chwili, prosty fakt, na przykład „Płatność otrzymana” |
+| Zdarzenia brzegowe | Tak: limit czasu, jak w przykładzie, albo nieprzerywająca reakcja w trakcie czekania | Nie; limit czasu wymaga bramki opartej na zdarzeniach ze zdarzeniem czasowym |
+| Pętla i wiele instancji | Tak, więc jedno zapytanie można wysłać naraz do wielu dostawców | Nie |
+| Kompensacja | Można je skompensować | Nie |
+| Na diagramie | Prostokąt pełnej wielkości, często z własnym wpisem w historii silnika | Krótsze i często czyta się naturalniej |
 
-**Zdarzenie** mówi, że coś dzieje się w jednej chwili. Na diagramie jest krótsze, a dla prostego faktu, takiego jak „Płatność otrzymana”, często czyta się naturalniej. Pośrednie zdarzenie łapiące nie może mieć zdarzeń brzegowych, więc zwykłym sposobem na nadanie mu limitu czasu jest bramka oparta na zdarzeniach ze zdarzeniem czasowym obok.
+<Rule>
+Używaj zdarzeń dla prostych faktów, a zadań wtedy, gdy komunikacja jest krokiem, nad którym trzeba panować; w jednym modelu trzymaj się jednej konwencji.
+</Rule>
 
-Dobrą zasadą jest używać zdarzeń dla prostych faktów, zadań wtedy, gdy komunikacja jest krokiem, nad którym trzeba panować, i trzymać się jednej konwencji w obrębie modelu, żeby czytelnik nie zastanawiał się, czy różnica w symbolu oznacza różnicę w zachowaniu.
+Spójna konwencja ma znaczenie, bo czytelnik nie powinien się zastanawiać, czy różnica w symbolu oznacza różnicę w zachowaniu.
 
 :::note[Jak to obsługują silniki]
 W Camundzie 7 i Camundzie 8 zadanie odbioru czeka na komunikat skorelowany z instancją, dokładnie jak łapiące zdarzenie komunikatu. Zadanie wysyłania jest wykonywane jak zadanie usługi: przez delegata Javy albo zadanie zewnętrzne w Camundzie 7 i przez job workera albo konektor w Camundzie 8. Sam silnik niczego nie wysyła; robi to implementacja.
@@ -45,7 +68,12 @@ W Camundzie 7 i Camundzie 8 zadanie odbioru czeka na komunikat skorelowany z ins
 
 ## Częste błędy
 
-Pierwszym błędem jest zadanie wysyłania, po którym od razu zakłada się, że odpowiedź nadeszła, bez zadania odbioru ani łapiącego zdarzenia pomiędzy nimi. Drugim jest zadanie odbioru czekające na komunikat, który może nadejść, zanim zadanie stanie się aktywne, co zależnie od silnika kończy się jego utratą albo buforowaniem. Trzecim jest używanie zadania wysyłania do komunikacji w obrębie jednej puli, co nie jest komunikacją między uczestnikami, tylko zwykłym przepływem. Czwartym jest mieszanie zadań i zdarzeń dla tego samego rodzaju komunikacji w jednym modelu.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Zadanie wysyłania i założenie, że odpowiedź już nadeszła | Proces idzie dalej bez odpowiedzi, której potrzebuje | Czekaj na odpowiedź zadaniem odbioru albo łapiącym zdarzeniem komunikatu |
+| Komunikat, który może przyjść przed aktywacją zadania odbioru | Zależnie od silnika komunikat przepada albo jest buforowany | Poznaj zasady buforowania silnika albo zacznij czekać wcześniej |
+| Zadanie wysyłania w obrębie jednej puli | Zwykły przepływ udaje komunikację między uczestnikami | Komunikaty są dla innych uczestników; w puli użyj przepływu sekwencji |
+| Zadania i zdarzenia pomieszane dla tej samej komunikacji | Czytelnik szuka różnicy w zachowaniu, której nie ma | Jedna konwencja na model |
 
 ## Źródła
 

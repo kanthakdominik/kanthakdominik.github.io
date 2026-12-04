@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Większość procesów biznesowych wciąż zależy od ludzi. BPMN ma dwa typy zadań dla pracy ludzi, a różnica między nimi nie polega na tym, czy uczestniczy w niej człowiek, tylko na tym, czy pracę wspiera silnik procesów albo inny system. **Zadanie użytkownika** (user task), z małą ikoną osoby, to praca wykonywana przez człowieka z pomocą oprogramowania, które wie o procesie. **Zadanie ręczne** (manual task), z ikoną dłoni, to praca wykonywana przez człowieka bez takiego oprogramowania.
+
+<AtAGlance symbol="task-user" facts={[
+  { term: 'Ikony', value: 'Osoba (zadanie użytkownika), dłoń (zadanie ręczne)' },
+  { term: 'Wykonawca', value: 'W obu przypadkach człowiek' },
+  { term: 'Różnica', value: 'Czy pracę wspiera oprogramowanie, które zna proces' },
+  { term: 'W silniku', value: 'Zadanie użytkownika czeka; ręczne jest przejściem' },
+]} />
 
 ## Zadanie użytkownika
 
@@ -19,23 +29,46 @@ Formularzy BPMN nie definiuje. Specyfikacja pozwala zadaniu użytkownika wskaza�
 
 ## Zadanie ręczne
 
-Zadanie ręczne to praca, którą wykonuje człowiek, a o której w trakcie jej wykonywania nie wie żaden system: zaniesienie paczki na pocztę, podpisanie papierowego dokumentu, sprawdzenie towaru na półce. Na liście zadań nic się nie pojawia, nikt nie wypełnia formularza, a proces nie może wiedzieć, kiedy praca została faktycznie wykonana.
+Zadanie ręczne to praca, którą wykonuje człowiek, a o której w trakcie jej wykonywania nie wie żaden system: zaniesienie paczki na pocztę, podpisanie papierowego dokumentu, sprawdzenie towaru na półce.
 
-Zadanie ręczne istnieje głównie na potrzeby modeli opisowych i analitycznych. Pokazuje czytelnikowi, że krok procesu odbywa się poza systemami, co jest ważną informacją: takiego kroku nie da się zmierzyć, przypomnieć o nim ani zautomatyzować bez zmiany sposobu jego wykonywania. W modelu wykonywalnym zadanie ręczne jest zwykle traktowane jako przejście, bo silnik nie ma na co czekać. Jeśli proces naprawdę musi poczekać, aż praca zostanie wykonana, krok lepiej zamodelować jako zadanie użytkownika, w którym osoba potwierdza zakończenie pracy.
+<Compare kind="options" wrong="Zadanie użytkownika" right="Zadanie ręczne">
+<div slot="weaker">
+
+Na czyjejś liście zadań pojawia się pozycja, osoba otwiera formularz z danymi sprawy, wykonuje pracę i kończy zadanie. Proces czeka na tę chwilę, a silnik zapisuje, kto co zrobił i kiedy.
+
+</div>
+<div slot="better">
+
+Na liście zadań nic się nie pojawia, nikt nie wypełnia formularza, a proces nie może wiedzieć, kiedy praca została faktycznie wykonana. Takiego kroku nie da się zmierzyć, przypomnieć o nim ani zautomatyzować bez zmiany sposobu jego wykonywania.
+
+</div>
+</Compare>
+
+Zadanie ręczne istnieje głównie na potrzeby modeli opisowych i analitycznych, w których pokazuje czytelnikowi, że krok odbywa się poza systemami. W modelu wykonywalnym jest zwykle traktowane jako przejście, bo silnik nie ma na co czekać. Jeśli proces naprawdę musi poczekać, aż praca zostanie wykonana, krok lepiej zamodelować jako zadanie użytkownika, w którym osoba potwierdza zakończenie pracy.
 
 ## Przykład
 
 Poniższy diagram pokazuje zatwierdzanie rozliczenia wydatków.
 
-<BpmnViewer src="/diagrams/bpmn/user-manual-task-pl.bpmn" title="Rozliczenie wydatków: zadania użytkownika i ręczne" height="440px" />
+<BpmnViewer src="/diagrams/bpmn/user-manual-task-pl.bpmn" title="Rozliczenie wydatków: zadania użytkownika i ręczne" height="440px" markers={[{ element: 'Approve', n: 1 }, { element: 'ThreeDays', n: 2 }, { element: 'File', n: 3 }]} />
 
-Zatwierdzający dostaje rozliczenie jako zadanie użytkownika na swojej liście zadań. Jeśli nie zajmie się nim w ciągu trzech dni, nieprzerywające zdarzenie czasowe wysyła mu przypomnienie, a zadanie zostaje na jego liście. Jeśli rozliczenie zostanie zatwierdzone, pracownik odkłada papierowe rachunki do archiwum. To zadanie ręczne: dzieje się na półce, a nie w systemie, a model tylko zapisuje, że jest częścią procesu. Jeśli rozliczenie zostanie odrzucone, proces kończy się innym wynikiem.
+<DiagramLegend items={[
+  { n: 1, title: 'Zadanie użytkownika „Zatwierdź rozliczenie”', text: 'Zatwierdzający dostaje rozliczenie na swoją listę zadań, a instancja czeka, aż je zakończy.' },
+  { n: 2, title: 'Nieprzerywające zdarzenie czasowe', text: 'Jeśli zatwierdzający nie zajmie się rozliczeniem w ciągu trzech dni, wysyłane jest przypomnienie, a zadanie zostaje na jego liście.' },
+  { n: 3, title: 'Zadanie ręczne „Odłóż papierowe rachunki”', text: 'Jeśli rozliczenie zostanie zatwierdzone, pracownik odkłada rachunki do archiwum. Dzieje się to na półce, a nie w systemie; model tylko zapisuje, że jest to część procesu. Odrzucone rozliczenie kończy się innym wynikiem.' },
+]} />
 
 ## Przydział w modelu
 
 To, w którym torze leży zadanie użytkownika, i to, komu silnik je przydziela, to dwie różne rzeczy. Tor to grupowanie wizualne, które mówi czytelnikowi, kto odpowiada. Przydział to właściwość zadania, która mówi silnikowi, kto może je wykonać. Powinny być zgodne, ale model tego nie wymusza. Zadanie użytkownika w torze „Kierownik” przydzielone w silniku grupie „Referenci” to źródło nieporozumień, którego żadna walidacja nie wyłapie.
 
-Przydział ma zwykle trzy formy: jednej wskazanej osobie, co w definicji procesu zdarza się rzadko, bo ludzie się zmieniają; grupie albo roli, której członkowie mogą zadanie przejąć; albo osobie wyznaczanej w czasie wykonania na podstawie danych sprawy, na przykład przełożonemu pracownika, który złożył rozliczenie. Ta ostatnia forma jest najpotężniejsza i w prawdziwych procesach najczęstsza.
+Przydział ma zwykle trzy formy.
+
+| Komu | Przykład | W praktyce |
+| --- | --- | --- |
+| Jednej wskazanej osobie | „Anna Nowak” | Rzadko w definicji procesu, bo ludzie się zmieniają |
+| Grupie albo roli | „Księgowość” | Każdy członek może zadanie przejąć |
+| Osobie wyznaczanej w czasie wykonania | Przełożony pracownika, który złożył rozliczenie | Forma najpotężniejsza i w prawdziwych procesach najczęstsza |
 
 ## Czekanie i terminy
 
@@ -47,7 +80,12 @@ W Camundzie 7 zadania użytkownika są pokazywane w Tasklist i przydzielane prze
 
 ## Częste błędy
 
-Pierwszym błędem jest modelowanie pracy człowieka w procesie wykonywalnym jako zadania ręcznego i oczekiwanie, że silnik na nią poczeka. Drugim jest sytuacja odwrotna: zadanie użytkownika dla pracy, której nikt nigdy nie potwierdzi w systemie, przez co instancja czeka w nieskończoność. Trzecim jest przydzielanie zadań wskazanym osobom w definicji procesu. Czwartym jest zadanie użytkownika, które jest tylko kliknięciem potwierdzenia bez prawdziwej pracy, dodane, bo „ktoś powinien sprawdzić”; takie zadania są częstą przyczyną powolnych procesów i warto je kwestionować.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Praca człowieka jako zadanie ręczne w procesie wykonywalnym | Silnik przez nie przechodzi i nie czeka na pracę | Użyj zadania użytkownika, w którym osoba potwierdza zakończenie |
+| Zadanie użytkownika, którego nikt nigdy nie zakończy w systemie | Instancja czeka w nieskończoność | Użyj zadania ręcznego albo zadbaj, by zadanie miało właściciela |
+| Zadania przydzielone wskazanym osobom w definicji | Proces psuje się, gdy ludzie zmieniają role albo odchodzą | Przydzielaj grupom albo osobie wyznaczanej z danych sprawy |
+| Kliknięcie potwierdzenia bez prawdziwej pracy | Proces zwalnia przez sprawdzenie, które nic nie wnosi | Kwestionuj każde zadanie „ktoś powinien sprawdzić” |
 
 ## Źródła
 

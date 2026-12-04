@@ -5,7 +5,18 @@ sidebar:
   order: 1
 ---
 
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 The abstract task is the plain rounded rectangle with a name and no icon. The specification simply calls it a task, or sometimes a none task; in tools it often appears as "task" or "undefined task". It is the activity that most diagrams start with, and in many descriptive models it is the only kind of activity used. This page explains what it says, what it deliberately does not say, and when that is a good or a bad thing.
+
+<AtAGlance symbol="task" facts={[
+  { term: 'Drawn as', value: 'A plain rounded rectangle with a name, no icon' },
+  { term: 'Says', value: 'Which work is done here' },
+  { term: 'Leaves open', value: 'Whether a person, a system or a message does it' },
+  { term: 'In an engine', value: 'A pass-through that completes at once' },
+]} />
 
 ## What an abstract task says
 
@@ -15,15 +26,30 @@ This is not a defect. A model always leaves out some details, and how a step is 
 
 ## When the abstract task is the right choice
 
-The abstract task is the right choice in descriptive models, where the goal is to show the flow of work and its responsibilities. Its neutrality helps here. Business readers do not stop to wonder what the small gears in the corner mean, and the discussion stays on what is done and in what order.
+The abstract task is the right choice in descriptive models, and whenever the way of performing a step has not been decided yet.
 
-It is also the right choice when the way of performing a step has not been decided. Early in a project, it is often unclear whether a check will be done by a clerk or by a rule engine. Marking it as a user task would suggest a decision that has not been taken. Leaving it abstract states honestly that the question is open.
+<Compare wrong="Typed too early" right="Left abstract on purpose">
+<div slot="weaker">
+
+Early in a project, a check is drawn as a user task although nobody has decided whether a clerk or a rule engine will do it. The icon suggests a decision that has not been taken, and business readers stop to wonder what the small gears in the corner mean.
+
+</div>
+<div slot="better">
+
+In a descriptive model the neutral rectangle keeps the discussion on what is done and in what order. When the way of performing a step is still open, leaving it abstract states that honestly.
+
+</div>
+</Compare>
 
 ## When it hides information
 
 As a model moves towards an analytic or executable level, the abstract task becomes a weakness. The difference between work done by a person and work done by a system is one of the most important facts about a step. It affects how long the step takes, what it costs, how it can fail and who must be available. A diagram in which every step is abstract hides all of this. A reader who sees "Check credit history" does not know whether the process waits for a person or gets an answer in milliseconds.
 
 A good rule is to type every task whose way of being performed is known and matters to the reader. In an analytic model that usually means all tasks. In a descriptive model it can mean only those where the type is the point, for example to show which steps are automated.
+
+<Rule>
+Type every task whose way of being performed is known and matters to the reader.
+</Rule>
 
 ## Abstract tasks in executable models
 
@@ -35,7 +61,12 @@ Camunda 7 and Camunda 8 both treat an abstract task as a pass-through activity t
 
 ## Common mistakes
 
-The first mistake is an analytic model in which every step is abstract, so that the reader cannot tell people from systems. The second is the opposite: a descriptive model for business readers full of task icons that nobody asked for. The third is an abstract task in an executable model that was meant to do something. The fourth is using an abstract task to represent a state ("Order approved"), which is the job of an event.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Every step abstract in an analytic model | The reader cannot tell people from systems, or how long each step may take | Give each task its type once the type is known |
+| Task icons nobody asked for in a business-facing model | Readers are distracted by symbols that do not matter to them | Keep descriptive models neutral, or type only where the type is the point |
+| An abstract task meant to do real work in an executable model | The engine passes through it, and the work is silently skipped | Give the step a proper task type |
+| An abstract task used for a state, such as "Order approved" | A state is presented as work that takes time | Use an event to mark a state |
 
 ## Sources
 

@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A send task, marked with a filled envelope, sends a message to another participant. A receive task, marked with an empty envelope, waits for a message from another participant. They do the same thing as message events, which the chapter on events describes on the page about [message events](/knowledge/bpmn/events/message-events/). The difference is that a task is an activity: it represents communication as a piece of work, with everything an activity can have.
+
+<AtAGlance symbol="task-send" facts={[
+  { term: 'Icons', value: 'A filled envelope (send), an empty envelope (receive)' },
+  { term: 'Send task', value: 'Sends a message and completes; does not wait for a reply' },
+  { term: 'Receive task', value: 'Waits for a correlated message' },
+  { term: 'Same as', value: 'Message events, but modelled as work' },
+]} />
 
 ## The send task
 
@@ -25,19 +36,31 @@ A receive task can also start a process. If it has no incoming sequence flow and
 
 The diagram below shows a request for a quote from a supplier.
 
-<BpmnViewer src="/diagrams/bpmn/send-receive-task.bpmn" title="Supplier quote: send and receive tasks" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/send-receive-task.bpmn" title="Supplier quote: send and receive tasks" height="420px" markers={[{ element: 'SendRequest', n: 1 }, { element: 'ReceiveQuote', n: 2 }, { element: 'FiveDays', n: 3 }]} />
 
-The send task sends the request to the supplier. The receive task then waits for the quote. Because it is a task, it can have a boundary event: an interrupting timer of five days. If the quote does not arrive in time, the waiting is cancelled and a buyer chooses another supplier. If it does arrive, it is evaluated.
+<DiagramLegend items={[
+  { n: 1, title: 'Send task', text: 'The request for a quote is sent to the supplier. The task completes once the message has gone; it does not wait for the answer.' },
+  { n: 2, title: 'Receive task', text: 'The process then waits for the quote. If it arrives, it is evaluated.' },
+  { n: 3, title: 'A boundary timer on the waiting', text: 'Because receiving is a task, it can carry an interrupting timer of five days. If the quote does not arrive in time, the waiting is cancelled and a buyer chooses another supplier.' },
+]} />
 
 ## Task or event
 
 The choice between a receive task and a catching message event, or between a send task and a throwing message event, is about what the model wants to say and what it needs.
 
-A **task** says that sending or receiving is work. It can have boundary events, so a receive task can have a timeout, as in the example, or a non-interrupting event that reacts to something else while waiting. It can have loop and multi-instance markers, so the same request can be sent to many suppliers at once. It can be compensated. And in many engines it has its own configuration and its own entry in the history.
+| | <BpmnSymbol name="task-receive" size={26} /> Task | <BpmnSymbol name="event-intermediate-message" size={26} /> Event |
+| --- | --- | --- |
+| Says | Sending or receiving is work, a step that has to be controlled | Something happens at an instant, a simple fact such as "Payment received" |
+| Boundary events | Yes: a timeout, as in the example, or a non-interrupting reaction while waiting | No; a timeout needs an event-based gateway with a timer |
+| Loop and multi-instance | Yes, so one request can be sent to many suppliers at once | No |
+| Compensation | Can be compensated | Cannot |
+| On the diagram | A full-size rectangle, and often its own entry in the engine's history | Shorter, and often reads more naturally |
 
-An **event** says that something happens at an instant. It is shorter on the diagram, and for a simple fact, such as "Payment received", it often reads more naturally. A catching intermediate event cannot have boundary events, so the usual way to give it a timeout is an event-based gateway with a timer next to it.
+<Rule>
+Use events for simple facts and tasks when the communication is a step that has to be controlled, and keep one convention within a model.
+</Rule>
 
-A good rule is to use events for simple facts, tasks when the communication is a step that has to be controlled, and to keep one convention within a model, so that the reader does not wonder whether a difference in symbol means a difference in behaviour.
+A consistent convention matters because the reader should not have to wonder whether a difference in symbol means a difference in behaviour.
 
 :::note[How engines handle it]
 In Camunda 7 and Camunda 8, a receive task waits for a message correlated to the instance, exactly like a catching message event. A send task is executed like a service task: by a Java delegate or external task in Camunda 7, and by a job worker or connector in Camunda 8. The engine itself does not send anything; the implementation does.
@@ -45,7 +68,12 @@ In Camunda 7 and Camunda 8, a receive task waits for a message correlated to the
 
 ## Common mistakes
 
-The first mistake is a send task followed directly by an assumption that the reply has arrived, with no receive task or catching event in between. The second is a receive task waiting for a message that may arrive before the task becomes active, which, depending on the engine, is either lost or buffered. The third is using a send task to communicate within one pool, which is not communication between participants but ordinary flow. The fourth is mixing tasks and events for the same kind of communication within one model.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A send task followed by the assumption that the reply has arrived | The process continues without the answer it needs | Wait for the reply with a receive task or a catching message event |
+| A message that may arrive before the receive task is active | Depending on the engine, the message is lost or buffered | Know your engine's buffering rules, or start waiting earlier |
+| A send task within one pool | Ordinary flow is dressed up as communication between participants | Messages are for other participants; inside a pool use sequence flow |
+| Tasks and events mixed for the same kind of communication | Readers look for a difference in behaviour that does not exist | Pick one convention per model |
 
 ## Sources
 

@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zadanie usługi (service task), oznaczone dwiema małymi zębatkami, to praca wykonywana przez system bez udziału człowieka: wywołanie bramki płatności, utworzenie faktury w systemie księgowym, rezerwacja towaru w systemie magazynowym, przesłanie danych do rejestru państwowego. W procesach wykonywalnych to najważniejszy typ zadania, bo to w nim proces faktycznie coś robi w świecie. To także typ zadania, w którym najwięcej może pójść źle.
+
+<AtAGlance symbol="task-service" facts={[
+  { term: 'Ikona', value: 'Dwie małe zębatki' },
+  { term: 'Wykonawca', value: 'System, bez udziału człowieka' },
+  { term: 'Implementacja', value: 'Rozszerzenia silnika, nie BPMN' },
+  { term: 'Musi być', value: 'Idempotentne, bo może wykonać się więcej niż raz' },
+]} />
 
 ## Co mówi specyfikacja
 
@@ -19,9 +31,18 @@ W praktyce niemal żaden silnik nie używa tego mechanizmu. Każdy silnik defini
 
 Silnik może wykonać zadanie usługi na dwa zasadniczo różne sposoby, a różnica ma znaczenie dla zachowania procesu.
 
-Przy wykonaniu **synchronicznym** silnik wywołuje kod zadania bezpośrednio, w tej samej transakcji, w której przesunął do niego token. Token przechodzi przez zadanie w jednym kroku, a jeśli kod się nie powiedzie, cały krok jest wycofywany do ostatniego miejsca, w którym silnik zapisał stan instancji. To szybkie i proste, ale wiąże silnik z czasem trwania i niezawodnością wywoływanego systemu.
+<Compare kind="options" wrong="Synchronicznie" right="Asynchronicznie">
+<div slot="weaker">
 
-Przy wykonaniu **asynchronicznym** silnik tylko zapisuje, że zadanie czeka na wykonanie. Osobny komponent, często nazywany workerem, pobiera zadanie, wykonuje pracę i zgłasza wynik z powrotem do silnika. Między tymi dwiema chwilami instancja czeka w zadaniu jak w zadaniu użytkownika. To oddziela silnik od wywoływanego systemu, pozwala ponawiać i skalować pracę niezależnie i umożliwia długotrwałe wywołania, kosztem większej liczby ruchomych części.
+Silnik wywołuje kod zadania bezpośrednio, w tej samej transakcji, w której przesunął do niego token. Jeśli kod się nie powiedzie, cały krok jest wycofywany do ostatniego miejsca, w którym silnik zapisał stan. Szybko i prosto, ale silnik jest związany z czasem trwania i niezawodnością wywoływanego systemu.
+
+</div>
+<div slot="better">
+
+Silnik tylko zapisuje, że zadanie czeka. Worker je pobiera, wykonuje pracę i zgłasza wynik, a w międzyczasie instancja czeka jak w zadaniu użytkownika. Pracę da się ponawiać i skalować niezależnie, a wywołania mogą trwać długo, kosztem większej liczby ruchomych części.
+
+</div>
+</Compare>
 
 Żadnego z nich nie widać na diagramie. To właściwości implementacji, ale zmieniają to, gdzie instancja może czekać, co dzieje się przy niepowodzeniu i ile instancji da się przetwarzać naraz.
 
@@ -29,31 +50,55 @@ Przy wykonaniu **asynchronicznym** silnik tylko zapisuje, że zadanie czeka na w
 
 Poniższy diagram pokazuje dwa zadania usługi w procesie zamówienia.
 
-<BpmnViewer src="/diagrams/bpmn/service-task-pl.bpmn" title="Zamówienie: zadania usługi" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/service-task-pl.bpmn" title="Zamówienie: zadania usługi" height="420px" markers={[{ element: 'Reserve', n: 1 }, { element: 'OutOfStock', n: 2 }, { element: 'Invoice', n: 3 }]} />
 
-Pierwsze zadanie usługi rezerwuje towar w systemie magazynowym. Ma zdarzenie brzegowe błędu „Brak towaru”: jeśli system magazynowy odpowie, że towar jest niedostępny, zadanie rzuca błąd biznesowy, a proces informuje klienta i anuluje zamówienie. W przeciwnym razie drugie zadanie usługi wystawia fakturę.
+<DiagramLegend items={[
+  { n: 1, title: 'Zarezerwuj towar', text: 'Pierwsze zadanie usługi wywołuje system magazynowy.' },
+  { n: 2, title: 'Zdarzenie brzegowe błędu „Brak towaru”', text: 'Jeśli magazyn odpowie, że towar jest niedostępny, zadanie rzuca błąd biznesowy, a proces informuje klienta i anuluje zamówienie.' },
+  { n: 3, title: 'Wystaw fakturę', text: 'W przeciwnym razie drugie zadanie usługi wystawia fakturę.' },
+]} />
 
 ## Błędy biznesowe i awarie techniczne
 
 Wywołanie usługi może skończyć się źle na dwa bardzo różne sposoby, a dobre modele trzymają je osobno.
 
-**Błąd biznesowy** to odpowiedź, którą biznes rozumie i na którą ma plan: brak towaru, odrzucona karta, klienta nie ma w rejestrze. Wywołany system zadziałał poprawnie; odpowiedź po prostu nie jest tą, na którą liczyliśmy. Takie wyniki należą do diagramu, albo jako zdarzenie brzegowe błędu, jak w przykładzie, albo jako wynik zapisany w danych i oceniany przez bramkę za zadaniem.
+| | Błąd biznesowy | Awaria techniczna |
+| --- | --- | --- |
+| Przykłady | Brak towaru, odrzucona karta, klienta nie ma w rejestrze | Przekroczony czas, błąd sieci, niedostępna usługa, błąd w kodzie |
+| Wywołany system | Zadziałał poprawnie; odpowiedź po prostu nie jest tą, na którą liczyliśmy | Nie odpowiedział albo nie zadziałał |
+| Przebieg procesu | Zmienia się: biznes ma plan na ten wynik | Nie zmienia się: pracę trzeba po prostu wykonać ponownie |
+| Na diagramie | Tak, jako zdarzenie brzegowe błędu albo wynik oceniany przez bramkę | Nie; silnik ponawia zadanie, a gdy nadal się nie udaje, zgłasza incydent dla operatora |
 
-**Awaria techniczna** oznacza, że samo wywołanie nie zadziałało: przekroczony czas, błąd sieci, niedostępna usługa, błąd w kodzie. Biznesowy przebieg procesu się nie zmienia; pracę trzeba po prostu wykonać ponownie. Takie awarie nie należą do diagramu. Silniki obsługują je, ponawiając zadanie określoną liczbę razy, z przerwami między próbami, a jeśli nadal się nie udaje, zatrzymując instancję w tym zadaniu i zgłaszając incydent, który operator może rozwiązać po usunięciu przyczyny.
+Mieszanie obu prowadzi do diagramów pełnych zdarzeń błędu dla każdego możliwego wyjątku albo, przeciwnie, do wyników biznesowych ukrytych w technicznych ponowieniach.
 
-Mieszanie obu prowadzi do diagramów pełnych zdarzeń błędu dla każdego możliwego wyjątku albo, przeciwnie, do wyników biznesowych ukrytych w technicznych ponowieniach. Pytanie, które warto zadać, brzmi: jeśli to się stanie, czy biznes chce zrobić coś innego? Jeśli tak, to błąd biznesowy i należy do modelu.
+<Rule>
+Zapytaj: jeśli to się stanie, czy biznes chce zrobić coś innego? Jeśli tak, to błąd biznesowy i należy do modelu.
+</Rule>
 
 ## Idempotentność
 
 Ponieważ awarie techniczne prowadzą do ponowień, zadanie usługi może zostać wykonane więcej niż raz dla tej samej instancji. Jeśli pierwsza próba zarezerwowała towar, a potem zaginęło potwierdzenie, druga próba nie może zarezerwować go ponownie. Ta właściwość, że powtórzenie operacji daje taki sam skutek jak jednokrotne wykonanie, nazywa się idempotentnością i jest jedną z najważniejszych spraw przy implementacji zadań usługi. W BPMN w ogóle jej nie widać, ale każde zadanie usługi w modelu wykonywalnym powinno być z myślą o niej projektowane.
 
-:::note[Jak to obsługują silniki]
-W Camundzie 7 zadanie usługi można zaimplementować delegatem Javy, wyrażeniem, konektorem albo zadaniem zewnętrznym (external task) pobieranym przez workera; asynchroniczne kontynuacje decydują, gdzie silnik zapisuje stan. W Camundzie 8 każde zadanie usługi jest wykonywane asynchronicznie przez job workera albo konektor, a worker może zakończyć zadanie, zgłosić niepowodzenie do ponowienia albo rzucić błąd BPMN z kodem, który model może złapać.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Każde zadanie usługi jest wykonywane asynchronicznie przez job workera albo konektor. Worker może zakończyć zadanie, zgłosić niepowodzenie do ponowienia albo rzucić błąd BPMN z kodem, który model może złapać.
+</TabItem>
+<TabItem label="Camunda 7">
+Zadanie usługi można zaimplementować delegatem Javy, wyrażeniem, konektorem albo zadaniem zewnętrznym (external task) pobieranym przez workera. Asynchroniczne kontynuacje decydują, gdzie silnik zapisuje stan.
+</TabItem>
+<TabItem label="Specyfikacja">
+Zadanie usługi wywołuje operację z komunikatami wejściowymi i wyjściowymi, domyślnie przez usługi sieciowe. Niemal żaden silnik nie używa tego mechanizmu; każdy definiuje własne atrybuty rozszerzeń.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszym błędem jest modelowanie każdego technicznego wyjątku jako błędu BPMN. Drugim jest sytuacja odwrotna: wynik biznesowy, na przykład odrzucona karta, traktowany jako awaria techniczna, który zamienia się w incydent zamiast w ścieżkę procesu. Trzecim jest zadanie usługi, które robi kilka niezwiązanych rzeczy, na przykład „Zarezerwuj towar i wystaw fakturę”, co utrudnia obsługę niepowodzeń i ponowień. Czwartym jest założenie, że zadanie usługi wykonuje się dokładnie raz.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Każdy techniczny wyjątek jako błąd BPMN | Diagram wypełnia się zdarzeniami błędu, o które biznes nie prosił | Awarie techniczne zostaw ponowieniom i incydentom |
+| Wynik biznesowy traktowany jak awaria techniczna | Odrzucona karta staje się incydentem zamiast ścieżką procesu | Rzuć błąd BPMN albo zwróć wynik dla bramki |
+| Jedno zadanie robiące kilka niezwiązanych rzeczy | „Zarezerwuj towar i wystaw fakturę” trudno ponowić i zdiagnozować | Jedno zadanie usługi na jedno wywołanie |
+| Założenie, że zadanie wykona się dokładnie raz | Ponowienie powtarza skutek, na przykład drugą rezerwację | Każda implementacja ma być idempotentna |
 
 ## Źródła
 

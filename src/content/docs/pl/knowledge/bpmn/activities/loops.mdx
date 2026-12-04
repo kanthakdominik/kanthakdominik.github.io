@@ -6,14 +6,29 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Część pracy trzeba powtarzać, dopóki nie jest wystarczająco dobra: szkic poprawia się, dopóki nie zostanie przyjęty, pomiar powtarza się, dopóki nie będzie stabilny, dostawcę pyta się, dopóki nie odpowie. BPMN oferuje dwa sposoby pokazania takiego powtarzania. Pierwszy to **znacznik pętli**, mała okrągła strzałka na dole czynności. Drugi to pętla narysowana jawnie z bramek i przepływów sekwencji. Ta strona opisuje oba i pomaga wybrać.
+
+<AtAGlance symbol="task-loop" facts={[
+  { term: 'Znacznik', value: 'Mała okrągła strzałka' },
+  { term: 'Powtarza', value: 'Dopóki spełniony jest warunek pętli' },
+  { term: 'Przebiegi', value: 'Zawsze jeden po drugim' },
+  { term: 'W silniku', value: 'Camunda 7 i 8 go nie wykonują; użyj bramek' },
+]} />
 
 ## Znacznik pętli standardowej
 
 Czynność ze znacznikiem pętli jest wykonywana wielokrotnie, dopóki spełniony jest jej warunek pętli. Specyfikacja nazywa to charakterystyką pętli standardowej (standard loop characteristics) i nadaje jej trzy atrybuty.
 
-**Warunek pętli** (loop condition) to wyrażenie obliczane przy każdym przebiegu. Atrybut **sprawdzania przed** (test before) mówi, kiedy jest obliczany. Jeśli ma wartość fałsz, co jest domyślne, czynność jest najpierw wykonywana, a warunek sprawdzany potem, więc czynność zawsze wykona się co najmniej raz; odpowiada to pętli do-while w programowaniu. Jeśli ma wartość prawda, warunek jest sprawdzany najpierw, a czynność może nie wykonać się wcale; odpowiada to pętli while. Opcjonalne **maksimum pętli** (loop maximum) ogranicza liczbę przebiegów, co chroni przed pętlami, które nigdy się nie kończą.
+| Atrybut | Co mówi |
+| --- | --- |
+| **Warunek pętli** (loop condition) | Wyrażenie obliczane przy każdym przebiegu. |
+| **Test przed** (test before) = fałsz (domyślnie) | Czynność wykonuje się najpierw, a warunek jest sprawdzany potem, więc zawsze wykonuje się co najmniej raz: pętla do-while. |
+| **Test przed** = prawda | Warunek jest sprawdzany najpierw i czynność może się wcale nie wykonać: pętla while. |
+| **Maksimum pętli** (loop maximum) | Opcjonalny limit liczby przebiegów, który chroni przed pętlami bez końca. |
 
 Przebiegi pętli standardowej zawsze następują jeden po drugim. Jeśli czynność ma być wykonana kilka razy naraz, to czynność wielu instancji, opisana na [następnej stronie](/pl/knowledge/bpmn/activities/multi-instance/).
 
@@ -21,15 +36,27 @@ Przebiegi pętli standardowej zawsze następują jeden po drugim. Jeśli czynno�
 
 To samo zachowanie można narysować jawnie. Scalająca bramka wykluczająca przed czynnością, sama czynność i rozgałęziająca bramka wykluczająca za nią, z dwiema ścieżkami: jedną, która wychodzi z pętli, i drugą, która wraca do bramki scalającej.
 
-<BpmnViewer src="/diagrams/bpmn/loops-pl.bpmn" title="Poprawianie szkicu: znacznik pętli i pętla z bramek" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/loops-pl.bpmn" title="Poprawianie szkicu: znacznik pętli i pętla z bramek" height="420px" markers={[{ element: 'Revise1', n: 1 }, { element: 'Accepted', n: 2 }]} />
 
-Powyższy diagram pokazuje obie formy poprawiania szkicu. W górnej pętla jest ukryta w zadaniu: „Popraw szkic” powtarza się, dopóki jego warunek nie powie, że szkic został przyjęty. W dolnej pętla jest widoczna: po każdej poprawce bramka „Szkic przyjęty?” albo kończy proces, albo odsyła token z powrotem. Obie są równoważne dla pętli do-while z warunkiem sprawdzanym po czynności.
+<DiagramLegend items={[
+  { n: 1, title: 'Znacznik pętli', text: 'W górnej formie pętla jest ukryta w zadaniu: „Popraw szkic” powtarza się, dopóki warunek nie powie, że szkic jest przyjęty.' },
+  { n: 2, title: 'Pętla z bramek', text: 'W dolnej formie pętla jest widoczna: po każdej poprawce bramka „Szkic przyjęty?” kończy proces albo odsyła token z powrotem. Dla pętli do-while z warunkiem sprawdzanym po czynności obie formy są równoważne.' },
+]} />
 
 ## Którą wybrać
 
-Znacznik pętli jest zwięzły. Utrzymuje diagram małym i mówi jednym symbolem, że ten krok może zostać wykonany kilka razy. Sprawdza się w modelach opisowych, w których czytelnik musi tylko wiedzieć, że powtarzanie występuje.
+<Compare kind="options" wrong="Znacznik pętli" right="Pętla z bramek">
+<div slot="weaker">
 
-Pętla z bramek jest jawna. Czytelnik widzi warunek jako nazwę bramki, widzi, co dzieje się przy każdym wyniku, i może śledzić token. Pozwala też na rzeczy, których znacznik nie wyrazi: inne czynności wewnątrz pętli, różną obsługę różnych wyników albo ścieżkę, która wychodzi z pętli z innego powodu niż warunek pętli, na przykład eskalację po trzecim odrzuceniu.
+Zwięzły: utrzymuje diagram małym i mówi jednym symbolem, że ten krok może się powtarzać. Dobrze sprawdza się w modelach opisowych, w których czytelnik musi tylko wiedzieć, że powtarzanie występuje.
+
+</div>
+<div slot="better">
+
+Jawna: warunek jest nazwą bramki, każdy wynik jest widoczny, a token da się śledzić. Pozwala też na to, czego znacznik nie wyrazi: inne czynności w pętli, różną obsługę wyników albo wyjście z pętli z innego powodu, na przykład eskalację po trzecim odrzuceniu.
+
+</div>
+</Compare>
 
 W praktyce pętli z bramek używa się znacznie częściej, a w modelach wykonywalnych niemal zawsze.
 
@@ -43,7 +70,12 @@ Niezależnie od formy pętla powtarza czynność w tym samym zakresie, więc ka�
 
 ## Częste błędy
 
-Pierwszym błędem jest pętla bez wyjścia, bo warunek nigdy nie może stać się fałszywy albo nie ustawiono maksimum dla pętli zależnej od strony zewnętrznej. Drugim jest pętla z bramek narysowana z bramką równoległą jako scalającą, która czeka na token, który nigdy nie przyjdzie. Trzecim jest użycie pętli tam, gdzie chodziło o wiele instancji, przez co praca, którą można wykonać naraz, jest wykonywana po jednym elemencie. Czwartym jest znacznik pętli w modelu wykonywalnym dla silnika, który go ignoruje.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Pętla bez wyjścia | Warunek nigdy nie staje się fałszywy albo strona zewnętrzna nigdy nie odpowiada | Ustaw maksimum pętli albo dodaj licznik i ścieżkę wyjścia |
+| Bramka równoległa jako scalenie pętli z bramek | Scalenie czeka na token, który nigdy nie przyjdzie | Pętle scalaj bramką wykluczającą |
+| Pętla tam, gdzie miało być wiele instancji | Praca, która mogła biec naraz, idzie pozycja po pozycji | Użyj czynności wielu instancji na kolekcji |
+| Znacznik pętli w modelu wykonywalnym | Silnik go nie wykonuje | Narysuj pętlę z bramek |
 
 ## Źródła
 

@@ -6,24 +6,47 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Czynność wielu instancji (multi-instance) wykonuje tę samą pracę kilka razy w obrębie jednej instancji procesu: raz dla każdej pozycji zamówienia, raz dla każdego członka komisji, raz dla każdego dostawcy, którego pyta się o wycenę. Oznacza się ją trzema krótkimi kreskami na dole czynności. Trzy kreski pionowe oznaczają, że instancje biegną równolegle; trzy poziome, że biegną sekwencyjnie, jedna po drugiej. To jeden z najprzydatniejszych znaczników w modelach wykonywalnych.
+
+<AtAGlance symbol="task-mi-parallel" facts={[
+  { term: 'Znacznik', value: 'Trzy kreski pionowe (równolegle) albo poziome (sekwencyjnie)' },
+  { term: 'Instancje', value: 'Jedna na element kolekcji albo ustalona liczba' },
+  { term: 'Ustalane', value: 'Gdy czynność się zaczyna' },
+  { term: 'Kończy się', value: 'Gdy zakończą się wszystkie albo warunek zakończenia jest prawdziwy' },
+]} />
 
 ## Ile instancji
 
 Liczba instancji jest ustalana, gdy czynność się zaczyna, na jeden z dwóch sposobów.
 
-Czynnością może sterować **kolekcja**. Dane procesu zawierają listę, na przykład pozycji zamówienia, i dla każdego elementu tworzona jest jedna instancja. Każda instancja dostaje własny element, zwykle jako zmienną lokalną, żeby wiedziała, nad którą pozycją pracuje. To zdecydowanie najczęstsza forma.
+<Compare kind="options" wrong="Kolekcja" right="Liczność (cardinality)">
+<div slot="weaker">
 
-Czynności można też nadać **liczność** (cardinality), czyli wyrażenie, które daje liczbę. Tworzonych jest tyle instancji, bez listy za nimi. Przydaje się to, gdy liczy się sama liczba, na przykład „zbierz trzy podpisy”.
+Dane procesu zawierają listę, na przykład pozycji zamówienia, i dla każdego elementu powstaje jedna instancja. Każda dostaje własny element, zwykle jako zmienną lokalną. Zdecydowanie najczęstsza forma.
+
+</div>
+<div slot="better">
+
+Wyrażenie, które daje liczbę, i tyle instancji powstaje, bez listy za nimi. Przydaje się, gdy liczy się sama liczba, na przykład „zbierz trzy podpisy”.
+
+</div>
+</Compare>
 
 W obu przypadkach liczba jest ustalona na starcie. Dodanie pozycji do listy w trakcie trwania czynności nie tworzy kolejnej instancji.
 
 ## Sekwencyjnie czy równolegle
 
-W czynności wielu instancji **równoległej** wszystkie instancje są tworzone naraz i biegną jednocześnie. To naturalny wybór dla niezależnej pracy, która może odbywać się w tym samym czasie, na przykład wysłania zapytania do pięciu dostawców.
-
-W czynności wielu instancji **sekwencyjnej** instancje biegną jedna po drugiej: druga zaczyna się dopiero, gdy skończy się pierwsza. To właściwy wybór, gdy instancje nie mogą się nakładać, na przykład dlatego, że każda korzysta z zasobu, z którego naraz może korzystać tylko jedna, albo gdy kolejność przetwarzania ma znaczenie.
+| Odmiana | Jak biegną instancje | Kiedy jej użyć |
+| --- | --- | --- |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Równoległa | Wszystkie powstają naraz i biegną jednocześnie | Niezależna praca, która może odbywać się równocześnie, na przykład wysłanie zapytania do pięciu dostawców |
+| <BpmnSymbol name="task-mi-sequential" size={26} /> Sekwencyjna | Jedna po drugiej; druga zaczyna się dopiero po zakończeniu pierwszej | Instancje nie mogą się nakładać, na przykład bo dzielą zasób, albo liczy się kolejność przetwarzania |
 
 ## Kiedy jest skończona
 
@@ -39,23 +62,44 @@ Każda instancja zwykle wytwarza wynik, na przykład wycenę od dostawcy. Żeby 
 
 Poniższy diagram pokazuje pozyskiwanie wycen od kilku dostawców.
 
-<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Wyceny dostawców: czynność wielu instancji" height="360px" />
+<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Wyceny dostawców: czynność wielu instancji" height="360px" markers={[{ element: 'Obtain', n: 1 }, { element: 'SevenDays', n: 2 }, { element: 'Compare', n: 3 }]} />
 
-Zwinięty podproces „Pozyskaj wycenę dostawcy” to równoległa czynność wielu instancji sterowana listą dostawców: dla każdego dostawcy wysyła zapytanie i czeka na odpowiedź. Do czynności wielu instancji przypięte jest przerywające zdarzenie czasowe na siedem dni. Gdy wystąpi, wszystkie wciąż czekające instancje są anulowane razem, a proces przechodzi do porównania wycen, które nadeszły. Jeśli wszyscy dostawcy odpowiedzą na czas, czynność kończy się normalnie, a porównanie zaczyna się wcześniej.
+<DiagramLegend items={[
+  { n: 1, title: 'Równoległy podproces wielu instancji', text: '„Pozyskaj wycenę dostawcy” wykonuje się raz dla każdego dostawcy z listy: wysyła zapytanie i czeka na odpowiedź.' },
+  { n: 2, title: 'Zdarzenie czasowe na całej czynności', text: 'Przerywające zdarzenie siedmiu dni należy do czynności wielu instancji. Gdy zajdzie, wszystkie wciąż czekające instancje są anulowane razem.' },
+  { n: 3, title: 'Porównaj wyceny', text: 'Proces porównuje wyceny, które nadeszły. Jeśli wszyscy dostawcy odpowiedzą na czas, czynność kończy się normalnie, a porównanie zaczyna się wcześniej.' },
+]} />
 
 ## Zdarzenia brzegowe na czynności wielu instancji
 
-Zdarzenie brzegowe na czynności wielu instancji należy do czynności jako całości, a nie do każdej instancji. Przerywające zdarzenie brzegowe, jak w przykładzie, anuluje wszystkie instancje naraz. Nieprzerywające uruchamia swoją ścieżkę raz dla całej czynności. Jeśli każda instancja potrzebuje własnego limitu czasu albo własnej obsługi błędów, zdarzenie brzegowe trzeba umieścić wewnątrz powtarzanej pracy, co zwykle oznacza uczynienie czynności wielu instancji podprocesem i przypięcie zdarzeń do czynności w jego wnętrzu.
+<Rule>
+Zdarzenie brzegowe na czynności wielu instancji należy do czynności jako całości, a nie do każdej instancji.
+</Rule>
+
+Przerywające zdarzenie brzegowe, jak w przykładzie, anuluje wszystkie instancje naraz. Nieprzerywające uruchamia swoją ścieżkę raz dla całej czynności. Jeśli każda instancja potrzebuje własnego limitu czasu albo własnej obsługi błędów, zdarzenie brzegowe trzeba umieścić wewnątrz powtarzanej pracy, co zwykle oznacza uczynienie czynności wielu instancji podprocesem i przypięcie zdarzeń do czynności w jego wnętrzu.
 
 Błąd rzucony w jednej instancji i tam nieobsłużony kończy tę instancję i przechodzi do czynności wielu instancji jako całości, co anuluje także pozostałe instancje, chyba że błąd zostanie złapany w środku instancji.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 obsługują sekwencyjne i równoległe czynności wielu instancji na zadaniach, podprocesach i czynnościach wywołania, z warunkami zakończenia i zbieranymi wynikami. Camunda 8 steruje wieloma instancjami kolekcją wejściową; Camunda 7 przyjmuje też stałą liczność. Obie udostępniają każdej instancji licznik pętli.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Sekwencyjne i równoległe wiele instancji na zadaniach, podprocesach i czynnościach wywołania, sterowane kolekcją wejściową, z warunkami zakończenia, zbieranymi wynikami i licznikiem pętli dla każdej instancji.
+</TabItem>
+<TabItem label="Camunda 7">
+To samo, a oprócz kolekcji akceptowana jest też stała liczność.
+</TabItem>
+<TabItem label="Specyfikacja">
+Charakterystyka wielu instancji (multi-instance loop characteristics) określa kolekcję albo liczność, warunek zakończenia, kolekcję wyjściową oraz wartości takie jak liczba instancji aktywnych i zakończonych.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszym błędem jest równoległa czynność wielu instancji, której instancje zapisują do tej samej zmiennej, przez co wyniki nadpisują się nawzajem. Każda instancja powinna zapisywać do własnej zmiennej lokalnej, zbieranej w listę wyjściową. Drugim jest zdarzenie brzegowe umieszczone na czynności wielu instancji, gdy miało dotyczyć każdej instancji. Trzecim jest sekwencyjna czynność wielu instancji tam, gdzie praca mogłaby biec równolegle, co niepotrzebnie spowalnia proces. Czwartym jest czynność wielu instancji nad bardzo dużą kolekcją w silniku, w którym każda instancja jest zapisywana i śledzona; dziesiątki tysięcy instancji naraz mogą wymagać innego projektu, na przykład przetwarzania w partiach.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Równoległe instancje zapisujące tę samą zmienną | Wyniki nadpisują się nawzajem | Zapisuj do zmiennej lokalnej instancji i zbieraj listę wyników |
+| Zdarzenie brzegowe na czynności, które miało dotyczyć instancji | Jeden limit czasu anuluje wszystkie instancje naraz | Zrób z niej podproces i przypnij zdarzenie w środku |
+| Sekwencyjnie tam, gdzie praca mogła biec równolegle | Proces jest niepotrzebnie wolny | Używaj równoległej, chyba że instancje nie mogą się nakładać |
+| Bardzo duża kolekcja | Dziesiątki tysięcy przechowywanych i śledzonych instancji obciążają silnik | Rozważ porcjowanie albo inny projekt |
 
 ## Źródła
 

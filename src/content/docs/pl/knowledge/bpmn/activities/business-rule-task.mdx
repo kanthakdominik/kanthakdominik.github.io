@@ -6,14 +6,35 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zadanie reguły biznesowej (business rule task), oznaczone małą tabelką, przekazuje decyzję zbiorowi reguł biznesowych przechowywanych poza procesem. Proces dostarcza dane sprawy, reguły obliczają wynik, a proces idzie dalej z tym wynikiem. To sposób BPMN na powiedzenie: tu zapada decyzja według reguł, które biznes definiuje i utrzymuje, a nie według logiki wbudowanej w przepływ.
+
+<AtAGlance symbol="task-business-rule" facts={[
+  { term: 'Ikona', value: 'Mała tabelka' },
+  { term: 'Robi', value: 'Przekazuje decyzję regułom trzymanym poza procesem' },
+  { term: 'Zwykle wywołuje', value: 'Decyzję DMN' },
+  { term: 'Wytwarza', value: 'Dane; ścieżkę wybiera bramka za nim' },
+]} />
 
 ## Dlaczego reguły należą poza proces
 
 Każdy proces zawiera decyzje. Niektóre są strukturalne, na przykład czy zamówienie w ogóle wymaga zatwierdzenia. Wiele jest szczegółowych i często się zmienia: jaki rabat dostaje klient, który sposób wysyłki dotyczy której paczki, jakie ryzyko ma szkoda. Rysowanie tych szczegółowych decyzji jako bramek sprawia, że diagram rośnie z każdą regułą, a każda zmiana progu wymusza nową wersję procesu.
 
-Zadanie reguły biznesowej wyprowadza ten rodzaj decyzji z przepływu. Diagram pokazuje tylko, że zapada decyzja i co dzieje się z jej wynikiem. Same reguły żyją w osobnym artefakcie, zwykle tabeli decyzyjnej, który można zmieniać, testować i wersjonować oddzielnie i który eksperci biznesowi często potrafią sami czytać i utrzymywać.
+<Compare wrong="Reguły narysowane jako bramki" right="Reguły w zadaniu reguły biznesowej">
+<div slot="weaker">
+
+Każda szczegółowa reguła, na przykład progi rabatów albo ryzyka, staje się kolejną bramką. Diagram rośnie z każdą regułą, a każda zmiana progu wymaga nowej wersji procesu.
+
+</div>
+<div slot="better">
+
+Diagram pokazuje tylko, że zapada decyzja i co dzieje się z jej wynikiem. Reguły żyją w osobnym artefakcie, zwykle tabeli decyzyjnej, którą można zmieniać, testować i wersjonować niezależnie, często rękami samych ekspertów biznesowych.
+
+</div>
+</Compare>
 
 ## Co mówi specyfikacja
 
@@ -25,15 +46,33 @@ Jak działa DMN, jego tabele decyzyjne, polityki trafień (hit policies) i języ
 
 Poniższy diagram pokazuje początek procesu obsługi szkody.
 
-<BpmnViewer src="/diagrams/bpmn/business-rule-task-pl.bpmn" title="Szkoda ubezpieczeniowa: zadanie reguły biznesowej" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/business-rule-task-pl.bpmn" title="Szkoda ubezpieczeniowa: zadanie reguły biznesowej" height="400px" markers={[{ element: 'Assess', n: 1 }, { element: 'Risk', n: 2 }, { element: 'PayOut', n: 3 }, { element: 'Review', n: 4 }]} />
 
-Gdy nadejdzie zgłoszenie szkody, zadanie reguły biznesowej ocenia jej ryzyko. Reguły mogą uwzględniać kwotę, rodzaj szkody, historię klienta i wiele innych czynników, z których żaden nie pojawia się na diagramie. Zadanie zapisuje wynik, poziom ryzyka, w danych procesu. Bramka wykluczająca odczytuje potem ten wynik: szkody o niskim ryzyku są wypłacane automatycznie, pozostałe rozpatruje człowiek. Gdy ubezpieczyciel zmieni kryteria ryzyka, zmienia się decyzja, a proces pozostaje ten sam.
+<DiagramLegend items={[
+  { n: 1, title: 'Zadanie reguły biznesowej „Oceń ryzyko szkody”', text: 'Reguły mogą uwzględniać kwotę, rodzaj szkody, historię klienta i wiele innych czynników, z których żaden nie pojawia się na diagramie. Zadanie zapisuje wynik, poziom ryzyka, w danych procesu.' },
+  { n: 2, title: 'Bramka „Ryzyko?”', text: 'Bramka tylko odczytuje ten wynik. Gdy ubezpieczyciel zmieni kryteria ryzyka, zmienia się decyzja, a proces zostaje taki sam.' },
+  { n: 3, title: 'Niskie ryzyko', text: 'Szkody o niskim ryzyku są wypłacane automatycznie.' },
+  { n: 4, title: 'Pozostałe szkody', text: 'Wszystkie inne sprawdza człowiek.' },
+]} />
 
 ## Zadanie i bramka pracują razem
 
 Zadanie reguły biznesowej samo nie wybiera ścieżki. Wytwarza dane. Ścieżkę wybiera bramka za nim, na podstawie tych danych. Ten podział pracy jest zamierzony: decyzja mówi, jaka jest odpowiedź, a proces mówi, co zrobić z każdą odpowiedzią. Rozdzielenie ich sprawia też, że warunki bramki pozostają trywialne, na przykład „ryzyko = wysokie”, a cała złożoność zostaje w decyzji.
 
-Przydatną konsekwencją jest to, że wyniki decyzji warto projektować z myślą o procesie. Decyzja, która zwraca wyraźną kategorię, na przykład niskie, średnie albo wysokie, prowadzi do czytelnej bramki. Decyzja, która zwraca wynik punktowy od 0 do 1000, zostawiając procesowi rozstrzygnięcie, co oznacza wysoki, przenosi część reguły z powrotem do przepływu.
+Przydatną konsekwencją jest to, że wyniki decyzji warto projektować z myślą o procesie.
+
+<Compare wrong="Surowy wynik punktowy" right="Jasna kategoria">
+<div slot="weaker">
+
+Decyzja zwraca wynik od 0 do 1000, a proces sam ustala, co uznać za wysokie. Część reguły wraca do warunków bramki.
+
+</div>
+<div slot="better">
+
+Decyzja zwraca niskie, średnie albo wysokie. Warunki bramki pozostają banalne, na przykład „ryzyko = wysokie”, a cała złożoność zostaje w decyzji.
+
+</div>
+</Compare>
 
 :::note[Jak to obsługują silniki]
 W Camundzie 7 i Camundzie 8 zadanie reguły biznesowej może wywołać decyzję DMN wdrożoną w silniku i zmapować jej wynik do zmiennej procesu, którą może odczytać bramka za nim. Obie pozwalają też zrealizować zadanie reguły biznesowej własnym kodem, jak zadanie usługi, gdy reguły są przechowywane w innym systemie.
@@ -41,7 +80,12 @@ W Camundzie 7 i Camundzie 8 zadanie reguły biznesowej może wywołać decyzję 
 
 ## Częste błędy
 
-Pierwszym błędem jest kaskada bramek, która koduje szczegółowe reguły biznesowe bezpośrednio w przepływie. Drugim jest sytuacja odwrotna: zadanie reguły biznesowej, które ukrywa decyzję zmieniającą strukturę procesu i którą czytelnik musi widzieć. Trzecim jest zadanie reguły biznesowej bez bramki ani innego użycia jego wyniku, przez co czytelnik zastanawia się, po co była decyzja. Czwartym jest decyzja zwracająca surowe wartości, przez co prawdziwa reguła zostaje w warunkach bramki.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Kaskada bramek kodująca szczegółowe reguły | Diagram rośnie z każdą regułą, a każda zmiana wymaga nowej wersji procesu | Przenieś reguły do decyzji |
+| Zadanie reguły biznesowej ukrywające decyzję strukturalną | Czytelnik nie widzi wyboru, który zmienia kształt procesu | Wybory strukturalne zostaw widoczne jako bramki |
+| Decyzja, której wyniku nic nie używa | Czytelnik zastanawia się, po co była decyzja | Za zadaniem postaw bramkę albo inaczej użyj wyniku |
+| Decyzja zwracająca surowe wartości | Prawdziwa reguła ląduje w warunkach bramek | Zwracaj kategorie, na które proces może zareagować |
 
 ## Źródła
 

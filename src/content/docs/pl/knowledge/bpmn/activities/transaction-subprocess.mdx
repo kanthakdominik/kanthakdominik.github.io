@@ -6,12 +6,36 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Podproces transakcyjny (transaction) to podproces osadzony rysowany podwójną krawędzią. Grupuje czynności, które łączy zasada „wszystko albo nic”: albo wszystkie się udają, albo te, które już wykonano, zostają cofnięte. Typowe przykłady to rezerwacja wycieczki, założenie konta w kilku systemach albo przesunięcie towaru między magazynami. Ta strona opisuje transakcję jako czynność. Zdarzenia, które z nią współpracują, opisują strony o [zdarzeniach anulowania](/pl/knowledge/bpmn/events/cancel-events/) i [zdarzeniach kompensacji](/pl/knowledge/bpmn/events/compensation-events/).
 
+<AtAGlance symbol="transaction" facts={[
+  { term: 'Wygląd', value: 'Podproces z podwójną krawędzią' },
+  { term: 'Grupuje', value: 'Pracę, która udaje się albo jest cofana w całości' },
+  { term: 'Cofanie', value: 'Przez kompensację, a nie wycofanie' },
+  { term: 'Wyniki', value: 'Powodzenie, anulowanie albo zagrożenie' },
+]} />
+
 ## Transakcja biznesowa, a nie bazodanowa
 
-Słowo „transakcja” zachęca do porównania z bazami danych, a to porównanie wprowadza w błąd. Transakcja bazodanowa jest krótka, odizolowana od innej pracy i wycofywana automatycznie: jeśli się nie uda, jakby nic się nie stało. Transakcja BPMN może trwać dniami, angażuje innych ludzi i inne organizacje, a to, co zrobiła, mogą zobaczyć inni na długo przed jej końcem. Nie da się jej wycofać. Można ją tylko cofnąć, wykonując kolejną pracę.
+Słowo „transakcja” zachęca do porównania z bazami danych, a to porównanie wprowadza w błąd.
+
+<Compare kind="options" wrong="Transakcja bazodanowa" right="Transakcja BPMN">
+<div slot="weaker">
+
+Krótka, odizolowana od innej pracy i automatycznie wycofywana: jeśli się nie uda, jest tak, jakby nic się nie stało.
+
+</div>
+<div slot="better">
+
+Może trwać dniami i angażuje innych ludzi i organizacje, a to, co zrobiła, inni widzą na długo przed jej końcem. Nie da się jej wycofać, można ją tylko cofnąć, wykonując kolejną pracę.
+
+</div>
+</Compare>
 
 Dlatego transakcja BPMN opiera się na kompensacji. Dla każdej czynności w jej wnętrzu, którą może trzeba będzie cofnąć, model definiuje czynność kompensującą. Gdy transakcja zostaje anulowana, silnik uruchamia te czynności kompensujące dla każdej czynności, która się zakończyła. Specyfikacja opisuje to atrybutem `method` transakcji, którego wartością domyślną jest kompensacja.
 
@@ -19,19 +43,23 @@ Dlatego transakcja BPMN opiera się na kompensacji. Dla każdej czynności w jej
 
 Specyfikacja opisuje trzy sposoby, w jakie może się zakończyć transakcja.
 
-Może **zakończyć się pomyślnie**. Wszystkie ścieżki w jej wnętrzu normalnie docierają do końca, a proces idzie zwykłym przepływem wychodzącym z transakcji. Nic nie jest cofane.
-
-Może zostać **anulowana**. Token dociera do zdarzenia końcowego anulowania wewnątrz transakcji albo transakcja zostaje anulowana z zewnątrz przez protokół transakcyjny. Cała trwająca w niej praca zostaje zatrzymana, wszystkie zakończone czynności z obsługą kompensacji są kompensowane, a potem proces idzie ścieżką zdarzenia brzegowego anulowania przypiętego do transakcji.
-
-Może zakończyć się **zagrożeniem** (hazard). Coś poszło źle w sposób, którego transakcja nie potrafi czysto obsłużyć, na przykład niepowodzenie w trakcie samej kompensacji albo błąd, dla którego cofnięcie nie jest możliwe. Zagrożenie łapie zdarzenie brzegowe błędu na transakcji. Żadna kompensacja nie jest wykonywana automatycznie, bo z definicji jest to sytuacja, w której normalnemu cofaniu nie można ufać. Ścieżka za zdarzeniem brzegowym błędu zwykle angażuje ludzi, którzy wyjaśniają sytuację ręcznie.
+| Wynik | Co go powoduje | Co dzieje się dalej |
+| --- | --- | --- |
+| **Powodzenie** | Wszystkie ścieżki wewnątrz normalnie docierają do końca | Proces idzie zwykłym przepływem wychodzącym. Nic nie jest cofane. |
+| **Anulowanie** | Token dociera do zdarzenia końcowego anulowania wewnątrz albo protokół transakcyjny anuluje ją z zewnątrz | Trwająca praca zostaje zatrzymana, zakończone czynności z obsługą kompensacji są kompensowane, a proces idzie od zdarzenia brzegowego anulowania. |
+| **Zagrożenie** (hazard) | Coś poszło źle w sposób, którego transakcja nie obsłuży czysto, na przykład niepowodzenie samej kompensacji | Łapie je zdarzenie brzegowe błędu. Nic nie jest kompensowane automatycznie, bo zwykłemu cofaniu nie można ufać; sytuację zwykle wyjaśniają ludzie ręcznie. |
 
 ## Przykład
 
 Poniższy diagram, użyty także na stronie o zdarzeniach anulowania, pokazuje rezerwację wycieczki jako transakcję.
 
-<BpmnViewer src="/diagrams/bpmn/cancel-events-pl.bpmn" title="Rezerwacja wycieczki: podproces transakcyjny" height="500px" />
+<BpmnViewer src="/diagrams/bpmn/cancel-events-pl.bpmn" title="Rezerwacja wycieczki: podproces transakcyjny" height="500px" markers={[{ element: 'BookFlight', n: 1 }, { element: 'PaymentFailed', n: 2 }, { element: 'TripCancelled', n: 3 }]} />
 
-Wewnątrz transakcji rezerwowany jest lot i obciążany klient. Rezerwacja lotu ma obsługę kompensacji. Jeśli obciążenie się uda, transakcja się kończy, a bilety są wysyłane. Jeśli się nie uda, zdarzenie końcowe anulowania anuluje transakcję: zakończona rezerwacja lotu jest kompensowana, a proces idzie od zdarzenia brzegowego anulowania do poinformowania klienta. Zdarzenie brzegowe błędu dla zagrożeń można by dodać do transakcji w ten sam sposób, ze ścieżką prowadzącą do obsługi ręcznej.
+<DiagramLegend items={[
+  { n: 1, title: 'Rezerwacja z obsługą kompensacji', text: 'Wewnątrz transakcji rezerwowany jest lot, a potem obciążany klient. Jeśli obciążenie się uda, transakcja się kończy, a bilety zostają wysłane.' },
+  { n: 2, title: 'Zdarzenie końcowe anulowania', text: 'Jeśli obciążenie się nie uda, transakcja zostaje anulowana, a zakończona rezerwacja lotu skompensowana.' },
+  { n: 3, title: 'Zdarzenie brzegowe anulowania', text: 'Tu proces idzie dalej, żeby poinformować klienta. W ten sam sposób można dodać do transakcji zdarzenie brzegowe błędu dla zagrożeń, prowadzące do obsługi ręcznej.' },
+]} />
 
 ## Kiedy używać transakcji
 
@@ -39,13 +67,26 @@ Podproces transakcyjny warto stosować, gdy spełnione są trzy warunki: kilka c
 
 Jeśli silnik nie obsługuje transakcji, to samo zachowanie można zbudować ze zwykłego podprocesu, zdarzenia końcowego błędu zamiast zdarzenia końcowego anulowania i jawnego rzucającego zdarzenia kompensacji na ścieżce błędu. Rysowania jest więcej, ale zachowanie jest to samo, a obsługa szersza.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 obsługuje podprocesy transakcyjne ze zdarzeniami końcowymi anulowania, zdarzeniami brzegowymi anulowania i kompensacją. Obsługa w innych silnikach się różni, a wiele pomija transakcje. Przed użyciem ich w modelu wykonywalnym sprawdź pokrycie BPMN silnika i wersji, których używasz.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zanim oprzesz się na podprocesach transakcyjnych, sprawdź stronę pokrycia BPMN dla używanej wersji. Gdzie ich brak, użyj zwykłego podprocesu, zdarzenia końcowego błędu i jawnego rzucającego zdarzenia kompensacji, jak opisano wyżej.
+</TabItem>
+<TabItem label="Camunda 7">
+Podprocesy transakcyjne są obsługiwane, ze zdarzeniami końcowymi anulowania, zdarzeniami brzegowymi anulowania i kompensacją.
+</TabItem>
+<TabItem label="Specyfikacja">
+Atrybut `method` transakcji mówi, jak jest cofana; domyślnie przez kompensację. Obsługa różni się między silnikami, a wiele w ogóle pomija transakcje.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszym błędem jest transakcja bez żadnej obsługi kompensacji, którą można anulować, ale która niczego nie cofa. Drugim jest oczekiwanie izolacji: inne procesy mogą zobaczyć to, co zrobiła transakcja, i działać na tym, zanim się zakończy. Trzecim jest używanie transakcji do pracy, której naprawdę nie da się cofnąć, na przykład wysłania listu, i udawanie, że kompensacja to rozwiązuje. Czwartym jest pomijanie przypadku zagrożenia i założenie, że kompensacja zawsze się udaje.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Transakcja bez obsługi kompensacji | Można ją anulować, ale niczego nie cofa | Każdej czynności, którą trzeba by cofnąć, daj obsługę kompensacji |
+| Oczekiwanie izolacji | Inne procesy widzą i wykorzystują to, co zrobiła transakcja, zanim się skończy | Projektuj z myślą o tym, że inni widzą wyniki pośrednie |
+| Transakcja wokół pracy, której nie da się cofnąć | Kompensacja udaje, że naprawia na przykład już wysłany list | Kroki nieodwracalne trzymaj na zewnątrz albo modeluj prawdziwą korektę |
+| Pomijanie zagrożenia | Niepowodzenie w trakcie kompensacji zostawia sprawę w nieznanym stanie | Dodaj zdarzenie brzegowe błędu prowadzące do obsługi ręcznej |
 
 ## Źródła
 

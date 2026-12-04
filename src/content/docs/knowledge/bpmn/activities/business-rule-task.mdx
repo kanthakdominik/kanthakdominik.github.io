@@ -6,14 +6,35 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A business rule task, marked with a small table, hands a decision to a set of business rules kept outside the process. The process provides the data of the case, the rules compute a result, and the process continues with that result. It is the BPMN way of saying: here a decision is made according to rules that the business defines and maintains, not according to logic built into the flow.
+
+<AtAGlance symbol="task-business-rule" facts={[
+  { term: 'Icon', value: 'A small table' },
+  { term: 'Does', value: 'Hands a decision to rules kept outside the process' },
+  { term: 'Usually calls', value: 'A DMN decision' },
+  { term: 'Produces', value: 'Data; a gateway after it chooses the path' },
+]} />
 
 ## Why rules belong outside the process
 
 Every process contains decisions. Some are structural, such as whether an order needs approval at all. Many are detailed and change often: which discount a customer gets, which shipping method applies to which parcel, what risk level a claim has. Drawing these detailed decisions as gateways makes the diagram grow with every rule and forces a new version of the process each time a threshold changes.
 
-A business rule task moves this kind of decision out of the flow. The diagram shows only that a decision is made and what happens with its result. The rules themselves live in a separate artefact, typically a decision table, which can be changed, tested and versioned on its own, and which business experts can often read and maintain themselves.
+<Compare wrong="Rules drawn as gateways" right="Rules in a business rule task">
+<div slot="weaker">
+
+Every detailed rule, such as discount levels or risk thresholds, becomes another gateway. The diagram grows with each rule, and each changed threshold needs a new version of the process.
+
+</div>
+<div slot="better">
+
+The diagram shows only that a decision is made and what happens with its result. The rules live in a separate artefact, typically a decision table, that can be changed, tested and versioned on its own, often by the business experts themselves.
+
+</div>
+</Compare>
 
 ## What the specification says
 
@@ -25,15 +46,33 @@ How DMN works, its decision tables, hit policies and the FEEL expression languag
 
 The diagram below shows the start of a claims process.
 
-<BpmnViewer src="/diagrams/bpmn/business-rule-task.bpmn" title="Insurance claim: business rule task" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/business-rule-task.bpmn" title="Insurance claim: business rule task" height="400px" markers={[{ element: 'Assess', n: 1 }, { element: 'Risk', n: 2 }, { element: 'PayOut', n: 3 }, { element: 'Review', n: 4 }]} />
 
-When a claim arrives, the business rule task assesses its risk. The rules may consider the amount, the type of damage, the customer's history and many other factors, none of which appear on the diagram. The task stores the result, the risk level, in the process data. An exclusive gateway then reads that result: low-risk claims are paid automatically, the others are reviewed by a person. When the insurer changes its risk criteria, the decision changes and the process stays the same.
+<DiagramLegend items={[
+  { n: 1, title: 'Business rule task "Assess claim risk"', text: 'The rules may consider the amount, the type of damage, the customer\'s history and many other factors, none of which appear on the diagram. The task stores the result, the risk level, in the process data.' },
+  { n: 2, title: 'Gateway "Risk?"', text: 'The gateway only reads that result. When the insurer changes its risk criteria, the decision changes and the process stays the same.' },
+  { n: 3, title: 'Low risk', text: 'Low-risk claims are paid out automatically.' },
+  { n: 4, title: 'Other claims', text: 'Everything else is reviewed by a person.' },
+]} />
 
 ## The task and the gateway work together
 
 A business rule task does not choose a path by itself. It produces data. The path is chosen by a gateway after it, based on that data. This division of labour is deliberate: the decision says what the answer is, and the process says what to do with each answer. Keeping the two apart also keeps the gateway's conditions trivial, such as "risk = high", while all the complexity stays in the decision.
 
-A useful consequence is that the outputs of a decision should be designed with the process in mind. A decision that returns a clear category, such as low, medium or high, leads to a readable gateway. A decision that returns a score of 0 to 1000, leaving the process to decide what counts as high, moves part of the rule back into the flow.
+A useful consequence is that the outputs of a decision should be designed with the process in mind.
+
+<Compare wrong="A raw score" right="A clear category">
+<div slot="weaker">
+
+The decision returns a score from 0 to 1000, and the process decides what counts as high. Part of the rule has moved back into the gateway conditions.
+
+</div>
+<div slot="better">
+
+The decision returns low, medium or high. The gateway's conditions stay trivial, such as "risk = high", and all the complexity stays in the decision.
+
+</div>
+</Compare>
 
 :::note[How engines handle it]
 In Camunda 7 and Camunda 8, a business rule task can call a DMN decision deployed to the engine, map its result into a process variable, and the gateway after it can read that variable. Both also allow a business rule task to be implemented by custom code, like a service task, for rules kept in another system.
@@ -41,7 +80,12 @@ In Camunda 7 and Camunda 8, a business rule task can call a DMN decision deploye
 
 ## Common mistakes
 
-The first mistake is a cascade of gateways that encodes detailed business rules directly in the flow. The second is the opposite: a business rule task that hides a decision which changes the structure of the process and which the reader needs to see. The third is a business rule task with no gateway or other use of its result, which makes the reader wonder what the decision was for. The fourth is a decision that returns raw values, leaving the real rule in gateway conditions.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A cascade of gateways encoding detailed rules | The diagram grows with every rule, and every change needs a new process version | Move the rules into a decision |
+| A business rule task hiding a structural decision | The reader cannot see a choice that changes the shape of the process | Keep structural choices visible as gateways |
+| A decision whose result nothing uses | The reader wonders what the decision was for | Follow it with a gateway or another use of the result |
+| A decision that returns raw values | The real rule ends up in gateway conditions | Return categories the process can act on |
 
 ## Sources
 

@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 An event sub-process is a sub-process that is not part of the normal flow. It has no incoming and no outgoing sequence flows. Instead, it lies inside a process or a sub-process and waits for an event. When the event occurs, the event sub-process starts and runs its own flow. It is drawn with a dotted border, and its start event, which always has a trigger, says what it reacts to.
+
+<AtAGlance symbol="event-subprocess" facts={[
+  { term: 'Drawn as', value: 'A sub-process with a dotted border' },
+  { term: 'Flows', value: 'No incoming or outgoing sequence flows' },
+  { term: 'Starts', value: 'When its start event\'s trigger occurs' },
+  { term: 'Listens', value: 'While its enclosing scope is active' },
+]} />
 
 ## How it works
 
@@ -15,17 +25,30 @@ An event sub-process is tied to the scope it lies in. While that scope is active
 
 The start event can be **interrupting**, drawn with a solid border, or **non-interrupting**, drawn with a dashed border, exactly as a boundary event can.
 
-When an **interrupting** event sub-process starts, all other work in its scope is cancelled: every token in the scope is removed, and every running activity is terminated. Only the event sub-process continues. When it finishes, the scope is finished as well. If the scope is a sub-process, the parent process continues along the sub-process's normal outgoing flow, as if the sub-process had completed. If the scope is the process itself, the instance ends.
+<Compare kind="options" wrong="Interrupting" right="Non-interrupting">
+<div slot="weaker">
 
-When a **non-interrupting** event sub-process starts, the other work in the scope continues, and the event sub-process runs alongside it. If the event occurs again, another instance of the event sub-process starts, so several can run at the same time. The scope does not complete until all of them have finished, together with the normal work.
+All other work in the scope is cancelled: every token is removed and every running activity is terminated. When the event sub-process finishes, the scope is finished too. In a sub-process, the parent continues along the normal outgoing flow; in a process, the instance ends.
+
+</div>
+<div slot="better">
+
+The other work in the scope continues, and the event sub-process runs alongside it. If the event occurs again, another instance starts, so several can run at once. The scope completes only when all of them and the normal work have finished.
+
+</div>
+</Compare>
 
 ## Example
 
 The diagram below shows an order process with two event sub-processes.
 
-<BpmnViewer src="/diagrams/bpmn/event-subprocess.bpmn" title="Order: event sub-processes" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/event-subprocess.bpmn" title="Order: event sub-processes" height="420px" markers={[{ element: 'Prepare', n: 1 }, { element: 'AddrChanged', n: 2 }, { element: 'Cancelled', n: 3 }]} />
 
-The normal flow prepares and ships the order. Below it, the non-interrupting event sub-process "Change of address" starts whenever the customer sends a new address. It updates the address while the order continues to be prepared, and it can run several times. The interrupting event sub-process "Cancellation" starts when the customer cancels the order. It stops whatever is in progress, whether preparation or shipping, refunds the payment, and ends the instance. Both event sub-processes listen for as long as the instance runs, without any boundary event on a specific activity.
+<DiagramLegend items={[
+  { n: 1, title: 'The normal flow', text: 'The order is prepared and shipped. Both event sub-processes listen for as long as the instance runs, without any boundary event on a specific activity.' },
+  { n: 2, title: 'Non-interrupting "Change of address"', text: 'Starts whenever the customer sends a new address and updates it while the order continues to be prepared. It can run several times.' },
+  { n: 3, title: 'Interrupting "Cancellation"', text: 'Starts when the customer cancels. It stops whatever is in progress, whether preparation or shipping, refunds the payment and ends the instance.' },
+]} />
 
 ## Which triggers can start it
 
@@ -35,9 +58,18 @@ An event sub-process can be started by a message, timer, signal, conditional, es
 
 On a sub-process, a boundary event and an event sub-process inside it can react to the same event. The difference is where the reaction happens.
 
-A **boundary event** takes the reaction outside the scope, into the parent process. The handling path belongs to the parent, sees the parent's data and continues in the parent's flow. It is the right choice when the event means that the parent process should take a different course.
+<Compare kind="options" wrong="Boundary event on the sub-process" right="Event sub-process inside it">
+<div slot="weaker">
 
-An **event sub-process** keeps the reaction inside the scope. It sees the scope's local data, and when it is interrupting and finishes, the scope ends as if it had completed normally, so the parent continues along its normal flow. It is the right choice when the reaction is an internal matter of the scope, such as cleaning up, recording a reason or producing a substitute result.
+Takes the reaction outside the scope, into the parent. The handling path sees the parent's data and continues in the parent's flow. Right when the event means that the parent should take a different course.
+
+</div>
+<div slot="better">
+
+Keeps the reaction inside the scope and sees its local data. When it is interrupting and finishes, the scope ends as if it had completed, and the parent continues normally. Right for internal matters such as cleaning up, recording a reason or producing a substitute result.
+
+</div>
+</Compare>
 
 At the level of a whole process, there is no boundary to attach events to, so an event sub-process is the only way to react to an event at any point of the process. This is the most common use of event sub-processes in practice: cancellations, changes and status queries that can arrive at any time.
 
@@ -47,7 +79,12 @@ Event sub-processes are supported by Camunda 7 and Camunda 8 for the common trig
 
 ## Common mistakes
 
-The first mistake is an interrupting event sub-process where a non-interrupting one was meant, so that a simple change of address cancels the order. The second is drawing a sequence flow into or out of an event sub-process, which is not allowed. The third is boundary events on every activity of a process for an event that can arrive at any time, where one event sub-process would say the same thing once. The fourth is forgetting that a non-interrupting event sub-process can run several times in parallel, and that its instances may conflict with each other or with the normal flow over the same data.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Interrupting where non-interrupting was meant | A simple change of address cancels the order | Check the border of the start event: solid interrupts, dashed does not |
+| A sequence flow into or out of an event sub-process | The model is invalid | Let the start event trigger it and its end events finish it |
+| Boundary events on every activity for an event that can come at any time | The same reaction is drawn many times | Use one event sub-process for the scope |
+| Forgetting that non-interrupting instances run in parallel | Instances conflict with each other or with the normal flow over the same data | Design the data so that repeated runs are safe |
 
 ## Sources
 
