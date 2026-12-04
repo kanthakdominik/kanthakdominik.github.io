@@ -5,7 +5,7 @@ sidebar:
   order: 100
 ---
 
-Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednikami, których używam w całej tej bazie wiedzy. Tam, gdzie polska nazwa nie przyjęła się w praktyce, zostawiam termin angielski. Słownik rośnie razem z kolejnymi rozdziałami, a odnośniki prowadzą do stron, które opisują dany termin szczegółowo.
+Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednikami, których używam w całej tej bazie wiedzy. Tam, gdzie polska nazwa nie przyjęła się w praktyce, zostawiam termin angielski. Słownik obejmuje wszystkie rozdziały bazy wiedzy i jest ułożony w ich kolejności, a odnośniki prowadzą do stron, które opisują dany termin szczegółowo.
 
 ## Pojęcia ogólne
 
@@ -65,7 +65,7 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | text annotation / group | adnotacja tekstowa / grupa | Artefakty: komentarz dla czytelnika i wizualne zgrupowanie elementów, bez wpływu na wykonanie. |
 | terminate end event | zdarzenie końcowe zakończenia (terminate) | Zdarzenie końcowe, które natychmiast kończy cały zakres, w którym się znajduje, wraz ze wszystkimi trwającymi w nim pracami; na najwyższym poziomie całą instancję. Zob. [zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/). |
 | correlation | korelacja | Mechanizm przypisania przychodzącego komunikatu do właściwej, już trwającej instancji. |
-| deadlock | zakleszczenie | Sytuacja, w której token czeka na coś, co nigdy nie nastąpi, na przykład scalenie równoległe po rozgałęzieniu wykluczającym. Zob. [token](/pl/knowledge/bpmn/fundamentals/tokens/). |
+| deadlock | zakleszczenie | Sytuacja, w której token czeka na coś, co nigdy nie nastąpi, na przykład scalenie równoległe po rozgałęzieniu wykluczającym. Zob. [token](/pl/knowledge/bpmn/fundamentals/tokens/). Oraz [błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/). |
 | happy path | ścieżka szczęśliwa | Najbardziej typowy przebieg procesu, bez wyjątków. Zob. [jak czytać diagram](/pl/knowledge/bpmn/fundamentals/reading-a-diagram/). |
 
 ## Zdarzenia
@@ -80,7 +80,7 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | end of a path / end of an instance | koniec ścieżki / koniec instancji | Zdarzenie końcowe pochłania tylko token, który do niego dotarł; instancja kończy się, gdy nie zostaje w niej żaden token. Zob. [zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/). |
 | transaction sub-process | podproces transakcyjny | Podproces z podwójną krawędzią, którego czynności albo wszystkie się udają, albo są razem cofane przez kompensację. Zob. [zdarzenia anulowania](/pl/knowledge/bpmn/events/cancel-events/). |
 | compensation / compensation activity | kompensacja / czynność kompensująca | Cofnięcie skutków już zakończonej pracy przez czynność oznaczoną symbolem przewijania, przypiętą przez zdarzenie brzegowe kompensacji. Zob. [zdarzenia kompensacji](/pl/knowledge/bpmn/events/compensation-events/). |
-| hazard | zagrożenie (hazard) | Wynik transakcji, którego nie da się czysto cofnąć; łapany zdarzeniem brzegowym błędu, bez automatycznej kompensacji. |
+| hazard | zagrożenie (hazard) | Wynik transakcji, którego nie da się czysto cofnąć; łapany zdarzeniem brzegowym błędu, bez automatycznej kompensacji. Zob. [kompensacja i transakcje](/pl/knowledge/bpmn/execution/compensation-and-transactions/). |
 | error code / escalation code | kod błędu / kod eskalacji | Tożsamość błędu albo eskalacji, używana do dopasowania zdarzenia rzucającego do zdarzenia, które je łapie. Zob. [zdarzenia błędu](/pl/knowledge/bpmn/events/error-events/). |
 | escalation | eskalacja | Powiadomienie przekazywane z zakresu poziomowi wyżej, które w odróżnieniu od błędu samo nie kończy żadnej pracy. Zob. [zdarzenia eskalacji](/pl/knowledge/bpmn/events/escalation-events/). |
 | signal | sygnał | Informacja rozgłaszana do każdego procesu, który na nią czeka, bez adresata i bez korelacji. Zob. [zdarzenia sygnału](/pl/knowledge/bpmn/events/signal-events/). |
@@ -100,10 +100,8 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | script task | zadanie skryptu | Krótki fragment logiki uruchamiany przez sam silnik procesów. Zob. [zadanie skryptu](/pl/knowledge/bpmn/activities/script-task/). |
 | business rule task | zadanie reguły biznesowej | Zadanie, które przekazuje decyzję regułom biznesowym, w praktyce zwykle decyzji DMN. Zob. [zadanie reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/). |
 | activity marker | znacznik czynności | Symbol na dole czynności: pętla, wiele instancji, kompensacja, ad hoc albo zwinięty podproces. Zob. [przegląd czynności](/pl/knowledge/bpmn/activities/). |
-| activity lifecycle | cykl życia czynności | Stany, przez które przechodzi czynność w trakcie wykonania procesu: nieaktywna, gotowa, aktywna, zakończona oraz stany niepowodzenia, przerwania i kompensacji. |
 | idempotency | idempotentność | Właściwość, dzięki której powtórzenie operacji daje taki sam skutek jak jednokrotne wykonanie; kluczowa dla zadań usługi, które mogą być ponawiane. |
 | embedded sub-process | podproces osadzony | Część procesu narysowana wewnątrz zaokrąglonego prostokąta, z własnymi zdarzeniami początkowymi i końcowymi, która tworzy osobny zakres. Zob. [podproces osadzony](/pl/knowledge/bpmn/activities/embedded-subprocess/). |
-| scope | zakres | Kontekst, w którym działa część procesu: jej tokeny, jej dane i zdarzenia, które mogą ją przerwać. Proces, podproces i podproces zdarzeniowy tworzą własne zakresy. Zob. [podproces osadzony](/pl/knowledge/bpmn/activities/embedded-subprocess/). |
 | transaction outcome | wynik transakcji | Jeden z trzech sposobów zakończenia podprocesu transakcyjnego: pomyślne zakończenie, anulowanie z kompensacją albo zagrożenie (hazard). Zob. [podproces transakcyjny](/pl/knowledge/bpmn/activities/transaction-subprocess/). |
 | ad hoc sub-process | podproces ad hoc | Podproces, którego czynności nie mają ustalonej kolejności; wykonawcy decydują, co i kiedy zrobić, dopóki warunek zakończenia nie stwierdzi, że praca jest skończona. Zob. [podproces ad hoc](/pl/knowledge/bpmn/activities/ad-hoc-subprocess/). |
 | completion condition | warunek zakończenia | Wyrażenie, które rozstrzyga, kiedy podproces ad hoc albo czynność wielu instancji jest skończona, nawet jeśli nie cała praca została wykonana. |
@@ -118,7 +116,6 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | Termin angielski | Termin polski | Znaczenie |
 | --- | --- | --- |
 | diverging / converging gateway | bramka rozgałęziająca / scalająca | Bramka z jednym wejściem i kilkoma wyjściami, która rozgałęzia przepływ, albo z kilkoma wejściami i jednym wyjściem, która go scala. Zob. [przegląd bramek](/pl/knowledge/bpmn/gateways/). |
-| block-structured model | model blokowo ustrukturyzowany | Model, w którym każde rozgałęzienie zamyka scalenie tego samego typu, zagnieżdżone jak nawiasy. |
 | exclusive gateway (XOR) | bramka wykluczająca (XOR) | Wybiera dokładnie jedną ścieżkę: pierwszą z prawdziwym warunkiem, a w przeciwnym razie przepływ domyślny. Jako scalenie przepuszcza każdy token bez czekania. Zob. [bramka wykluczająca](/pl/knowledge/bpmn/gateways/exclusive/). |
 | parallel gateway (AND) | bramka równoległa (AND) | Uruchamia wszystkie ścieżki wyjściowe; jako scalenie czeka na token na każdym przepływie wejściowym. Zob. [bramka równoległa](/pl/knowledge/bpmn/gateways/parallel/). |
 | synchronisation | synchronizacja | Czekanie w scaleniu, aż dotrą wszystkie oczekiwane ścieżki, tak żeby następny krok wykonał się raz. |
@@ -164,7 +161,6 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | activity lifecycle | cykl życia czynności | Stany, przez które przechodzi czynność: nieaktywna, gotowa, aktywna, kończenie, zakończona, oraz alternatywne: nieudana, przerwana, wycofana i skompensowana. Zob. [cykl życia czynności](/pl/knowledge/bpmn/execution/activity-lifecycle/). |
 | withdrawn | wycofana | Stan czynności albo zdarzenia, które było gotowe, ale nigdy nie stało się aktywne, na przykład przegranych w wyścigu przy bramce opartej na zdarzeniach. |
 | completing | kończenie | Stan, w którym praca samej czynności jest wykonana, ale praca uruchomiona w jej imieniu, na przykład ścieżka nieprzerywającego zdarzenia brzegowego, jeszcze trwa. |
-| hazard | hazard | Wynik transakcji, której nie da się czysto cofnąć; kończy się błędem, bez automatycznej kompensacji. Zob. [kompensacja i transakcje](/pl/knowledge/bpmn/execution/compensation-and-transactions/). |
 | soundness | poprawność (soundness) | Własność modelu, w którym każda instancja może się zakończyć, nic nie zostaje po zakończeniu i każdy element jest osiągalny. Zob. [poprawność](/pl/knowledge/bpmn/execution/soundness/). |
 | missing synchronisation | brak synchronizacji | Ścieżki równoległe scalone bez czekania, przez co wszystko za scaleniem wykonuje się raz na każdą ścieżkę. |
 | dead element | martwy element | Element, do którego nie dociera żaden możliwy przebieg. |
@@ -191,8 +187,8 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | multi-choice | wybór wielokrotny | Wybór jednej, kilku albo wszystkich ścieżek z pewnego zbioru, zależnie od niezależnych warunków; rozgałęzienie włączające. |
 | synchronising merge | scalenie synchronizujące | Scalenie, które czeka dokładnie na wybrane ścieżki; scalenie włączające. Zob. [zaawansowane rozgałęzienia](/pl/knowledge/bpmn/patterns/advanced-branching/). |
 | discriminator / partial join | dyskryminator / częściowe scalenie | Scalenie, które idzie dalej po zakończeniu pierwszej albo N z kilku ścieżek równoległych. |
-| deferred choice | odroczony wybór | Wybór rozstrzygany przez to zdarzenie, które nastąpi pierwsze; bramka oparta na zdarzeniach. Zob. [stan i anulowanie](/pl/knowledge/bpmn/patterns/state-and-cancellation/). |
-| milestone | kamień milowy | Reguła, że czynność jest możliwa tylko wtedy, gdy proces jest w określonym stanie. |
+| deferred choice | odroczony wybór | Wybór rozstrzygany przez to zdarzenie, które nastąpi pierwsze; bramka oparta na zdarzeniach. Zob. [wzorce stanu i anulowania](/pl/knowledge/bpmn/patterns/state-and-cancellation/). |
+| milestone (pattern) | kamień milowy (wzorzec) | Reguła, że czynność jest możliwa tylko wtedy, gdy proces jest w określonym stanie. Zob. [wzorce stanu i anulowania](/pl/knowledge/bpmn/patterns/state-and-cancellation/). |
 | cancel region | anulowanie obszaru | Zatrzymanie grupy czynności razem, zwykle zdarzeniem brzegowym na podprocesie. |
 | four-eyes principle / separation of duties | zasada czterech oczu / rozdzielenie obowiązków | Reguła, że wrażliwe działanie muszą zatwierdzić dwie różne osoby. Zob. [zatwierdzanie](/pl/knowledge/bpmn/patterns/approvals/). |
 | correlation key | klucz korelacji | Wartość wspólna dla komunikatu i instancji procesu, która wskazuje, do której instancji trafia komunikat. Zob. [komunikacja](/pl/knowledge/bpmn/patterns/messaging/). |
@@ -216,7 +212,6 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | Termin angielski | Termin polski | Znaczenie |
 | --- | --- | --- |
 | anti-pattern | antywzorzec | Rozwiązanie, które wygląda rozsądnie i jest często stosowane, ale sprawia kłopoty. Zob. [antywzorce](/pl/knowledge/bpmn/anti-patterns/). |
-| deadlock | zakleszczenie | Stan, w którym instancja czeka w nieskończoność, na przykład na scaleniu równoległym po rozgałęzieniu wykluczającym. Zob. [błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/). |
 | black-box pool | pula jako czarna skrzynka | Pusta pula reprezentująca uczestnika, którego wewnętrzny proces nie jest modelowany. |
 | spaghetti diagram | diagram-spaghetti | Model zbyt duży, splątany lub techniczny, aby dało się go prześledzić. Zob. [diagramy-spaghetti](/pl/knowledge/bpmn/anti-patterns/spaghetti/). |
 | linting | linting | Automatyczne sprawdzanie modelu według zestawu reguł już w trakcie jego rysowania. |

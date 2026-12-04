@@ -5,7 +5,7 @@ sidebar:
   order: 100
 ---
 
-The glossary pairs the English terms from the BPMN specification with the Polish terms used in the Polish version of this knowledge base. Where no Polish name has caught on in practice, the Polish pages keep the English term. The glossary grows with each chapter, and the links point to the pages that cover each term in detail.
+The glossary pairs the English terms from the BPMN specification with the Polish terms used in the Polish version of this knowledge base. Where no Polish name has caught on in practice, the Polish pages keep the English term. The glossary covers every chapter of the knowledge base and follows their order, and the links point to the pages that cover each term in detail.
 
 ## General concepts
 
@@ -65,7 +65,7 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | text annotation / group | adnotacja tekstowa / grupa | Artifacts: a comment for the reader and a visual grouping of elements, with no effect on execution. |
 | terminate end event | zdarzenie końcowe zakończenia (terminate) | An end event that immediately ends the whole scope it is in, including all work still running there; at the top level, the whole instance. See [end events](/knowledge/bpmn/events/end-events/). |
 | correlation | korelacja | The mechanism that matches an incoming message to the right instance that is already running. |
-| deadlock | zakleszczenie | A situation in which a token waits for something that will never happen, for example a parallel join after an exclusive split. See [tokens](/knowledge/bpmn/fundamentals/tokens/). |
+| deadlock | zakleszczenie | A situation in which a token waits for something that will never happen, for example a parallel join after an exclusive split. See [tokens](/knowledge/bpmn/fundamentals/tokens/). Also [mistakes in the flow](/knowledge/bpmn/anti-patterns/flow-mistakes/). |
 | happy path | ścieżka szczęśliwa | The most typical flow of a process, without exceptions. See [how to read a diagram](/knowledge/bpmn/fundamentals/reading-a-diagram/). |
 
 ## Events
@@ -80,7 +80,7 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | end of a path / end of an instance | koniec ścieżki / koniec instancji | An end event consumes only the token that reached it; the instance ends when no token is left. See [end events](/knowledge/bpmn/events/end-events/). |
 | transaction sub-process | podproces transakcyjny | A sub-process with a double border whose activities either all succeed or are undone together through compensation. See [cancel events](/knowledge/bpmn/events/cancel-events/). |
 | compensation / compensation activity | kompensacja / czynność kompensująca | Undoing the effects of work already completed, by an activity marked with the rewind symbol and attached through a compensation boundary event. See [compensation events](/knowledge/bpmn/events/compensation-events/). |
-| hazard | zagrożenie (hazard) | An outcome of a transaction that cannot be undone cleanly; caught with an error boundary event, without automatic compensation. |
+| hazard | zagrożenie (hazard) | An outcome of a transaction that cannot be undone cleanly; caught with an error boundary event, without automatic compensation. See [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/). |
 | error code / escalation code | kod błędu / kod eskalacji | The identity of an error or escalation, used to match a thrown event with the event that catches it. See [error events](/knowledge/bpmn/events/error-events/). |
 | escalation | eskalacja | A notification passed from a scope to the level above that, unlike an error, does not by itself end any work. See [escalation events](/knowledge/bpmn/events/escalation-events/). |
 | signal | sygnał | Information broadcast to every process waiting for it, without an addressee and without correlation. See [signal events](/knowledge/bpmn/events/signal-events/). |
@@ -100,10 +100,8 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | script task | zadanie skryptu | A short piece of logic run by the process engine itself. See [script task](/knowledge/bpmn/activities/script-task/). |
 | business rule task | zadanie reguły biznesowej | A task that hands a decision to business rules, in practice usually a DMN decision. See [business rule task](/knowledge/bpmn/activities/business-rule-task/). |
 | activity marker | znacznik czynności | A symbol at the bottom of an activity: loop, multi-instance, compensation, ad hoc or collapsed sub-process. See [activities overview](/knowledge/bpmn/activities/). |
-| activity lifecycle | cykl życia czynności | The states an activity passes through when a process runs: inactive, ready, active, completed, and the states for failure, termination and compensation. |
 | idempotency | idempotentność | The property that repeating an operation has the same effect as doing it once; essential for service tasks that may be retried. |
 | embedded sub-process | podproces osadzony | A part of the process drawn inside a rounded rectangle, with its own start and end events, that forms a scope of its own. See [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/). |
-| scope | zakres | The context in which a part of a process runs: its tokens, its data and the events that can interrupt it. A process, a sub-process and an event sub-process each form a scope. See [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/). |
 | transaction outcome | wynik transakcji | One of the three ways a transaction sub-process can end: successful completion, cancellation with compensation, or a hazard. See [transaction sub-process](/knowledge/bpmn/activities/transaction-subprocess/). |
 | ad hoc sub-process | podproces ad hoc | A sub-process whose activities have no fixed order; the performers decide what to do and when, until a completion condition says the work is done. See [ad hoc sub-process](/knowledge/bpmn/activities/ad-hoc-subprocess/). |
 | completion condition | warunek zakończenia | An expression that decides when an ad hoc sub-process or a multi-instance activity is finished, even if not all of its work has been done. |
@@ -118,7 +116,6 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | English term | Polish term | Meaning |
 | --- | --- | --- |
 | diverging / converging gateway | bramka rozgałęziająca / scalająca | A gateway with one input and several outputs, which splits the flow, or with several inputs and one output, which merges it. See [gateways overview](/knowledge/bpmn/gateways/). |
-| block-structured model | model blokowo ustrukturyzowany | A model in which every split is closed by a merge of the same type, nested like brackets. |
 | exclusive gateway (XOR) | bramka wykluczająca (XOR) | Chooses exactly one path: the first whose condition is true, otherwise the default flow. As a merge, lets every token through without waiting. See [exclusive gateway](/knowledge/bpmn/gateways/exclusive/). |
 | parallel gateway (AND) | bramka równoległa (AND) | Starts all outgoing paths; as a merge, waits for a token on every incoming flow. See [parallel gateway](/knowledge/bpmn/gateways/parallel/). |
 | synchronisation | synchronizacja | Waiting at a merge until all paths that are expected have arrived, so that the next step runs once. |
@@ -164,7 +161,6 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | activity lifecycle | cykl życia czynności | The states an activity passes through: inactive, ready, active, completing, completed, and the alternatives failed, terminated, withdrawn and compensated. See [the activity lifecycle](/knowledge/bpmn/execution/activity-lifecycle/). |
 | withdrawn | wycofana | The state of an activity or event that was ready but never became active, for example the losers of an event-based gateway race. |
 | completing | kończenie | The state in which an activity's own work is done but work started on its behalf, such as a non-interrupting boundary path, is still running. |
-| hazard | hazard | The outcome of a transaction that cannot be undone cleanly; it ends with an error and no automatic compensation. See [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/). |
 | soundness | poprawność (soundness) | The property of a model in which every instance can complete, nothing is left behind at completion and every element is reachable. See [soundness](/knowledge/bpmn/execution/soundness/). |
 | missing synchronisation | brak synchronizacji | Parallel paths merged without waiting, so that everything after the merge runs once per path. |
 | dead element | martwy element | An element that no possible run can reach. |
@@ -191,8 +187,8 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | multi-choice | wybór wielokrotny | Taking one, several or all of a set of paths, depending on independent conditions; an inclusive split. |
 | synchronising merge | scalenie synchronizujące | A merge that waits for exactly the paths that were taken; an inclusive merge. See [advanced branching](/knowledge/bpmn/patterns/advanced-branching/). |
 | discriminator / partial join | dyskryminator / częściowe scalenie | A merge that continues after the first, or after N, of several parallel paths have completed. |
-| deferred choice | odroczony wybór | A choice made by whichever event occurs first; an event-based gateway. See [state and cancellation](/knowledge/bpmn/patterns/state-and-cancellation/). |
-| milestone | kamień milowy | A rule that an activity is only possible while the process is in a certain state. |
+| deferred choice | odroczony wybór | A choice made by whichever event occurs first; an event-based gateway. See [state-based and cancellation patterns](/knowledge/bpmn/patterns/state-and-cancellation/). |
+| milestone (pattern) | kamień milowy (wzorzec) | A rule that an activity is only possible while the process is in a certain state. See [state-based and cancellation patterns](/knowledge/bpmn/patterns/state-and-cancellation/). |
 | cancel region | anulowanie obszaru | Stopping a group of activities together, usually with a boundary event on a sub-process. |
 | four-eyes principle / separation of duties | zasada czterech oczu / rozdzielenie obowiązków | The rule that two different people must approve a sensitive action. See [approvals](/knowledge/bpmn/patterns/approvals/). |
 | correlation key | klucz korelacji | The value shared by a message and a process instance that identifies which instance receives the message. See [messaging](/knowledge/bpmn/patterns/messaging/). |
@@ -216,7 +212,6 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | English term | Polish term | Meaning |
 | --- | --- | --- |
 | anti-pattern | antywzorzec | A solution that looks reasonable and is used often, but causes problems. See [anti-patterns](/knowledge/bpmn/anti-patterns/). |
-| deadlock | zakleszczenie | A state in which an instance waits for ever, for example at a parallel merge after an exclusive split. See [mistakes in the flow](/knowledge/bpmn/anti-patterns/flow-mistakes/). |
 | black-box pool | pula jako czarna skrzynka | An empty pool that stands for a participant whose internal process is not modelled. |
 | spaghetti diagram | diagram-spaghetti | A model too large, tangled or technical to be followed. See [spaghetti diagrams](/knowledge/bpmn/anti-patterns/spaghetti/). |
 | linting | linting | Automated checking of a model against a set of rules while it is being drawn. |
