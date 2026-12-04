@@ -18,11 +18,11 @@ SIZE = {
     'eventBasedGateway': (50, 50), 'complexGateway': (50, 50), 'subProcess': (350, 200), 'transaction': (350, 200), 'adHocSubProcess': (350, 200), 'callActivity': (100, 80),
     'startEvent': (36, 36), 'endEvent': (36, 36), 'boundaryEvent': (36, 36),
     'intermediateCatchEvent': (36, 36), 'intermediateThrowEvent': (36, 36),
-    'dataObjectReference': (36, 50), 'dataStoreReference': (50, 50),
+    'dataObjectReference': (36, 50), 'dataStoreReference': (50, 50), 'dataInput': (36, 50), 'dataOutput': (36, 50),
 }
 EVENTS = {'startEvent', 'endEvent', 'boundaryEvent', 'intermediateCatchEvent', 'intermediateThrowEvent'}
 GATEWAYS = {'exclusiveGateway', 'parallelGateway', 'inclusiveGateway', 'eventBasedGateway', 'complexGateway'}
-DATA = {'dataObjectReference', 'dataStoreReference'}
+DATA = {'dataObjectReference', 'dataStoreReference', 'dataInput', 'dataOutput'}
 
 HEAD = '''<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -74,6 +74,17 @@ class Diagram:
             self._pool = proc['id'] if multi else None
             first = k == 0
             s += f'  <bpmn:process id="{self._pid(proc) if multi else pid}" isExecutable="false">\n'
+            ios = [n for n in self.nodes if n['type'] in ('dataInput', 'dataOutput')
+                   and (not multi or n.get('pool') == self._pool)]
+            if ios:
+                s += '    <bpmn:ioSpecification>\n'
+                for n in ios:
+                    coll = ' isCollection="true"' if n.get('collection') else ''
+                    s += f'      <bpmn:{n["type"]} id="{n["id"]}" name="{a(n["name"][L])}"{coll} />\n'
+                ins = ''.join(f'<bpmn:dataInputRefs>{n["id"]}</bpmn:dataInputRefs>' for n in ios if n['type'] == 'dataInput')
+                outs = ''.join(f'<bpmn:dataOutputRefs>{n["id"]}</bpmn:dataOutputRefs>' for n in ios if n['type'] == 'dataOutput')
+                s += f'      <bpmn:inputSet id="InputSet_{d}">{ins}</bpmn:inputSet>\n      <bpmn:outputSet id="OutputSet_{d}">{outs}</bpmn:outputSet>\n'
+                s += '    </bpmn:ioSpecification>\n'
             lanes = [ln for ln in self.lanes if not multi or ln.get('pool') == self._pool]
             if lanes:
                 lsid = f'LaneSet_{d}_{self._pool}' if multi else f'LaneSet_{d}'
@@ -156,8 +167,14 @@ class Diagram:
         for n in kids:
             t = n['type']
             if t == 'dataObjectReference':
-                out += f'{ind}<bpmn:dataObject id="{n["id"]}_obj" />\n'
-                out += f'{ind}<bpmn:dataObjectReference id="{n["id"]}" name="{a(n["name"][L])}" dataObjectRef="{n["id"]}_obj" />\n'
+                coll = ' isCollection="true"' if n.get('collection') else ''
+                out += f'{ind}<bpmn:dataObject id="{n["id"]}_obj"{coll} />\n'
+                if n.get('state'):
+                    out += f'{ind}<bpmn:dataObjectReference id="{n["id"]}" name="{a(n["name"][L])}" dataObjectRef="{n["id"]}_obj">\n{ind}  <bpmn:dataState id="{n["id"]}_state" name="{a(n["state"][L])}" />\n{ind}</bpmn:dataObjectReference>\n'
+                else:
+                    out += f'{ind}<bpmn:dataObjectReference id="{n["id"]}" name="{a(n["name"][L])}" dataObjectRef="{n["id"]}_obj" />\n'
+                continue
+            if t in ('dataInput', 'dataOutput'):
                 continue
             if t == 'dataStoreReference':
                 out += f'{ind}<bpmn:dataStoreReference id="{n["id"]}" name="{a(n["name"][L])}" />\n'

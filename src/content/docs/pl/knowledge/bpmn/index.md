@@ -28,7 +28,9 @@ Rozdział **Bramki** zaczyna się od [przeglądu](/pl/knowledge/bpmn/gateways/) 
 
 Rozdział **Uczestnicy i współpraca** opisuje [pule i uczestników](/pl/knowledge/bpmn/collaboration/pools/), [tory](/pl/knowledge/bpmn/collaboration/lanes/) i [przepływ komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/), a potem łączy je w pełny przykład na stronie [diagramy współpracy w praktyce](/pl/knowledge/bpmn/collaboration/collaboration-diagrams/).
 
-Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym. Najpierw przyjdzie ostatni rozdział o rodzinie elementów, **Dane i artefakty**. Rozdział **Semantyka wykonania** zbierze reguły ruchu tokenów, cykl życia czynności, propagację błędów i kompensację w jeden spójny obraz. Dalej będą **Choreografie i konwersacje**, **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
+Rozdział **Dane i artefakty** zaczyna się od [przeglądu](/pl/knowledge/bpmn/data/) tego, co standard mówi o danych, a potem opisuje [obiekty danych](/pl/knowledge/bpmn/data/data-objects/), [wejścia i wyjścia danych](/pl/knowledge/bpmn/data/data-io/), [magazyny danych](/pl/knowledge/bpmn/data/data-stores/), [asocjacje danych i właściwości](/pl/knowledge/bpmn/data/data-associations/) oraz [artefakty](/pl/knowledge/bpmn/data/artifacts/).
+
+Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym. Rozdział **Semantyka wykonania** zbierze reguły ruchu tokenów, cykl życia czynności, propagację błędów i kompensację w jeden spójny obraz. Dalej będą **Choreografie i konwersacje**, **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
 
 Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
 

@@ -1,0 +1,51 @@
+---
+title: "Wejścia i wyjścia danych"
+description: "Jak wejścia i wyjścia danych określają interfejs procesu albo czynności, czym są specyfikacja wejść i wyjść oraz zestawy wejść i wyjść i jak mają się do wywoływania jednego procesu z innego."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Obiekt danych to informacja, którą proces tworzy i używa wewnętrznie. **Wejście danych** (data input) i **wyjście danych** (data output) to coś innego: opisują, co proces albo czynność musi otrzymać z zewnątrz, żeby działać, i co oddaje, gdy kończy. Razem tworzą interfejs danych procesu, tak jak parametry i wartość zwracana tworzą interfejs funkcji w języku programowania.
+
+## Jak wyglądają
+
+Wejście danych rysuje się jak obiekt danych, kartkę z zagiętym rogiem, z pustą strzałką w lewym górnym rogu. Wyjście danych wygląda tak samo, ale z wypełnioną strzałką. Różnica między pustym a wypełnionym jest taka sama jak przy zdarzeniach: puste znaczy odbieranie, wypełnione wytwarzanie.
+
+<BpmnViewer src="/diagrams/bpmn/data-io-pl.bpmn" title="Proces oceny kredytowej z wejściem i wyjściem danych" height="400px" />
+
+W przykładzie proces oceny kredytowej otrzymuje wniosek kredytowy jako wejście danych i zwraca decyzję kredytową jako wyjście danych. Wewnątrz procesu pierwsze zadanie odczytuje wejście i wytwarza ocenę, zwykły obiekt danych, który istnieje tylko w procesie. Drugie zadanie odczytuje ocenę i zapisuje wyjście. Wywołujący ten proces nie musi wiedzieć o ocenie; musi tylko przekazać wniosek i odebrać decyzję.
+
+## Specyfikacja wejść i wyjść
+
+Za kształtami na diagramie specyfikacja definiuje dla każdego procesu i każdej czynności **specyfikację wejść i wyjść** (input-output specification). Wymienia ona wejścia i wyjścia danych i grupuje je w **zestawy wejść** (input sets) i **zestawy wyjść** (output sets).
+
+Zestaw wejść to kombinacja wejść, która wystarcza, żeby proces albo czynność mogły ruszyć. Najczęściej jest jeden zestaw wejść zawierający wszystkie wejścia. Kilka zestawów wejść wyraża alternatywy: na przykład weryfikacja tożsamości mogłaby ruszyć albo z numerem paszportu, albo z numerem dowodu osobistego i datą urodzenia. Zestaw wyjść to kombinacja wyjść wytwarzana razem, gdy praca się kończy; kilka zestawów wyjść wyraża różne rodzaje wyniku, na przykład wynik zwykły i wyjątkowy.
+
+Zestawów wejść i wyjść rzadko używa się na diagramach biznesowych, a większość narzędzi do modelowania nie daje wygodnego sposobu na ich edycję. Mają znaczenie głównie dla narzędzi i silników, które generują interfejsy z modelu. Czytelnikowi diagramu wystarczy wiedzieć, że wejścia i wyjścia istnieją i czym są.
+
+## Wejścia i wyjścia czynności
+
+Czynności też mają specyfikacje wejść i wyjść, nawet gdy diagram ich nie pokazuje. Gdy obiekt danych jest połączony z zadaniem asocjacją danych, specyfikacja opisuje to jako mapowanie z obiektu danych na jedno z wejść danych zadania. Zadanie, które odczytuje trzy obiekty danych, ma formalnie trzy wejścia danych, a asocjacje mówią, który obiekt danych wypełnia które wejście. To samo dotyczy wyjść.
+
+Dlatego asocjacje danych mogą też zawierać przekształcenia: dane, które docierają do wejścia zadania, mogą być obliczone z obiektu danych, na przykład przez wybranie jednego pola większej struktury. Diagramy biznesowe nigdy nie pokazują tego poziomu szczegółów; trafia on do modelu tylko wtedy, gdy używa go jakieś narzędzie albo silnik.
+
+## Wejścia, wyjścia i wywoływanie procesów
+
+Wejścia i wyjścia danych nabierają znaczenia, gdy procesy wywołują się nawzajem. [Czynność wywołania](/pl/knowledge/bpmn/activities/call-activity/) uruchamia osobno zdefiniowany proces, a wejścia i wyjścia danych tego procesu określają, co czynność wywołania musi przekazać i co otrzymuje z powrotem. Jasne wejścia i wyjścia sprawiają, że wywoływany proces nadaje się do ponownego użycia: każdy wywołujący wie, co przekazać, a wywoływany proces nie zależy od wewnętrznych danych żadnego konkretnego wywołującego.
+
+Ta sama idea dotyczy procesów uruchamianych z zewnątrz, na przykład komunikatem albo przez aplikację. Wejście danych procesu opisuje, co musi dostarczyć strona, która go uruchamia. Zapisanie tego, nawet tylko jako wejścia danych na diagramie, to prosty sposób na udokumentowanie kontraktu procesu.
+
+:::note[Jak to obsługują silniki]
+Ani Camunda 7, ani Camunda 8 nie używa do wykonania wejść, wyjść i specyfikacji wejść i wyjść z BPMN. Obie określają interfejs danych czynności własnymi mapowaniami wejść i wyjść, a interfejs czynności wywołania mapowaniami, które mówią, które zmienne są przekazywane do wywoływanego procesu, a które kopiowane z powrotem. Wejścia i wyjścia danych narysowane na diagramie pozostają dokumentacją. Idea, która za nimi stoi, w pełni obowiązuje: wywoływany proces z małym, jawnym zestawem zmiennych wejściowych i wyjściowych dużo łatwiej użyć ponownie niż taki, który dostaje wszystkie zmienne każdego wywołującego.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to mylenie wejść danych z obiektami danych: wejście przychodzi spoza procesu, obiekt danych powstaje w jego wnętrzu. Drugi to wywoływany proces bez określonych wejść i wyjść, przez co każdy wywołujący musi zgadywać, co przekazać. Trzeci to modelowanie szczegółowych zestawów wejść i wyjść na diagramie dla czytelników biznesowych, którzy nic z nich nie mają. Czwarty to użycie wyjścia danych dla informacji, która jest używana tylko wewnątrz procesu i nigdy nie jest zwracana.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o wejściach i wyjściach danych (Data Inputs and Outputs) i klasa InputOutputSpecification
+- [Dokumentacja Camunda 8: zmienne](https://docs.camunda.io/docs/components/concepts/variables/)

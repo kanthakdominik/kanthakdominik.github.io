@@ -1,0 +1,55 @@
+---
+title: "Data stores"
+description: "How a data store represents persistent information that exists outside the process and outlives its instances, and how it differs from a data object."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A data store stands for information that exists independently of the process: a customer database, a product catalogue, a document archive, an accounting system. It is drawn as a cylinder, the traditional symbol of a database. A process reads from it and writes to it, but does not own it. The data store was there before the process instance started, and it will still be there after the instance ends.
+
+## Data store or data object
+
+The difference between a data store and a [data object](/knowledge/bpmn/data/data-objects/) is the lifetime and the ownership of the information.
+
+A data object belongs to one process instance. It is created during the instance and disappears with it. Two instances never share a data object.
+
+A data store belongs to no instance. It exists on its own, and every instance of every process that uses it sees the same content. When one instance writes a new customer into the CRM, the next instance can read it.
+
+<BpmnViewer src="/diagrams/bpmn/data-stores.bpmn" title="Order handling: data stores and a data object" height="400px" />
+
+In the example, an order is checked against the CRM, recorded in the order database and confirmed to the customer. The CRM and the order database are data stores: they exist regardless of this particular order, and many orders read and write them. The order itself is a data object: it belongs to this instance, and the tasks that record and confirm it work with it.
+
+A useful question when choosing between the two is: "Will anyone look for this information after the process has finished?". If the answer is yes, because the information is kept for reporting, legal reasons or other processes, it is a data store. If the information matters only while the process is running, it is a data object.
+
+## What a data store represents
+
+A data store is a logical idea, not a technical one. "CRM" on a diagram does not specify a product, a server or a schema. It can stand for a single database table, a whole application, a filing cabinet or a shared spreadsheet. On business diagrams, data stores are usually named after the system the business knows ("CRM", "ERP", "Archive"); on technical diagrams, after the data they hold ("Customer records", "Order database").
+
+Like a data object, a data store on the diagram is a reference to a data store defined in the model, so the same store can appear several times on one diagram, near the activities that use it.
+
+## Reading and writing
+
+Data stores are connected to activities with data associations, in the same way as data objects. An arrow from the store to the activity means reading; an arrow from the activity to the store means writing. And as with data objects, the associations do not influence the order of execution: an activity does not wait until something appears in a data store. If a process should react when data in a store changes, that has to be modelled with an event, such as a conditional event or a message sent by the system that owns the store.
+
+Data stores have one more peculiarity: because they are shared, several instances can read and write them at the same time. BPMN says nothing about how conflicts are handled, whether writes are transactional, or what an instance sees if another instance is changing the same record. These are properties of the real system behind the store, and a diagram that depends on them should say so in a text annotation.
+
+## Data stores and pools
+
+A data store can be drawn outside any pool. This expresses that it does not belong to any single participant's process, for example a shared registry that several organisations use. In practice, most data stores are drawn inside the pool of the participant who owns them, or next to it, which makes their ownership clear.
+
+When a store belongs to another participant, for example a supplier's catalogue, it is usually more accurate to model access to it as communication with that participant, using message flow, rather than as a data association across the pool border. Reading someone else's database directly is a technical integration detail that the other participant controls, and the collaboration model should say so.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 do not execute data stores. Reading from and writing to a database or a business system is done by the activities themselves: a service task with a job worker, a connector, a delegate or an external task calls the system. The data stores drawn on the diagram document which systems the process touches, which is valuable information for operations and for anyone changing those systems.
+:::
+
+## Common mistakes
+
+The first mistake is using a data object for information that outlives the instance, such as a customer record, or a data store for information that exists only during one instance. The second is expecting an activity to start when data appears in a store. The third is drawing direct data associations into another participant's database instead of modelling the communication with that participant. The fourth is naming data stores after technical products on a diagram meant for business readers, who know the system by a different name.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Data Stores sub-clause
+- [Camunda 8 documentation: connectors](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)

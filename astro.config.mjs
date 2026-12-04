@@ -68,6 +68,11 @@ export default defineConfig({
 							translations: { pl: 'Uczestnicy i współpraca' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/collaboration' } }],
 						},
+						{
+							label: 'Data and artifacts',
+							translations: { pl: 'Dane i artefakty' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/data' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

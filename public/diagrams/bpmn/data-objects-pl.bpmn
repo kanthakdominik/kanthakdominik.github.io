@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_DataObjects"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_DataObjects" isExecutable="false">
+    <bpmn:startEvent id="Received" name="Wniosek otrzymany">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Received_def" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Check" name="Sprawdź wniosek">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+      <bpmn:property id="Check_prop" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="A1">
+        <bpmn:sourceRef>App</bpmn:sourceRef>
+        <bpmn:targetRef>Check_prop</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataInputAssociation id="A2">
+        <bpmn:sourceRef>Docs</bpmn:sourceRef>
+        <bpmn:targetRef>Check_prop</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="A3">
+        <bpmn:targetRef>AppChecked</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Assess" name="Oceń ryzyko">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:property id="Assess_prop" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="A4">
+        <bpmn:sourceRef>AppChecked</bpmn:sourceRef>
+        <bpmn:targetRef>Assess_prop</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="A5">
+        <bpmn:targetRef>Score</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:businessRuleTask id="Decide" name="Zdecyduj o kredycie">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:property id="Decide_prop" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="A6">
+        <bpmn:sourceRef>Score</bpmn:sourceRef>
+        <bpmn:targetRef>Decide_prop</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:businessRuleTask>
+    <bpmn:endEvent id="Decided" name="Decyzja podjęta">
+      <bpmn:incoming>F4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataObject id="App_obj" />
+    <bpmn:dataObjectReference id="App" name="Wniosek" dataObjectRef="App_obj" />
+    <bpmn:dataObject id="Docs_obj" isCollection="true" />
+    <bpmn:dataObjectReference id="Docs" name="Załączniki" dataObjectRef="Docs_obj" />
+    <bpmn:dataObject id="AppChecked_obj" />
+    <bpmn:dataObjectReference id="AppChecked" name="Wniosek [sprawdzony]" dataObjectRef="AppChecked_obj">
+      <bpmn:dataState id="AppChecked_state" name="sprawdzony" />
+    </bpmn:dataObjectReference>
+    <bpmn:dataObject id="Score_obj" />
+    <bpmn:dataObjectReference id="Score" name="Ocena ryzyka" dataObjectRef="Score_obj" />
+    <bpmn:sequenceFlow id="F1" sourceRef="Received" targetRef="Check" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Check" targetRef="Assess" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Assess" targetRef="Decide" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Decide" targetRef="Decided" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_DataObjects">
+    <bpmndi:BPMNPlane id="Plane_DataObjects" bpmnElement="Process_DataObjects">
+      <bpmndi:BPMNShape id="Received_di" bpmnElement="Received">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Check_di" bpmnElement="Check">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Assess_di" bpmnElement="Assess">
+        <dc:Bounds x="400" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decide_di" bpmnElement="Decide">
+        <dc:Bounds x="570" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decided_di" bpmnElement="Decided">
+        <dc:Bounds x="722" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="690" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="App_di" bpmnElement="App">
+        <dc:Bounds x="222" y="290" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="205" y="346" width="70" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Docs_di" bpmnElement="Docs">
+        <dc:Bounds x="302" y="290" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="285" y="346" width="70" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AppChecked_di" bpmnElement="AppChecked">
+        <dc:Bounds x="347" y="40" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="315" y="96" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Score_di" bpmnElement="Score">
+        <dc:Bounds x="532" y="290" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="500" y="346" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="400" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="500" y="200" />
+        <di:waypoint x="570" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="670" y="200" />
+        <di:waypoint x="722" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A1_di" bpmnElement="A1">
+        <di:waypoint x="240" y="290" />
+        <di:waypoint x="240" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A2_di" bpmnElement="A2">
+        <di:waypoint x="320" y="290" />
+        <di:waypoint x="320" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A3_di" bpmnElement="A3">
+        <di:waypoint x="300" y="160" />
+        <di:waypoint x="300" y="65" />
+        <di:waypoint x="347" y="65" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A4_di" bpmnElement="A4">
+        <di:waypoint x="383" y="65" />
+        <di:waypoint x="450" y="65" />
+        <di:waypoint x="450" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A5_di" bpmnElement="A5">
+        <di:waypoint x="450" y="240" />
+        <di:waypoint x="450" y="315" />
+        <di:waypoint x="532" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A6_di" bpmnElement="A6">
+        <di:waypoint x="568" y="315" />
+        <di:waypoint x="620" y="315" />
+        <di:waypoint x="620" y="240" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

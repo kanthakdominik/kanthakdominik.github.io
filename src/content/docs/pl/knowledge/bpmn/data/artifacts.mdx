@@ -1,0 +1,69 @@
+---
+title: "Artefakty"
+description: "Jak adnotacje tekstowe, grupy i asocjacje dodają informacje dla czytelnika, nie zmieniając wykonania procesu, na co pozwalają własne artefakty i jak używać artefaktów, żeby diagram stawał się czytelniejszy, a nie zaśmiecony."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Artefakty to elementy BPMN, które istnieją wyłącznie dla czytelnika. Nie wpływają na wykonanie procesu: nie przechodzi przez nie żaden token, nie są przez nie kopiowane żadne dane, a silnik je pomija. Ich zadaniem jest ułatwić zrozumienie diagramu, dodając wyjaśnienia i strukturę wizualną, których inne elementy nie potrafią wyrazić. Specyfikacja definiuje dwa standardowe artefakty, adnotację tekstową i grupę, oraz asocjację, która łączy adnotację z tym, czego dotyczy.
+
+<BpmnViewer src="/diagrams/bpmn/artifacts-pl.bpmn" title="Obsługa płatności: adnotacje i grupa" height="400px" />
+
+Przykład pokazuje krótki proces płatności ze wszystkimi trzema. Grupa zbiera trzy kroki obsługi płatności. Jedna adnotacja tekstowa wyjaśnia, że przyjmowane są tylko płatności kartą i przelewem, a druga mówi, jak długo przechowuje się dokumenty. Każda adnotacja jest przypięta asocjacją do czynności, której dotyczy.
+
+## Adnotacje tekstowe
+
+Adnotację tekstową (text annotation) rysuje się jako otwarty nawias kwadratowy z tekstem obok. Zawiera dowolny komentarz, który modelujący chce dodać: regułę biznesową obowiązującą w tym miejscu, powód decyzji projektowej, odwołanie do dokumentu, znane ograniczenie. To odpowiednik komentarza w kodzie źródłowym.
+
+Dobra adnotacja mówi coś, czego diagram sam nie pokaże. „Tylko karta i przelew” dodaje ograniczenie, które inaczej byłoby niewidoczne. „Przechowywane 5 lat” dodaje regułę retencji. Adnotacja, która powtarza to, co diagram już pokazuje, na przykład „Klient jest powiadamiany” obok zadania „Powiadom klienta”, dodaje tylko bałagan.
+
+Adnotacje powinny być krótkie. Jeśli wyjaśnienie wymaga więcej niż dwóch, trzech linijek, należy do dokumentacji elementu, którą narzędzia do modelowania pokazują po jego zaznaczeniu, albo do osobnego dokumentu, do którego odwołuje się adnotacja.
+
+## Asocjacje
+
+Asocjacja (association) to kropkowana linia, która łączy artefakt z innym elementem. Wiąże adnotację tekstową z czynnością, zdarzeniem, bramką albo przepływem, którego dotyczy. Bez asocjacji adnotacja jest komentarzem do całego diagramu albo do tego, co akurat jest obok, a to jest dwuznaczne.
+
+Ta sama linia kropkowana, z grotem, łączy zdarzenie brzegowe kompensacji z jego czynnością kompensującą, co opisuje strona o [zdarzeniach kompensacji](/pl/knowledge/bpmn/events/compensation-events/). Asocjacje danych wyglądają podobnie, ale są innym łącznikiem, opisanym na stronie o [asocjacjach danych](/pl/knowledge/bpmn/data/data-associations/).
+
+## Grupy
+
+Grupę (group) rysuje się jako zaokrąglony prostokąt z obramowaniem z kresek i kropek. Zbiera elementy, które należą do siebie z powodu, którego nie wyraża przepływ: kroki jednej fazy, czynności podlegające jednej regulacji, pracę jednego zespołu, część procesu, która jest przeprojektowywana.
+
+Grupę odróżniają od podprocesu trzy cechy. Nie wpływa na wykonanie: elementy w grupie zachowują się dokładnie tak, jakby grupy nie było, tokeny swobodnie przekraczają jej granicę, a nic się na niej nie zaczyna ani nie kończy. Może przekraczać granice torów, a nawet pul, czego podproces nie potrafi. I może nachodzić na inne grupy, więc ten sam element może jednocześnie należeć do kilku zgrupowań.
+
+Formalnie grupa reprezentuje wartość kategorii: grupa „Obsługa płatności” mówi, że elementy w jej wnętrzu należą do kategorii „Obsługa płatności”. Większość modelujących nigdy nie musi tego wiedzieć, ale wyjaśnia to, dlaczego grupami można wyrazić dowolną klasyfikację, a nie tylko fazy.
+
+Grupa to właściwe narzędzie, gdy czytelnik ma zobaczyć, że pewne elementy do siebie należą, bez zmiany struktury procesu. Gdy elementy mają też współdzielić zdarzenie, na przykład limit czasu albo obsługę błędu, albo dać się zwinąć do jednego kroku, właściwym narzędziem jest [podproces](/pl/knowledge/bpmn/activities/embedded-subprocess/).
+
+## Własne artefakty
+
+Specyfikacja pozwala narzędziom definiować własne artefakty, z własnymi kształtami, pod warunkiem że przestrzegają tej samej reguły: mogą być łączone tylko asocjacjami i nie mogą wpływać na przepływ. Niektóre narzędzia oferują artefakty dla ryzyk, kontroli, wskaźników KPI albo systemów IT, używane w określonych metodach, na przykład w zarządzaniu ryzykiem albo dokumentowaniu procesów na potrzeby audytu.
+
+Własne artefakty mogą być cenne w obrębie organizacji, ale nie są przenośne. Inne narzędzie zwykle ich nie wyświetli albo pokaże jako zwykłe kształty bez znaczenia. Dla diagramów wymienianych z innymi stronami albo przechowywanych długo bezpieczniej jest używać adnotacji tekstowych i grup.
+
+## Jak dobrze używać artefaktów
+
+Artefakty łatwo dodać, a diagram może w nich łatwo utonąć. Kilka nawyków utrzymuje ich użyteczność.
+
+Opisuj wyjątki, a nie reguły. Adnotacja jest najcenniejsza tam, gdzie czytelnik wyciągnąłby inaczej błędny wniosek albo przeoczył ważne ograniczenie.
+
+Umieszczaj adnotacje blisko tego, czego dotyczą, z krótką asocjacją, i z dala od głównego przepływu, żeby czytelnik mógł śledzić proces bez czytania każdego komentarza.
+
+Używaj grup oszczędnie i tylko wtedy, gdy zgrupowanie mówi coś ważnego dla celu diagramu. Dwie albo trzy grupy na diagramie informują; dziesięć nachodzących na siebie grup to szum.
+
+Aktualizuj adnotacje. Adnotacja opisuje regułę, której diagram nie wymusza, więc gdy reguła się zmienia, nic nikomu nie przypomina o zmianie tekstu. Nieaktualne adnotacje są gorsze niż ich brak, bo czytelnicy im ufają.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 pomijają adnotacje tekstowe, grupy i asocjacje przy wykonywaniu procesu. Narzędzia do modelowania je wyświetlają, a wytyczne modelowania Camundy zalecają adnotacje tekstowe do wyjaśniania tego, czego diagram sam nie wyrazi. Wiele zespołów używa też pola dokumentacji każdego elementu, które jest zapisywane w pliku modelu i pokazywane w modelerze, do dłuższych wyjaśnień.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to adnotacja, która powtarza to, co diagram już pokazuje. Drugi to adnotacja bez asocjacji, przez co czytelnik nie wie, czego dotyczy. Trzeci to użycie grupy tam, gdzie potrzebny jest podproces, w oczekiwaniu, że wyznaczy zakres dla zdarzeń albo danych. Czwarty to poleganie na własnych artefaktach w diagramie, który będzie otwierany w innym narzędziu.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o artefaktach (Artifacts), w tym asocjacje, grupy, adnotacje tekstowe i rozszerzalność artefaktów
+- [Dokumentacja Camunda: tworzenie czytelnych modeli procesów](https://docs.camunda.io/docs/components/best-practices/modeling/creating-readable-process-models/)

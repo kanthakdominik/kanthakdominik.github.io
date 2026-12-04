@@ -1,0 +1,51 @@
+---
+title: "Data inputs and outputs"
+description: "How data inputs and data outputs define the interface of a process or activity, what the input-output specification and input and output sets are, and how they relate to calling one process from another."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A data object is information that a process creates and uses internally. A **data input** and a **data output** are something different: they describe what a process or an activity needs to receive from outside in order to work, and what it hands back when it finishes. Together they form the data interface of the process, in the same way that the parameters and return value form the interface of a function in a programming language.
+
+## How they look
+
+A data input is drawn like a data object, a sheet with a folded corner, with an empty arrow in its top left corner. A data output looks the same, with a filled arrow. The difference between empty and filled is the same as for events: empty means receiving, filled means producing.
+
+<BpmnViewer src="/diagrams/bpmn/data-io.bpmn" title="Loan assessment process with a data input and a data output" height="400px" />
+
+In the example, a loan assessment process receives a loan application as its data input and returns a loan decision as its data output. Inside the process, the first task reads the input and produces an assessment, an ordinary data object that exists only within the process. The second task reads the assessment and writes the output. A caller of this process does not need to know about the assessment; it only needs to provide the application and receive the decision.
+
+## The input-output specification
+
+Behind the shapes on the diagram, the specification defines an **input-output specification** for every process and every activity. It lists the data inputs and data outputs, and groups them into **input sets** and **output sets**.
+
+An input set is a combination of inputs that is enough for the process or activity to start. Most of the time there is one input set containing all inputs. Several input sets express alternatives: for example, an identity check could start either with a passport number or with a national ID number and date of birth. An output set is a combination of outputs that is produced together when the work ends; several output sets express different kinds of result, such as a normal result and an exceptional one.
+
+Input and output sets are rarely shown or used on business diagrams, and most modelling tools do not offer a convenient way to edit them. They matter mainly for tools and engines that generate interfaces from the model. For a reader of the diagram, it is enough to know that inputs and outputs exist and what they are.
+
+## Inputs and outputs of activities
+
+Activities have input-output specifications too, even when the diagram does not show them. When a data object is connected to a task with a data association, the specification describes this as a mapping from the data object to one of the task's data inputs. A task that reads three data objects has, formally, three data inputs, and the associations say which data object fills which input. The same applies to outputs.
+
+This is why data associations can also contain transformations: the data that reaches the task's input can be computed from the data object, for example by selecting one field of a larger structure. Business diagrams never show this level of detail; it belongs in the model only when a tool or engine uses it.
+
+## Inputs, outputs and calling processes
+
+Data inputs and outputs become important when processes call each other. A [call activity](/knowledge/bpmn/activities/call-activity/) runs a separately defined process, and the data inputs and outputs of that process define what the call activity must pass in and what it gets back. Clear inputs and outputs make a called process reusable: every caller knows what to provide, and the called process does not depend on the internal data of any particular caller.
+
+The same idea applies to processes started from outside, for example by a message or by an application. The data input of the process describes what the starting party must supply. Writing it down, even only as a data input on the diagram, is a simple way to document the contract of a process.
+
+:::note[How engines handle it]
+Neither Camunda 7 nor Camunda 8 uses BPMN data inputs, outputs and input-output specifications for execution. Both define the data interface of an activity with their own input and output mappings, and of a call activity with mappings that state which variables are passed to the called process and which are copied back. The data inputs and outputs drawn on a diagram remain documentation. The idea behind them still applies fully: a called process with a small, explicit set of input and output variables is much easier to reuse than one that receives all variables of every caller.
+:::
+
+## Common mistakes
+
+The first mistake is confusing data inputs with data objects: an input comes from outside the process, a data object is created inside it. The second is a called process with no defined inputs or outputs, which forces each caller to guess what to pass. The third is modelling detailed input and output sets on a diagram meant for business readers, who gain nothing from them. The fourth is using a data output for information that is only used inside the process and never returned.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Data Inputs and Outputs sub-clause and the InputOutputSpecification class
+- [Camunda 8 documentation: variables](https://docs.camunda.io/docs/components/concepts/variables/)

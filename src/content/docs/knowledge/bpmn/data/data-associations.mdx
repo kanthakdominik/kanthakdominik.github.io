@@ -1,0 +1,58 @@
+---
+title: "Data associations and properties"
+description: "How data associations move information between data elements and activities or events, what properties are, and how messages carry data between participants."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The data elements described on the previous pages say what information exists. This page describes how it moves: from data objects and stores into activities, from activities back into data objects, and from one participant to another. Three concepts are involved: data associations, properties and messages.
+
+## Data associations
+
+A data association is the dotted line with an open arrowhead that connects a data element with an activity or an event. It is the only connector that moves data. Sequence flow moves tokens, message flow moves messages between participants, and data associations move data within one process.
+
+There are two kinds. A **data input association** brings data into an activity or a catching event: the arrow points from the data object, data store or data input to the element that uses it. A **data output association** takes data out of an activity or a throwing event: the arrow points from the element to the data object, data store or data output that receives the result.
+
+<BpmnViewer src="/diagrams/bpmn/data-associations.bpmn" title="Invoice: data passed between tasks and sent as a message" height="460px" />
+
+In the example, a shop prepares an invoice after an order has been shipped. The "Prepare invoice" task writes the invoice into a data object through an output association. The "Send invoice" task reads it through an input association and sends it to the customer. The invoice therefore travels twice: once inside the shop's process, by data associations, and once between participants, as the content of a message.
+
+## What happens on an association
+
+The specification defines precisely what a data association does when the element it is attached to runs. An input association is evaluated just before the activity starts: the current value of the source is copied into the activity's data input. An output association is evaluated when the activity completes: the value of the activity's data output is copied into the target. Data is copied, not shared, at those two moments.
+
+A data association can also contain a **transformation**, an expression that computes the target from the source, and **assignments**, which copy individual parts of a structure. These allow, for example, only the customer's address to be passed from a large order structure to a shipping task. Diagrams never show these details; they exist in the model for tools and engines that use them.
+
+The most important consequence of these rules has already been mentioned on the page about [data objects](/knowledge/bpmn/data/data-objects/), but it is worth repeating: a data association does not trigger anything. It is evaluated when the activity starts or completes because a token has reached it, never the other way round.
+
+## Associations without arrowheads
+
+A dotted line without an arrowhead that connects a data object to a sequence flow is a shorthand. It means that the data object is the output of the element before the flow and the input of the element after it. The form is valid and compact, but it is less precise than two separate associations, and many tools draw it as a plain association. On diagrams meant to be read carefully, two explicit associations are clearer.
+
+## Properties
+
+A **property** is a variable that belongs to a process, an activity or an event and is not drawn on the diagram. It holds data that the element needs internally, for example a counter, an intermediate result or a flag. Properties are the closest thing in BPMN to local variables in a programming language. They are visible only within the element that defines them and its children, and they disappear when the element completes.
+
+Properties are invisible on purpose. They are technical details that would only clutter a diagram. They become relevant when a model is used by a tool that generates code or by an engine that follows the specification's data model closely.
+
+## Messages as data
+
+A message, introduced in the chapter on [participants and collaboration](/knowledge/bpmn/collaboration/message-flow/), is also a data element. It has a content, defined by an item definition in the same way as a data object, and the elements that send and receive it can be connected to data. A send task or a throwing message event takes the content of the message from its data inputs; a receive task or a catching message event places the content of the message in its data outputs.
+
+This closes the loop between the internal data of a process and its communication with other participants. In the example, the invoice data object is the input of the send task, and so becomes the content of the "invoice" message that the customer receives. A message flow drawn between pools shows where the message travels; the data associations at each end show where its content comes from and where it goes.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 do not evaluate BPMN data associations, transformations or properties. They use process variables and their own input and output mappings: in Camunda 8, mappings with source and target expressions on each element, where input mappings create local variables for the element and output mappings write results back to the enclosing scope; in Camunda 7, input and output parameters with the same purpose. The content of a message is the set of variables that the sender passes when publishing or correlating it. The semantics are close to the specification's, copy in before the element runs and copy out after it completes, but they are configured in the engine's own terms.
+:::
+
+## Common mistakes
+
+The first mistake is reading a data association as a trigger, as if an activity started when its input became available. The second is drawing data associations with no direction, which leaves the reader unsure whether an activity reads or writes the data. The third is passing a whole large structure to every activity when each needs only a small part of it, which ties all activities to the structure. The fourth is showing message content as a data object inside the receiving pool without connecting it to the element that receives the message.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Data Associations, Properties and Message sub-clauses, and the execution semantics of data
+- [Camunda 8 documentation: variables](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Camunda 7 documentation: process variables](https://docs.camunda.org/manual/latest/user-guide/process-engine/variables/)

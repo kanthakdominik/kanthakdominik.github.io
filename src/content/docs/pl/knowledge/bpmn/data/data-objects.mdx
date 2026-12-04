@@ -1,0 +1,60 @@
+---
+title: "Obiekty danych"
+description: "Czym jest obiekt danych w BPMN, czym różni się od referencji do obiektu danych, jak pokazuje się kolekcje i stany oraz jak długo obiekt danych żyje w swoim zakresie."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Obiekt danych reprezentuje informację, z którą proces pracuje w trakcie jednej instancji: wniosek, zamówienie, fakturę, raport. Rysuje się go jako kartkę papieru z zagiętym prawym górnym rogiem, a z czynnościami, które go odczytują albo zapisują, łączy się go kropkowanymi liniami. To najczęstszy element danych na diagramach BPMN i ten, który czytelnicy biznesowi rozumieją najłatwiej, bo wygląda jak dokument.
+
+## Obiekt danych i referencja do obiektu danych
+
+Specyfikacja odróżnia **obiekt danych** (data object) od **referencji do obiektu danych** (data object reference). Obiekt danych to sama informacja, zdefiniowana raz w procesie albo podprocesie. Referencja to kształt na diagramie, który na nią wskazuje. Jeden obiekt danych może mieć kilka referencji, więc ten sam „Wniosek” można narysować blisko początku procesu i jeszcze raz pod koniec, bez linii przecinających cały diagram. Wszystkie referencje pokazują tę samą informację.
+
+To rozróżnienie ma znaczenie głównie dla stanów. Każda referencja może pokazywać obiekt danych w innym stanie i w ten sposób diagram opowiada historię dokumentu, który przechodzi przez proces. W codziennym modelowaniu słowo „obiekt danych” oznacza jedno i drugie, a narzędzia ukrywają różnicę: narysowanie obiektu danych na płótnie tworzy zarówno obiekt, jak i jego pierwszą referencję.
+
+## Przykład
+
+<BpmnViewer src="/diagrams/bpmn/data-objects-pl.bpmn" title="Wniosek kredytowy: obiekty danych, kolekcja i stan" height="400px" />
+
+W przykładzie bank obsługuje wniosek kredytowy. Zadanie „Sprawdź wniosek” odczytuje dwa obiekty danych: sam wniosek i załączniki. Wytwarza wniosek w stanie „sprawdzony”, który odczytuje potem ocena ryzyka. Ocena ryzyka wytwarza ocenę ryzyka, którą odczytuje decyzja. Diagram pokazuje nie tylko kolejność pracy, ale też to, czego każdy krok potrzebuje i co po sobie zostawia.
+
+## Odczyt i zapis
+
+Kropkowana linia między obiektem danych a czynnością to asocjacja danych, a jej grot pokazuje kierunek. Strzałka od obiektu danych do czynności znaczy, że czynność go odczytuje; strzałka od czynności do obiektu danych znaczy, że czynność go zapisuje. Zadanie może mieć kilka wejść i kilka wyjść.
+
+Asocjacje danych nie wpływają na kolejność wykonania. Zadanie „Oceń ryzyko” w przykładzie nie rusza dlatego, że istnieje sprawdzony wniosek; rusza dlatego, że przepływ sekwencji od „Sprawdź wniosek” przynosi do niego token. Asocjacja danych tylko dokumentuje, że zadanie używa wniosku. Jeśli proces zależy od dostępności danych, tę zależność trzeba wyrazić przepływem sekwencji albo zdarzeniami, a nie samymi asocjacjami danych. To jedno z najczęstszych błędnych odczytań diagramów BPMN i warto powiedzieć to wprost: dane nie sterują przepływem.
+
+Obiekty danych można też łączyć ze zdarzeniami. Zdarzenie początkowe komunikatu może wyprowadzić dane komunikatu, który uruchomił proces, a rzucające zdarzenie komunikatu może przyjąć obiekt danych jako treść wysyłanego komunikatu.
+
+## Kolekcje
+
+Obiekt danych oznaczony trzema pionowymi kreskami na dole pośrodku to **kolekcja**: lista elementów tego samego rodzaju zamiast pojedynczego elementu. W przykładzie „Załączniki” są kolekcją, bo do wniosku dołącza się kilka dokumentów. Ten sam znacznik oznacza czynności wielu instancji i obie rzeczy naturalnie do siebie pasują: czynność wielu instancji często pracuje na kolekcji, z jedną instancją na każdy element, co opisuje strona o [czynnościach wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/).
+
+## Stany
+
+Obiekt danych może mieć **stan**, zapisywany w nawiasach kwadratowych po nazwie: „Wniosek [sprawdzony]”, „Faktura [opłacona]”, „Umowa [podpisana]”. Stan mówi, co do tej pory stało się z danymi. Pokazywanie stanów to jeden z najczytelniejszych sposobów wyjaśniania procesu czytelnikom biznesowym, bo zwykle myślą oni kategoriami dokumentów i ich stanów, a nie zadań. Ciąg referencji do obiektu danych w różnych stanach, od „szkicu” przez „złożony” i „zatwierdzony” do „zarchiwizowanego”, opowiada historię dokumentu obok przepływu pracy.
+
+Specyfikacja definiuje stan jako osobny atrybut referencji do obiektu danych. Nawiasy kwadratowe to zwyczajowy sposób jego wyświetlania, a wiele narzędzi po prostu pozwala modelującemu wpisać go do nazwy.
+
+## Jak długo żyje obiekt danych
+
+Obiekt danych należy do procesu albo podprocesu, w którym jest zdefiniowany, a jego czas życia jest związany z tym zakresem. Obiekt danych zdefiniowany na poziomie procesu istnieje przez całą instancję procesu i znika, gdy instancja się kończy. Obiekt danych zdefiniowany wewnątrz podprocesu istnieje tylko, dopóki podproces działa, i nie jest widoczny dla reszty procesu. Dzięki temu podprocesy są naturalnym sposobem na utrzymanie danych tymczasowych lokalnie, podobnie jak blok w języku programowania nie pozwala zmiennej lokalnej wydostać się na zewnątrz.
+
+Ponieważ obiekty danych są związane z jedną instancją, dwie instancje tego samego procesu nigdy nie współdzielą obiektu danych. Wniosek w jednej instancji to inny wniosek niż w drugiej. Informacje, które musi współdzielić kilka instancji, należą do magazynu danych, opisanego na stronie o [magazynach danych](/pl/knowledge/bpmn/data/data-stores/).
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 trzymają dane instancji procesu w zmiennych procesu, a to, co czynność otrzymuje i zwraca, określają mapowaniami wejść i wyjść na czynności. Obiekty danych i asocjacje danych narysowane na diagramie zostają w pliku modelu i są pokazywane przez narzędzia do modelowania i monitorowania, ale silniki ich nie wykonują; strona o zgodności Camundy 8 z BPMN mówi, że obiekty i magazyny danych są obsługiwane tylko na potrzeby modelowania. Są dokumentacją dla czytelnika. Dobrą praktyką jest nazywanie obiektów danych od zmiennych albo dokumentów, które reprezentują, żeby diagram i konfiguracja opowiadały tę samą historię.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to oczekiwanie, że asocjacja danych uruchomi czynność, podczas gdy robi to tylko przepływ sekwencji. Drugi to łączenie obiektu danych z każdą czynnością w procesie, co zasypuje przepływ kropkowanymi liniami. Trzeci to użycie obiektu danych dla informacji, która przeżywa instancję, na przykład rekordu klienta, który należy do magazynu danych. Czwarty to pokazywanie wielu stanów tego samego dokumentu, z których żaden nie ma znaczenia dla procesu, co dodaje kształty, ale nie dodaje sensu.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o obiektach danych (Data Objects), w tym referencje, kolekcje i stany danych
+- [Dokumentacja Camunda 8: zmienne](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Dokumentacja Camunda 8: zgodność z BPMN](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)

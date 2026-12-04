@@ -1,0 +1,55 @@
+---
+title: "Magazyny danych"
+description: "Jak magazyn danych reprezentuje trwałą informację, która istnieje poza procesem i przeżywa jego instancje, i czym różni się od obiektu danych."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Magazyn danych (data store) reprezentuje informację, która istnieje niezależnie od procesu: bazę klientów, katalog produktów, archiwum dokumentów, system księgowy. Rysuje się go jako walec, tradycyjny symbol bazy danych. Proces z niego czyta i do niego pisze, ale nie jest jego właścicielem. Magazyn danych był, zanim ruszyła instancja procesu, i będzie po jej zakończeniu.
+
+## Magazyn danych czy obiekt danych
+
+Różnica między magazynem danych a [obiektem danych](/pl/knowledge/bpmn/data/data-objects/) to czas życia informacji i to, do kogo należy.
+
+Obiekt danych należy do jednej instancji procesu. Powstaje w trakcie instancji i znika razem z nią. Dwie instancje nigdy nie współdzielą obiektu danych.
+
+Magazyn danych nie należy do żadnej instancji. Istnieje samodzielnie, a każda instancja każdego procesu, który go używa, widzi tę samą zawartość. Gdy jedna instancja zapisze w CRM nowego klienta, następna instancja może go odczytać.
+
+<BpmnViewer src="/diagrams/bpmn/data-stores-pl.bpmn" title="Obsługa zamówienia: magazyny danych i obiekt danych" height="400px" />
+
+W przykładzie zamówienie jest sprawdzane w CRM, zapisywane w bazie zamówień i potwierdzane klientowi. CRM i baza zamówień to magazyny danych: istnieją niezależnie od tego konkretnego zamówienia, a wiele zamówień z nich czyta i do nich pisze. Samo zamówienie to obiekt danych: należy do tej instancji, a zadania, które je zapisują i potwierdzają, pracują na nim.
+
+Przy wyborze między nimi przydaje się pytanie: „Czy ktoś będzie szukał tej informacji po zakończeniu procesu?”. Jeśli tak, bo informacja jest przechowywana na potrzeby raportowania, ze względów prawnych albo dla innych procesów, to jest to magazyn danych. Jeśli informacja ma znaczenie tylko, dopóki proces działa, to jest to obiekt danych.
+
+## Co reprezentuje magazyn danych
+
+Magazyn danych to pojęcie logiczne, a nie techniczne. „CRM” na diagramie nie określa produktu, serwera ani schematu. Może oznaczać jedną tabelę w bazie danych, całą aplikację, szafę z segregatorami albo wspólny arkusz kalkulacyjny. Na diagramach biznesowych magazyny danych nazywa się zwykle od systemu, który zna biznes („CRM”, „ERP”, „Archiwum”); na diagramach technicznych od danych, które przechowują („Rekordy klientów”, „Baza zamówień”).
+
+Podobnie jak obiekt danych, magazyn danych na diagramie to referencja do magazynu danych zdefiniowanego w modelu, więc ten sam magazyn może pojawić się kilka razy na jednym diagramie, blisko czynności, które go używają.
+
+## Odczyt i zapis
+
+Magazyny danych łączy się z czynnościami asocjacjami danych, tak samo jak obiekty danych. Strzałka od magazynu do czynności znaczy odczyt; strzałka od czynności do magazynu znaczy zapis. I tak samo jak przy obiektach danych asocjacje nie wpływają na kolejność wykonania: czynność nie czeka, aż coś pojawi się w magazynie danych. Jeśli proces ma reagować na zmianę danych w magazynie, trzeba to zamodelować zdarzeniem, na przykład zdarzeniem warunkowym albo komunikatem wysyłanym przez system, do którego magazyn należy.
+
+Magazyny danych mają jeszcze jedną osobliwość: ponieważ są współdzielone, kilka instancji może jednocześnie z nich czytać i do nich pisać. BPMN nic nie mówi o tym, jak rozwiązuje się konflikty, czy zapisy są transakcyjne ani co widzi instancja, gdy inna instancja zmienia ten sam rekord. To właściwości prawdziwego systemu, który stoi za magazynem, a diagram, który od nich zależy, powinien to powiedzieć w adnotacji tekstowej.
+
+## Magazyny danych a pule
+
+Magazyn danych można narysować poza wszystkimi pulami. Wyraża to, że nie należy do procesu żadnego pojedynczego uczestnika, na przykład wspólny rejestr, z którego korzysta kilka organizacji. W praktyce większość magazynów danych rysuje się wewnątrz puli uczestnika, do którego należą, albo obok niej, co jasno pokazuje, kto jest ich właścicielem.
+
+Gdy magazyn należy do innego uczestnika, na przykład katalog dostawcy, zwykle dokładniej jest zamodelować dostęp do niego jako komunikację z tym uczestnikiem, za pomocą przepływu komunikatów, niż jako asocjację danych przez granicę puli. Bezpośredni odczyt cudzej bazy danych to techniczny szczegół integracji, nad którym kontrolę ma drugi uczestnik, i model współpracy powinien to pokazywać.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 nie wykonują magazynów danych. Odczyt i zapis w bazie danych albo systemie biznesowym wykonują same czynności: zadanie usługi z job workerem, konektor, delegat albo zadanie zewnętrzne wywołuje system. Magazyny danych narysowane na diagramie dokumentują, których systemów dotyka proces, co jest cenną informacją dla utrzymania i dla każdego, kto te systemy zmienia.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to użycie obiektu danych dla informacji, która przeżywa instancję, na przykład rekordu klienta, albo magazynu danych dla informacji, która istnieje tylko w trakcie jednej instancji. Drugi to oczekiwanie, że czynność ruszy, gdy w magazynie pojawią się dane. Trzeci to rysowanie bezpośrednich asocjacji danych do bazy innego uczestnika zamiast modelowania komunikacji z nim. Czwarty to nazywanie magazynów danych od produktów technicznych na diagramie dla czytelników biznesowych, którzy znają system pod inną nazwą.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o magazynach danych (Data Stores)
+- [Dokumentacja Camunda 8: konektory](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)

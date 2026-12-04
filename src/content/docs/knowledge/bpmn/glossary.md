@@ -139,3 +139,17 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | handover | przekazanie | The point where a sequence flow crosses from one lane to another and the work changes hands. |
 | message | komunikat | Any communication from one participant to another, whatever the channel; the content that a message flow carries. See [message flow](/knowledge/bpmn/collaboration/message-flow/). |
 | initiating / non-initiating message | komunikat inicjujący / odpowiadający | A message that starts an exchange (white envelope) and one that answers it (grey envelope). |
+
+## Data and artifacts
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| data object reference | referencja do obiektu danych | A shape on the diagram that points to a data object; one data object can be drawn several times, each time in a different state. See [data objects](/knowledge/bpmn/data/data-objects/). |
+| collection | kolekcja | A data object (or data input or output) that holds a list of items, marked with three vertical lines. |
+| data state | stan danych | The state of a data object at a given point, written in square brackets after its name, such as "Application [checked]". |
+| data input / data output | wejście danych / wyjście danych | What a process or activity needs from outside and what it hands back; together they form its data interface. See [data inputs and outputs](/knowledge/bpmn/data/data-io/). |
+| input-output specification / input set / output set | specyfikacja wejść i wyjść / zestaw wejść / zestaw wyjść | The formal list of data inputs and outputs of a process or activity, grouped into combinations that are enough to start it or that it produces together. |
+| data input association / data output association | asocjacja danych wejściowych / wyjściowych | The dotted arrows that copy data into an element before it runs and out of it after it completes. See [data associations and properties](/knowledge/bpmn/data/data-associations/). |
+| property | właściwość | A variable of a process, activity or event that is not shown on the diagram, comparable to a local variable. |
+| item definition | definicja elementu | The reference to an external definition of the structure of a data element or message, typically an XML Schema type. |
+| category value | wartość kategorii | What a group formally represents: the elements inside it belong to the named category. See [artifacts](/knowledge/bpmn/data/artifacts/). |

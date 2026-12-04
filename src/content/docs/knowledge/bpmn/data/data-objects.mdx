@@ -1,0 +1,60 @@
+---
+title: "Data objects"
+description: "What a data object is in BPMN, how it differs from a data object reference, how collections and states are shown, and how long a data object lives within its scope."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+A data object stands for information that a process works with during one instance: an application, an order, an invoice, a report. It is drawn as a sheet of paper with a folded top right corner, and it is connected to the activities that read or write it with dotted lines. It is the most common data element on BPMN diagrams, and the one that business readers understand most easily, because it looks like a document.
+
+## Data object and data object reference
+
+The specification distinguishes between a **data object** and a **data object reference**. The data object is the information itself, defined once in a process or sub-process. A data object reference is a shape on the diagram that points to it. One data object can have several references, so the same "Application" can be drawn near the beginning of the process and again near the end, without lines crossing the whole diagram. All references show the same information.
+
+This distinction matters mainly for states. Each reference can show the data object in a different state, which is how a diagram tells the story of a document as it moves through the process. In everyday modelling the word "data object" is used for both, and tools hide the difference: drawing a data object on the canvas creates both the object and its first reference.
+
+## An example
+
+<BpmnViewer src="/diagrams/bpmn/data-objects.bpmn" title="Loan application: data objects, a collection and a state" height="400px" />
+
+In the example, a bank handles a loan application. The "Check application" task reads two data objects: the application itself and the supporting documents. It produces the application in the state "checked", which the risk assessment then reads. The risk assessment produces a risk score, which the decision reads. The diagram shows not only the order of the work, but also what each step needs and what it leaves behind.
+
+## Reading and writing
+
+The dotted line between a data object and an activity is a data association, and its arrowhead shows the direction. An arrow from the data object to the activity means the activity reads it; an arrow from the activity to the data object means the activity writes it. A task can have several inputs and several outputs.
+
+Data associations do not affect the order of execution. The "Assess risk" task in the example does not start because the checked application exists; it starts because the sequence flow from "Check application" brings a token to it. The data association only documents that the task uses the application. If a process depends on data being available, that dependency must be expressed with sequence flow or events, not with data associations alone. This is one of the most common misreadings of BPMN diagrams, and it is worth stating plainly: data does not drive the flow.
+
+Data objects can also be connected to events. A message start event can output the data of the message that started the process, and a throwing message event can take a data object as the content of the message it sends.
+
+## Collections
+
+A data object marked with three vertical lines at its bottom centre is a **collection**: a list of items of the same kind rather than a single item. In the example, "Supporting documents" is a collection, because an application comes with several documents. The same marker is used for multi-instance activities, and the two fit together naturally: a multi-instance activity often works on a collection, with one instance for each item, as described on the page about [multi-instance activities](/knowledge/bpmn/activities/multi-instance/).
+
+## States
+
+A data object can carry a **state**, written in square brackets after its name: "Application [checked]", "Invoice [paid]", "Contract [signed]". The state says what has happened to the data so far. Showing states is one of the clearest ways to explain a process to business readers, because they usually think in terms of documents and their states rather than in terms of tasks. A sequence of data object references with different states, from "draft" through "submitted" and "approved" to "archived", tells the life story of a document alongside the flow of work.
+
+The specification defines the state as a separate attribute of the data object reference. The square brackets are the usual way of displaying it, and many tools simply let the modeller write it into the name.
+
+## How long a data object lives
+
+A data object belongs to the process or sub-process in which it is defined, and its lifetime is tied to that scope. A data object defined at the level of the process exists for the whole process instance and disappears when the instance ends. A data object defined inside a sub-process exists only while that sub-process is running, and is not visible to the rest of the process. This makes sub-processes a natural way to keep temporary data local, in the same way that a block in a programming language keeps a local variable from leaking out.
+
+Because data objects are tied to one instance, two instances of the same process never share a data object. The application in one instance is a different application from the one in another instance. Information that several instances need to share belongs in a data store, which is described on the page about [data stores](/knowledge/bpmn/data/data-stores/).
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 keep the data of a process instance in process variables, and define what an activity receives and returns with input and output mappings on the activity. Data objects and data associations drawn on the diagram are kept in the model file and shown by the modelling and monitoring tools, but the engines do not execute them; Camunda 8's BPMN coverage page says that data objects and data stores are supported for modelling purposes only. They are documentation for the reader. It is good practice to name data objects after the variables or documents they stand for, so that the diagram and the configuration tell the same story.
+:::
+
+## Common mistakes
+
+The first mistake is expecting a data association to start an activity, when only sequence flow does that. The second is connecting a data object to every activity in the process, which buries the flow under dotted lines. The third is using a data object for information that outlives the instance, such as a customer record, which belongs in a data store. The fourth is showing many states of the same document without any of them mattering for the process, which adds shapes without adding meaning.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Data Objects sub-clause, including data object references, collections and data states
+- [Camunda 8 documentation: variables](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Camunda 8 documentation: BPMN coverage](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)

@@ -139,3 +139,17 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | handover | przekazanie | Miejsce, w którym przepływ sekwencji przechodzi z jednego toru do drugiego, a praca zmienia ręce. |
 | message | komunikat | Każda forma komunikacji od jednego uczestnika do drugiego, niezależnie od kanału; treść niesiona przez przepływ komunikatów. Zob. [przepływ komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/). |
 | initiating / non-initiating message | komunikat inicjujący / odpowiadający | Komunikat, który rozpoczyna wymianę (biała koperta), i taki, który na niego odpowiada (szara koperta). |
+
+## Dane i artefakty
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| data object reference | referencja do obiektu danych | Kształt na diagramie wskazujący obiekt danych; jeden obiekt danych można narysować kilka razy, za każdym razem w innym stanie. Zob. [obiekty danych](/pl/knowledge/bpmn/data/data-objects/). |
+| collection | kolekcja | Obiekt danych (albo wejście lub wyjście danych) przechowujący listę elementów, oznaczony trzema pionowymi kreskami. |
+| data state | stan danych | Stan obiektu danych w danym miejscu procesu, zapisywany w nawiasach kwadratowych po nazwie, na przykład „Wniosek [sprawdzony]”. |
+| data input / data output | wejście danych / wyjście danych | To, czego proces albo czynność potrzebuje z zewnątrz, i to, co oddaje; razem tworzą jej interfejs danych. Zob. [wejścia i wyjścia danych](/pl/knowledge/bpmn/data/data-io/). |
+| input-output specification / input set / output set | specyfikacja wejść i wyjść / zestaw wejść / zestaw wyjść | Formalna lista wejść i wyjść danych procesu albo czynności, pogrupowana w kombinacje, które wystarczają do startu albo są wytwarzane razem. |
+| data input association / data output association | asocjacja danych wejściowych / wyjściowych | Kropkowane strzałki, które kopiują dane do elementu przed jego wykonaniem i z niego po zakończeniu. Zob. [asocjacje danych i właściwości](/pl/knowledge/bpmn/data/data-associations/). |
+| property | właściwość | Zmienna procesu, czynności albo zdarzenia, której nie pokazuje się na diagramie; odpowiednik zmiennej lokalnej. |
+| item definition | definicja elementu | Odwołanie do zewnętrznej definicji struktury elementu danych albo komunikatu, zwykle typu w XML Schema. |
+| category value | wartość kategorii | To, co formalnie reprezentuje grupa: elementy w jej wnętrzu należą do nazwanej kategorii. Zob. [artefakty](/pl/knowledge/bpmn/data/artifacts/). |

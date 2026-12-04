@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_Artifacts"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:category id="Category_PaymentGroup">
+    <bpmn:categoryValue id="CV_PaymentGroup" value="Payment handling" />
+  </bpmn:category>
+  <bpmn:process id="Process_Artifacts" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Payment notified">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Start_def" />
+    </bpmn:startEvent>
+    <bpmn:task id="Receive" name="Record payment">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Check" name="Check payment">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Receipt" name="Issue receipt">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Archive" name="Archive documents">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="End" name="Payment settled">
+      <bpmn:incoming>F5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Receive" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Receive" targetRef="Check" />
+    <bpmn:sequenceFlow id="F3" sourceRef="Check" targetRef="Receipt" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Receipt" targetRef="Archive" />
+    <bpmn:sequenceFlow id="F5" sourceRef="Archive" targetRef="End" />
+    <bpmn:textAnnotation id="Note1">
+      <bpmn:text>Card and bank transfer only</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note2">
+      <bpmn:text>Kept for 5 years</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="A1" sourceRef="Note1" targetRef="Check" />
+    <bpmn:association id="A2" sourceRef="Note2" targetRef="Archive" />
+    <bpmn:group id="PaymentGroup" categoryValueRef="CV_PaymentGroup" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Artifacts">
+    <bpmndi:BPMNPlane id="Plane_Artifacts" bpmnElement="Process_Artifacts">
+      <bpmndi:BPMNShape id="PaymentGroup_di" bpmnElement="PaymentGroup">
+        <dc:Bounds x="210" y="130" width="440" height="140" />
+        <bpmndi:BPMNLabel><dc:Bounds x="220" y="248" width="120" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Receive_di" bpmnElement="Receive">
+        <dc:Bounds x="230" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Check_di" bpmnElement="Check">
+        <dc:Bounds x="380" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Receipt_di" bpmnElement="Receipt">
+        <dc:Bounds x="530" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Archive_di" bpmnElement="Archive">
+        <dc:Bounds x="680" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+        <dc:Bounds x="832" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="800" y="224" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note1_di" bpmnElement="Note1">
+        <dc:Bounds x="400" y="40" width="160" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note2_di" bpmnElement="Note2">
+        <dc:Bounds x="700" y="300" width="140" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="230" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="330" y="200" />
+        <di:waypoint x="380" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="480" y="200" />
+        <di:waypoint x="530" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="630" y="200" />
+        <di:waypoint x="680" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="780" y="200" />
+        <di:waypoint x="832" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A1_di" bpmnElement="A1">
+        <di:waypoint x="430" y="80" />
+        <di:waypoint x="430" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A2_di" bpmnElement="A2">
+        <di:waypoint x="730" y="300" />
+        <di:waypoint x="730" y="240" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

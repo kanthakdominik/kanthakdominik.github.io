@@ -1,0 +1,58 @@
+---
+title: "Asocjacje danych i właściwości"
+description: "Jak asocjacje danych przenoszą informacje między elementami danych a czynnościami i zdarzeniami, czym są właściwości i jak komunikaty przenoszą dane między uczestnikami."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Elementy danych opisane na poprzednich stronach mówią, jakie informacje istnieją. Ta strona opisuje, jak się przemieszczają: z obiektów i magazynów danych do czynności, z czynności z powrotem do obiektów danych i od jednego uczestnika do drugiego. Biorą w tym udział trzy pojęcia: asocjacje danych, właściwości i komunikaty.
+
+## Asocjacje danych
+
+Asocjacja danych (data association) to kropkowana linia z otwartym grotem, która łączy element danych z czynnością albo zdarzeniem. To jedyny łącznik, który przenosi dane. Przepływ sekwencji przenosi tokeny, przepływ komunikatów przenosi komunikaty między uczestnikami, a asocjacje danych przenoszą dane w obrębie jednego procesu.
+
+Są dwa rodzaje. **Asocjacja danych wejściowych** (data input association) wprowadza dane do czynności albo zdarzenia łapiącego: strzałka wskazuje od obiektu danych, magazynu danych albo wejścia danych do elementu, który ich używa. **Asocjacja danych wyjściowych** (data output association) wyprowadza dane z czynności albo zdarzenia rzucającego: strzałka wskazuje od elementu do obiektu danych, magazynu danych albo wyjścia danych, które przyjmuje wynik.
+
+<BpmnViewer src="/diagrams/bpmn/data-associations-pl.bpmn" title="Faktura: dane przekazywane między zadaniami i wysyłane jako komunikat" height="460px" />
+
+W przykładzie sklep przygotowuje fakturę po wysłaniu zamówienia. Zadanie „Przygotuj fakturę” zapisuje fakturę w obiekcie danych przez asocjację wyjściową. Zadanie „Wyślij fakturę” odczytuje ją przez asocjację wejściową i wysyła klientowi. Faktura wędruje więc dwa razy: raz wewnątrz procesu sklepu, asocjacjami danych, i raz między uczestnikami, jako treść komunikatu.
+
+## Co dzieje się na asocjacji
+
+Specyfikacja dokładnie definiuje, co robi asocjacja danych, gdy wykonuje się element, do którego jest przypięta. Asocjacja wejściowa jest obliczana tuż przed startem czynności: bieżąca wartość źródła jest kopiowana do wejścia danych czynności. Asocjacja wyjściowa jest obliczana, gdy czynność się kończy: wartość wyjścia danych czynności jest kopiowana do celu. Dane są kopiowane, a nie współdzielone, w tych dwóch momentach.
+
+Asocjacja danych może też zawierać **przekształcenie** (transformation), wyrażenie, które oblicza cel ze źródła, oraz **przypisania** (assignments), które kopiują poszczególne części struktury. Pozwalają one na przykład przekazać zadaniu wysyłki tylko adres klienta z dużej struktury zamówienia. Diagramy nigdy nie pokazują tych szczegółów; istnieją w modelu dla narzędzi i silników, które z nich korzystają.
+
+Najważniejszą konsekwencję tych reguł wspomniała już strona o [obiektach danych](/pl/knowledge/bpmn/data/data-objects/), ale warto ją powtórzyć: asocjacja danych niczego nie uruchamia. Jest obliczana, gdy czynność się zaczyna albo kończy, dlatego że dotarł do niej token, nigdy odwrotnie.
+
+## Asocjacje bez grotów
+
+Kropkowana linia bez grotu, która łączy obiekt danych z przepływem sekwencji, to skrót. Znaczy, że obiekt danych jest wyjściem elementu przed przepływem i wejściem elementu za nim. Ta forma jest poprawna i zwięzła, ale mniej precyzyjna niż dwie osobne asocjacje, a wiele narzędzi rysuje ją jako zwykłą asocjację. Na diagramach, które mają być czytane uważnie, dwie jawne asocjacje są czytelniejsze.
+
+## Właściwości
+
+**Właściwość** (property) to zmienna należąca do procesu, czynności albo zdarzenia, której nie rysuje się na diagramie. Przechowuje dane, których element potrzebuje wewnętrznie, na przykład licznik, wynik pośredni albo flagę. Właściwości są w BPMN najbliższe zmiennym lokalnym w języku programowania. Są widoczne tylko w elemencie, który je definiuje, i w jego elementach podrzędnych, a znikają, gdy element się kończy.
+
+Właściwości są niewidoczne celowo. To szczegóły techniczne, które tylko zaśmiecałyby diagram. Nabierają znaczenia, gdy model jest używany przez narzędzie generujące kod albo przez silnik, który ściśle trzyma się modelu danych ze specyfikacji.
+
+## Komunikaty jako dane
+
+Komunikat, przedstawiony w rozdziale o [uczestnikach i współpracy](/pl/knowledge/bpmn/collaboration/message-flow/), też jest elementem danych. Ma treść, określoną definicją elementu (item definition) tak samo jak obiekt danych, a elementy, które go wysyłają i odbierają, można łączyć z danymi. Zadanie wysyłania albo rzucające zdarzenie komunikatu bierze treść komunikatu ze swoich wejść danych; zadanie odbioru albo łapiące zdarzenie komunikatu umieszcza treść komunikatu w swoich wyjściach danych.
+
+To zamyka pętlę między wewnętrznymi danymi procesu a jego komunikacją z innymi uczestnikami. W przykładzie obiekt danych „Faktura” jest wejściem zadania wysyłania i w ten sposób staje się treścią komunikatu „faktura”, który otrzymuje klient. Przepływ komunikatów narysowany między pulami pokazuje, dokąd komunikat wędruje; asocjacje danych na obu końcach pokazują, skąd pochodzi jego treść i dokąd trafia.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 nie obliczają asocjacji danych, przekształceń ani właściwości z BPMN. Używają zmiennych procesu i własnych mapowań wejść i wyjść: w Camundzie 8 mapowań z wyrażeniami źródła i celu na każdym elemencie, gdzie mapowania wejściowe tworzą zmienne lokalne elementu, a wyjściowe zapisują wyniki z powrotem do zakresu nadrzędnego; w Camundzie 7 parametrów wejściowych i wyjściowych o tym samym przeznaczeniu. Treścią komunikatu jest zestaw zmiennych, które nadawca przekazuje przy jego publikacji albo korelacji. Semantyka jest bliska specyfikacji, czyli kopiowanie do środka przed wykonaniem elementu i na zewnątrz po jego zakończeniu, ale konfiguruje się ją w kategoriach silnika.
+:::
+
+## Częste błędy
+
+Pierwszy błąd to odczytywanie asocjacji danych jako wyzwalacza, tak jakby czynność ruszała, gdy jej wejście staje się dostępne. Drugi to rysowanie asocjacji danych bez kierunku, przez co czytelnik nie wie, czy czynność dane odczytuje, czy zapisuje. Trzeci to przekazywanie całej dużej struktury każdej czynności, gdy każda potrzebuje tylko jej małej części, co wiąże wszystkie czynności ze strukturą. Czwarty to pokazywanie treści komunikatu jako obiektu danych w puli odbiorcy bez połączenia z elementem, który komunikat odbiera.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdziały o asocjacjach danych, właściwościach i komunikatach (Data Associations, Properties, Message) oraz semantyka wykonania danych
+- [Dokumentacja Camunda 8: zmienne](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Dokumentacja Camunda 7: zmienne procesu](https://docs.camunda.org/manual/latest/user-guide/process-engine/variables/)
