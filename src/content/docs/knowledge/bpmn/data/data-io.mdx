@@ -6,22 +6,44 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A data object is information that a process creates and uses internally. A **data input** and a **data output** are something different: they describe what a process or an activity needs to receive from outside in order to work, and what it hands back when it finishes. Together they form the data interface of the process, in the same way that the parameters and return value form the interface of a function in a programming language.
 
+<AtAGlance symbol="data-input" facts={[
+  { term: 'Drawn as', value: 'A data object with an empty (input) or filled (output) arrow' },
+  { term: 'Describes', value: 'What the process needs from outside and hands back' },
+  { term: 'Like', value: 'The parameters and return value of a function' },
+  { term: 'Matters most', value: 'For called processes and processes started from outside' },
+]} />
+
 ## How they look
 
-A data input is drawn like a data object, a sheet with a folded corner, with an empty arrow in its top left corner. A data output looks the same, with a filled arrow. The difference between empty and filled is the same as for events: empty means receiving, filled means producing.
+| Element | Drawn as | Meaning |
+| --- | --- | --- |
+| <BpmnSymbol name="data-object" size={26} /> Data object | A sheet with a folded corner | Information created and used inside the process |
+| <BpmnSymbol name="data-input" size={26} /> Data input | The same, with an empty arrow | Something the process receives from outside |
+| <BpmnSymbol name="data-output" size={26} /> Data output | The same, with a filled arrow | Something the process hands back when it finishes |
 
-<BpmnViewer src="/diagrams/bpmn/data-io.bpmn" title="Loan assessment process with a data input and a data output" height="400px" />
+The difference between empty and filled is the same as for events: empty means receiving, filled means producing.
 
-In the example, a loan assessment process receives a loan application as its data input and returns a loan decision as its data output. Inside the process, the first task reads the input and produces an assessment, an ordinary data object that exists only within the process. The second task reads the assessment and writes the output. A caller of this process does not need to know about the assessment; it only needs to provide the application and receive the decision.
+<BpmnViewer src="/diagrams/bpmn/data-io.bpmn" title="Loan assessment process with a data input and a data output" height="400px" markers={[{ element: 'In', n: 1 }, { element: 'Assessment', n: 2 }, { element: 'Out', n: 3 }]} />
 
+<DiagramLegend items={[
+  { n: 1, title: 'Data input "Loan application"', text: 'What the process receives. The first task reads it.' },
+  { n: 2, title: 'Data object "Assessment"', text: 'An ordinary data object that exists only within the process. The second task reads it.' },
+  { n: 3, title: 'Data output "Loan decision"', text: 'What the process returns. A caller only needs to provide the application and receive the decision; it does not need to know about the assessment.' },
+]} />
 ## The input-output specification
 
 Behind the shapes on the diagram, the specification defines an **input-output specification** for every process and every activity. It lists the data inputs and data outputs, and groups them into **input sets** and **output sets**.
 
-An input set is a combination of inputs that is enough for the process or activity to start. Most of the time there is one input set containing all inputs. Several input sets express alternatives: for example, an identity check could start either with a passport number or with a national ID number and date of birth. An output set is a combination of outputs that is produced together when the work ends; several output sets express different kinds of result, such as a normal result and an exceptional one.
+| | What it is | Several of them express |
+| --- | --- | --- |
+| **Input set** | A combination of inputs that is enough for the process or activity to start | Alternatives: an identity check could start with a passport number, or with a national ID number and date of birth |
+| **Output set** | A combination of outputs produced together when the work ends | Different kinds of result, such as a normal and an exceptional one |
 
 Input and output sets are rarely shown or used on business diagrams, and most modelling tools do not offer a convenient way to edit them. They matter mainly for tools and engines that generate interfaces from the model. For a reader of the diagram, it is enough to know that inputs and outputs exist and what they are.
 
@@ -43,7 +65,12 @@ Neither Camunda 7 nor Camunda 8 uses BPMN data inputs, outputs and input-output 
 
 ## Common mistakes
 
-The first mistake is confusing data inputs with data objects: an input comes from outside the process, a data object is created inside it. The second is a called process with no defined inputs or outputs, which forces each caller to guess what to pass. The third is modelling detailed input and output sets on a diagram meant for business readers, who gain nothing from them. The fourth is using a data output for information that is only used inside the process and never returned.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Confusing data inputs with data objects | Information created inside the process looks as if a caller must provide it | Inputs come from outside; data objects are created inside |
+| A called process with no defined inputs or outputs | Every caller has to guess what to pass | Write down the interface, even only as data inputs on the diagram |
+| Detailed input and output sets on a business diagram | Readers gain nothing from them | Keep them for tools that generate interfaces |
+| A data output for information used only inside | The interface promises a result that is never returned | Use a data object |
 
 ## Sources
 

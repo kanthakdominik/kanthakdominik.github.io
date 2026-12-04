@@ -6,22 +6,53 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Elementy danych opisane na poprzednich stronach mówią, jakie informacje istnieją. Ta strona opisuje, jak się przemieszczają: z obiektów i magazynów danych do czynności, z czynności z powrotem do obiektów danych i od jednego uczestnika do drugiego. Biorą w tym udział trzy pojęcia: asocjacje danych, właściwości i komunikaty.
+
+<AtAGlance symbol="association" facts={[
+  { term: 'Wygląd', value: 'Kropkowana linia z otwartym grotem' },
+  { term: 'Przenosi', value: 'Dane w obrębie jednego procesu' },
+  { term: 'Kopiuje', value: 'Do środka przed wykonaniem elementu, na zewnątrz po zakończeniu' },
+  { term: 'Wyzwala', value: 'Nic; o tym, kiedy element rusza, decydują tokeny' },
+]} />
 
 ## Asocjacje danych
 
 Asocjacja danych (data association) to kropkowana linia z otwartym grotem, która łączy element danych z czynnością albo zdarzeniem. To jedyny łącznik, który przenosi dane. Przepływ sekwencji przenosi tokeny, przepływ komunikatów przenosi komunikaty między uczestnikami, a asocjacje danych przenoszą dane w obrębie jednego procesu.
 
-Są dwa rodzaje. **Asocjacja danych wejściowych** (data input association) wprowadza dane do czynności albo zdarzenia łapiącego: strzałka wskazuje od obiektu danych, magazynu danych albo wejścia danych do elementu, który ich używa. **Asocjacja danych wyjściowych** (data output association) wyprowadza dane z czynności albo zdarzenia rzucającego: strzałka wskazuje od elementu do obiektu danych, magazynu danych albo wyjścia danych, które przyjmuje wynik.
+| Rodzaj | Kierunek strzałki | Kiedy jest obliczana |
+| --- | --- | --- |
+| **Asocjacja danych wejściowych** (data input association) | Od obiektu danych, magazynu albo wejścia do czynności albo zdarzenia łapiącego, które ich używa | Tuż przed rozpoczęciem czynności |
+| **Asocjacja danych wyjściowych** (data output association) | Od czynności albo zdarzenia rzucającego do obiektu danych, magazynu albo wyjścia, które przyjmuje wynik | Gdy czynność się kończy |
 
-<BpmnViewer src="/diagrams/bpmn/data-associations-pl.bpmn" title="Faktura: dane przekazywane między zadaniami i wysyłane jako komunikat" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/data-associations-pl.bpmn" title="Faktura: dane przekazywane między zadaniami i wysyłane jako komunikat" height="460px" markers={[{ element: 'Prepare', n: 1 }, { element: 'Invoice', n: 2 }, { element: 'Send', n: 3 }]} />
 
-W przykładzie sklep przygotowuje fakturę po wysłaniu zamówienia. Zadanie „Przygotuj fakturę” zapisuje fakturę w obiekcie danych przez asocjację wyjściową. Zadanie „Wyślij fakturę” odczytuje ją przez asocjację wejściową i wysyła klientowi. Faktura wędruje więc dwa razy: raz wewnątrz procesu sklepu, asocjacjami danych, i raz między uczestnikami, jako treść komunikatu.
+<DiagramLegend items={[
+  { n: 1, title: 'Przygotuj fakturę', text: 'Po wysłaniu zamówienia to zadanie zapisuje fakturę w obiekcie danych przez asocjację wyjściową.' },
+  { n: 2, title: 'Obiekt danych „Faktura”', text: 'Faktura wędruje po raz pierwszy wewnątrz procesu sklepu, asocjacjami danych.' },
+  { n: 3, title: 'Wyślij fakturę', text: 'Zadanie odczytuje fakturę przez asocjację wejściową i wysyła ją klientowi: to druga podróż, między uczestnikami, jako treść komunikatu.' },
+]} />
 
 ## Co dzieje się na asocjacji
 
-Specyfikacja dokładnie definiuje, co robi asocjacja danych, gdy wykonuje się element, do którego jest przypięta. Asocjacja wejściowa jest obliczana tuż przed startem czynności: bieżąca wartość źródła jest kopiowana do wejścia danych czynności. Asocjacja wyjściowa jest obliczana, gdy czynność się kończy: wartość wyjścia danych czynności jest kopiowana do celu. Dane są kopiowane, a nie współdzielone, w tych dwóch momentach.
+Specyfikacja dokładnie definiuje, co robi asocjacja danych, gdy wykonuje się element, do którego jest przypięta.
+
+<Steps>
+
+1. **Token dociera do czynności.** To on, a nie dane, sprawia, że czynność się wykonuje.
+
+2. **Obliczane są asocjacje wejściowe.** Tuż przed rozpoczęciem czynności bieżąca wartość każdego źródła jest kopiowana do wejścia danych czynności.
+
+3. **Czynność wykonuje pracę** na własnych kopiach.
+
+4. **Obliczane są asocjacje wyjściowe.** Gdy czynność się kończy, wartość każdego wyjścia danych jest kopiowana do celu.
+
+</Steps>
+
+Dane są w tych dwóch chwilach kopiowane, a nie współdzielone.
 
 Asocjacja danych może też zawierać **przekształcenie** (transformation), wyrażenie, które oblicza cel ze źródła, oraz **przypisania** (assignments), które kopiują poszczególne części struktury. Pozwalają one na przykład przekazać zadaniu wysyłki tylko adres klienta z dużej struktury zamówienia. Diagramy nigdy nie pokazują tych szczegółów; istnieją w modelu dla narzędzi i silników, które z nich korzystają.
 
@@ -43,13 +74,26 @@ Komunikat, przedstawiony w rozdziale o [uczestnikach i współpracy](/pl/knowled
 
 To zamyka pętlę między wewnętrznymi danymi procesu a jego komunikacją z innymi uczestnikami. W przykładzie obiekt danych „Faktura” jest wejściem zadania wysyłania i w ten sposób staje się treścią komunikatu „faktura”, który otrzymuje klient. Przepływ komunikatów narysowany między pulami pokazuje, dokąd komunikat wędruje; asocjacje danych na obu końcach pokazują, skąd pochodzi jego treść i dokąd trafia.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 nie obliczają asocjacji danych, przekształceń ani właściwości z BPMN. Używają zmiennych procesu i własnych mapowań wejść i wyjść: w Camundzie 8 mapowań z wyrażeniami źródła i celu na każdym elemencie, gdzie mapowania wejściowe tworzą zmienne lokalne elementu, a wyjściowe zapisują wyniki z powrotem do zakresu nadrzędnego; w Camundzie 7 parametrów wejściowych i wyjściowych o tym samym przeznaczeniu. Treścią komunikatu jest zestaw zmiennych, które nadawca przekazuje przy jego publikacji albo korelacji. Semantyka jest bliska specyfikacji, czyli kopiowanie do środka przed wykonaniem elementu i na zewnątrz po jego zakończeniu, ale konfiguruje się ją w kategoriach silnika.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Mapowania wejścia i wyjścia z wyrażeniami źródła i celu na każdym elemencie: mapowania wejścia tworzą zmienne lokalne elementu, a mapowania wyjścia zapisują wyniki z powrotem do zakresu nadrzędnego. Treść komunikatu to zbiór zmiennych przekazanych przy jego publikowaniu albo korelacji.
+</TabItem>
+<TabItem label="Camunda 7">
+Parametry wejścia i wyjścia o tym samym celu. Treść komunikatu to zbiór zmiennych przekazanych przy korelacji.
+</TabItem>
+<TabItem label="Specyfikacja">
+Asocjacje danych, przekształcenia, przypisania i właściwości. Silniki ich nie obliczają, ale ich semantyka jest bliska mapowaniom silników: kopiowanie do środka przed wykonaniem elementu, na zewnątrz po jego zakończeniu.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to odczytywanie asocjacji danych jako wyzwalacza, tak jakby czynność ruszała, gdy jej wejście staje się dostępne. Drugi to rysowanie asocjacji danych bez kierunku, przez co czytelnik nie wie, czy czynność dane odczytuje, czy zapisuje. Trzeci to przekazywanie całej dużej struktury każdej czynności, gdy każda potrzebuje tylko jej małej części, co wiąże wszystkie czynności ze strukturą. Czwarty to pokazywanie treści komunikatu jako obiektu danych w puli odbiorcy bez połączenia z elementem, który komunikat odbiera.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Odczytywanie asocjacji danych jako wyzwalacza | Czytelnik oczekuje, że czynność ruszy, gdy pojawi się jej wejście | Pamiętaj, że czynności uruchamiają tylko tokeny |
+| Asocjacje bez kierunku | Nie wiadomo, czy czynność odczytuje, czy zapisuje | Rysuj grot na każdej asocjacji danych |
+| Cała duża struktura przekazywana każdej czynności | Każda czynność zależy od struktury | Przekazuj czynności tylko potrzebną część |
+| Treść komunikatu jako luźny obiekt danych w puli odbiorcy | Treść nie jest połączona z elementem, który odbiera komunikat | Połącz ją ze zdarzeniem albo zadaniem odbierającym |
 
 ## Źródła
 

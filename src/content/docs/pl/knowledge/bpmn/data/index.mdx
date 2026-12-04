@@ -1,0 +1,57 @@
+---
+title: "Dane w BPMN: przegląd"
+description: "Co standard BPMN mówi o danych, co celowo zostawia silnikom procesów i innym modelom oraz jak łączą się ze sobą elementy danych i artefakty opisane w tym rozdziale."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Każdy proces pracuje z informacjami. Zamówienie ma pozycje i adres dostawy, wniosek kredytowy kwotę i wnioskodawcę, zgłoszenie szkody zdjęcia i kosztorys. BPMN to język do opisu przepływu pracy, a nie struktury informacji, ale ma rodzinę elementów, które pokazują, jakich informacji proces potrzebuje, jakie wytwarza i jakie przechowuje. Ten rozdział opisuje te elementy, a także artefakty: adnotacje tekstowe, grupy i asocjacje, które dodają informacje dla czytelnika, nie wpływając na wykonanie procesu.
+
+## Co BPMN mówi o danych
+
+Specyfikacja daje danym skromne, ale jasne miejsce. Pozwala pokazać w modelu, że informacja istnieje, skąd pochodzi, które czynności ją odczytują, a które zapisują, i czy żyje tylko przez czas jednej instancji procesu, czy dłużej. Pozwala też formalnie określić, co wchodzi do procesu albo czynności, a co z nich wychodzi.
+
+| BPMN pokazuje | BPMN nie określa |
+| --- | --- |
+| Że informacja istnieje i skąd pochodzi | Struktury danych: pól, typów, relacji. Element danych może wskazywać zewnętrzną definicję, zwykle typ XML Schema; modele danych należą do diagramów klas UML, diagramów związków encji albo schematów baz danych |
+| Które czynności ją odczytują, a które zapisują | Czy dane są kopiowane, czy współdzielone, jak są przechowywane ani jak koordynować równoczesną pracę na tych samych danych |
+| Czy żyje przez jedną instancję, czy dłużej | Jak dane trafiają do systemu zewnętrznego |
+| Co wchodzi do procesu albo czynności, a co z nich wychodzi | Jak silnik przechowuje dane w czasie wykonania; silniki używają własnych zmiennych i mapowań, a elementy danych na diagramie głównie je dokumentują |
+
+## Elementy danych
+
+Elementy danych można podzielić według tego, jak długo żyją dane i skąd pochodzą.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/data/data-objects/', symbol: 'data-object', title: 'Obiekty danych', text: 'Informacja w obrębie jednej instancji procesu, tworzona, gdy jest potrzebna, i znikająca z końcem instancji. Może być kolekcją i mieć stan.' },
+  { href: '/pl/knowledge/bpmn/data/data-io/', symbol: 'data-input', title: 'Wejścia i wyjścia danych', text: 'Czego proces albo czynność potrzebuje z zewnątrz i co oddaje: jego interfejs.' },
+  { href: '/pl/knowledge/bpmn/data/data-stores/', symbol: 'data-store', title: 'Magazyny danych', text: 'Informacja istniejąca niezależnie od procesu, która przeżywa każdą instancję, na przykład baza klientów.' },
+  { href: '/pl/knowledge/bpmn/data/data-associations/', symbol: 'association', title: 'Asocjacje danych i właściwości', text: 'Jak dane wchodzą do czynności i z nich wychodzą, ukryte zmienne elementów i komunikaty jako dane.' },
+]} />
+
+## Artefakty
+
+Artefakty to osobna rodzina. **Adnotacja tekstowa** dodaje komentarz dla czytelnika, **grupa** wizualnie zbiera elementy, które do siebie należą, nawet ponad torami, a **asocjacja** przypina adnotację do elementu, którego dotyczy. Żaden z nich nie wpływa na przebieg procesu.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/data/artifacts/', symbol: 'annotation', title: 'Artefakty', text: 'Adnotacje tekstowe, grupy i asocjacje: elementy, które istnieją tylko dla czytelnika.' },
+]} />
+
+## Ile danych pokazywać
+
+Elementy danych wzbogacają diagram, ale też go zagęszczają. Każdy obiekt danych dodaje kształt i co najmniej jedną kropkowaną linię, a proces z dziesięcioma czynnościami, z których każda czyta i zapisuje trzy porcje danych, szybko staje się nieczytelny. Dobra reguła to pokazywać dane tam, gdzie pomagają czytelnikowi zrozumieć proces: gdzie powstaje dokument, gdzie jego stan zmienia się w istotny sposób, gdzie zależy od niego decyzja i gdzie informacja na dobre opuszcza proces. Danych, których używa każda czynność, na przykład zamówienia w procesie obsługi zamówień, nie trzeba łączyć z każdą czynnością; często wystarczy pokazać je raz albo napisać w adnotacji tekstowej, że wszystkie czynności na nich pracują.
+
+<Rule>
+Pokazuj dane tam, gdzie pomagają zrozumieć proces: gdzie powstaje dokument, gdzie ważnie zmienia się jego stan, gdzie zależy od niego decyzja i gdzie opuszcza proces.
+</Rule>
+
+Diagramy przeznaczone do wykonania to nieco inny przypadek. Dane są tam zdefiniowane w kategoriach silnika, jako zmienne i mapowania, a rysowanie każdej zmiennej jako obiektu danych powiela informacje, które już są w modelu. Wiele zespołów rysuje obiekty danych tylko dla dokumentów i rekordów ważnych dla czytelników biznesowych, a dane techniczne zostawia konfiguracji silnika.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział o elementach i danych (Items and Data) oraz podrozdział o artefaktach (Artifacts)

@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Obiekt danych reprezentuje informację, z którą proces pracuje w trakcie jednej instancji: wniosek, zamówienie, fakturę, raport. Rysuje się go jako kartkę papieru z zagiętym prawym górnym rogiem, a z czynnościami, które go odczytują albo zapisują, łączy się go kropkowanymi liniami. To najczęstszy element danych na diagramach BPMN i ten, który czytelnicy biznesowi rozumieją najłatwiej, bo wygląda jak dokument.
+
+<AtAGlance symbol="data-object" facts={[
+  { term: 'Wygląd', value: 'Kartka z zagiętym prawym górnym rogiem' },
+  { term: 'Żyje', value: 'W obrębie jednej instancji procesu albo podprocesu' },
+  { term: 'Odmiany', value: 'Kolekcja (trzy kreski), stan w nawiasach kwadratowych' },
+  { term: 'Steruje przepływem', value: 'Nigdy; robią to tylko przepływ sekwencji i zdarzenia' },
+]} />
 
 ## Obiekt danych i referencja do obiektu danych
 
@@ -17,15 +27,24 @@ To rozróżnienie ma znaczenie głównie dla stanów. Każda referencja może po
 
 ## Przykład
 
-<BpmnViewer src="/diagrams/bpmn/data-objects-pl.bpmn" title="Wniosek kredytowy: obiekty danych, kolekcja i stan" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/data-objects-pl.bpmn" title="Wniosek kredytowy: obiekty danych, kolekcja i stan" height="400px" markers={[{ element: 'Check', n: 1 }, { element: 'Docs', n: 2 }, { element: 'AppChecked', n: 3 }, { element: 'Score', n: 4 }]} />
 
-W przykładzie bank obsługuje wniosek kredytowy. Zadanie „Sprawdź wniosek” odczytuje dwa obiekty danych: sam wniosek i załączniki. Wytwarza wniosek w stanie „sprawdzony”, który odczytuje potem ocena ryzyka. Ocena ryzyka wytwarza ocenę ryzyka, którą odczytuje decyzja. Diagram pokazuje nie tylko kolejność pracy, ale też to, czego każdy krok potrzebuje i co po sobie zostawia.
+<DiagramLegend items={[
+  { n: 1, title: 'Sprawdź wniosek', text: 'Zadanie odczytuje dwa obiekty danych: sam wniosek i dokumenty uzupełniające.' },
+  { n: 2, title: 'Kolekcja', text: '„Dokumenty uzupełniające” mają znacznik trzech kresek, bo do wniosku dołącza się kilka dokumentów.' },
+  { n: 3, title: 'Stan', text: 'Sprawdzenie wytwarza „Wniosek [sprawdzony]”, który odczytuje potem ocena ryzyka.' },
+  { n: 4, title: 'Ocena ryzyka', text: 'Ocena wytwarza wynik punktowy, który odczytuje decyzja. Diagram pokazuje nie tylko kolejność pracy, ale też to, czego każdy krok potrzebuje i co po sobie zostawia.' },
+]} />
 
 ## Odczyt i zapis
 
 Kropkowana linia między obiektem danych a czynnością to asocjacja danych, a jej grot pokazuje kierunek. Strzałka od obiektu danych do czynności znaczy, że czynność go odczytuje; strzałka od czynności do obiektu danych znaczy, że czynność go zapisuje. Zadanie może mieć kilka wejść i kilka wyjść.
 
 Asocjacje danych nie wpływają na kolejność wykonania. Zadanie „Oceń ryzyko” w przykładzie nie rusza dlatego, że istnieje sprawdzony wniosek; rusza dlatego, że przepływ sekwencji od „Sprawdź wniosek” przynosi do niego token. Asocjacja danych tylko dokumentuje, że zadanie używa wniosku. Jeśli proces zależy od dostępności danych, tę zależność trzeba wyrazić przepływem sekwencji albo zdarzeniami, a nie samymi asocjacjami danych. To jedno z najczęstszych błędnych odczytań diagramów BPMN i warto powiedzieć to wprost: dane nie sterują przepływem.
+
+<Rule>
+Dane nie sterują przepływem: czynność zaczyna się, bo dotarł do niej token, a nie dlatego, że istnieje jej wejście.
+</Rule>
 
 Obiekty danych można też łączyć ze zdarzeniami. Zdarzenie początkowe komunikatu może wyprowadzić dane komunikatu, który uruchomił proces, a rzucające zdarzenie komunikatu może przyjąć obiekt danych jako treść wysyłanego komunikatu.
 
@@ -51,7 +70,12 @@ Camunda 7 i Camunda 8 trzymają dane instancji procesu w zmiennych procesu, a to
 
 ## Częste błędy
 
-Pierwszy błąd to oczekiwanie, że asocjacja danych uruchomi czynność, podczas gdy robi to tylko przepływ sekwencji. Drugi to łączenie obiektu danych z każdą czynnością w procesie, co zasypuje przepływ kropkowanymi liniami. Trzeci to użycie obiektu danych dla informacji, która przeżywa instancję, na przykład rekordu klienta, który należy do magazynu danych. Czwarty to pokazywanie wielu stanów tego samego dokumentu, z których żaden nie ma znaczenia dla procesu, co dodaje kształty, ale nie dodaje sensu.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Oczekiwanie, że asocjacja danych uruchomi czynność | Nic się nie dzieje, dopóki nie dotrze token | Zależności wyrażaj przepływem sekwencji albo zdarzeniami |
+| Obiekt danych połączony z każdą czynnością | Przepływ ginie pod kropkowanymi liniami | Pokaż go raz albo napisz w adnotacji, że używają go wszystkie czynności |
+| Obiekt danych dla informacji, która przeżywa instancję | Kartoteka klienta wygląda, jakby znikała z zamówieniem | Użyj magazynu danych |
+| Wiele stanów, które nie mają znaczenia | Przybywa kształtów bez treści | Pokazuj tylko stany, od których zależy proces |
 
 ## Źródła
 
