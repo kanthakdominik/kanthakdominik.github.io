@@ -6,6 +6,10 @@ sidebar:
 ---
 
 import NotationFigure from '../../../../../components/NotationFigure.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A choreography of a real business relationship quickly grows beyond a handful of interactions. As with processes, the way to keep it readable is to group related interactions and hide the details behind a single shape. In a choreography this is done with the sub-choreography and the call choreography. This page describes both, and then goes through the gateways and boundary events in a choreography one by one, since nesting makes their constraints easier to see. The basics of the notation are on the page about [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/).
 
@@ -27,31 +31,65 @@ A **call choreography** is the choreography counterpart of the call activity. It
 
 When a choreography is called, its participants must be mapped to the participants of the calling choreography. The called "Payment" choreography may speak of a "payer" and a "payee", while the calling one speaks of the "customer" and the "shop". The specification provides a participant association for this mapping, which is not visible in the diagram but is part of the model.
 
+Side by side, the three choreography activities differ in what they contain and how many participants they show.
+
+| | Choreography task | Sub-choreography | Call choreography |
+| --- | --- | --- | --- |
+| **Contains** | One interaction | A choreography of its own | A reference to a choreography or global task defined elsewhere |
+| **Participants** | Exactly two | Any number, one band each | As in the called definition, mapped to the caller's participants |
+| **Drawn as** | Rounded rectangle with two bands | The same with a plus marker, or expanded | Like either of the others, with a thick border |
+| **Used for** | A single request, often with its reply | Hiding a part of the exchange behind one name | A standard exchange reused in many agreements |
+
 ## Participants across levels
 
-Nesting adds one consideration to the sequencing rule. The initiator of a sub-choreography is the participant who initiates its first inner interaction, so from the outside, the rule applies to the sub-choreography as a whole: its initiator must have taken part in the activity before it. Inside, the first interaction has no predecessor at the same level, so its initiator must be the one who was involved in the activity before the sub-choreography. When the sub-choreography ends, the activity after it must be initiated by someone who took part in its last inner interaction, or the next step has no one who knows it can start.
+Nesting adds one consideration to the sequencing rule, which now has to hold at three points.
+
+<Steps>
+
+1. **Before the sub-choreography.** Its initiator is the participant who initiates its first inner interaction, and from the outside the rule applies to the sub-choreography as a whole: that participant must have taken part in the activity before it.
+
+2. **At the first inner interaction.** It has no predecessor at the same level, so its initiator must be someone who was involved in the activity before the sub-choreography.
+
+3. **After the sub-choreography.** The activity that follows must be initiated by someone who took part in its last inner interaction, or the next step has no one who knows it can start.
+
+</Steps>
 
 A practical consequence is that the participants shown on a collapsed sub-choreography are a summary of everyone involved inside. A participant who appears only deep inside the sub-choreography still gets a band on the outside, so the reader of the top level sees who is affected without opening it.
 
 ## Gateways in detail
 
-Every gateway in a choreography is a decision or a synchronisation that no single engine performs. The specification therefore adds constraints that guarantee the participants can enact it on their own. The same question underlies all of them: who knows enough to take the decision, and how do the others learn about it?
+Every gateway in a choreography is a decision or a synchronisation that no single engine performs. The specification therefore adds constraints that guarantee the participants can enact it on their own. The same question underlies all of them.
 
-**Exclusive gateway.** One participant decides, and the others learn the result from the next message. The decision must be based on data that the deciding participant has, either its own or received in an earlier message. The participants who must act after the gateway must learn which branch was taken, which in practice means that every branch starts with an interaction initiated by the participant that made the decision, or with one received by those who need to know. A gateway whose condition refers to data that only another participant has cannot be enacted.
+<Rule>
+At every gateway in a choreography, ask who knows enough to take the decision, and how the others learn about it.
+</Rule>
 
-**Event-based gateway.** The branch is chosen by whichever interaction happens first. For this to be observable, the alternatives after the gateway must share a participant who sees all of them: either all the alternative interactions are initiated by the same participant, or all of them go to the same participant. A typical case is a buyer waiting for either a confirmation or a rejection from a seller: the seller sends one of them and the buyer receives whichever arrives first. If two unrelated participants each sent one of the alternatives, neither would know whether the other had already sent its message.
-
-**Parallel gateway.** A parallel split states that the following interactions can happen independently, in any order. A parallel merge states that the interaction after it may only start when all the parallel interactions have happened, which again requires that its initiator was involved in each of them or is otherwise informed. The parallel gateway is the least restrictive, but the merge is where the sequencing rule is most often broken.
-
-**Inclusive gateway.** The inclusive split combines the constraints of the exclusive gateway, because conditions must be evaluated by someone who has the data, with those of the parallel split. The inclusive merge is harder: the participant who continues after it must know how many branches were taken, which it can only know if it took the decision itself or was told. In practice an inclusive gateway in a choreography is only workable when one participant controls all the branches.
-
-**Complex gateway.** The complex gateway is allowed, but its activation condition must be evaluable by a participant who sees all the incoming interactions. It is rarely used and is best avoided in choreographies, where clarity matters more than anywhere else.
+| | Gateway | What the participants need |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | **Exclusive** | One participant decides, and the others learn the result from the next message. The decision must rest on data the decider has, its own or received earlier. Every branch must start with an interaction initiated by the decider, or received by those who need to know. A condition on data that only another participant has cannot be enacted. |
+| <BpmnSymbol name="gateway-event-based" size={26} /> | **Event-based** | The branch is chosen by whichever interaction happens first. The alternatives must share a participant who sees all of them: all are initiated by the same participant, or all go to the same one. A buyer waiting for either a confirmation or a rejection from a seller is the typical case. If two unrelated participants each sent one alternative, neither would know whether the other had already sent its message. |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | **Parallel** | A split states that the following interactions can happen independently, in any order. A merge states that the interaction after it starts only when all of them have happened, so its initiator must have been involved in each of them or otherwise informed. The gateway is the least restrictive, but the merge is where the sequencing rule is most often broken. |
+| <BpmnSymbol name="gateway-inclusive" size={26} /> | **Inclusive** | The split combines the constraints of the exclusive gateway, since conditions must be evaluated by someone who has the data, with those of the parallel split. The merge is harder: whoever continues after it must know how many branches were taken, which it only knows if it decided itself or was told. In practice it works only when one participant controls all the branches. |
+| <BpmnSymbol name="gateway-complex" size={26} /> | **Complex** | Allowed, but its activation condition must be evaluable by a participant who sees all the incoming interactions. It is rarely used and best avoided in choreographies, where clarity matters more than anywhere else. |
 
 ## Boundary events on choreography activities
 
 Choreography activities can have boundary events, with the same restriction as all events in a choreography: the event must be observable by the participants involved. A **timer** boundary event on a choreography task or sub-choreography expresses a deadline that is part of the agreement, such as "if the carrier does not confirm the pickup within 24 hours, the shop books another carrier". Both sides must know about this deadline, otherwise one of them may still be acting on an exchange the other has already abandoned. A **message** boundary event expresses an interaction that may break into the activity, for example a cancellation sent while a delivery is being arranged.
 
-As in processes, a boundary event can be interrupting or non-interrupting. An interrupting one means that the expected exchange is abandoned and the choreography continues along the boundary path; a non-interrupting one adds an exchange while the original one continues.
+As in processes, a boundary event can be interrupting or non-interrupting, and the two say different things about the agreement.
+
+<Compare kind="options" wrong="Interrupting" right="Non-interrupting">
+<div slot="weaker">
+
+The expected exchange is abandoned and the choreography continues along the boundary path. When the carrier has not confirmed the pickup within 24 hours, the booking with that carrier is off, and the shop turns to another one.
+
+</div>
+<div slot="better">
+
+An exchange is added while the original one continues. If the customer sends a change of the delivery time while the delivery is being arranged, the arrangement goes on and the new time is passed along with it.
+
+</div>
+</Compare>
 
 ## Sources
 

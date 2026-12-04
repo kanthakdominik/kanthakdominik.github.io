@@ -5,6 +5,9 @@ sidebar:
   order: 4
 ---
 
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Choreografie i konwersacje są częścią BPMN od wersji 2.0 i rozwiązują prawdziwy problem: opis współpracy niezależnych stron bez opisywania ich wnętrza. A jednak w większości projektów nigdy się nie pojawiają. Ta strona wyjaśnia dlaczego, czego używa się w ich miejsce i w jakich sytuacjach nadal są najlepszym narzędziem.
 
 ## Dlaczego narzędzia rzadko je wspierają
@@ -17,7 +20,11 @@ Biblioteka bpmn-js, której ta strona używa do wyświetlania diagramów i na kt
 
 Silnik procesów wykonuje proces jednego uczestnika: jest dyrygentem orkiestracji. Choreografia z definicji dyrygenta nie ma, więc silnik nie ma czego wykonać. Można natomiast użyć choreografii jako specyfikacji i wyprowadzić z niej procesy poszczególnych uczestników albo monitorować, czy faktycznie wymieniane komunikaty są zgodne z uzgodnioną choreografią. Oba kierunki to tematy badawcze z działającymi prototypami, w tym podejściami, które sprawdzają choreografie na podstawie zapisów w blockchainie, ale żaden z nich nie jest standardową funkcją komercyjnych silników.
 
-W praktyce oznacza to, że choreografia jest dokumentem, a nie programem. Jej wartość leży w umowie, którą utrwala, i w sprawdzeniach, które umożliwia, zanim cokolwiek zostanie zbudowane.
+<Rule>
+W praktyce choreografia jest dokumentem, a nie programem.
+</Rule>
+
+Jej wartość leży w umowie, którą utrwala, i w sprawdzeniach, które umożliwia, zanim cokolwiek zostanie zbudowane.
 
 ## Czego używa się zamiast nich
 
@@ -25,13 +32,34 @@ Gdy zespół musi opisać wymianę między stronami, najczęściej rysuje **diag
 
 Poza BPMN wymianę między systemami często opisuje się **diagramami sekwencji UML**, które pokazują komunikaty między uczestnikami w kolejności ich występowania i są dobrze znane programistom. Dla interfejsów technicznych używa się formatów opisujących kontrakt: OpenAPI dla synchronicznych API i AsyncAPI dla interfejsów opartych na zdarzeniach. Opisują one precyzyjnie pojedyncze komunikaty, ale mówią niewiele o kolejności wieloetapowej wymiany, czyli dokładnie o tej części, którą obejmuje choreografia.
 
+| Alternatywa | Co pokazuje dobrze | Czego nie pokazuje |
+| --- | --- | --- |
+| **Diagram współpracy** z partnerami jako czarnymi skrzynkami | Własny proces szczegółowo i każdy komunikat do partnerów i od nich; obsługuje go każde narzędzie BPMN | Kolejności wymiany jako całości, która jest rozproszona po procesach albo w ogóle niewidoczna |
+| **Diagram sekwencji UML** | Komunikaty między uczestnikami w kolejności występowania; znany programistom | Decyzji i alternatyw wykraczających poza proste fragmenty oraz powiązania z procesami BPMN |
+| **OpenAPI, AsyncAPI** | Każdy komunikat i interfejs precyzyjnie, gotowe do generowania kodu | Kolejności wieloetapowej wymiany |
+| **Choreografia** | Kolejność wymiany, decyzje w jej trakcie i to, kto musi co wiedzieć | Pracy wewnętrznej każdego uczestnika i wsparcia w większości narzędzi |
+
 ## Kiedy warto narysować choreografię
 
-Mimo słabego wsparcia narzędzi choreografia bywa najlepszym sposobem dojścia do porozumienia. Warto ją narysować, gdy kilka niezależnych organizacji musi uzgodnić wieloetapową wymianę, a żadna z nich nie powinna narzucać innym swojego procesu wewnętrznego; gdy przedmiotem dyskusji jest kolejność wymiany i decyzje w jej trakcie, a nie przetwarzanie po którejkolwiek stronie; i gdy wymianę trzeba sprawdzić pod kątem luk przed wdrożeniem, bo zasada kolejności ujawnia brakujące powiadomienia, które łatwo przeoczyć w osobnych procesach.
+Mimo słabego wsparcia narzędzi choreografia bywa najlepszym sposobem dojścia do porozumienia. Przemawiają za nią trzy sytuacje.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Niezależne strony, wspólna wymiana', text: 'Kilka niezależnych organizacji musi uzgodnić wieloetapową wymianę, a żadna z nich nie powinna narzucać innym swojego procesu wewnętrznego.' },
+  { n: 2, title: 'Tematem jest kolejność', text: 'Przedmiotem dyskusji jest kolejność wymiany i decyzje w jej trakcie, a nie przetwarzanie po którejkolwiek stronie.' },
+  { n: 3, title: 'Luki trzeba znaleźć wcześnie', text: 'Wymianę trzeba sprawdzić przed wdrożeniem, bo zasada kolejności ujawnia brakujące powiadomienia, które łatwo przeoczyć w osobnych procesach.' },
+]} />
 
 Diagram konwersacji warto rysować jeszcze częściej, bo jest na tyle prosty, że da się go naszkicować ręcznie na tablicy, a mimo to jest użyteczny. Na początku każdego projektu, który łączy wiele stron, jedna strona pokazująca, kto komunikuje się z kim i o czym, oszczędza wiele spotkań.
 
-Jeśli dostępne narzędzie nie potrafi rysować choreografii, idee nadal mają zastosowanie. Diagram współpracy można sprawdzić tymi samymi pytaniami: czy każda strona dowiaduje się wszystkiego, czego potrzebuje, zanim zacznie działać, czy każda decyzja opiera się na danych, które ma jej właściciel, i czy każda strona wie, która alternatywa została wybrana? Te pytania są prawdziwym wkładem choreografii i można je zadać każdemu modelowi wymiany.
+Jeśli dostępne narzędzie nie potrafi rysować choreografii, idee nadal mają zastosowanie. Diagram współpracy można sprawdzić tymi samymi trzema pytaniami.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Czy każda strona dowiaduje się wszystkiego, czego potrzebuje, zanim zacznie działać?', text: 'Prześledź każdy przepływ komunikatów wstecz i sprawdź, czy nadawca wiedział, że przyszła jego kolej.' },
+  { n: 2, title: 'Czy każda decyzja opiera się na danych, które ma jej właściciel?', text: 'Dla każdej bramki znajdź komunikat albo własne źródło, z którego pochodzą dane z jej warunku.' },
+  { n: 3, title: 'Czy każda strona wie, która alternatywa została wybrana?', text: 'Za każdą decyzją sprawdź, czy pierwszy komunikat każdej gałęzi trafia do wszystkich, którzy na jego podstawie działają.' },
+]} />
+
+Te pytania są prawdziwym wkładem choreografii i można je zadać każdemu modelowi wymiany.
 
 :::note[Jak to obsługują silniki]
 Ani Camunda 7, ani Camunda 8 nie wykonują choreografii ani diagramów konwersacji, a Camunda Modeler nie ma dla nich kształtów. W projektach z Camundą wymianę z partnerami modeluje się jako diagramy współpracy z wykonywalną pulą dla własnego procesu i pustymi pulami dla partnerów, a komunikaty koreluje się przez nazwy komunikatów i klucze korelacji.
