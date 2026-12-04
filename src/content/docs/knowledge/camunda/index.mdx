@@ -1,0 +1,72 @@
+---
+title: "Camunda"
+description: "A guide to Camunda 7 and Camunda 8 in practice: how the two products differ, how this section is organised and where to start depending on your role."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import ElementCards from '../../../../components/ElementCards.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Camunda is the platform I work with every day, and this section is where I collect what I have learned about it in projects: how the engines work inside, how to build applications on them, how to run them in production and how to move from one generation to the next. The BPMN section of this site describes the notation as a standard and deliberately leaves the engine out. This section does the opposite. It assumes that you can read a BPMN diagram and explains what happens when Camunda executes one.
+
+## One name, two products
+
+The word "Camunda" covers two products that share a company, a modelling tool and a notation, but very little code. **Camunda 7** is a Java library: a process engine that runs inside your application, keeps its state in a relational database and takes part in the same database transactions as your own code. It was released in 2013, reached its final minor version, 7.24, in October 2025, and is now maintained only for Enterprise customers. **Camunda 8** is a distributed platform built around the Zeebe engine. It runs as a separate cluster, your application talks to it over the network, and the work that BPMN tasks describe is done by job workers that fetch jobs from the cluster. It was released in April 2022 and receives a new minor version every April and October; this section describes it as of version 8.10, released in October 2026.
+
+<Compare wrong="Camunda 7" right="Camunda 8" kind="options">
+  <div slot="weaker">
+    <p>An engine embedded in a Java application, sharing its database and its transactions. Simple to start, strong consistency, scaling limited by the relational database. Feature-complete and in maintenance since version 7.24.</p>
+  </div>
+  <div slot="better">
+    <p>A separate orchestration cluster with its own storage, reached through APIs from any language. Built for horizontal scaling and for the cloud, with consistency that you design into your workers. Actively developed, with two releases a year.</p>
+  </div>
+</Compare>
+
+Because the two products are so different, the section treats them as two knowledge bases with their own chapters, and puts what they have in common, such as the history, the comparison, DMN, FEEL and the migration guide, at the top level. Where a topic behaves differently in each version, the pages say so explicitly instead of mixing the two.
+
+<Rule>
+Camunda 7 and Camunda 8 share a notation, not an architecture. Knowledge of one transfers to the other at the level of BPMN, but not at the level of code, transactions or operations.
+</Rule>
+
+## How this section is organised
+
+The cards below lead to the parts of the section. Some of them are still in preparation and show their planned scope; they will be filled one chapter at a time.
+
+<ElementCards items={[
+  { href: '/knowledge/camunda/versions/', title: 'Versions and timeline', text: 'From the 2013 fork of Activiti to Camunda 8.10: release cycle, support windows and the end of Camunda 7.' },
+  { href: '/knowledge/camunda/comparison/', title: 'Camunda 7 vs Camunda 8', text: 'Architecture, programming model, transactions, expressions, scaling and licensing compared side by side.' },
+  { href: '/knowledge/camunda/decision-guide/', title: 'Decision guide', text: 'Whether Camunda fits the problem at all, and how to choose between versions and between SaaS and Self-Managed.' },
+  { href: '/knowledge/camunda/platform/', title: 'Company and products', text: 'The product map, editions and licences, and the ecosystem of tools around the engines.' },
+  { href: '/knowledge/camunda/adoption/', title: 'Adopting Camunda', text: 'How an organisation introduces process orchestration: vision, people, platform, delivery and measurement.' },
+  { href: '/knowledge/camunda/camunda-7/', title: 'Camunda 7', text: 'The embedded engine in depth, from transactions and the Job Executor to operations, plus the Camunda 7 course.' },
+  { href: '/knowledge/camunda/camunda-8/', title: 'Camunda 8', text: 'The largest part of the section: architecture, development, connectors, AI agents, operations and deployment, as of 8.10.' },
+  { href: '/knowledge/camunda/migration/', title: 'Migrating 7 → 8', text: 'A practical guide with a readiness self-assessment, the migration tooling and a step-by-step plan.' },
+  { href: '/knowledge/camunda/dmn/', title: 'DMN', text: 'Decision tables, hit policies and decision requirements diagrams as they are used in Camunda.' },
+  { href: '/knowledge/camunda/feel/', title: 'FEEL', text: 'The expression language of Camunda 8 and of DMN: contexts, lists, dates and the mistakes everybody makes once.' },
+  { href: '/knowledge/camunda/cheat-sheets/', title: 'Cheat sheets', text: 'Compact reference cards for everyday work, with links to runnable examples.' },
+  { href: '/knowledge/camunda/glossary/', title: 'Glossary', text: 'The terms of both versions, including the ones that changed their name or meaning along the way.' },
+]} />
+
+## Where to start
+
+The section is large, and not every part is equally useful to everyone. The table suggests a path through it depending on why you are here.
+
+| You are… | Start with | Then continue with |
+| --- | --- | --- |
+| A developer who is new to Camunda | [Camunda 8 overview](/knowledge/camunda/camunda-8/) and its architecture chapter | Modelling for Zeebe, development and testing in Camunda 8 |
+| Part of a team that runs Camunda 7 today | [Versions and timeline](/knowledge/camunda/versions/), especially the end of Camunda 7 | [Camunda 7 vs Camunda 8](/knowledge/camunda/comparison/), then the migration guide |
+| An architect choosing a platform | [Decision guide](/knowledge/camunda/decision-guide/) | The comparison, then Camunda 8 architecture and deployment |
+| Responsible for operating a cluster | Camunda 8 architecture | Deployment and operations, security, Operate |
+| A business analyst or process owner | DMN and FEEL | Optimize in Camunda 8, then adopting Camunda |
+| A manager or sponsor of an automation programme | Adopting Camunda | The decision guide and Optimize |
+
+## Two courses
+
+Next to the knowledge bases, the section has two self-paced courses, each a single interactive page with lessons, quizzes and progress saved in your browser. The [Camunda 7 course](/knowledge/camunda/camunda-7/course/) is complete: it is written in Polish and has 20 modules that lead from the architecture of the engine to production experience and a comparison with Camunda 8. An English version is planned. The Camunda 8 course is in preparation. It will be larger, follow the latest version and be updated with every release, first in Polish and then in English.
+
+## How the content is written
+
+Everything here is written from scratch, from my own project experience, and every page that depends on a version says which version it describes. The section does not repeat the official documentation; it explains why things work the way they do, which options are worth choosing and which mistakes are common. Where the exact reference matters, the pages link to [the Camunda 8 documentation](https://docs.camunda.io/) and [the Camunda 7 documentation](https://docs.camunda.org/). Runnable code lives in a separate examples repository, linked from the pages that use it.

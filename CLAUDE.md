@@ -195,6 +195,7 @@ a reusable component under `src/components/` once a form is used on more than on
 
 `BpmnSymbol` (inline notation symbols: gateways, events with triggers, tasks, sub-processes,
 data, flows; see the list at the top of the file), `AtAGlance`, `DiagramLegend`, `Compare`,
-`Rule`, `ElementCards`, `Timeline` (dated milestones, one highlighted), `BpmnViewer` (with `markers`), `NotationFigure`, plus Starlight's
+`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `BpmnViewer` (with `markers`),
+`NotationFigure`, plus Starlight's
 `Steps`, `Tabs`/`TabItem`, `Aside`, `Card`/`CardGrid`. A page that uses components is `.mdx`.
 Symbols can be used inside Markdown tables in `.mdx` files.

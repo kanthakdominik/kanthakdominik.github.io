@@ -83,12 +83,12 @@ When paths do not merge, however, nothing waits for them. If the main path reach
 A parallel split with identical branches is usually better modelled as a single [multi-instance activity](/knowledge/bpmn/activities/multi-instance/).
 
 <Compare wrong="Three identical branches" right="One multi-instance activity">
-<div slot="wrong">
+<div slot="weaker">
 
 A parallel split into "Ask supplier A", "Ask supplier B" and "Ask supplier C", followed by a parallel merge. A fourth supplier means changing the diagram, and the three branches say the same thing three times.
 
 </div>
-<div slot="right">
+<div slot="better">
 
 One activity "Ask supplier", marked as parallel multi-instance over the list of suppliers. The same work is done for each element of a collection whose size is known only at run time.
 
