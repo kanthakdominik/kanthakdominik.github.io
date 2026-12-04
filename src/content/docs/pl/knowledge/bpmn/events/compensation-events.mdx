@@ -6,12 +6,37 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zdarzenie kompensacji (compensation) oznacza się dwoma trójkątami skierowanymi w lewo, jak przycisk przewijania w starym magnetofonie. Dotyczy problemu, który prędzej czy później spotyka każdy długotrwały proces: jakaś praca została już wykonana, a teraz okazuje się, że nie powinna była. Lot jest zarezerwowany, ale wycieczka się nie odbędzie. Pieniądze są zablokowane, ale zamówienie zostało anulowane. Kompensacja to sposób, w jaki BPMN opisuje cofanie takiej pracy.
 
+<AtAGlance symbol="event-intermediate-compensation" facts={[
+  { term: 'Ikona', value: 'Dwa trójkąty w lewo, jak przewijanie' },
+  { term: 'Rzucane przez', value: 'Zdarzenie pośrednie rzucające albo końcowe' },
+  { term: 'Łapane przez', value: 'Zdarzenie brzegowe połączone z czynnością kompensującą albo podproces zdarzeniowy kompensacji' },
+  { term: 'Cofa', value: 'Tylko zakończone czynności, od najnowszej' },
+]} />
+
 ## Kompensacja to nie wycofanie transakcji
 
-Najpierw trzeba zrozumieć, że kompensacja nie cofa czasu. W bazie danych wycofanie (rollback) sprawia, że zmiana jakby nigdy nie nastąpiła. W procesie biznesowym to niemożliwe: linia lotnicza widziała rezerwację, klient mógł dostać e-mail, magazyn mógł przenieść towar. Cofnięcie takiej pracy jest samo w sobie nową pracą: anulowaniem rezerwacji, wysłaniem korekty, przeniesieniem towaru z powrotem. Czasem nie jest nawet pełnym cofnięciem. Anulowanie lotu może kosztować opłatę i to jest w porządku, o ile model to mówi.
+Najpierw trzeba zrozumieć, że kompensacja nie cofa czasu.
+
+<Compare kind="options" wrong="Wycofanie (rollback)" right="Kompensacja">
+<div slot="weaker">
+
+W bazie danych wycofanie sprawia, że zmiana jakby nigdy się nie wydarzyła. W procesie biznesowym to niemożliwe: linia lotnicza widziała rezerwację, klient mógł dostać e-mail, magazyn mógł przesunąć towar.
+
+</div>
+<div slot="better">
+
+Cofnięcie jest nową pracą: anulowaniem rezerwacji, wysłaniem korekty, przeniesieniem towaru z powrotem. Czasem nie jest nawet pełnym cofnięciem. Anulowanie lotu może kosztować opłatę i to jest w porządku, o ile model to mówi.
+
+</div>
+</Compare>
 
 W BPMN tę cofającą pracę opisuje **czynność kompensująca**: zwykłe zadanie albo podproces oznaczone na dole symbolem przewijania. Nie jest częścią zwykłego przepływu. Nie ma przepływów sekwencji wchodzących ani wychodzących i uruchamia się tylko wtedy, gdy zostanie uruchomiona kompensacja.
 
@@ -29,15 +54,23 @@ Kompensację uruchamia rzucające zdarzenie kompensacji: **pośrednie zdarzenie 
 
 Gdy kompensowane są wszystkie czynności zakresu, specyfikacja każe kompensować je w odwrotnej kolejności ich zakończenia: to, co zrobiono na końcu, cofa się najpierw. Odpowiada to temu, co zrobiłby człowiek ręcznie. Pośrednie rzucające zdarzenie kompensacji domyślnie czeka, aż kompensacja się skończy, zanim przepuści token, więc ścieżka za nim może polegać na tym, że praca została cofnięta.
 
+<Rule>
+Kompensacja cofa zakończoną pracę w odwrotnej kolejności: to, co zrobiono ostatnie, cofa się najpierw.
+</Rule>
+
 Kompensacja uruchamia się też automatycznie po anulowaniu [transakcji](/pl/knowledge/bpmn/events/cancel-events/): każda zakończona czynność w transakcji, która ma obsługę, zostaje skompensowana, zanim proces wyjdzie przez zdarzenie brzegowe anulowania.
 
 ## Przykład
 
 Poniższy diagram pokazuje rezerwację wycieczki bez transakcji, z jawnie uruchamianą kompensacją.
 
-<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja wycieczki: zdarzenia kompensacji" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja wycieczki: zdarzenia kompensacji" height="420px" markers={[{ element: 'FlightComp', n: 1 }, { element: 'HotelComp', n: 2 }, { element: 'BookingsUndone', n: 3 }]} />
 
-Lot i hotel są rezerwowane po kolei, a każde zadanie rezerwacji ma obsługę kompensacji: „Anuluj lot” i „Anuluj hotel”. Potem klient jest obciążany. Jeśli płatność się uda, proces kończy się normalnie, a obsługa kompensacji nigdy nie zostaje użyta. Jeśli się nie uda, proces dociera do zdarzenia końcowego kompensacji „Rezerwacje wycofane”. Nie wskazuje ono konkretnej czynności, więc uruchamia kompensację wszystkiego, co w procesie się zakończyło i ma obsługę: najpierw anulowany jest hotel, potem lot, w odwrotnej kolejności zakończenia. „Obciąż klienta” nie ma obsługi i nie jest kompensowane; nieudana płatność nie ma czego cofać.
+<DiagramLegend items={[
+  { n: 1, title: 'Obsługa kompensacji rezerwacji lotu', text: 'Zdarzenie brzegowe kompensacji z asocjacją do „Anuluj lot”. Nic nie robi, gdy rezerwacja trwa, i ma znaczenie dopiero po jej zakończeniu.' },
+  { n: 2, title: 'Obsługa kompensacji rezerwacji hotelu', text: 'Ta sama konstrukcja z „Anuluj hotel”. Jeśli płatność się uda, żadna z obsług nie zostanie użyta.' },
+  { n: 3, title: 'Zdarzenie końcowe kompensacji', text: 'Jeśli płatność się nie uda, „Rezerwacje cofnięte” nie wskazuje konkretnej czynności, więc kompensowane jest wszystko, co się zakończyło i ma obsługę: najpierw hotel, potem lot. „Obciąż klienta” nie ma obsługi; nieudana płatność nie ma czego cofać.' },
+]} />
 
 ## Gdzie może wystąpić zdarzenie kompensacji
 
@@ -47,13 +80,26 @@ Kompensację może rzucić pośrednie zdarzenie rzucające i zdarzenie końcowe.
 
 Czynność kompensująca działa na danych istniejących w chwili jej uruchomienia, a nie na migawce z chwili, gdy zakończyła się pierwotna czynność. Jeśli rezerwacja lotu zapisała numer rezerwacji w zmiennej, „Anuluj lot” może go odczytać, o ile nic go od tego czasu nie nadpisało. W modelach, w których ta sama czynność wykonuje się wiele razy, na przykład w pętli albo jako wiele instancji, warto sprawdzić, czy każda kompensacja wciąż znajdzie dane potrzebne do cofnięcia swojej własnej instancji.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 obsługuje kompensację we wszystkich opisanych tu miejscach. Camunda 8 dodała zdarzenia kompensacji w wersji 8.5, zaczynając od zdarzeń brzegowych, pośrednich zdarzeń rzucających i zdarzeń końcowych kompensacji. W obu obsługa kompensacji uruchamia się tylko dla czynności, które się zakończyły, a niepowodzenie wewnątrz czynności kompensującej jest obsługiwane jak każde inne, co zwykle oznacza incydent.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zdarzenia kompensacji pojawiły się w wersji 8.5, najpierw jako zdarzenia brzegowe, pośrednie rzucające i końcowe. Obsługa uruchamia się tylko dla zakończonych czynności, a błąd wewnątrz czynności kompensującej zwykle kończy się incydentem.
+</TabItem>
+<TabItem label="Camunda 7">
+Kompensacja jest obsługiwana we wszystkich miejscach opisanych na tej stronie. Obsługa uruchamia się tylko dla zakończonych czynności, a błąd wewnątrz czynności kompensującej traktowany jest jak każda inna awaria, co zwykle oznacza incydent.
+</TabItem>
+<TabItem label="Specyfikacja">
+Pośrednie zdarzenie rzucające kompensację domyślnie czeka, aż kompensacja się skończy, i dopiero wtedy przepuszcza token.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszym błędem jest łączenie czynności kompensującej przepływem sekwencji, jakby była częścią zwykłej ścieżki. Musi być połączona asocjacją ze zdarzenia brzegowego kompensacji i nie może mieć przepływów sekwencji. Drugim jest oczekiwanie, że kompensacja cofnie pracę, która się nie skończyła; taka praca jest anulowana, a nie kompensowana. Trzecim jest traktowanie kompensacji jak technicznego wycofania i niemodelowanie rzeczywistych biznesowych skutków cofania pracy, takich jak opłaty czy powiadomienia. Czwartym jest używanie kompensacji do czegoś, co w istocie jest nową decyzją biznesową, na przykład zaproponowania klientowi innej wycieczki. To należy do zwykłego przepływu, a nie do obsługi kompensacji.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Czynność kompensująca połączona przepływem sekwencji | Staje się częścią zwykłej ścieżki i wykonuje się w złym momencie | Łącz ją wyłącznie asocjacją od zdarzenia brzegowego kompensacji |
+| Oczekiwanie, że kompensacja cofnie niezakończoną pracę | Niezakończona praca jest anulowana, a nie kompensowana | Anulowanie trwającej pracy obsłuż osobno |
+| Traktowanie kompensacji jak technicznego wycofania | W modelu brakuje realnych skutków biznesowych, takich jak opłaty czy powiadomienia | Zamodeluj pracę cofającą tak, jak naprawdę przebiega |
+| Kompensacja użyta do nowej decyzji biznesowej, na przykład zaproponowania innej wycieczki | Ścieżka biznesowa ukrywa się w obsłudze kompensacji | Nowe decyzje umieszczaj w zwykłym przepływie |
 
 ## Źródła
 

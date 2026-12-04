@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zdarzenie końcowe pokazuje, gdzie kończy się ścieżka procesu i z jakim wynikiem. Rysuje się je jako okrąg z grubą pojedynczą krawędzią. Wydaje się najprostszym elementem BPMN, ale kryje jedną z najczęściej źle rozumianych reguł: zdarzenie końcowe kończy ścieżkę, a nie cały proces. Ta strona wyjaśnia tę regułę i przedstawia wszystkie rodzaje rezultatów, które zdarzenie końcowe może mieć.
+
+<AtAGlance symbol="event-end" facts={[
+  { term: 'Wygląd', value: 'Okrąg z grubą pojedynczą krawędzią' },
+  { term: 'Kierunek', value: 'Zawsze rzucające; ikona, jeśli jest, wypełniona' },
+  { term: 'Przepływy', value: 'Tylko wchodzące, nigdy wychodzące' },
+  { term: 'Kończy', value: 'Jedną ścieżkę, a nie instancję (poza zakończeniem)' },
+]} />
 
 ## Rola zdarzenia końcowego
 
@@ -23,31 +34,31 @@ Instancja procesu kończy się wtedy, gdy nie ma w niej już żadnego tokenu. Je
 
 Poniższy diagram obsługi reklamacji pokazuje to na przykładzie.
 
-<BpmnViewer src="/diagrams/bpmn/end-events-pl.bpmn" title="Reklamacja: różne zdarzenia końcowe" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/end-events-pl.bpmn" title="Reklamacja: różne zdarzenia końcowe" height="460px" markers={[{ element: 'Split', n: 1 }, { element: 'VoucherSent', n: 2 }, { element: 'RefundIssued', n: 3 }, { element: 'RejectionSent', n: 4 }, { element: 'CaseClosed', n: 5 }]} />
 
-Jeśli reklamacja zostanie uznana, bramka równoległa rozdziela token na dwa: jeden idzie do zwrotu płatności, drugi do wysłania bonu rabatowego. Każda ścieżka ma własne zdarzenie końcowe. Gdy bon zostanie wysłany, ścieżka bonu się kończy, ale instancja trwa, bo token wciąż jest w zadaniu zwrotu. Instancja zakończy się dopiero wtedy, gdy także zwrot zostanie wykonany. Nie trzeba więc scalać równoległych ścieżek przed końcem, żeby instancja zakończyła się poprawnie, choć czasem robi się to dla czytelności.
+<DiagramLegend items={[
+  { n: 1, title: 'Dwa tokeny po rozgałęzieniu', text: 'Jeśli reklamacja zostanie uznana, bramka równoległa wysyła jeden token do zwrotu płatności, a drugi do wysłania bonu rabatowego. Każda ścieżka ma własne zdarzenie końcowe.' },
+  { n: 2, title: 'Ścieżka bonu kończy się pierwsza', text: 'Gdy bon zostanie wysłany, ta ścieżka się kończy, ale instancja trwa, bo token wciąż jest w zadaniu zwrotu.' },
+  { n: 3, title: 'Ostatni token kończy instancję', text: 'Instancja kończy się dopiero wtedy, gdy także zwrot zostanie wykonany. Równoległych ścieżek nie trzeba scalać przed końcem, choć czasem robi się to dla czytelności.' },
+  { n: 4, title: 'Zdarzenie końcowe komunikatu', text: 'Ścieżka odmowy kończy się wysłaniem klientowi odmowy.' },
+  { n: 5, title: 'Zdarzenie zakończenia', text: 'Ścieżka nadużycia definitywnie zamyka sprawę, co opisuję niżej.' },
+]} />
 
 ## Rezultaty zdarzeń końcowych
 
-Zdarzenie końcowe może mieć jeden z dziewięciu rezultatów. Każdy z nich szczegółowo opisuję w drugiej części rozdziału, a tutaj przedstawiam je krótko, z naciskiem na to, co dzieje się z instancją.
+Zdarzenie końcowe może mieć jeden z dziewięciu rezultatów. Każdy ma własną stronę w drugiej części rozdziału; tabela skupia się na tym, co dzieje się z instancją.
 
-Zdarzenie **puste** (none), bez ikony, po prostu kończy ścieżkę. To zdecydowanie najczęstsze zdarzenie końcowe.
-
-Zdarzenie **komunikatu** (message), z wypełnioną kopertą, wysyła komunikat do innego uczestnika, a potem kończy ścieżkę. Na diagramie w ten sposób kończy się ścieżka odrzucenia reklamacji: klient dostaje odmowę.
-
-Zdarzenie **sygnału** (signal), z wypełnionym trójkątem, rozgłasza sygnał i kończy ścieżkę.
-
-Zdarzenie **błędu** (error), z wypełnioną błyskawicą, rzuca błąd. Błąd kończy cały zakres, w którym wystąpił, czyli podproces albo proces, i jest przekazywany w górę, do najbliższego miejsca, które potrafi go obsłużyć: zdarzenia brzegowego błędu na tym podprocesie albo podprocesu zdarzeniowego błędu. To sposób na zakomunikowanie procesowi nadrzędnemu, że pewien fragment pracy zakończył się niepowodzeniem biznesowym.
-
-Zdarzenie **eskalacji** (escalation), z wypełnioną strzałką w górę, zgłasza eskalację do zakresu nadrzędnego i kończy ścieżkę. W odróżnieniu od błędu nie przerywa automatycznie pracy w zakresie nadrzędnym; o tym, czy praca ma być przerwana, decyduje to, kto eskalację łapie.
-
-Zdarzenie **anulowania** (cancel), z wypełnionym znakiem X, może wystąpić tylko wewnątrz podprocesu transakcyjnego. Anuluje transakcję, co uruchamia kompensację wykonanych w niej czynności.
-
-Zdarzenie **kompensacji** (compensation), z wypełnionymi strzałkami jak przy przewijaniu, uruchamia kompensację, czyli cofnięcie skutków wcześniej zakończonych czynności, a potem kończy ścieżkę.
-
-Zdarzenie **zakończenia** (terminate), rysowane jako gruby okrąg z wypełnionym kołem w środku, natychmiast kończy cały zakres, w którym się znajduje, razem ze wszystkimi innymi trwającymi w nim pracami. Omawiam je dokładniej poniżej.
-
-Zdarzenie **wielokrotne** (multiple), z wypełnionym pięciokątem, wykonuje kilka z powyższych rezultatów naraz, na przykład wysyła komunikat i rozgłasza sygnał.
+| Rezultat | Co robi |
+| --- | --- |
+| <BpmnSymbol name="event-end" size={26} /> Puste (none) | Po prostu kończy ścieżkę. Zdecydowanie najczęstsze zdarzenie końcowe. |
+| <BpmnSymbol name="event-end-message" size={26} /> Komunikat | Wysyła komunikat do innego uczestnika i kończy ścieżkę. Na diagramie tak kończy się ścieżka odmowy. |
+| <BpmnSymbol name="event-end-signal" size={26} /> Sygnał | Rozgłasza sygnał i kończy ścieżkę. |
+| <BpmnSymbol name="event-end-error" size={26} /> Błąd | Rzuca błąd, który kończy cały zakres, w którym wystąpił, i jest przekazywany w górę do najbliższej obsługi: zdarzenia brzegowego błędu albo podprocesu zdarzeniowego błędu. Tak fragment pracy zgłasza niepowodzenie biznesowe. |
+| <BpmnSymbol name="event-end-escalation" size={26} /> Eskalacja | Zgłasza eskalację do zakresu nadrzędnego i kończy ścieżkę. W odróżnieniu od błędu nie przerywa automatycznie zakresu nadrzędnego; decyduje ten, kto ją złapie. |
+| <BpmnSymbol name="event-end-cancel" size={26} /> Anulowanie | Tylko wewnątrz podprocesu transakcyjnego: anuluje transakcję, co uruchamia kompensację zakończonych w niej czynności. |
+| <BpmnSymbol name="event-end-compensation" size={26} /> Kompensacja | Uruchamia kompensację wcześniej zakończonych czynności i kończy ścieżkę. |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Zakończenie (terminate) | Natychmiast kończy cały zakres, w którym się znajduje, razem z całą trwającą tam pracą. |
+| <BpmnSymbol name="event-end-multiple" size={26} /> Wielokrotne | Wykonuje kilka z tych rezultatów naraz, na przykład komunikat i sygnał. |
 
 ## Zdarzenie zakończenia
 
@@ -55,7 +66,20 @@ Zdarzenie zakończenia (terminate) jest jedynym zdarzeniem końcowym, które ma 
 
 Na diagramie reklamacji ścieżka nadużycia kończy się zdarzeniem zakończenia. W tym konkretnym przypadku działa ono tak samo jak zwykłe zdarzenie końcowe, bo po bramce wykluczającej w instancji jest tylko jeden token. Zdarzenie zakończenia jest tam jednak użyte celowo, jako sygnał dla czytelnika: ta ścieżka zamyka sprawę definitywnie. Gdyby w przyszłości ktoś dodał przed bramką równoległą pracę, na przykład wysyłanie przypomnień, zdarzenie zakończenia ją przerwie.
 
-Zdarzenia zakończenia warto używać rozważnie. Jest przydatne, gdy kilka równoległych ścieżek ściga się o wynik i po osiągnięciu go przez jedną pozostałe nie mają sensu, albo gdy jakaś ścieżka oznacza definitywne zamknięcie sprawy. Nie jest natomiast dobrym sposobem na „posprzątanie” procesu, w którym nie wiadomo, gdzie zostały tokeny. Jeśli autor modelu nie wie, dlaczego instancja się nie kończy, zdarzenie zakończenia ukryje problem, zamiast go rozwiązać.
+Zdarzenia zakończenia warto używać rozważnie.
+
+<Compare wrong="Do sprzątania nieznanych tokenów" right="Do świadomego wyścigu albo definitywnego zamknięcia">
+<div slot="weaker">
+
+Autor nie wie, dlaczego instancja się nie kończy, i dodaje zdarzenie zakończenia, żeby się kończyła. Zdarzenie ukrywa problem z synchronizacją, zamiast go rozwiązać.
+
+</div>
+<div slot="better">
+
+Kilka równoległych ścieżek ściga się o wynik i po osiągnięciu go przez jedną pozostałe nie mają sensu; albo ścieżka oznacza definitywne zamknięcie sprawy. Zdarzenie zakończenia mówi dokładnie to.
+
+</div>
+</Compare>
 
 :::note[W praktyce silników]
 Silniki zapisują w historii instancji, które zdarzenie końcowe zostało osiągnięte, a w przypadku zdarzenia zakończenia także to, że inne prace zostały przerwane. Zdarzenia końcowe błędu i eskalacji są wspierane powszechnie, zdarzenie anulowania tylko w silnikach obsługujących podprocesy transakcyjne, a zdarzenie wielokrotne rzadko.
@@ -67,7 +91,12 @@ Specyfikacja nie wymaga, żeby proces miał zdarzenie końcowe; jeśli w procesi
 
 ## Typowe błędy
 
-Pierwszy błąd to przekonanie, że zdarzenie końcowe kończy cały proces, i w konsekwencji zaskoczenie, że instancja trwa, bo jakaś równoległa ścieżka wciąż czeka. Drugi to brak zdarzenia końcowego na którejś ścieżce, na przykład na ścieżce obsługi zdarzenia brzegowego. Trzeci to używanie zdarzenia zakończenia wszędzie „na wszelki wypadek”, co ukrywa błędy synchronizacji. Czwarty to zdarzenie końcowe błędu w miejscu, gdzie nikt go nie łapie: błąd przejdzie wtedy aż do procesu najwyższego poziomu, a jeśli i tam nie ma obsługi, specyfikacja nie określa dalszego zachowania, a silnik zwykle zgłosi incydent.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Przekonanie, że zdarzenie końcowe kończy cały proces | Instancja trwa dalej, bo równoległa ścieżka wciąż czeka | Śledź każdy token do jego własnego końca |
+| Ścieżka bez zdarzenia końcowego, na przykład ścieżka obsługi zdarzenia brzegowego | Token nie ma dokąd pójść, a ścieżka nie kończy się czysto | Każdej ścieżce daj jawne zdarzenie końcowe |
+| Zdarzenie zakończenia wszędzie „na wszelki wypadek” | Błędy synchronizacji zostają ukryte, a nie naprawione | Używaj zakończenia tylko do świadomego wyścigu albo definitywnego zamknięcia |
+| Zdarzenie końcowe błędu, którego nikt nie łapie | Błąd przechodzi aż do procesu najwyższego poziomu; jeśli i tam nie ma obsługi, specyfikacja nie określa dalszego zachowania, a silnik zwykle zgłasza incydent | Łap każdy błąd zdarzeniem brzegowym albo podprocesem zdarzeniowym błędu |
 
 ## Źródła
 

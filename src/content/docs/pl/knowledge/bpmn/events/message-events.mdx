@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zdarzenie komunikatu (message) oznacza się kopertą. Pusta koperta oznacza odbiór komunikatu, wypełniona jego wysłanie. Komunikaty to główny sposób, w jaki proces BPMN porozumiewa się ze światem zewnętrznym: z klientami, dostawcami, innymi działami i innymi systemami. Ze wszystkich wyzwalaczy komunikatu będziesz używać najczęściej, dlatego warto dokładnie rozumieć, co oznacza.
+
+<AtAGlance symbol="event-intermediate-message" facts={[
+  { term: 'Ikona', value: 'Koperta: pusta przy odbiorze, wypełniona przy wysyłce' },
+  { term: 'Położenia', value: 'Każde: początkowe, pośrednie, brzegowe, końcowe, podproces zdarzeniowy' },
+  { term: 'Adresat', value: 'Dokładnie jeden, u innego uczestnika' },
+  { term: 'Kluczowe pytanie', value: 'Korelacja: która instancja dostaje komunikat' },
+]} />
 
 ## Czym jest komunikat
 
@@ -17,7 +29,16 @@ Co dokładnie podróżuje w komunikacie, nie ma znaczenia dla diagramu. Może to
 
 ## Gdzie może wystąpić zdarzenie komunikatu
 
-Komunikat jest jednym z najbardziej uniwersalnych wyzwalaczy. **Zdarzenie początkowe komunikatu** tworzy nową instancję, gdy nadejdzie komunikat: zamówienie, wniosek, reklamacja. **Pośrednie zdarzenie łapiące komunikatu** zatrzymuje token do nadejścia komunikatu, na przykład odpowiedzi klienta. **Pośrednie zdarzenie rzucające komunikatu** wysyła komunikat i od razu przepuszcza token. **Zdarzenie brzegowe komunikatu**, przerywające albo nieprzerywające, reaguje na komunikat, który przychodzi w trakcie czynności, na przykład na anulowanie zamówienia w czasie wysyłki. **Zdarzenie końcowe komunikatu** wysyła komunikat i kończy ścieżkę. Wreszcie podproces zdarzeniowy może zaczynać się od zdarzenia początkowego komunikatu, przerywającego albo nieprzerywającego.
+Komunikat jest jednym z najbardziej uniwersalnych wyzwalaczy i może wystąpić w każdym położeniu.
+
+| Położenie | Co robi | Przykład |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start-message" size={26} /> Początkowe | Tworzy nową instancję, gdy przyjdzie komunikat | Zamówienie, wniosek, reklamacja |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Pośrednie łapiące | Zatrzymuje token, dopóki nie przyjdzie komunikat | Odpowiedź klienta |
+| <BpmnSymbol name="event-intermediate-throw-message" size={26} /> Pośrednie rzucające | Wysyła komunikat i od razu przepuszcza token | Potwierdzenie |
+| <BpmnSymbol name="event-boundary-message" size={26} /> Brzegowe | Reaguje na komunikat w trakcie czynności, przerywając albo nie | Anulowanie w trakcie wysyłki |
+| <BpmnSymbol name="event-end-message" size={26} /> Końcowe | Wysyła komunikat i kończy ścieżkę | Awizo |
+| <BpmnSymbol name="event-subprocess" size={26} /> Start podprocesu zdarzeniowego | Uruchamia podproces zdarzeniowy, przerywając albo nie | Prośba o zmianę w trakcie całego zamówienia |
 
 Pośrednie zdarzenie łapiące komunikatu może też stać za bramką opartą na zdarzeniach. To standardowy sposób na czekanie na odpowiedź z limitem czasu: bramka prowadzi do zdarzenia komunikatu i zdarzenia czasowego, a to, które wystąpi pierwsze, decyduje o ścieżce.
 
@@ -25,9 +46,16 @@ Pośrednie zdarzenie łapiące komunikatu może też stać za bramką opartą na
 
 Poniższy diagram pokazuje proces sklepu i jego komunikację z klientem. Pula klienta jest zwinięta: nie wiemy, jak klient pracuje wewnętrznie, wiemy tylko, jakie komunikaty wymienia ze sklepem.
 
-<BpmnViewer src="/diagrams/bpmn/message-events-pl.bpmn" title="Sklep i klient: zdarzenia komunikatu" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/message-events-pl.bpmn" title="Sklep i klient: zdarzenia komunikatu" height="400px" markers={[{ element: 'OrderReceived', n: 1 }, { element: 'ConfirmationSent', n: 2 }, { element: 'PaymentReceived', n: 3 }, { element: 'NoticeSent', n: 4 }]} />
 
-Proces zaczyna się, gdy zamówienie klienta dociera do zdarzenia początkowego komunikatu. Po sprawdzeniu dostępności sklep wysyła potwierdzenie przez pośrednie zdarzenie rzucające i od razu przechodzi do zdarzenia łapiącego „Płatność otrzymana”, gdzie instancja czeka tak długo, jak trzeba. Gdy płatność nadejdzie, zamówienie jest wysyłane, a ścieżka kończy się zdarzeniem końcowym komunikatu, które wysyła klientowi awizo. Każdy przepływ komunikatu zaczyna się albo kończy na krawędzi puli klienta, bo diagram nie pokazuje, co dzieje się w jej wnętrzu.
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie początkowe komunikatu', text: 'Zamówienie klienta dociera i tworzy instancję.' },
+  { n: 2, title: 'Zdarzenie rzucające komunikat', text: 'Po sprawdzeniu dostępności sklep wysyła potwierdzenie i od razu idzie dalej.' },
+  { n: 3, title: 'Zdarzenie łapiące komunikat', text: 'Instancja czeka na „Płatność otrzymana” tak długo, jak trzeba.' },
+  { n: 4, title: 'Zdarzenie końcowe komunikatu', text: 'Po wysyłce ścieżka kończy się wysłaniem klientowi awiza.' },
+]} />
+
+Każdy przepływ komunikatu zaczyna się albo kończy na krawędzi puli klienta, bo diagram nie pokazuje, co dzieje się w jej wnętrzu.
 
 ## Korelacja: która instancja dostaje komunikat
 
@@ -41,9 +69,17 @@ Komunikat może nadejść w chwili, gdy żadna instancja na niego nie czeka: za 
 
 Silniki różnią się tutaj. Niektóre odrzucają komunikat, którego nie da się skorelować, i zgłaszają błąd nadawcy. Inne przechowują komunikat przez określony czas i doręczają go, gdy tylko instancja dotrze do pasującego zdarzenia. Niezależnie od silnika dobrą praktyką jest zadać przy każdym łapiącym zdarzeniu komunikatu pytanie: czy komunikat może przyjść, zanim zaczniemy na niego czekać? Jeśli tak, model musi zacząć czekać wcześniej, na przykład w nieprzerywającym podprocesie zdarzeniowym, albo silnik musi buforować komunikat.
 
-:::note[Jak to obsługują silniki]
-Zdarzenia komunikatu są obsługiwane przez każdy silnik we wszystkich miejscach. W Camundzie 8 publikowanemu komunikatowi można nadać czas życia (time to live), przez który czeka, aż instancja dotrze do pasującego zdarzenia. W Camundzie 7 korelacja to wywołanie, które kończy się błędem, jeśli w tej chwili żadna instancja nie czeka, chyba że wywołujący obsłuży ten przypadek.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Opublikowany komunikat może mieć czas życia. Przez ten czas czeka, aż instancja dotrze do pasującego zdarzenia, więc komunikat, który przyjdzie trochę za wcześnie, nie ginie.
+</TabItem>
+<TabItem label="Camunda 7">
+Korelacja to wywołanie, które kończy się błędem, jeśli w tej chwili żadna instancja nie czeka, chyba że wywołujący obsłuży ten błąd. Komunikatem, który przyjdzie za wcześnie, musi się zająć nadawca albo model.
+</TabItem>
+<TabItem label="Specyfikacja">
+BPMN jako notacja nie określa, co dzieje się z komunikatem, na który nikt nie czeka. Same zdarzenia komunikatu są obsługiwane przez każdy silnik we wszystkich położeniach.
+</TabItem>
+</Tabs>
 
 ## Zdarzenie komunikatu czy zadanie wysłania i odbioru
 
@@ -51,11 +87,26 @@ Wysyłanie i odbieranie można też modelować zadaniem wysłania (send task) i 
 
 ## Komunikat to nie sygnał
 
-Komunikat ma dokładnie jednego adresata i musi zostać skorelowany z konkretną instancją. [Sygnał](/pl/knowledge/bpmn/events/signal-events/) jest rozgłaszany: dostaje go każdy, kto na niego czeka, i nikt nie jest adresatem. Jeśli łapiesz się na tym, że chcesz wysłać ten sam komunikat do wielu instancji naraz, prawdopodobnie potrzebujesz sygnału. Jeśli chcesz obudzić jedną konkretną instancję, potrzebujesz komunikatu.
+<Compare kind="options" wrong="Komunikat" right="Sygnał">
+<div slot="weaker">
+
+Ma dokładnie jednego adresata i musi zostać skorelowany z konkretną instancją. Służy do obudzenia jednej, określonej instancji.
+
+</div>
+<div slot="better">
+
+Jest rozgłaszany: odbiera go każdy, kto na niego czeka, i nikt nie jest adresatem. Jeśli chcesz wysłać to samo do wielu instancji naraz, prawdopodobnie potrzebujesz [sygnału](/pl/knowledge/bpmn/events/signal-events/).
+
+</div>
+</Compare>
 
 ## Częste błędy
 
-Pierwszym błędem jest rysowanie przepływu komunikatu między dwoma elementami tej samej puli. Komunikat zawsze idzie od jednego uczestnika do drugiego. Drugim jest używanie zdarzenia początkowego komunikatu do czegoś, co nie jest komunikacją z zewnątrz, na przykład do decyzji pracownika, który sam jest wykonawcą tego procesu. Trzecim jest zapominanie o kolejności komunikatów: model, który zakłada, że odpowiedź zawsze przychodzi po wysłaniu prośby, może gubić odpowiedzi, które przyjdą wcześniej.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Przepływ komunikatu między dwoma elementami tej samej puli | Model jest niepoprawny: komunikat zawsze idzie od jednego uczestnika do drugiego | Wewnątrz procesu przekazuj informację przez dane albo przepływ sekwencji |
+| Zdarzenie początkowe komunikatu dla czegoś, co nie jest komunikacją z zewnątrz, na przykład decyzji pracownika wykonującego proces | Diagram sugeruje zewnętrznego uczestnika, którego nie ma | Użyj zdarzenia pustego albo zamodeluj decyzję jako zadanie |
+| Założenie, że odpowiedź zawsze przychodzi po prośbie | Odpowiedzi, które przyjdą wcześniej, mogą zginąć | Zacznij czekać wcześniej albo oprzyj się na buforowaniu komunikatów przez silnik |
 
 ## Źródła
 

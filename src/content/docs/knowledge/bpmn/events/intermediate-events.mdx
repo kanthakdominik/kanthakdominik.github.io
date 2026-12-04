@@ -6,36 +6,69 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Intermediate events occur during a process, between its start and its end. You recognise them by their thin double border. They can sit directly on the path of the process, connected by sequence flows to other elements, or be attached to the border of an activity as boundary events. This page is about the first case. Boundary events, although formally also intermediate, behave differently enough to have [their own page](/knowledge/bpmn/events/boundary-events/).
+
+<AtAGlance symbol="event-intermediate" facts={[
+  { term: 'Drawn as', value: 'A circle with a thin double border' },
+  { term: 'Direction', value: 'Catching (empty icon) or throwing (filled icon)' },
+  { term: 'Flows', value: 'One incoming and one outgoing, except link events' },
+  { term: 'Catching means', value: 'A waiting state: the token stops until the event occurs' },
+]} />
 
 ## Two directions: catching and throwing
 
 An intermediate event on the path of a process can work in one of two directions, and you can tell which from the fill of the icon.
 
-A **catching** event has an empty icon, drawn as an outline. When a token reaches it, the process stops at that point and waits until the event occurs: a message arrives, time passes, a condition becomes true. Only then does the token move on. A catching event is therefore an explicitly marked waiting point.
+<Compare kind="options" wrong="Catching: empty icon" right="Throwing: filled icon">
+<div slot="weaker">
 
-A **throwing** event has a filled icon. When a token reaches it, the event immediately performs its action, for example sending a message or broadcasting a signal, and lets the token through straight away. The process does not wait for anything. A throwing event is therefore a way of showing that at this point the process announces something to the outside world.
+When a token arrives, the process stops at this point and waits until the event occurs: a message arrives, time passes, a condition becomes true. Only then does the token move on. It is an explicitly marked waiting point.
+
+</div>
+<div slot="better">
+
+When a token arrives, the event immediately performs its action, for example sending a message or broadcasting a signal, and lets the token through straight away. The process waits for nothing; it announces something to the outside world.
+
+</div>
+</Compare>
 
 ## Example
 
 The diagram below shows the final stage of concluding a contract. It contains catching and throwing events, and one none event used as a milestone.
 
-<BpmnViewer src="/diagrams/bpmn/intermediate-events.bpmn" title="Concluding a contract: intermediate events" height="300px" />
+<BpmnViewer src="/diagrams/bpmn/intermediate-events.bpmn" title="Concluding a contract: intermediate events" height="300px" markers={[{ element: 'DocumentsReceived', n: 1 }, { element: 'ContractSigned', n: 2 }, { element: 'ConfirmationSent', n: 3 }, { element: 'CoolingOff', n: 4 }]} />
 
-After the application is accepted, the process sends a request for documents and then waits at the message catching event "Documents received". An instance may sit here for a few hours or a few weeks, depending on the customer. When the documents arrive, the contract is signed. Right after that the process passes through the none throwing event "Contract signed", which sends nothing but marks that an important stage has been reached. The next throwing event, the message "Confirmation sent", sends the customer a confirmation and immediately lets the token through. Then the process waits at the timer event "14 days passed", which corresponds, for example, to the period in which the customer may withdraw from the contract, and only after that does it activate the contract.
+<DiagramLegend items={[
+  { n: 1, title: 'Message catching event', text: 'After the request for documents is sent, the process waits at "Documents received". An instance may sit here for a few hours or a few weeks, depending on the customer.' },
+  { n: 2, title: 'None throwing event as a milestone', text: '"Contract signed" sends nothing; it only marks that an important stage has been reached.' },
+  { n: 3, title: 'Message throwing event', text: '"Confirmation sent" sends the customer a confirmation and immediately lets the token through.' },
+  { n: 4, title: 'Timer catching event', text: '"14 days passed" corresponds, for example, to the period in which the customer may withdraw. Only after it is the contract activated.' },
+]} />
 
 ## Triggers of catching events
 
-Seven kinds of catching event can be used on the path of a process. **Message** waits for a message from a specific participant, for example a customer's reply. **Timer** waits until a certain moment or for a certain duration. **Conditional** waits until data satisfies a condition. **Signal** waits for a broadcast signal. **Link** catches a jump from the matching link throwing event elsewhere in the same process. **Multiple** waits for any one of several triggers, and **parallel multiple** for all of them.
+Seven kinds of catching event and six kinds of throwing event can be used on the path of a process. The table puts them side by side.
 
-Note that there is no none intermediate catching event. A catching event must wait for something, and a none event would have nothing to wait for. Nor is there a catching error, escalation, compensation or cancel on the path of a process. These are caught only on the border of an activity or in an event sub-process, because they always concern work running within some scope.
+| Trigger | Catching on the path | Throwing on the path |
+| --- | --- | --- |
+| <BpmnSymbol name="event-intermediate" size={26} /> None | — | A milestone that sends nothing, described below |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Message | Waits for a message from a specific participant, such as a customer's reply | Sends a message to another participant |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> Timer | Waits until a certain moment or for a certain duration | — |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Conditional | Waits until data satisfies a condition | — |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Signal | Waits for a broadcast signal | Broadcasts a signal to everyone waiting for it |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Escalation | — | Raises an escalation to the enclosing scope without interrupting the current work |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Compensation | — | Starts undoing activities completed earlier |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> Link | Catches a jump from the matching throwing link | Jumps to the matching catching link |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Multiple | Waits for any one of several triggers | Performs several of these actions at once |
+| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Parallel multiple | Waits for all of several triggers | — |
 
-## Triggers of throwing events
-
-There are six kinds of throwing intermediate event. **None** sends nothing and serves as a milestone, more on which below. **Message** sends a message to another participant. **Signal** broadcasts a signal to everyone waiting for it. **Escalation** raises an escalation to the enclosing scope, for example from a sub-process to the process, without interrupting the current work. **Compensation** starts undoing the effects of activities completed earlier. **Link** jumps to the matching catching event. **Multiple** performs several of these actions at once.
-
-There is no throwing timer or conditional event, because a process cannot "produce" the passing of time or a condition becoming true. Nor is there a throwing error on the path: an error always ends the scope in which it occurs, so it is thrown with an end event.
+The gaps have reasons. There is no none catching event, because it would have nothing to wait for. Error, escalation, compensation and cancel are never caught on the path, only on the border of an activity or in an event sub-process, because they always concern work running within some scope. There is no throwing timer or conditional event, because a process cannot "produce" the passing of time or a condition becoming true. And there is no throwing error on the path: an error always ends the scope in which it occurs, so it is thrown with an end event.
 
 ## The none intermediate event as a milestone
 
@@ -45,7 +78,11 @@ Use milestones sparingly. A few well-chosen events on a long process improve rea
 
 ## A catching event is a waiting state
 
-Every catching event on the path of a process is a place where an instance can get stuck for any length of time. The message may never come; the condition may never become true. So for every catching event it is worth asking: what happens if this event never occurs?
+Every catching event on the path of a process is a place where an instance can get stuck for any length of time. The message may never come; the condition may never become true. So for every catching event it is worth asking one question.
+
+<Rule>
+For every catching event, decide what happens if the event never occurs.
+</Rule>
 
 An intermediate event on the path cannot have boundary events, so you cannot attach a timeout to it. The tool for this situation is the event-based gateway, which lets you wait for several events at once and take the path of whichever occurs first. A typical construct is a gateway followed by the message event "Documents received" and the timer event "30 days passed": if the documents do not arrive in time, the process takes the path for handling the missing reply. Another option is to replace the event with a receive task, to which a timer boundary event can be attached. The [event-based gateway](/knowledge/bpmn/gateways/event-based/) page describes this construct in detail.
 

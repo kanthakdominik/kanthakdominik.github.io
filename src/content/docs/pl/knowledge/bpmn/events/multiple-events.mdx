@@ -5,7 +5,26 @@ sidebar:
   order: 21
 ---
 
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Ostatnie dwa typy zdarzeń nie dodają nowych wyzwalaczy. Łączą istniejące. Zdarzenie **wielokrotne** (multiple), oznaczone pięciokątem, oznacza kilka wyzwalaczy albo kilka rezultatów naraz. Zdarzenie **równoległe wielokrotne** (parallel multiple), oznaczone znakiem plus, oznacza kilka wyzwalaczy, które muszą wystąpić wszystkie. Oba są częścią specyfikacji i przydają się w modelach opisowych, ale należą do najsłabiej obsługiwanych elementów w silnikach.
+
+<AtAGlance symbol="event-start-multiple" facts={[
+  { term: 'Ikony', value: 'Pięciokąt (wielokrotne), znak plus (równoległe wielokrotne)' },
+  { term: 'Wielokrotne łapie', value: 'Dowolny ze swoich wyzwalaczy' },
+  { term: 'Równoległe wielokrotne łapie', value: 'Wszystkie swoje wyzwalacze' },
+  { term: 'Wykonanie', value: 'Nieobsługiwane przez Camundę 7 i Camundę 8' },
+]} />
+
+Tabela zbiera trzy odmiany, zanim kolejne sekcje opiszą każdą z nich.
+
+| Odmiana | Zachodzi albo działa, gdy | Miejsca |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start-multiple" size={26} /> Wielokrotne łapiące | Wystąpi którykolwiek wyzwalacz | Początkowe, pośrednie, brzegowe, początek podprocesu zdarzeniowego |
+| <BpmnSymbol name="event-start-parallel-multiple" size={26} /> Równoległe wielokrotne | Wystąpiły wszystkie wyzwalacze | Początkowe, pośrednie, brzegowe, początek podprocesu zdarzeniowego |
+| <BpmnSymbol name="event-end-multiple" size={26} /> Wielokrotne rzucające | Wykonuje wszystkie swoje rezultaty | Pośrednie rzucające, końcowe |
 
 ## Łapiące zdarzenia wielokrotne: dowolny z kilku wyzwalaczy
 
@@ -27,17 +46,20 @@ W większości przypadków dwa zdarzenia rzucające jedno po drugim albo zdarzen
 
 ## Zdarzenia wielokrotne czy kilka osobnych elementów
 
-Dla każdego użycia zdarzenia wielokrotnego istnieje alternatywa złożona tylko z prostych zdarzeń i zwykle jest łatwiejsza w czytaniu:
+Dla każdego użycia zdarzenia wielokrotnego istnieje alternatywa złożona tylko z prostych zdarzeń i zwykle jest łatwiejsza w czytaniu.
 
-Kilka zdarzeń początkowych zamiast wielokrotnego zdarzenia początkowego. Każde samodzielnie tworzy instancje, co robi też wielokrotne zdarzenie początkowe.
+| Zamiast | Użyj | Dlaczego czyta się lepiej |
+| --- | --- | --- |
+| Wielokrotnego zdarzenia początkowego | Kilku zdarzeń początkowych | Każde samodzielnie tworzy instancje, co robi też zdarzenie wielokrotne, a każdy wyzwalacz jest widoczny |
+| Wielokrotnego zdarzenia brzegowego | Kilku zdarzeń brzegowych | Każde może mieć własną ścieżkę, co i tak często jest potrzebne, bo różne wyzwalacze wymagają różnej obsługi |
+| Wielokrotnego pośredniego zdarzenia łapiącego | Bramki opartej na zdarzeniach z kilkoma zdarzeniami łapiącymi | Czeka na to, co przyjdzie pierwsze, i pokazuje każdą możliwość jawnie |
+| Wielokrotnego zdarzenia rzucającego | Dwóch zdarzeń rzucających po kolei | Dwa osobne symbole pokazują, co jest wysyłane; pięciokąt to ukrywa |
 
-Kilka zdarzeń brzegowych zamiast wielokrotnego zdarzenia brzegowego. Każde może mieć własną ścieżkę, co i tak często się przydaje, bo różne wyzwalacze zwykle wymagają różnej obsługi.
+<Rule>
+Pięciokąt mówi „kilka rzeczy”, ale nie mówi których: gdy model ma być czytany dokładnie albo wykonywany, zastąp go jawnymi zdarzeniami.
+</Rule>
 
-Bramka oparta na zdarzeniach z kilkoma zdarzeniami łapiącymi zamiast wielokrotnego pośredniego zdarzenia łapiącego. Czeka na to, co przyjdzie pierwsze, i pokazuje każdą możliwość jawnie.
-
-Dwa zdarzenia rzucające po kolei zamiast wielokrotnego zdarzenia rzucającego.
-
-Zdarzenie wielokrotne pozostaje przydatne w ogólnych modelach opisowych, w których chodzi o powiedzenie „to można uruchomić na kilka sposobów” bez wchodzenia w szczegóły. Gdy model ma być czytany dokładnie albo wykonywany, zwykle lepiej zastąpić je jawnymi elementami.
+Zdarzenie wielokrotne pozostaje przydatne w ogólnych modelach opisowych, w których chodzi o powiedzenie „to można uruchomić na kilka sposobów” bez wchodzenia w szczegóły.
 
 :::note[Jak to obsługują silniki]
 Zdarzenia wielokrotne i równoległe wielokrotne rzadko są obsługiwane w wykonaniu. Ani Camunda 7, ani Camunda 8 nie wykonuje ich, więc model wykonywalny musi korzystać z opisanych wyżej alternatyw. Przed ich użyciem sprawdź pokrycie BPMN w swoim silniku.

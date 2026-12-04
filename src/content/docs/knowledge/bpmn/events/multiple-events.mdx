@@ -5,7 +5,26 @@ sidebar:
   order: 21
 ---
 
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 The last two event types do not add new triggers. They combine the existing ones. A **multiple** event, marked with a pentagon, stands for several triggers or several results at once. A **parallel multiple** event, marked with a plus sign, stands for several triggers that must all occur. Both are part of the specification and are useful in descriptive models, but they are among the least supported elements in engines.
+
+<AtAGlance symbol="event-start-multiple" facts={[
+  { term: 'Icons', value: 'A pentagon (multiple), a plus sign (parallel multiple)' },
+  { term: 'Multiple catches', value: 'Any one of its triggers' },
+  { term: 'Parallel multiple catches', value: 'All of its triggers' },
+  { term: 'Execution', value: 'Not supported by Camunda 7 or Camunda 8' },
+]} />
+
+The table sums up the three variants before the sections below describe each of them.
+
+| Variant | Occurs or acts when | Positions |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start-multiple" size={26} /> Multiple, catching | Any one of its triggers occurs | Start, intermediate, boundary, event sub-process start |
+| <BpmnSymbol name="event-start-parallel-multiple" size={26} /> Parallel multiple | All of its triggers have occurred | Start, intermediate, boundary, event sub-process start |
+| <BpmnSymbol name="event-end-multiple" size={26} /> Multiple, throwing | Performs all of its results | Intermediate throwing, end |
 
 ## Multiple catching events: any one of several triggers
 
@@ -27,17 +46,20 @@ In most cases, two throwing events one after the other, or a throwing event foll
 
 ## Multiple events or several separate elements
 
-For every use of a multiple event there is an alternative that uses only simple events, and it is usually easier to read:
+For every use of a multiple event there is an alternative that uses only simple events, and it is usually easier to read.
 
-Several start events instead of a multiple start event. Each creates instances on its own, which is what a multiple start event does too.
+| Instead of | Use | Why it reads better |
+| --- | --- | --- |
+| A multiple start event | Several start events | Each creates instances on its own, which is what the multiple start event does too, and each trigger is visible |
+| A multiple boundary event | Several boundary events | Each can have its own path, which is often needed anyway, because different triggers usually need different handling |
+| A multiple intermediate catching event | An event-based gateway with several catching events | It waits for whichever comes first and shows each possibility explicitly |
+| A multiple throwing event | Two throwing events in sequence | Two separate symbols show what is sent; the pentagon hides it |
 
-Several boundary events instead of a multiple boundary event. Each can have its own path, which is often useful anyway, because different triggers usually need different handling.
+<Rule>
+A pentagon says "several things" but not which: once a model has to be read precisely or executed, replace it with explicit events.
+</Rule>
 
-An event-based gateway with several catching events instead of a multiple intermediate catching event. It waits for whichever comes first and shows each possibility explicitly.
-
-Two throwing events in sequence instead of a multiple throwing event.
-
-The multiple event remains useful in high-level descriptive models, where the point is to say "this can be started in several ways" without going into detail. Once a model is meant to be read precisely or executed, it is usually better to replace it with explicit elements.
+The multiple event remains useful in high-level descriptive models, where the point is to say "this can be started in several ways" without going into detail.
 
 :::note[How engines handle it]
 Multiple and parallel multiple events are rarely supported for execution. Neither Camunda 7 nor Camunda 8 supports them for execution, so an executable model has to use the alternatives described above. Check the BPMN coverage of your engine before using them.

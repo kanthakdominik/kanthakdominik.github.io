@@ -6,34 +6,62 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 An error event is marked with a lightning bolt. It describes a situation in which a piece of work cannot be finished in the normal way and its caller has to react. In BPMN, an error is always a business matter that the model knows about and plans for: a card payment refused, a customer not found in the register, goods out of stock. It is not a crash of a server or a bug in the code.
+
+<AtAGlance symbol="event-intermediate-error" facts={[
+  { term: 'Icon', value: 'A lightning bolt' },
+  { term: 'Thrown by', value: 'An error end event only' },
+  { term: 'Caught by', value: 'A boundary event or an event sub-process, always interrupting' },
+  { term: 'Means', value: 'A planned business failure, not a technical crash' },
+]} />
 
 ## Where an error event can appear
 
 An error has a very particular set of positions, and the logic behind them is simple: an error is thrown at the end of a scope and caught outside it.
 
-An **error end event**, with a filled lightning bolt, throws an error. It is the only way to throw an error. There is no throwing intermediate error event, because an error always ends the scope in which it occurs, so the event that raises it must also end the path.
-
-An **error boundary event**, with an empty lightning bolt, catches an error thrown inside the activity it is attached to. It is always interrupting, because the activity has already failed and cannot carry on.
-
-An **error start event** can start an event sub-process, and also only in the interrupting variant. It catches an error thrown anywhere inside the scope that contains the event sub-process and handles it inside that scope.
-
-An error cannot start a top-level process, and there is no catching intermediate error event on the path of a process.
+| Position | Allowed? | What it does |
+| --- | --- | --- |
+| <BpmnSymbol name="event-end-error" size={26} /> End event | Yes | Throws the error. It is the only way to throw one: an error always ends the scope in which it occurs, so the event that raises it must also end the path. |
+| <BpmnSymbol name="event-boundary-error" size={26} /> Boundary event | Yes, interrupting only | Catches an error thrown inside the activity it is attached to. The activity has already failed and cannot carry on. |
+| <BpmnSymbol name="event-subprocess" size={26} /> Event sub-process start | Yes, interrupting only | Catches an error thrown anywhere in the enclosing scope and handles it inside that scope. |
+| <BpmnSymbol name="event-start" size={26} /> Start of a top-level process | No | An error is never the reason a process starts. |
+| <BpmnSymbol name="event-intermediate" size={26} /> Intermediate, catching or throwing | No | An error is neither waited for on the path nor raised in the middle of it. |
 
 ## Example
 
 The diagram below shows payment handling as a sub-process of an order process.
 
-<BpmnViewer src="/diagrams/bpmn/error-events.bpmn" title="Payment: error events" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/error-events.bpmn" title="Payment: error events" height="480px" markers={[{ element: 'PaymentRefused', n: 1 }, { element: 'PaymentFailed', n: 2 }, { element: 'AskOtherMethod', n: 3 }]} />
 
-Inside the sub-process, the card is charged and a gateway checks the result. If the card is accepted, the sub-process ends with a none end event, and the order process continues to shipping. If the card is refused, the path ends with the error end event "Payment refused". The error ends the whole sub-process and is caught by the error boundary event attached to it. The order process then continues along the boundary event's path: the customer is asked for another payment method. The normal outgoing flow of the sub-process is not used in that case.
+Inside the sub-process, the card is charged and a gateway checks the result. If the card is accepted, the sub-process ends with a none end event and the order process continues to shipping.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Error end event', text: 'If the card is refused, the path ends with "Payment refused". The error ends the whole sub-process.' },
+  { n: 2, title: 'Error boundary event', text: 'The error is caught by the boundary event attached to the sub-process. The normal outgoing flow of the sub-process is not used.' },
+  { n: 3, title: 'The parent takes a different path', text: 'The order process continues along the boundary event\'s path, and the customer is asked for another payment method.' },
+]} />
 
 ## How an error finds its handler
 
-When an error end event is reached, the scope in which it lies is ended: every other token in that scope is removed and every running activity in it is cancelled. Then the error is passed to the enclosing levels, one by one, to find the nearest handler that matches.
+When an error end event is reached, the error looks for its handler in a fixed order.
 
-The first candidate is an error event sub-process inside the scope that threw the error. If there is none, the next candidate is an error boundary event on the activity that represents that scope, the sub-process or the call activity. If there is none there either, the error moves one level higher, to the scope containing that activity, and the search repeats. This continues up to the top-level process.
+<Steps>
+
+1. **The scope is ended.** Every other token in the scope that threw the error is removed, and every running activity in it is cancelled.
+
+2. **An error event sub-process inside the scope is tried first.** If the scope contains one that matches, it handles the error inside the scope.
+
+3. **Then an error boundary event on the activity.** If the activity that represents the scope, a sub-process or a call activity, has a matching boundary event, the parent continues along its path.
+
+4. **Otherwise the search moves one level up.** The scope containing that activity is searched in the same way, and so on up to the top-level process.
+
+</Steps>
 
 Matching is done by the error's identity. An error definition usually has an error code, such as `PAYMENT_REFUSED`. A catching event that refers to a specific error catches only that error. A catching event with no error reference catches every error. This lets you build both precise handlers for known failures and a general handler that catches everything else, much as in exception handling in programming languages.
 
@@ -45,9 +73,20 @@ Both catch the same error. The difference lies in where the handling happens. An
 
 ## Business errors and technical failures
 
-The most important modelling decision is what counts as an error at all. A business error is an outcome that the business expects and can name: a refusal, a rejection, a missing document. It belongs on the diagram, with an error end event and a handler.
+The most important modelling decision is what counts as an error at all.
 
-A technical failure, such as a timeout of a web service, a database that is not available or an exception in code, is something different. It usually does not change the business course of the process; the work should simply be retried, and if it keeps failing, someone has to look into it. Drawing every technical failure as a BPMN error makes the diagram unreadable and mixes two kinds of problems. Most engines handle technical failures outside the model, by retrying and then raising an incident that an operator resolves.
+<Compare kind="options" wrong="Technical failure" right="Business error">
+<div slot="weaker">
+
+A web service timeout, an unavailable database, an exception in code. It usually does not change the business course of the process: the work should be retried, and if it keeps failing, someone has to look into it. Engines handle it outside the model, by retrying and then raising an incident.
+
+</div>
+<div slot="better">
+
+An outcome the business expects and can name: a refusal, a rejection, a missing document. It belongs on the diagram, with an error end event and a handler. Drawing every technical failure this way makes the diagram unreadable.
+
+</div>
+</Compare>
 
 :::note[How engines handle it]
 Error events are widely supported in every position the specification allows. In Camunda, code that executes a task, such as a job worker or a Java delegate, can explicitly throw a BPMN error with a given code, which is then caught by the model like an error thrown by an error end event. An ordinary exception in the same code is treated as a technical failure: the engine retries the task and raises an incident when retries run out.
@@ -55,7 +94,12 @@ Error events are widely supported in every position the specification allows. In
 
 ## Common mistakes
 
-The first mistake is an error end event with no handler anywhere above it, which in most engines leads to an incident instead of the intended business path. The second is the opposite: modelling technical failures as BPMN errors and drawing a handler for every exception. The third is using an error where the work should not stop. If the parent process only needs to be told that something unusual happened, and the work in the sub-process should continue, the right tool is an [escalation](/knowledge/bpmn/events/escalation-events/). The fourth is a catch-all error boundary event that hides errors nobody intended to handle; it is better to catch specific codes and let unexpected errors surface.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| An error end event with no handler anywhere above it | Most engines raise an incident instead of following the intended business path | Give every thrown error a matching catcher |
+| Technical failures modelled as BPMN errors, with a handler for every exception | The diagram becomes unreadable and mixes two kinds of problems | Leave retries and incidents to the engine |
+| An error where the work should not stop | The sub-process is cancelled for something that only needed a notification | Use an [escalation](/knowledge/bpmn/events/escalation-events/) |
+| A catch-all error boundary event | Errors nobody intended to handle are hidden | Catch specific codes and let unexpected errors surface |
 
 ## Sources
 

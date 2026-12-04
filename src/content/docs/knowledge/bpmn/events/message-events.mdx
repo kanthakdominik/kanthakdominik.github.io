@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A message event is marked with an envelope. An empty envelope means receiving a message, a filled one means sending it. Messages are the main way a BPMN process communicates with the outside world: with customers, suppliers, other departments and other systems. Of all the triggers, the message is the one you will use most often, so it is worth understanding exactly what it means.
+
+<AtAGlance symbol="event-intermediate-message" facts={[
+  { term: 'Icon', value: 'An envelope: empty to receive, filled to send' },
+  { term: 'Positions', value: 'Every position: start, intermediate, boundary, end, event sub-process' },
+  { term: 'Addressed to', value: 'Exactly one recipient, in another participant' },
+  { term: 'Key question', value: 'Correlation: which instance gets the message' },
+]} />
 
 ## What a message is
 
@@ -17,7 +29,16 @@ What exactly travels in a message is not important for the diagram. It can be an
 
 ## Where a message event can appear
 
-A message is one of the most universal triggers. A **message start event** creates a new instance when a message arrives: an order, an application, a complaint. A **message intermediate catching event** stops the token until a message arrives, for example a customer's reply. A **message intermediate throwing event** sends a message and lets the token through at once. A **message boundary event**, interrupting or non-interrupting, reacts to a message that arrives while an activity is running, such as a cancellation of the order during shipping. A **message end event** sends a message and ends the path. Finally, an event sub-process can start with a message start event, interrupting or non-interrupting.
+A message is one of the most universal triggers and can appear in every position.
+
+| Position | What it does | Example |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start-message" size={26} /> Start | Creates a new instance when a message arrives | An order, an application, a complaint |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Intermediate catching | Stops the token until a message arrives | A customer's reply |
+| <BpmnSymbol name="event-intermediate-throw-message" size={26} /> Intermediate throwing | Sends a message and lets the token through at once | A confirmation |
+| <BpmnSymbol name="event-boundary-message" size={26} /> Boundary | Reacts to a message during an activity, interrupting or not | A cancellation during shipping |
+| <BpmnSymbol name="event-end-message" size={26} /> End | Sends a message and ends the path | A shipping notice |
+| <BpmnSymbol name="event-subprocess" size={26} /> Event sub-process start | Starts the event sub-process, interrupting or not | A change request during the whole order |
 
 A message intermediate catching event can also follow an event-based gateway. This is the standard way to wait for a reply with a time limit: the gateway leads to a message event and a timer event, and whichever occurs first decides the path.
 
@@ -25,9 +46,16 @@ A message intermediate catching event can also follow an event-based gateway. Th
 
 The diagram below shows a shop process and its communication with a customer. The customer's pool is collapsed: we do not know how the customer works internally, only which messages they exchange with the shop.
 
-<BpmnViewer src="/diagrams/bpmn/message-events.bpmn" title="Shop and customer: message events" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/message-events.bpmn" title="Shop and customer: message events" height="400px" markers={[{ element: 'OrderReceived', n: 1 }, { element: 'ConfirmationSent', n: 2 }, { element: 'PaymentReceived', n: 3 }, { element: 'NoticeSent', n: 4 }]} />
 
-The process starts when the customer's order arrives at the message start event. After checking availability, the shop sends a confirmation through a throwing intermediate event and immediately moves on to the catching event "Payment received", where the instance waits for as long as it takes. When the payment arrives, the order is shipped, and the path ends with a message end event that sends the customer a shipping notice. Every message flow starts or ends at the border of the customer's pool, because the diagram does not show what happens inside it.
+<DiagramLegend items={[
+  { n: 1, title: 'Message start event', text: 'The customer\'s order arrives and creates the instance.' },
+  { n: 2, title: 'Message throwing event', text: 'After checking availability, the shop sends a confirmation and immediately moves on.' },
+  { n: 3, title: 'Message catching event', text: 'The instance waits at "Payment received" for as long as it takes.' },
+  { n: 4, title: 'Message end event', text: 'After shipping, the path ends by sending the customer a shipping notice.' },
+]} />
+
+Every message flow starts or ends at the border of the customer's pool, because the diagram does not show what happens inside it.
 
 ## Correlation: which instance gets the message
 
@@ -41,9 +69,17 @@ A message can arrive at a moment when no instance is waiting for it: too early, 
 
 Engines differ here. Some reject a message that cannot be correlated and report an error to the sender. Others keep the message for a defined time and deliver it as soon as an instance reaches the matching event. Whichever engine you use, it is good practice to ask for every catching message event: can the message arrive before we wait for it? If it can, either the model must start waiting earlier, for example with a non-interrupting event sub-process, or the engine must buffer the message.
 
-:::note[How engines handle it]
-Message events are supported by every engine in every position. In Camunda 8, a published message can be given a time to live, during which it waits for an instance to reach the matching event. In Camunda 7, correlation is a call that fails if no instance is waiting at that moment, unless the caller handles the failure.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+A published message can be given a time to live. During that time it waits for an instance to reach the matching event, so a message that arrives a little early is not lost.
+</TabItem>
+<TabItem label="Camunda 7">
+Correlation is a call that fails if no instance is waiting at that moment, unless the caller handles the failure. A message that arrives too early has to be handled by the sender or by the model.
+</TabItem>
+<TabItem label="Specification">
+BPMN as a notation does not define what happens to a message nobody is waiting for. Message events themselves are supported by every engine in every position.
+</TabItem>
+</Tabs>
 
 ## A message event or a send and receive task
 
@@ -51,11 +87,26 @@ Sending and receiving can also be modelled with a send task and a receive task. 
 
 ## A message is not a signal
 
-A message has exactly one recipient and must be correlated with a specific instance. A [signal](/knowledge/bpmn/events/signal-events/) is broadcast: everyone waiting for it receives it, and nobody is addressed. If you find yourself wanting to send the same message to many instances at once, you probably need a signal. If you want to wake one specific instance, you need a message.
+<Compare kind="options" wrong="Message" right="Signal">
+<div slot="weaker">
+
+Has exactly one recipient and must be correlated with a specific instance. Use it to wake one particular instance.
+
+</div>
+<div slot="better">
+
+Is broadcast: everyone waiting for it receives it, and nobody is addressed. If you want to send the same thing to many instances at once, you probably need a [signal](/knowledge/bpmn/events/signal-events/).
+
+</div>
+</Compare>
 
 ## Common mistakes
 
-The first mistake is drawing a message flow between two elements of the same pool. A message always goes from one participant to another. The second is using a message start event for something that is not communication from outside, such as a decision of an employee inside the same organisation who is a performer of the process itself. The third is forgetting about the timing of messages: a model that assumes the reply always comes after the request has been sent may lose replies that arrive early.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A message flow between two elements of the same pool | The model is invalid: a message always goes from one participant to another | Pass information inside a process through data or sequence flow |
+| A message start event for something that is not communication from outside, such as a decision by an employee who performs the process | The diagram suggests an external participant that does not exist | Use a none start event, or model the decision as a task |
+| Assuming the reply always comes after the request | Replies that arrive early may be lost | Start waiting earlier, or rely on the engine buffering the message |
 
 ## Sources
 

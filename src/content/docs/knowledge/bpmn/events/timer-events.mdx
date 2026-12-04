@@ -6,20 +6,30 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A timer event is marked with a clock. It represents the passing of time: a certain moment arriving, a certain period elapsing, or a recurring point in a schedule. Time is something a process cannot cause, only wait for, so a timer event is always a catching event. There is no throwing timer.
+
+<AtAGlance symbol="event-intermediate-timer" facts={[
+  { term: 'Icon', value: 'A clock' },
+  { term: 'Direction', value: 'Always catching; there is no throwing timer' },
+  { term: 'Definitions', value: 'A date, a duration or a cycle' },
+  { term: 'Positions', value: 'Start, intermediate catching, boundary, event sub-process' },
+]} />
 
 ## Three ways to define time
 
 The specification defines three kinds of timer definition, and every timer event uses exactly one of them.
 
-A **date** is a single point in time, such as 24 December at nine in the morning. The event occurs when that moment arrives.
+| Definition | Meaning | ISO 8601 | Typical use |
+| --- | --- | --- | --- |
+| **Date** | A single point in time; the event occurs when it arrives | `2026-12-24T09:00:00+01:00` | Wait until a fixed moment |
+| **Duration** | A period counted from the moment the event becomes active | `PT2H`, `P5D` | Intermediate and boundary timers: wait three days, give the task two hours |
+| **Cycle** | A recurring point in time, possibly with a limited number of repetitions | `R3/PT10M` | A timer start event that creates an instance on a schedule |
 
-A **duration** is a period counted from the moment the event becomes active, such as two hours or five working days. It is the most common definition for intermediate and boundary timers: wait three days, give the task two hours.
-
-A **cycle** is a recurring point in time, such as every day at six or every ten minutes, possibly with a limited number of repetitions. It is the natural definition for a timer start event that should create an instance on a schedule.
-
-The specification leaves the format of these expressions open. In practice, almost every tool and engine uses the ISO 8601 standard: `2026-12-24T09:00:00+01:00` for a date, `PT2H` for two hours, `P5D` for five days, and `R3/PT10M` for a cycle of three repetitions every ten minutes. Many engines also accept cron expressions for cycles, because ISO 8601 cannot easily express "every working day at six". It is worth remembering that a timer always works in some time zone, and that "five days" is not the same as "five working days". Business calendars that skip weekends and holidays are not part of BPMN; if they matter, they have to be handled by the engine or by computing the date in the process data.
+The specification leaves the format of these expressions open. In practice, almost every tool and engine uses the ISO 8601 standard shown in the table; `R3/PT10M` means three repetitions every ten minutes. Many engines also accept cron expressions for cycles, because ISO 8601 cannot easily express "every working day at six". It is worth remembering that a timer always works in some time zone, and that "five days" is not the same as "five working days". Business calendars that skip weekends and holidays are not part of BPMN; if they matter, they have to be handled by the engine or by computing the date in the process data.
 
 ## Where a timer event can appear
 
@@ -29,15 +39,30 @@ A **timer start event** starts a new instance at a date or on a cycle: a monthly
 
 The diagram below shows a daily process in an order department.
 
-<BpmnViewer src="/diagrams/bpmn/timer-events.bpmn" title="Daily order import: timer events" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/timer-events.bpmn" title="Daily order import: timer events" height="420px" markers={[{ element: 'EveryDay', n: 1 }, { element: 'TwoHours', n: 2 }, { element: 'SixPm', n: 3 }]} />
 
-Every working day at six, the timer start event creates a new instance, which imports orders from the shop. The import has a non-interrupting boundary timer of two hours: if it is still running after that time, the operator is notified, but the import carries on. After the import, the instance waits at an intermediate timer until six in the evening and then sends a summary of the day. Three timers, three definitions: a cycle at the start, a duration on the boundary and a date, or more precisely a time of day, on the path.
+<DiagramLegend items={[
+  { n: 1, title: 'Cycle on the start event', text: 'Every working day at six, a new instance is created, which imports orders from the shop.' },
+  { n: 2, title: 'Duration on the boundary', text: 'The import has a non-interrupting timer of two hours: if it is still running after that, the operator is notified, but the import carries on.' },
+  { n: 3, title: 'Time of day on the path', text: 'After the import, the instance waits until six in the evening and then sends a summary of the day.' },
+]} />
 
 ## A boundary timer counts from the start of the activity
 
 A timer boundary event becomes active when the activity starts and stops when the activity ends. A duration is therefore counted from the start of the activity, not from the start of the process and not from the moment someone actually began to work on a user task. If the process needs a limit counted from an earlier point, the timer has to be attached to a sub-process that starts at that point, or it should be a date computed earlier and stored in the process data.
 
-An interrupting timer on the boundary is a deadline: when it occurs, the work is cancelled and the process continues along the timer's path. A non-interrupting timer is a reminder: the work continues, and an additional path runs alongside. A non-interrupting timer can have a cycle definition and then fires repeatedly, for example every day until the task is completed. This is a common pattern for reminders. An interrupting timer with a cycle makes little sense, because after the first occurrence the activity no longer exists.
+<Compare kind="options" wrong="Interrupting: a deadline" right="Non-interrupting: a reminder">
+<div slot="weaker">
+
+When it occurs, the work is cancelled and the process continues along the timer's path. A cycle makes little sense here, because after the first occurrence the activity no longer exists.
+
+</div>
+<div slot="better">
+
+The work continues and an additional path runs alongside. With a cycle it fires repeatedly, for example every day until the task is completed, which is the common pattern for reminders.
+
+</div>
+</Compare>
 
 ## A timer start event and overlapping instances
 
@@ -49,7 +74,11 @@ Engines support timers in every position BPMN allows and accept ISO 8601 for all
 
 ## Common mistakes
 
-The first mistake is a duration where a date was meant, or the other way round: "30 days" on a boundary event counts from the start of the activity, not from the date of the invoice. The second is a timer boundary event that should be non-interrupting but is drawn with a solid border, so that the work is taken away from someone at the moment they only needed a reminder. The third is an intermediate timer used to wait for something other than time: "wait one hour and check whether the payment has arrived" is better modelled with an event-based gateway that waits for the payment message and for the timer at the same time.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A duration where a date was meant, or the other way round | "30 days" on a boundary event counts from the start of the activity, not from the date of the invoice | Compute the date in the process data when the limit is counted from an earlier point |
+| A solid border on a timer that should only remind | The work is taken away from someone who only needed a reminder | Use a dashed, non-interrupting timer for reminders |
+| An intermediate timer used to wait for something other than time, such as "wait one hour and check the payment" | The process polls instead of reacting, and may miss the moment | Use an event-based gateway that waits for the payment message and the timer at once |
 
 ## Sources
 

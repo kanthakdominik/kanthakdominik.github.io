@@ -6,26 +6,55 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zdarzenie warunkowe (conditional) oznacza się małą kartką w linie. Nie reaguje na coś, co przychodzi z zewnątrz, jak komunikat, ani na upływ czasu, lecz na stan świata opisany danymi: zapas spada poniżej minimum, saldo staje się ujemne, temperatura przekracza próg. Każde zdarzenie warunkowe ma warunek, czyli wyrażenie, które daje prawdę albo fałsz, a zdarzenie występuje, gdy ten warunek staje się prawdziwy.
+
+<AtAGlance symbol="event-intermediate-conditional" facts={[
+  { term: 'Ikona', value: 'Kartka w linie' },
+  { term: 'Kierunek', value: 'Zawsze łapiące; nie ma rzucającego warunku' },
+  { term: 'Zachodzi przy', value: 'Zmianie warunku z fałszu na prawdę' },
+  { term: 'Trudność', value: 'Ktoś musi obliczyć warunek, gdy zmieniają się dane' },
+]} />
 
 ## Warunek, który staje się prawdziwy, a nie który jest prawdziwy
 
 Dokładne sformułowanie ma znaczenie. Zdarzenie warunkowe wyzwala zmiana, czyli chwila, w której warunek przechodzi z fałszu w prawdę, a nie samo to, że warunek jest prawdziwy. Jeśli zapas jest poniżej minimum i tam pozostaje, zdarzenie „Stan poniżej minimum” nie występuje raz za razem. Występuje wtedy, gdy zapas spadnie poniżej minimum. Żeby wystąpiło ponownie, warunek musi najpierw stać się fałszywy, gdy zapas zostanie uzupełniony, a potem znów prawdziwy.
 
+<Rule>
+Zdarzenie warunkowe zachodzi wtedy, gdy warunek staje się prawdziwy, a nie dopóki jest prawdziwy.
+</Rule>
+
 To rozróżnienie łatwo przeoczyć, ale ma realne skutki. Na przykład nieprzerywające warunkowe zdarzenie brzegowe nie uruchomi nowej ścieżki przy każdej zmianie jakichś niezwiązanych danych, dopóki warunek pozostaje prawdziwy. Uruchamia jedną ścieżkę na każde przejście z fałszu w prawdę.
 
 ## Gdzie może wystąpić zdarzenie warunkowe
 
-Zdarzenie warunkowe jest zdarzeniem łapiącym we wszystkich miejscach. **Warunkowe zdarzenie początkowe** tworzy nową instancję, gdy jego warunek staje się prawdziwy. **Pośrednie warunkowe zdarzenie łapiące** zatrzymuje token, dopóki warunek nie stanie się prawdziwy. **Warunkowe zdarzenie brzegowe**, przerywające albo nieprzerywające, reaguje na to, że warunek staje się prawdziwy w trakcie czynności. Warunkowe zdarzenie początkowe może też uruchamiać podproces zdarzeniowy, w obu wariantach. Nie ma rzucającego zdarzenia warunkowego, bo proces nie może „wytworzyć” warunku; może tylko zmienić dane, a warunek z nich wynika.
+Zdarzenie warunkowe jest zdarzeniem łapiącym we wszystkich miejscach.
+
+| Położenie | Co robi |
+| --- | --- |
+| <BpmnSymbol name="event-start-conditional" size={26} /> Początkowe | Tworzy nową instancję, gdy warunek staje się prawdziwy |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Pośrednie łapiące | Zatrzymuje token, dopóki warunek nie stanie się prawdziwy |
+| <BpmnSymbol name="event-boundary-conditional" size={26} /> Brzegowe | Reaguje na spełnienie warunku w trakcie czynności, przerywając albo nie |
+| <BpmnSymbol name="event-subprocess" size={26} /> Start podprocesu zdarzeniowego | Uruchamia podproces zdarzeniowy, przerywając albo nie |
+
+Nie ma rzucającego zdarzenia warunkowego, bo proces nie może „wyprodukować” warunku; może tylko zmienić dane, a warunek z nich wynika.
 
 ## Przykład
 
 Poniższy diagram pokazuje proces zakupowy uruchamiany przez stan magazynu.
 
-<BpmnViewer src="/diagrams/bpmn/conditional-events-pl.bpmn" title="Uzupełnianie zapasu: zdarzenia warunkowe" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/conditional-events-pl.bpmn" title="Uzupełnianie zapasu: zdarzenia warunkowe" height="420px" markers={[{ element: 'StockLow', n: 1 }, { element: 'DemandDoubled', n: 2 }]} />
 
-Proces zaczyna się, gdy zapas towaru spadnie poniżej minimum. Zakupowiec przygotowuje zamówienie. W czasie jego pracy nieprzerywające warunkowe zdarzenie brzegowe obserwuje popyt: jeśli podwoi się, zanim zamówienie będzie gotowe, dodatkowa ścieżka każe zwiększyć ilość, a praca zakupowca trwa dalej. Gdy zamówienie zostanie wysłane, proces czeka na dostawę i kończy się, gdy stan zostanie uzupełniony.
+<DiagramLegend items={[
+  { n: 1, title: 'Warunkowe zdarzenie początkowe', text: 'Proces zaczyna się, gdy zapas towaru spadnie poniżej minimum. Zakupowiec przygotowuje wtedy zamówienie.' },
+  { n: 2, title: 'Nieprzerywające warunkowe zdarzenie brzegowe', text: 'Podczas pracy zakupowca pilnuje popytu. Jeśli popyt się podwoi, zanim zamówienie będzie gotowe, dodatkowa ścieżka prosi o zwiększenie ilości, a praca zakupowca trwa dalej. Po wysłaniu zamówienia proces czeka na dostawę i kończy się, gdy zapas zostanie uzupełniony.' },
+]} />
 
 ## Jak silnik zauważa zmianę
 
@@ -35,17 +64,42 @@ Wewnątrz trwającej instancji silnik może to zrobić sam. Warunek zdarzenia br
 
 Warunkowe zdarzenie początkowe jest trudniejsze, bo nie ma jeszcze instancji, której zmienne mogłyby się zmienić. Dane są gdzie indziej: w systemie magazynowym, w bazie danych. Silnik nie może obserwować wszystkich systemów w firmie. W praktyce warunkowe zdarzenie początkowe wyzwala się z zewnątrz: aplikacja informuje silnik, że jakieś dane się zmieniły, i prosi go o obliczenie warunków zdarzeń początkowych. W tym momencie różnica w stosunku do zdarzenia początkowego komunikatu staje się niewielka i warto zapytać, które z nich uczciwiej opisuje sytuację.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 obsługuje zdarzenia warunkowe we wszystkich miejscach łapiących; zdarzenia początkowe są obliczane, gdy aplikacja wywołuje silnik z nowymi zmiennymi. W Camundzie 8 zdarzenia warunkowe są opisane w nowszych wersjach dla zdarzeń początkowych, pośrednich łapiących, brzegowych i początkowych podprocesów zdarzeniowych, a warunek zdarzenia brzegowego, który jest prawdziwy już w chwili startu czynności, wyzwala zdarzenie natychmiast. Przed użyciem sprawdź swoją wersję, bo obsługa pojawiła się później niż dla innych wyzwalaczy.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zdarzenia warunkowe są opisane w nowszych wersjach dla położeń początkowego, pośredniego łapiącego, brzegowego i startu podprocesu zdarzeniowego. Warunek brzegowy, który jest już prawdziwy w chwili startu czynności, wyzwala zdarzenie od razu. Sprawdź swoją wersję, bo obsługa pojawiła się później niż dla innych wyzwalaczy.
+</TabItem>
+<TabItem label="Camunda 7">
+Zdarzenia warunkowe są obsługiwane we wszystkich miejscach łapiących. Zdarzenia początkowe są obliczane, gdy aplikacja wywoła silnik z nowymi zmiennymi.
+</TabItem>
+<TabItem label="Specyfikacja">
+Specyfikacja mówi, kiedy zdarzenie zachodzi, a nie jak silnik ma zauważyć zmianę danych. To zostawia implementacji.
+</TabItem>
+</Tabs>
 
 ## Zdarzenia warunkowe, bramki i przepływy warunkowe
 
-Zdarzenia warunkowego nie należy mylić z warunkiem na przepływie sekwencji albo na bramce. Bramka oblicza swoje warunki raz, gdy dotrze do niej token, i w tej chwili wybiera ścieżkę. Zdarzenie warunkowe czeka, aż warunek stanie się prawdziwy kiedyś w przyszłości. Jeśli pytanie brzmi „którędy teraz?”, użyj bramki. Jeśli brzmi „czekaj, aż to stanie się prawdą” albo „zareaguj, gdy to stanie się prawdą”, użyj zdarzenia warunkowego.
+Zdarzenia warunkowego nie należy mylić z warunkiem na przepływie sekwencji ani na bramce.
+
+<Compare kind="options" wrong="Bramka albo przepływ warunkowy" right="Zdarzenie warunkowe">
+<div slot="weaker">
+
+Oblicza warunki raz, gdy dotrze token, i w tej chwili wybiera ścieżkę. Odpowiada na pytanie „którędy teraz?”.
+
+</div>
+<div slot="better">
+
+Czeka, aż warunek stanie się prawdziwy kiedyś w przyszłości. Służy do „poczekaj, aż to będzie prawdą” albo „zareaguj, gdy to stanie się prawdą”.
+
+</div>
+</Compare>
 
 ## Częste błędy
 
-Pierwszym błędem jest warunek odnoszący się do danych, których silnik nie widzi, na przykład do stanu magazynu w zewnętrznym systemie, w nadziei, że silnik sam zauważy zmianę. Nie zauważy. Drugim jest oczekiwanie, że zdarzenie będzie występować wielokrotnie, dopóki warunek pozostaje prawdziwy. Trzecim jest używanie pośredniego zdarzenia warunkowego jako pętli odpytującej, która czeka na odpowiedź innego uczestnika. Jeśli odpowiedź jest komunikatem, zamodeluj ją jako komunikat.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Warunek na danych, których silnik nie widzi, na przykład stanie magazynu w zewnętrznym systemie | Silnik sam nigdy nie zauważy zmiany | Niech aplikacja powiadomi silnik albo użyj komunikatu |
+| Oczekiwanie, że zdarzenie będzie zachodzić wielokrotnie, dopóki warunek jest prawdziwy | Zachodzi raz przy każdej zmianie z fałszu na prawdę | Pozwól warunkowi stać się fałszywym, zanim oczekujesz kolejnego zajścia |
+| Warunkowe zdarzenie pośrednie jako pętla odpytująca o odpowiedź innego uczestnika | Model ukrywa komunikację za danymi | Jeśli odpowiedź jest komunikatem, zamodeluj ją jako komunikat |
 
 ## Źródła
 

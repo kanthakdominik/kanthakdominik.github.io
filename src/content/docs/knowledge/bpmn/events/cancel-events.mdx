@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A cancel event is marked with an X. It is the most specialised event in BPMN, because it exists only together with one kind of activity: the transaction sub-process. To understand the cancel event, you first have to understand what a transaction is in BPMN.
+
+<AtAGlance symbol="event-intermediate-cancel" facts={[
+  { term: 'Icon', value: 'An X' },
+  { term: 'Positions', value: 'An end event inside a transaction, a boundary event on a transaction' },
+  { term: 'Boundary variant', value: 'Always interrupting' },
+  { term: 'Effect', value: 'Undoes completed work through compensation, then leaves the transaction' },
+]} />
 
 ## What a transaction sub-process is
 
@@ -15,7 +25,13 @@ A transaction sub-process is drawn as a sub-process with a double border. It gro
 
 A BPMN transaction is not a database transaction. The activities inside it may take hours, involve other companies and send real messages, so they cannot simply be rolled back. Instead, every activity that may need undoing has a compensation activity defined for it, and cancelling the transaction means running those compensation activities. The details of compensation are on the page about [compensation events](/knowledge/bpmn/events/compensation-events/).
 
-The specification describes three possible outcomes of a transaction. It can **succeed**, and then the process continues along the normal outgoing flow. It can be **cancelled**, which is the case this page is about. Or it can end in a **hazard**, a situation in which something went wrong in a way that cannot be undone cleanly; a hazard is caught with an error boundary event, and no compensation is performed automatically.
+The specification describes three possible outcomes of a transaction.
+
+| Outcome | What happens next |
+| --- | --- |
+| **Success** | The process continues along the normal outgoing flow of the transaction. |
+| **Cancellation** | Completed work is compensated and the process leaves through the cancel boundary event. This is the case this page is about. |
+| **Hazard** | Something went wrong in a way that cannot be undone cleanly. It is caught with an error boundary event, and no compensation is performed automatically. |
 
 ## Where a cancel event can appear
 
@@ -25,27 +41,59 @@ The specification also allows a transaction to be cancelled from outside, by a t
 
 ## What happens when a transaction is cancelled
 
-When a token reaches a cancel end event, the following happens, in this order. All other work still running inside the transaction is cancelled. Then compensation is triggered for every activity inside the transaction that has already completed successfully and has a compensation handler. Only when compensation has finished does the process leave the transaction through the cancel boundary event and continue along its path. The normal outgoing flow of the transaction is not used.
+When a token reaches a cancel end event, the following happens, in this order.
+
+<Steps>
+
+1. **Running work is cancelled.** All other work still running inside the transaction stops.
+
+2. **Completed work is compensated.** Every activity inside the transaction that has already completed successfully and has a compensation handler is undone.
+
+3. **The process leaves through the cancel boundary event.** Only when compensation has finished does the token continue along the boundary event's path. The normal outgoing flow of the transaction is not used.
+
+</Steps>
 
 ## Example
 
 The diagram below shows the booking of a trip as a transaction.
 
-<BpmnViewer src="/diagrams/bpmn/cancel-events.bpmn" title="Trip booking: cancel events" height="500px" />
+<BpmnViewer src="/diagrams/bpmn/cancel-events.bpmn" title="Trip booking: cancel events" height="500px" markers={[{ element: 'BookFlight', n: 1 }, { element: 'PaymentFailed', n: 2 }, { element: 'TripCancelled', n: 3 }]} />
 
-Inside the transaction, the flight is booked first. The booking task has a compensation boundary event connected to the compensation activity "Cancel flight". Then the customer is charged. If the charge succeeds, the transaction ends normally, and the tickets are sent. If it fails, the path ends with a cancel end event. The flight booking has already completed, so its compensation runs and the flight is cancelled. After that, the token leaves through the cancel boundary event, and the customer is informed that the trip could not be booked.
+<DiagramLegend items={[
+  { n: 1, title: 'A booking with a compensation handler', text: 'The flight is booked first. The booking task has a compensation boundary event connected to the compensation activity "Cancel flight". If the charge that follows succeeds, the transaction ends normally and the tickets are sent.' },
+  { n: 2, title: 'Cancel end event', text: 'If the charge fails, the path ends here. The flight booking has already completed, so its compensation runs and the flight is cancelled.' },
+  { n: 3, title: 'Cancel boundary event', text: 'After compensation, the token leaves the transaction here, and the customer is informed that the trip could not be booked.' },
+]} />
 
 ## Cancel, error and terminate
 
-Three ways of ending work early are easy to mix up. An **error** reports a failure to the level above and lets it react, but it undoes nothing. Completed work stays done unless the model explicitly compensates it. A **cancel** applies only to transactions and does undo completed work, through compensation, before passing control to the level above. A **terminate** end event simply stops all work in its scope, undoes nothing and passes nothing upwards: the parent continues as if the scope had completed normally.
+Three ways of ending work early are easy to mix up.
 
-:::note[How engines handle it]
-Support for transaction sub-processes, and therefore for cancel events, varies a lot between engines, and many leave them out. Camunda 7 supports them. In Camunda 8, check the BPMN coverage page of the version you use before relying on them. Where transactions are not available, the same behaviour can be modelled with an error event and explicit compensation.
-:::
+| | Error | Cancel | Terminate |
+| --- | --- | --- | --- |
+| Applies to | Any scope | Transactions only | Any scope |
+| Undoes completed work | No, unless the model compensates it explicitly | Yes, through compensation | No |
+| Passes control upwards | Yes, to the nearest handler | Yes, through the cancel boundary event | No: the parent continues as if the scope had completed normally |
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Check the BPMN coverage page of the version you use before relying on transaction sub-processes and cancel events. Where they are not available, the same behaviour can be modelled with an error event and explicit compensation.
+</TabItem>
+<TabItem label="Camunda 7">
+Transaction sub-processes and cancel events are supported.
+</TabItem>
+<TabItem label="Specification">
+Support varies a lot between engines, and many leave transactions out. The specification also allows cancellation from outside, by a transaction protocol coordinating several participants, which is rarely used.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is a cancel end event outside a transaction, which is invalid. The second is a transaction without compensation handlers: cancelling it then undoes nothing, and the double border promises more than the model delivers. The third is expecting a transaction to behave like a database transaction, with automatic rollback of everything that happened inside. In BPMN, only what has a compensation handler is undone, and only in the way that handler describes.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A cancel end event outside a transaction | The model is invalid | Use cancel only inside a transaction sub-process |
+| A transaction without compensation handlers | Cancelling it undoes nothing, and the double border promises more than the model delivers | Give every activity that may need undoing a compensation handler |
+| Expecting a database-style rollback | Only what has a compensation handler is undone, and only in the way that handler describes | Model the undoing work explicitly |
 
 ## Sources
 

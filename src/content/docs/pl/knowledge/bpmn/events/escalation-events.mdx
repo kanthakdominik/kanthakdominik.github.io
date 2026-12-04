@@ -6,22 +6,44 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zdarzenie eskalacji (escalation) oznacza się strzałką skierowaną w górę. Pozwala niższemu poziomowi procesu powiedzieć wyższemu, że coś wymaga uwagi, niekoniecznie zatrzymując przy tym pracę. Słowo pochodzi z codziennego życia organizacji: pracownik eskaluje problem do przełożonego, gdy nie może albo nie powinien rozstrzygać go sam. W BPMN „przełożonym” jest zakres nadrzędny: proces nadrzędny podprocesu albo proces wywołujący proces wywoływany.
 
+<AtAGlance symbol="event-intermediate-escalation" facts={[
+  { term: 'Ikona', value: 'Strzałka w górę' },
+  { term: 'Rzucane przez', value: 'Zdarzenie pośrednie rzucające albo końcowe' },
+  { term: 'Łapane przez', value: 'Zdarzenie brzegowe albo podproces zdarzeniowy, przerywające albo nie' },
+  { term: 'Gdy nikt nie złapie', value: 'Nic się nie dzieje: praca po prostu trwa dalej' },
+]} />
+
 ## Gdzie może wystąpić zdarzenie eskalacji
 
-Eskalację można zgłosić na dwa sposoby. **Pośrednie zdarzenie rzucające eskalacji**, z wypełnioną strzałką na ścieżce procesu, zgłasza eskalację i od razu przepuszcza token, więc praca w podprocesie trwa dalej. **Zdarzenie końcowe eskalacji** zgłasza eskalację i kończy ścieżkę, na której leży. Kończy się tylko ta ścieżka; inne ścieżki w zakresie trwają dalej.
+| Położenie | Kierunek | Co robi |
+| --- | --- | --- |
+| <BpmnSymbol name="event-intermediate-throw-escalation" size={26} /> Pośrednie rzucające | Rzuca | Zgłasza eskalację i od razu przepuszcza token, więc praca toczy się dalej |
+| <BpmnSymbol name="event-end-escalation" size={26} /> Końcowe | Rzuca | Zgłasza eskalację i kończy tylko własną ścieżkę; inne ścieżki w zakresie trwają |
+| <BpmnSymbol name="event-boundary-escalation" size={26} /> Brzegowe na podprocesie albo wywołaniu | Łapie, przerywająco albo nie | Łapie eskalację zgłoszoną wewnątrz czynności |
+| <BpmnSymbol name="event-subprocess" size={26} /> Start podprocesu zdarzeniowego | Łapie, przerywająco albo nie | Łapie eskalację zgłoszoną w otaczającym zakresie |
 
-Eskalację można też złapać na dwa sposoby i w obu może ona być przerywająca albo nieprzerywająca. **Zdarzenie brzegowe eskalacji** na podprocesie albo czynności wywołania łapie eskalację zgłoszoną w ich wnętrzu. **Zdarzenie początkowe eskalacji** podprocesu zdarzeniowego łapie eskalację zgłoszoną w zakresie, w którym leży podproces zdarzeniowy. Nie ma pośredniego łapiącego zdarzenia eskalacji na ścieżce procesu, a eskalacja nie może uruchomić procesu najwyższego poziomu.
+Nie ma pośredniego zdarzenia łapiącego eskalację na ścieżce procesu, a eskalacja nie może uruchomić procesu najwyższego poziomu.
 
 ## Przykład
 
 Poniższy diagram pokazuje przygotowanie dostawy jako podproces procesu zamówienia.
 
-<BpmnViewer src="/diagrams/bpmn/escalation-events-pl.bpmn" title="Przygotowanie dostawy: zdarzenia eskalacji" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/escalation-events-pl.bpmn" title="Przygotowanie dostawy: zdarzenia eskalacji" height="480px" markers={[{ element: 'DelayReported', n: 1 }, { element: 'DelayCaught', n: 2 }, { element: 'OrderFromSupplier', n: 3 }]} />
 
-Podproces sprawdza stan magazynu. Jeśli towar jest dostępny, kończy się normalnie. Jeśli spodziewane jest opóźnienie, przechodzi przez rzucające zdarzenie eskalacji „Opóźnienie zgłoszone” i zamawia towar u dostawcy. Eskalacja dociera do nieprzerywającego zdarzenia brzegowego na podprocesie, a proces zamówienia uruchamia dodatkową ścieżkę, która informuje klienta o opóźnieniu. W tym czasie podproces biegnie dalej: towar zostaje zamówiony, podproces się kończy, a zamówienie jest wysyłane. Klient dowiedział się o opóźnieniu w chwili, gdy stało się ono znane, a nie dopiero po przygotowaniu dostawy.
+Podproces sprawdza stan magazynu. Jeśli towar jest dostępny, kończy się normalnie.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie rzucające eskalację', text: 'Jeśli spodziewane jest opóźnienie, podproces przechodzi przez „Opóźnienie zgłoszone” i od razu idzie dalej.' },
+  { n: 2, title: 'Nieprzerywające zdarzenie brzegowe eskalacji', text: 'Eskalacja dociera do zdarzenia brzegowego, a proces zamówienia uruchamia dodatkową ścieżkę, która informuje klienta o opóźnieniu.' },
+  { n: 3, title: 'Podproces trwa dalej', text: 'W tym czasie towar zostaje zamówiony u dostawcy, podproces się kończy, a zamówienie jest wysyłane. Klient dowiedział się o opóźnieniu, gdy tylko było znane, a nie po przygotowaniu dostawy.' },
+]} />
 
 ## Jak eskalacja znajduje odbiorcę
 
@@ -31,11 +53,21 @@ Co się dzieje po złapaniu eskalacji, zależy od zdarzenia łapiącego, a nie o
 
 Jest jedna ważna różnica w stosunku do błędów. Eskalacja, której nikt nie łapie, nie jest niepowodzeniem. Specyfikacja traktuje ją jako nierozstrzygniętą, a praca po prostu trwa dalej. Dzięki temu eskalację można bezpiecznie zgłaszać „na wszelki wypadek”: podproces może ogłosić sytuację, która jednych wywołujących interesuje, a inni ją ignorują.
 
+<Rule>
+Eskalacja, której nikt nie złapie, nie jest błędem; praca po prostu trwa dalej.
+</Rule>
+
 ## Eskalacja a błąd
 
 Łatwo je pomylić, bo oba wędrują w górę i oba łapie się zdarzeniami brzegowymi i podprocesami zdarzeniowymi. Różnica tkwi w tym, co mówią o pracy.
 
-Błąd mówi: ta praca się nie powiodła i nie może być kontynuowana. Zawsze kończy zakres, który go zgłosił, może go rzucić tylko zdarzenie końcowe, a zdarzenia, które go łapią, są zawsze przerywające. Eskalacja mówi: stało się coś, o czym poziom wyżej powinien wiedzieć. Sama z siebie niczego nie kończy, można ją zgłosić w środku ścieżki, a o przerwaniu pracy decyduje odbiorca.
+| | Błąd | Eskalacja |
+| --- | --- | --- |
+| Co mówi | Ta praca się nie powiodła i nie może być kontynuowana | Stało się coś, o czym poziom wyżej powinien wiedzieć |
+| Wpływ na zakres, który ją zgłosił | Zawsze go kończy | Sama niczego nie kończy |
+| Rzucana przez | Wyłącznie zdarzenie końcowe | Zdarzenie pośrednie rzucające albo końcowe |
+| Zdarzenia łapiące | Zawsze przerywające | Przerywające albo nie: decyduje łapiący |
+| Gdy nikt nie złapie | Brak obsługi: zwykle incydent | Ignorowana: praca trwa dalej |
 
 Pomaga prosty test. Jeśli po zdarzeniu podproces nie ma już nic sensownego do zrobienia, to błąd. Jeśli podproces może i powinien trwać dalej, a ktoś wyżej musi zareagować, to eskalacja.
 
@@ -45,7 +77,11 @@ Zdarzenia eskalacji obsługują najpopularniejsze silniki, w tym Camunda 7 i Cam
 
 ## Częste błędy
 
-Pierwszym błędem jest użycie błędu tam, gdzie praca powinna trwać dalej, co anuluje podproces w sytuacji, która wymagała tylko powiadomienia. Drugim jest sytuacja odwrotna: eskalacja złapana przez pomyłkę zdarzeniem przerywającym, które zamienia powiadomienie w anulowanie. Trzecim jest eskalacja rzucona w procesie najwyższego poziomu, w którym nie ma zakresu nadrzędnego, który by ją odebrał, chyba że ma ją złapać podproces zdarzeniowy w tym samym procesie.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Błąd tam, gdzie praca powinna trwać dalej | Podproces zostaje anulowany z powodu sytuacji, która wymagała tylko powiadomienia | Zgłoś eskalację i złap ją zdarzeniem nieprzerywającym |
+| Eskalacja przez pomyłkę złapana zdarzeniem przerywającym | Powiadomienie zamienia się w anulowanie | Sprawdź krawędź zdarzenia łapiącego |
+| Eskalacja rzucona w procesie najwyższego poziomu bez podprocesu zdarzeniowego, który by ją złapał | Nie ma zakresu nadrzędnego, który by ją odebrał, więc nic się nie dzieje | Rzucaj eskalacje z podprocesów i procesów wywoływanych |
 
 ## Źródła
 
