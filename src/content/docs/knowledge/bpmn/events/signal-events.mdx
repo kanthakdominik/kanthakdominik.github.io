@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A signal event is marked with a triangle. Like a message, a signal carries information from one place to another. Unlike a message, it is not addressed to anyone. A signal is broadcast, like an announcement over a loudspeaker in a station: everyone who is listening hears it, and whoever is not listening misses it. That one difference changes how signals are used.
+
+<AtAGlance symbol="event-intermediate-signal" facts={[
+  { term: 'Icon', value: 'A triangle' },
+  { term: 'Addressed to', value: 'Nobody: broadcast to everyone listening' },
+  { term: 'Correlation', value: 'None; matched by signal name only' },
+  { term: 'If nobody waits', value: 'The signal is lost, not stored' },
+]} />
 
 ## Broadcast instead of address
 
@@ -17,23 +28,46 @@ A signal can also cross every boundary that a message can cross and some that it
 
 ## Where a signal event can appear
 
-A signal can be thrown by an **intermediate throwing event**, which broadcasts the signal and lets the token through, or by an **end event**, which broadcasts the signal and ends the path. It can be caught by a **start event**, which creates a new instance; by an **intermediate catching event**, which holds the token until the signal comes; by a **boundary event**, interrupting or non-interrupting; and by the start event of an **event sub-process**, in both variants. Signals are therefore available in almost every position, which makes them very flexible.
+Signals are available in almost every position, which makes them very flexible.
+
+| Position | What it does |
+| --- | --- |
+| <BpmnSymbol name="event-start-signal" size={26} /> Start | Creates a new instance whenever the signal is broadcast |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Catching | Holds the token until the signal comes |
+| <BpmnSymbol name="event-intermediate-throw-signal" size={26} /> Throwing | Broadcasts the signal and lets the token through |
+| <BpmnSymbol name="event-boundary-signal" size={26} /> Boundary | Reacts to the signal while the activity runs, interrupting or not |
+| <BpmnSymbol name="event-end-signal" size={26} /> End | Broadcasts the signal and ends the path |
+
+The start event of an event sub-process can also be a signal, in both variants. That is the position used in the example below.
 
 ## Example
 
 The diagram below shows the handling of an offer for a customer. The signal is thrown somewhere else, in a separate process that publishes a new price list.
 
-<BpmnViewer src="/diagrams/bpmn/signal-events.bpmn" title="Offer handling: signal events" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/signal-events.bpmn" title="Offer handling: signal events" height="480px" markers={[{ element: 'SendOffer', n: 1 }, { element: 'PriceChanged', n: 2 }, { element: 'Recalculate', n: 3 }]} />
 
-The main path prepares and sends an offer and waits for the customer's reply. Below it, a non-interrupting event sub-process starts with the signal start event "Price list changed". Whenever the pricing team publishes a new price list, its process throws that signal, and every open offer instance reacts: it recalculates its offer, while the main path continues to wait for the customer. The pricing process does not know how many offers are open, or even that offers exist. It only announces the change.
+<DiagramLegend items={[
+  { n: 1, title: 'The main path waits', text: 'The process prepares and sends an offer, and then waits for the customer\'s reply.' },
+  { n: 2, title: 'Signal start event "Price list changed"', text: 'The non-interrupting event sub-process listens for this signal. It is thrown in a separate process whenever the pricing team publishes a new price list, and every open offer instance hears it.' },
+  { n: 3, title: 'Each open offer reacts', text: 'The instance recalculates its offer while the main path keeps waiting. The pricing process does not know how many offers are open, or even that offers exist: it only announces the change.' },
+]} />
 
 ## Signal or message
 
 The choice between the two follows from a single question: does the sender know who should receive the information?
 
-If the sender addresses a specific case, such as "the payment for order 4711 has arrived", it is a message. It should reach exactly one instance, and if it reaches none, that is a problem worth knowing about.
+<Compare kind="options" wrong="Message" right="Signal">
+<div slot="weaker">
 
-If the sender announces a fact that may be relevant to anyone, such as "the price list has changed", "the warehouse is closed for inventory" or "the system goes into maintenance mode", it is a signal. The sender does not care how many recipients there are, and it is not a problem if there are none.
+The sender addresses a specific case, such as "the payment for order 4711 has arrived". It should reach exactly one instance, and if it reaches none, that is a problem worth knowing about.
+
+</div>
+<div slot="better">
+
+The sender announces a fact that may matter to anyone, such as "the price list has changed" or "the system goes into maintenance mode". The number of recipients does not matter, and none is fine too.
+
+</div>
+</Compare>
 
 A common mistake is to use a signal to reach one instance because correlation seems complicated. The signal will then reach every instance waiting for it, which in a test with one instance looks correct and in production causes chaos.
 
@@ -47,7 +81,12 @@ Signal events are supported in all positions by Camunda 7 and Camunda 8. Both ca
 
 ## Common mistakes
 
-The first mistake is using a signal where a message is needed, so that information meant for one case reaches all of them. The second is relying on a signal that may be thrown before anyone waits for it; unlike some engines' message handling, signals are not buffered. The third is a vague signal name, such as "Update", which sooner or later collides with another process. The fourth is a signal thrown inside a process to coordinate its own parallel paths, which will also wake every other instance of the same process waiting for that signal.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A signal where a message is needed | Information meant for one case reaches every waiting instance; a test with one instance looks fine, production does not | Use a message with correlation for a specific case |
+| A signal thrown before anyone waits | Nothing happens and the signal is gone, because signals are not buffered | Make sure the catching event is active first, or use a message |
+| A vague name such as "Update" | Sooner or later it collides with another process using the same name | Prefix signal names with their domain |
+| A signal to coordinate a process's own parallel paths | It also wakes every other instance of the same process waiting for that signal | Use a gateway or a message correlated to the instance |
 
 ## Sources
 

@@ -6,18 +6,42 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A link event is marked with an arrow. It is unlike every other event in BPMN, because it does not represent anything that happens in the business. It is a drawing aid: a way to connect two points of a diagram without drawing a long sequence flow between them. Anyone who has worked with flowcharts on paper knows the idea as an off-page connector: the line ends with a circle marked "A" on one page and continues from a circle marked "A" on another.
+
+<AtAGlance symbol="event-intermediate-throw-link" facts={[
+  { term: 'Icon', value: 'An arrow, filled when throwing, empty when catching' },
+  { term: 'Positions', value: 'Intermediate events in the normal flow only' },
+  { term: 'Pairing', value: 'By name; many throwers, one catcher' },
+  { term: 'Reach', value: 'One process level, never across a boundary' },
+]} />
 
 ## How a link works
 
 Link events always come in pairs, or more precisely in groups with one target. A **link throwing event**, with a filled arrow, ends a piece of the path. A **link catching event**, with an empty arrow, starts another piece. The two are paired by name. When a token reaches the throwing event, it jumps immediately to the catching event with the same name and continues from there. Nothing waits, nothing is sent, and no time passes. For the execution of the process, the pair behaves exactly as if a sequence flow connected the two points.
 
+<Rule>
+A pair of link events is a sequence flow drawn in two pieces: nothing waits, nothing is sent and no time passes.
+</Rule>
+
 Several throwing events can lead to the same catching event, which is a way to merge several paths in one place without drawing all the lines. The opposite is not allowed: a throwing event has exactly one target, so there must be only one catching event with a given name in a given process level.
 
 ## Where a link event can appear
 
-A link event can only be an intermediate event on the path of a process. The throwing one has an incoming flow and no outgoing flow. The catching one has an outgoing flow and no incoming flow. A link cannot start or end a process, cannot be attached to the border of an activity and cannot start an event sub-process.
+A link event can only be an intermediate event on the path of a process.
+
+| Position | Allowed | Why |
+| --- | --- | --- |
+| <BpmnSymbol name="event-intermediate-throw-link" size={26} /> Throwing | Yes | Incoming flow, no outgoing flow; ends a piece of the path |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> Catching | Yes | Outgoing flow, no incoming flow; starts a piece of the path |
+| <BpmnSymbol name="event-start" size={26} /> Start event | No | A link continues an existing path, it never creates an instance |
+| <BpmnSymbol name="event-end" size={26} /> End event | No | The token always continues at the catching event |
+| <BpmnSymbol name="event-boundary" size={26} /> Boundary | No | A link is not triggered by anything that happens to an activity |
 
 Most importantly, a link works only within one process level. The two events of a pair must lie in the same process, or in the same sub-process. A link cannot jump into a sub-process, out of a sub-process, or into another pool. It is a substitute for a sequence flow, and a sequence flow cannot cross these boundaries either.
 
@@ -25,15 +49,31 @@ Most importantly, a link works only within one process level. The two events of 
 
 The diagram below shows an order process split into two rows.
 
-<BpmnViewer src="/diagrams/bpmn/link-events.bpmn" title="Order handling: link events" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/link-events.bpmn" title="Order handling: link events" height="380px" markers={[{ element: 'ToPackingThrow', n: 1 }, { element: 'ToPackingCatch', n: 2 }]} />
 
-The upper row receives the order, checks it and reserves the goods, and then ends with the link throwing event "To packing". The lower row starts with the link catching event of the same name, packs and ships the goods. For the process, this is one continuous path. For the reader, it is a long process laid out in two rows instead of one very wide one.
+<DiagramLegend items={[
+  { n: 1, title: 'Link throwing event "To packing"', text: 'The upper row receives the order, checks it and reserves the goods, and ends here. The token does not stop: it jumps at once to the catching event with the same name.' },
+  { n: 2, title: 'Link catching event "To packing"', text: 'The lower row starts here, packs the goods and ships them. For the process this is one continuous path; for the reader, a long process laid out in two rows instead of one very wide one.' },
+]} />
 
 ## When links help and when they harm
 
 Links are useful in three situations. In a long process that does not fit on one screen or one printed page, they let you break the diagram into parts. In a diagram where a sequence flow would have to cross half the picture and cross several other lines, a pair of links removes the clutter. And when several paths need to return to the same point, for example to a common step that repeats an earlier part of the process, links can make the return visible without a tangle of lines.
 
-The same features make links dangerous. A diagram with many links can only be read by searching for matching names, which is what "go to" statements did to early programs. A reader looking at the lower row of the example does not see where the token came from without finding the matching name. Loops built with links are particularly hard to follow. A good rule is to use links sparingly, give them names that describe the destination ("To packing", not "A"), and first ask whether the diagram would not be better split into sub-processes.
+The same features make links dangerous.
+
+<Compare wrong="Links as go-to jumps" right="Links as a layout aid">
+<div slot="weaker">
+
+Many links named "A", "B" and "C", loops built from them, and a reader who can only follow the diagram by searching for matching names. A reader of the lower row does not see where the token came from.
+
+</div>
+<div slot="better">
+
+A few links with names that describe the destination ("To packing"), used to split a long process into rows or to avoid one crossing line. If more are needed, the diagram is probably asking to be split into sub-processes.
+
+</div>
+</Compare>
 
 :::note[How engines handle it]
 Link events are supported by most engines, including Camunda 7 and Camunda 8, and they execute exactly like a sequence flow. Modelling tools can usually highlight or jump to the matching event, which makes larger diagrams easier to navigate.
@@ -41,7 +81,12 @@ Link events are supported by most engines, including Camunda 7 and Camunda 8, an
 
 ## Common mistakes
 
-The first mistake is a link that tries to cross into a sub-process or another pool, which is not allowed. The second is two catching events with the same name, which makes the target ambiguous. The third is using links instead of structure: a diagram held together by a dozen links is usually a sign that it should be divided into sub-processes. The fourth is confusing a link with a signal or message, as if a link could start work somewhere else. A link only moves a token within the same process level.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A link into a sub-process or another pool | The model is invalid, because a link replaces a sequence flow and a sequence flow cannot cross these boundaries | Use a sub-process, a call activity or a message instead |
+| Two catching events with the same name | The target of the throwing events is ambiguous | Keep one catching event per name and process level |
+| A dozen links holding a diagram together | The diagram reads like a program full of "go to" statements | Divide the process into sub-processes |
+| Treating a link as a signal or message | The modeller expects work to start somewhere else, but a link only moves a token within the same level | Use a signal or message to reach another process |
 
 ## Sources
 

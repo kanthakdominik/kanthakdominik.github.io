@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zdarzenie sygnału (signal) oznacza się trójkątem. Podobnie jak komunikat, sygnał przenosi informację z jednego miejsca w drugie. W odróżnieniu od komunikatu nie jest do nikogo zaadresowany. Sygnał jest rozgłaszany, jak komunikat przez megafon na dworcu: słyszy go każdy, kto słucha, a kto nie słucha, ten go przegapia. Ta jedna różnica zmienia sposób używania sygnałów.
+
+<AtAGlance symbol="event-intermediate-signal" facts={[
+  { term: 'Ikona', value: 'Trójkąt' },
+  { term: 'Adresat', value: 'Nikt: rozgłaszany do wszystkich słuchających' },
+  { term: 'Korelacja', value: 'Brak; dopasowanie tylko po nazwie sygnału' },
+  { term: 'Gdy nikt nie czeka', value: 'Sygnał przepada, nie jest przechowywany' },
+]} />
 
 ## Rozgłoszenie zamiast adresu
 
@@ -17,23 +28,46 @@ Sygnał może też przekroczyć każdą granicę, którą przekracza komunikat, 
 
 ## Gdzie może wystąpić zdarzenie sygnału
 
-Sygnał może rzucić **pośrednie zdarzenie rzucające**, które rozgłasza sygnał i przepuszcza token, albo **zdarzenie końcowe**, które rozgłasza sygnał i kończy ścieżkę. Złapać go może **zdarzenie początkowe**, które tworzy nową instancję; **pośrednie zdarzenie łapiące**, które zatrzymuje token do nadejścia sygnału; **zdarzenie brzegowe**, przerywające albo nieprzerywające; oraz zdarzenie początkowe **podprocesu zdarzeniowego**, w obu wariantach. Sygnały są więc dostępne niemal we wszystkich miejscach, co czyni je bardzo elastycznymi.
+Sygnały są dostępne niemal we wszystkich miejscach, co czyni je bardzo elastycznymi.
+
+| Miejsce | Co robi |
+| --- | --- |
+| <BpmnSymbol name="event-start-signal" size={26} /> Początkowe | Tworzy nową instancję przy każdym rozgłoszeniu sygnału |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Łapiące | Zatrzymuje token do nadejścia sygnału |
+| <BpmnSymbol name="event-intermediate-throw-signal" size={26} /> Rzucające | Rozgłasza sygnał i przepuszcza token |
+| <BpmnSymbol name="event-boundary-signal" size={26} /> Brzegowe | Reaguje na sygnał w czasie trwania czynności, przerywając albo nie |
+| <BpmnSymbol name="event-end-signal" size={26} /> Końcowe | Rozgłasza sygnał i kończy ścieżkę |
+
+Sygnałem może być też zdarzenie początkowe podprocesu zdarzeniowego, w obu wariantach. Tego miejsca używa przykład poniżej.
 
 ## Przykład
 
 Poniższy diagram pokazuje obsługę oferty dla klienta. Sygnał jest rzucany gdzie indziej, w osobnym procesie, który publikuje nowy cennik.
 
-<BpmnViewer src="/diagrams/bpmn/signal-events-pl.bpmn" title="Obsługa oferty: zdarzenia sygnału" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/signal-events-pl.bpmn" title="Obsługa oferty: zdarzenia sygnału" height="480px" markers={[{ element: 'SendOffer', n: 1 }, { element: 'PriceChanged', n: 2 }, { element: 'Recalculate', n: 3 }]} />
 
-Główna ścieżka przygotowuje i wysyła ofertę, a potem czeka na odpowiedź klienta. Pod nią nieprzerywający podproces zdarzeniowy zaczyna się od zdarzenia początkowego sygnału „Cennik zmieniony”. Za każdym razem, gdy zespół cenowy opublikuje nowy cennik, jego proces rzuca ten sygnał, a każda otwarta instancja oferty reaguje: przelicza swoją ofertę, podczas gdy główna ścieżka dalej czeka na klienta. Proces cenowy nie wie, ile ofert jest otwartych, ani nawet, że oferty istnieją. Ogłasza tylko zmianę.
+<DiagramLegend items={[
+  { n: 1, title: 'Główna ścieżka czeka', text: 'Proces przygotowuje i wysyła ofertę, a potem czeka na odpowiedź klienta.' },
+  { n: 2, title: 'Zdarzenie początkowe sygnału „Cennik zmieniony”', text: 'Nieprzerywający podproces zdarzeniowy nasłuchuje tego sygnału. Rzuca go osobny proces za każdym razem, gdy zespół cenowy opublikuje nowy cennik, i słyszy go każda otwarta instancja oferty.' },
+  { n: 3, title: 'Każda otwarta oferta reaguje', text: 'Instancja przelicza swoją ofertę, a główna ścieżka dalej czeka. Proces cenowy nie wie, ile ofert jest otwartych, ani nawet, że oferty istnieją: tylko ogłasza zmianę.' },
+]} />
 
 ## Sygnał czy komunikat
 
 Wybór między nimi wynika z jednego pytania: czy nadawca wie, kto powinien otrzymać informację?
 
-Jeśli nadawca zwraca się do konkretnej sprawy, na przykład „przyszła płatność za zamówienie 4711”, to komunikat. Powinien trafić do dokładnie jednej instancji, a jeśli nie trafi do żadnej, to problem, o którym warto wiedzieć.
+<Compare kind="options" wrong="Komunikat" right="Sygnał">
+<div slot="weaker">
 
-Jeśli nadawca ogłasza fakt, który może być ważny dla kogokolwiek, na przykład „zmienił się cennik”, „magazyn jest zamknięty z powodu inwentaryzacji” albo „system przechodzi w tryb konserwacji”, to sygnał. Nadawcy nie obchodzi, ilu jest odbiorców, i nie jest problemem, jeśli nie ma żadnego.
+Nadawca zwraca się do konkretnej sprawy, na przykład „przyszła płatność za zamówienie 4711”. Informacja powinna trafić do dokładnie jednej instancji, a jeśli nie trafi do żadnej, to problem, o którym warto wiedzieć.
+
+</div>
+<div slot="better">
+
+Nadawca ogłasza fakt, który może być ważny dla kogokolwiek, na przykład „zmienił się cennik” albo „system przechodzi w tryb konserwacji”. Liczba odbiorców nie ma znaczenia, a brak odbiorców też jest w porządku.
+
+</div>
+</Compare>
 
 Częstym błędem jest użycie sygnału, żeby dotrzeć do jednej instancji, bo korelacja wydaje się skomplikowana. Sygnał trafi wtedy do każdej czekającej na niego instancji, co w teście z jedną instancją wygląda poprawnie, a na produkcji wywołuje chaos.
 
@@ -47,7 +81,12 @@ Zdarzenia sygnału są obsługiwane we wszystkich miejscach przez Camundę 7 i C
 
 ## Częste błędy
 
-Pierwszym błędem jest użycie sygnału tam, gdzie potrzebny jest komunikat, przez co informacja przeznaczona dla jednej sprawy trafia do wszystkich. Drugim jest poleganie na sygnale, który może zostać rzucony, zanim ktokolwiek zacznie na niego czekać; w odróżnieniu od obsługi komunikatów w niektórych silnikach sygnały nie są buforowane. Trzecim jest ogólnikowa nazwa sygnału, na przykład „Aktualizacja”, która prędzej czy później zderzy się z innym procesem. Czwartym jest sygnał rzucany w procesie, żeby skoordynować jego własne ścieżki równoległe, który obudzi też każdą inną instancję tego samego procesu czekającą na ten sygnał.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Sygnał tam, gdzie potrzebny jest komunikat | Informacja dla jednej sprawy trafia do każdej czekającej instancji; test z jedną instancją wygląda dobrze, produkcja już nie | Do konkretnej sprawy użyj komunikatu z korelacją |
+| Sygnał rzucony, zanim ktoś zaczął czekać | Nic się nie dzieje, a sygnał przepada, bo sygnały nie są buforowane | Upewnij się, że zdarzenie łapiące jest już aktywne, albo użyj komunikatu |
+| Ogólnikowa nazwa, na przykład „Aktualizacja” | Prędzej czy później zderza się z innym procesem o tej samej nazwie | Poprzedzaj nazwy sygnałów przedrostkiem dziedziny |
+| Sygnał do koordynacji własnych ścieżek równoległych | Budzi też każdą inną instancję tego procesu czekającą na ten sygnał | Użyj bramki albo komunikatu skorelowanego z instancją |
 
 ## Źródła
 
