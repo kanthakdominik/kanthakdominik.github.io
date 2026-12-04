@@ -1,0 +1,61 @@
+---
+title: "Naming"
+description: "How to name the elements of a BPMN model so that the diagram reads on its own: verb and object for activities, a state for events, a question for gateways, answers on flows, and names for pools, lanes and data."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The shapes of a BPMN diagram say how the work flows; the names say what the work is. A model with correct shapes and poor names is a puzzle: the reader can see that something happens after something else, but not what. Good naming is the cheapest improvement a model can get, and it makes the largest difference to whether people outside the modelling team can read it. This page sets out the conventions that most experienced modellers follow and the reasons for each.
+
+## Two versions of the same process
+
+<BpmnViewer src="/diagrams/bpmn/naming-before.bpmn" title="Poorly named: the shapes are right, the meaning is lost" height="360px" />
+
+<BpmnViewer src="/diagrams/bpmn/naming-after.bpmn" title="Well named: the diagram reads as a sentence" height="360px" />
+
+Both diagrams have exactly the same structure. In the first, the reader learns that a "Complaint" step is followed by "Processing" and a "Check", and that the process ends in "End" or "End 2". In the second, the same diagram tells a story: a complaint is received, registered and assessed; if it is justified, the customer is refunded and the complaint is accepted; otherwise a rejection is sent. Nothing else changed.
+
+## Activities: verb and object
+
+An activity is work, so its name should say what is done: a verb in the imperative or infinitive, followed by the object it is done to. "Register complaint", "Check credit limit", "Send invoice". The verb makes clear that this is an action; the object makes clear what it applies to.
+
+Several kinds of name are worth avoiding. A noun alone, such as "Complaint" or "Invoice", names a thing, not an action. A vague verb, such as "Process order" or "Handle request", says that something happens without saying what; it is acceptable for a sub-process that groups several steps, but not for a single task. A name that contains "and", such as "Check and approve order", usually hides two activities that should be separate, especially if different people or systems do them. And a name that describes the technical implementation, such as "Call REST endpoint /orders", belongs in the technical properties, not in the label.
+
+The verb should describe the business purpose, not the mechanics. "Notify customer" is better than "Send email", because the notification may later be sent by text message; "Assess damage" is better than "Fill in assessment form".
+
+## Events: a state that has been reached
+
+An event marks something that has happened, so its name should describe a state or a fact, usually with a noun and a past participle: "Complaint received", "Payment confirmed", "Order shipped", "30 days elapsed". The past tense distinguishes events from activities at a glance and matches their meaning: by the time the event is passed, the thing has happened.
+
+Start events say what triggers the process, end events what the outcome is. Different end events should have different names, because they are different outcomes; "Complaint accepted" and "Complaint rejected" tell the reader how the process can end, while "End" and "End 2" do not. Timer events are named by their time rule, "Every Monday 8:00" or "2 days", and message events by the message, "Invoice received".
+
+## Gateways: a question, flows: the answers
+
+A splitting exclusive or inclusive gateway asks a question, and its name should be that question: "Complaint justified?", "Amount above limit?", "Which documents are missing?". The outgoing flows are then named with the answers: "yes" and "no", or "above 10,000" and "up to 10,000". The question and the answers together make the decision readable without any knowledge of the underlying data.
+
+The question should be answerable by the data available at that point and should be about one thing. "Complaint justified and customer known?" mixes two decisions and is clearer as two gateways. A gateway that merges paths, and every parallel gateway, needs no name: there is no decision to describe.
+
+Flows that do not leave a decision usually need no name. Naming every flow adds clutter without information.
+
+## Pools, lanes and data
+
+A pool is named after the participant it represents: an organisation, "Insurance company", or a role, "Customer". When a pool contains an executable process, the process often has a technical name as well, but the label should remain the participant.
+
+A lane is named after the role or the organisational unit that performs the work in it, "Claims adjuster", "Accounting", not after a person and not after a phase of the process. Phases are better shown by the order of activities, or by groups if they must be marked.
+
+Data objects are named with the noun of the document or information, and their state in brackets when it matters: "Complaint", "Complaint [assessed]". Data stores are named after the system or register, "Customer database".
+
+## Consistency
+
+The conventions matter less than applying them consistently. A team should agree on the language of labels, the tense of event names, whether flows from gateways say "yes"/"no" or "approved"/"rejected", and how domain terms are spelled. The same thing should have the same name everywhere: if the first step says "complaint", later steps should not switch to "claim". A short naming guide, a page long, saves many review comments.
+
+:::note[How engines handle it]
+The names of elements are labels for people; engines identify elements by their technical id, not by their name. In Camunda 7 and Camunda 8, the ids appear in logs, in monitoring and in the code that refers to elements, so it pays to give them meaningful values as well, such as `Task_RegisterComplaint` instead of the generated `Activity_0x7k2p`. Changing a name later is harmless; changing an id breaks references and the migration of running instances.
+:::
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), which defines the name attribute but leaves naming conventions to modellers
+- [Jan Mendling, Hajo Reijers and Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010, including the verb-object labelling style

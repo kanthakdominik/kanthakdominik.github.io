@@ -88,6 +88,11 @@ export default defineConfig({
 							translations: { pl: 'Wzorce' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/patterns' } }],
 						},
+						{
+							label: 'Good practices',
+							translations: { pl: 'Dobre praktyki' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/good-practices' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

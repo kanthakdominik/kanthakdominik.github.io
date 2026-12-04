@@ -1,0 +1,53 @@
+---
+title: "Poziom szczegółu i dekompozycja"
+description: "Jak szczegółowy powinien być model BPMN, jak podzielić duży proces na podprocesy i czynności wywołania, ile elementów mieści się na jednym diagramie i jak obsłużyć różnych odbiorców różnymi poziomami tego samego modelu."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Każdy proces da się opisać na wielu poziomach szczegółowości. „Obsłuż zamówienie” to prawdziwy opis procesu zamówienia, i tak samo diagram z dwustoma elementami, z każdą walidacją i każdym wywołaniem systemu. Żaden nie jest błędny, ale każdy służy innemu czytelnikowi. Wybór poziomu szczegółu i podział dużego procesu na łatwe do ogarnięcia części należą do decyzji modelowania o największych konsekwencjach. Strona o [poziomach modelowania](/pl/knowledge/bpmn/introduction/modelling-levels/) wprowadziła tę ideę; ta strona daje praktyczne wskazówki.
+
+## Dla kogo jest model?
+
+Pierwsze pytanie zawsze dotyczy odbiorców. Przegląd dla zarządu potrzebuje głównych faz i wyników, może dziesięciu elementów. Ludzie, którzy wykonują pracę, muszą zobaczyć swoje kroki, decyzje, które podejmują, i wyjątki, które obsługują. Model wykonywalny potrzebuje każdego kroku, który wykonuje silnik, każdego czekania i każdej ścieżki błędu. Próba obsłużenia ich wszystkich jednym diagramem daje model zbyt szczegółowy dla pierwszej grupy i zbyt ogólny dla ostatniej.
+
+Praktyczną odpowiedzią są warstwy. Najwyższy poziom pokazuje proces jako ciąg kilku dużych kroków, z których każdy jest podprocesem albo czynnością wywołania. Niższe poziomy pokazują szczegóły każdego kroku. Czytelnicy zatrzymują się na poziomie, którego potrzebują.
+
+## Dekompozycja za pomocą podprocesów i czynności wywołania
+
+<BpmnViewer src="/diagrams/bpmn/decomposition-pl.bpmn" title="Najwyższy poziom procesu zamówienia: cztery kroki, każdy z własnymi szczegółami" height="340px" />
+
+W przykładzie najwyższy poziom procesu zamówienia ma tylko cztery kroki. „Sprawdź zamówienie” i „Zrealizuj zamówienie” to zwinięte podprocesy oznaczone plusem: ich szczegóły należą do tego procesu i można je otworzyć na miejscu. „Sprawdź zdolność kredytową” i „Wystaw fakturę klientowi” to czynności wywołania, rysowane grubą ramką: wywołują osobne procesy, których używają też inne procesy potrzebujące sprawdzenia zdolności kredytowej albo faktury.
+
+Wybór między nimi wynika z pytań ze stron o [podprocesie osadzonym](/pl/knowledge/bpmn/activities/embedded-subprocess/) i [czynności wywołania](/pl/knowledge/bpmn/activities/call-activity/). Podproces jest częścią swojego rodzica: dzieli z nim dane i cykl życia, a istnieje po to, by grupować i wyznaczać zakres. Czynność wywołania odwołuje się do niezależnego procesu: ma on własne wersje i własnego właściciela, a istnieje po to, by umożliwić ponowne użycie. Dobra zasada to domyślnie używać podprocesu, a czynności wywołania wtedy, gdy ta sama praca jest potrzebna w więcej niż jednym miejscu albo gdy jest prowadzona i zmieniana przez inny zespół.
+
+## Gdzie ciąć
+
+Dobry podproces ma jasny cel, który da się nazwać jednym czasownikiem i rzeczownikiem, jedno wejście i niewielką liczbę wyników, oraz znaczenie, którego ludzie używają w rozmowie. „Sprawdź zamówienie”, „Zorganizuj dostawę”, „Rozlicz szkodę” to dobre cięcia, bo ludzie już mówią o nich jak o całościach. Cięcia robione tylko po to, by zmniejszyć liczbę elementów, „Kroki od 5 do 12”, dają podprocesy, których nikt nie umie nazwać ani zrozumieć w oderwaniu od reszty.
+
+Silnym powodem do cięcia są też zakresy. Jeśli kilka czynności ma wspólny termin, wspólną obsługę błędu albo wspólne anulowanie, umieszczenie ich w podprocesie daje im to wspólne zachowanie od razu, jak opisuje strona o [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/).
+
+## Ile elementów na diagram
+
+Nie ma dokładnej granicy, ale badania nad rozumieniem modeli dają pożyteczny rząd wielkości. Błędy i nieporozumienia wyraźnie rosną wraz z rozmiarem modeli, a szeroko przytaczane Seven Process Modeling Guidelines zalecają dekompozycję modelu, który ma więcej niż około pięćdziesiąt elementów. W praktyce diagram z dwudziestoma–trzydziestoma elementami wygodnie czyta się na ekranie; powyżej pięćdziesięciu czytelnik musi przewijać i powiększać, a przegląd całości ginie.
+
+Istnieje też błąd odwrotny: dekompozycja tak drobna, że każdy podproces zawiera dwa zadania, a czytelnik musi otworzyć dziesięć poziomów, żeby prześledzić jeden przypadek. Każdy poziom powinien wnosić tyle, żeby warto go było otworzyć.
+
+## Spójność między poziomami
+
+Gdy proces jest podzielony na poziomy, poziomy muszą do siebie pasować. Wyniki podprocesu, jego zdarzenia końcowe, powinny odpowiadać temu, co rodzic robi dalej: jeśli „Sprawdź zamówienie” może zakończyć się „Zamówienie poprawne” i „Zamówienie odrzucone”, rodzic potrzebuje sposobu na kontynuację w obu przypadkach, zwykle bramki na wyniku albo zdarzenia brzegowego błędu dla odrzucenia. A ta sama rzecz nie powinna być modelowana dwa razy na różnych poziomach; szczegół pokazany na najwyższym poziomie i ponownie wewnątrz podprocesu w końcu zacznie przeczyć sam sobie.
+
+## Różne modele do różnych celów
+
+Czasem warstwy nie wystarczają, a różni odbiorcy potrzebują naprawdę różnych modeli: modelu opisowego dla biznesu, z krokami ręcznymi, papierem i telefonami, oraz modelu wykonywalnego dla silnika, tylko z krokami, które wykonuje silnik. Utrzymywanie ich jako jednego modelu kusi, ale często pogarsza oba. Rozsądny kompromis to wspólny najwyższy poziom, różne szczegółowe poziomy i jedna osoba odpowiedzialna za ich spójność. Strona o [modelowaniu pod automatyzację](/pl/knowledge/bpmn/good-practices/executable-models/) opisuje, co zmienia się, gdy model ma się wykonywać.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 wykonują osadzone podprocesy jako część instancji rodzica, a czynności wywołania jako osobne instancje procesu, które widać jako własne instancje w Cockpicie albo Operate, mają własne wersje i muszą być wdrażane osobno. Zmienne są przekazywane do wywołanego procesu i z niego przez jawne mapowania wejść i wyjść. Zwinięte podprocesy Camunda Modeler pokazuje na osobnych płaszczyznach, do których się wchodzi.
+:::
+
+## Źródła
+
+- [Jan Mendling, Hajo Reijers i Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcje o podprocesach i czynnościach wywołania

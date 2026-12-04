@@ -1,0 +1,63 @@
+---
+title: "Layout and readability"
+description: "How to lay out a BPMN diagram so that it can be read at a glance: one direction of flow, the happy path on a straight line, aligned elements, few crossings, loops and exceptions in predictable places, and a sensible size."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The layout of a diagram carries no meaning for an engine: two diagrams with the same elements and connections are the same process, however they are drawn. For people, the layout is half the meaning. A reader follows the flow with the eye, and a layout that makes the eye jump, backtrack and untangle crossings makes the reader work for information that a good layout gives for free. This page describes the conventions that make diagrams easy to read.
+
+## The same process, drawn twice
+
+<BpmnViewer src="/diagrams/bpmn/layout-before.bpmn" title="Hard to read: elements placed where there was room" height="560px" />
+
+<BpmnViewer src="/diagrams/bpmn/layout-after.bpmn" title="Easy to read: the happy path on one line, the loop below it" height="460px" />
+
+Both diagrams describe the same complaint process, with the same elements and the same flows. In the first, the start is in the middle on the left, the flow goes up, right, down and back left, the paths cross several times and the "yes" of one gateway is hard to tell from the "no" of the other. In the second, the process reads from left to right like a sentence, the main outcome is on one straight line, and the loop for missing information sits below the step it returns to.
+
+## One direction
+
+A diagram should flow in one direction, almost always from left to right, the direction in which most readers read text. Top to bottom is a possible alternative for narrow pages, but mixing directions in one diagram is not. A flow that goes backwards against the main direction should mean something: a loop, a return to an earlier step. When backward flows appear for no reason, the reader starts looking for a loop that is not there.
+
+## The happy path on a straight line
+
+The most common path through the process, the happy path, should run along one horizontal line through the middle of the diagram, from the start event to the main end event. Everything else, alternatives, exceptions, loops, branches off above or below it and, where possible, rejoins it. A reader who only wants to know what normally happens can then read the straight line and ignore the rest, and a reader interested in the exceptions sees immediately where each one leaves the normal flow.
+
+A useful convention is to put exceptions and error handling below the happy path and optional or parallel work above it, but any consistent rule is better than none.
+
+## Alignment and spacing
+
+Elements that follow each other should be aligned on the same axis, and elements in parallel branches should be aligned with each other, so that the diagram forms a grid. Equal spacing between elements makes the diagram calm and makes differences in spacing meaningful when they are used. Sequence flows should be drawn with straight lines and right angles; diagonal lines and curves make it harder to see where a flow starts and ends.
+
+Modelling tools help: most snap elements to a grid and align them automatically. It is worth taking the few seconds to use these functions after every change, because a diagram that drifts out of alignment over several edits is hard to rescue later.
+
+## Crossings and connections
+
+Every crossing of two flows is a moment where the reader may follow the wrong line. Most crossings can be removed by moving elements or by changing the order of branches. When a crossing cannot be avoided, it should be a clean right angle, not a shallow one.
+
+Flows should enter and leave elements at predictable sides: into an activity from the left, out on the right; gateway branches leaving from the top and bottom corners. A flow that enters an element from behind, or two flows that overlap along the same line, are easy to misread.
+
+[Link events](/knowledge/bpmn/events/link-events/) can replace a very long flow that would otherwise cross the whole diagram, but they hide the connection, so they are best used sparingly, for example to continue a process on the next line of a printed page.
+
+## Labels
+
+Labels should sit close to the element they belong to and not overlap flows or other shapes: the name of an event below it, the name of a gateway above it or above-left, the names of outgoing flows near the gateway. A label that has drifted away from its element, or that a flow runs through, costs the reader a moment of uncertainty every time.
+
+## Size
+
+A diagram should fit on one screen, or one printed page, at a size where its labels can be read. Research on process model comprehension has repeatedly found that the number of errors in models, and the difficulty of understanding them, grows sharply with their size; a commonly cited guideline is to decompose a model with more than about fifty elements. The page about [decomposition](/knowledge/bpmn/good-practices/decomposition/) describes how.
+
+## Pools and lanes
+
+In a diagram with lanes, the flow still goes from left to right, and the lanes are horizontal bands. Lanes should be ordered so that flows between them are short: roles that hand work to each other often should be neighbours. In a collaboration diagram, message flows run vertically between pools, and the elements they connect should be placed roughly above each other, so that the message flows are straight lines.
+
+:::note[How engines handle it]
+Engines ignore the layout entirely: the diagram interchange part of the BPMN file is only read by modelling and monitoring tools. Camunda 7 and Camunda 8 show running instances on the diagram as it was deployed, so a clean layout pays off in operations too, where people read the diagram under time pressure. Camunda Modeler offers grid snapping and automatic alignment and distribution of selected elements.
+:::
+
+## Sources
+
+- [Jan Mendling, Hajo Reijers and Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the BPMN Diagram Interchange clause

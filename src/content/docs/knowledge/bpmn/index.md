@@ -36,7 +36,9 @@ The **Choreographies and conversations** chapter turns to the views that describ
 
 The **Patterns** chapter collects proven solutions to recurring problems. After an [overview](/knowledge/bpmn/patterns/) of the Workflow Patterns catalogue, it covers [basic control flow](/knowledge/bpmn/patterns/basic-control-flow/), [advanced branching and synchronisation](/knowledge/bpmn/patterns/advanced-branching/), [multiple instances](/knowledge/bpmn/patterns/multiple-instances/) and [state and cancellation](/knowledge/bpmn/patterns/state-and-cancellation/), and then the practical patterns for [time](/knowledge/bpmn/patterns/time/), [approvals](/knowledge/bpmn/patterns/approvals/), [messaging](/knowledge/bpmn/patterns/messaging/), [the saga](/knowledge/bpmn/patterns/saga/) and [exception handling](/knowledge/bpmn/patterns/exceptions/).
 
-The following chapters are being written and will appear one at a time: **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
+The **Good practices** chapter turns from what the notation means to how to use it well: [naming](/knowledge/bpmn/good-practices/naming/), [layout and readability](/knowledge/bpmn/good-practices/layout/), [level of detail and decomposition](/knowledge/bpmn/good-practices/decomposition/), [modelling for automation](/knowledge/bpmn/good-practices/executable-models/) and a [model review checklist](/knowledge/bpmn/good-practices/review-checklist/).
+
+The last chapter, **Bad practices and anti-patterns**, is being written; it will show every problem as a pair of diagrams: wrong and right.
 
 At the end of the section there is a [glossary](/knowledge/bpmn/glossary/) that pairs the English terms from the specification with the Polish terms used in the Polish version of this site. It grows with each chapter.
 

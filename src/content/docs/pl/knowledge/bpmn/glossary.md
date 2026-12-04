@@ -199,3 +199,14 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | saga | saga | Długotrwała transakcja podzielona na kroki, z których każdy ma krok kompensujący, który go cofa. Zob. [saga](/pl/knowledge/bpmn/patterns/saga/). |
 | business error / technical failure | błąd biznesowy / awaria techniczna | Oczekiwany niekorzystny wynik obsługiwany w modelu, w odróżnieniu od awarii infrastruktury, która jest ponawiana i zamieniana w incydent. Zob. [obsługa wyjątków](/pl/knowledge/bpmn/patterns/exceptions/). |
 | incident | incydent | Krok, który nie powiódł się z przyczyn technicznych i czeka na operatora, w silnikach takich jak Camunda. |
+
+## Dobre praktyki
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| verb-object label | etykieta czasownik i rzeczownik | Konwencja nazewnictwa czynności, na przykład „Zarejestruj reklamację”. Zob. [nazewnictwo](/pl/knowledge/bpmn/good-practices/naming/). |
+| decomposition | dekompozycja | Podział dużego procesu na podprocesy i czynności wywołania na kilku poziomach szczegółu. Zob. [dekompozycja](/pl/knowledge/bpmn/good-practices/decomposition/). |
+| block-structured model | model o strukturze blokowej | Model, w którym każde rozgałęzienie jest zamknięte scaleniem tego samego typu, a bloki zagnieżdżają się jak nawiasy. |
+| wait state | stan oczekiwania | Miejsce, w którym wykonywana instancja czeka, a silnik zapisuje jej stan, na przykład zadanie użytkownika, zdarzenie przechwytujące albo timer. Zob. [modelowanie pod automatyzację](/pl/knowledge/bpmn/good-practices/executable-models/). |
+| idempotence | idempotencja | Własność kroku, którego dwukrotne wykonanie ma ten sam skutek co jednokrotne. |
+| process instance migration | migracja instancji procesu | Przeniesienie działających instancji z jednej wersji procesu do innej. |

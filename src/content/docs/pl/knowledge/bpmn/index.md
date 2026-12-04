@@ -36,7 +36,9 @@ Rozdział **Choreografie i konwersacje** przechodzi do widoków, które opisują
 
 Rozdział **Wzorce** zbiera sprawdzone rozwiązania powtarzających się problemów. Po [przeglądzie](/pl/knowledge/bpmn/patterns/) katalogu Workflow Patterns omawia [podstawowe wzorce przepływu](/pl/knowledge/bpmn/patterns/basic-control-flow/), [zaawansowane rozgałęzienia i synchronizację](/pl/knowledge/bpmn/patterns/advanced-branching/), [wzorce wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/) oraz [wzorce stanu i anulowania](/pl/knowledge/bpmn/patterns/state-and-cancellation/), a potem wzorce praktyczne dotyczące [czasu](/pl/knowledge/bpmn/patterns/time/), [zatwierdzania](/pl/knowledge/bpmn/patterns/approvals/), [komunikacji](/pl/knowledge/bpmn/patterns/messaging/), [sagi](/pl/knowledge/bpmn/patterns/saga/) i [obsługi wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
 
-Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym: **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
+Rozdział **Dobre praktyki** przechodzi od tego, co znaczy notacja, do tego, jak dobrze jej używać: [nazewnictwo](/pl/knowledge/bpmn/good-practices/naming/), [układ i czytelność](/pl/knowledge/bpmn/good-practices/layout/), [poziom szczegółu i dekompozycja](/pl/knowledge/bpmn/good-practices/decomposition/), [modelowanie pod automatyzację](/pl/knowledge/bpmn/good-practices/executable-models/) oraz [lista kontrolna przeglądu modelu](/pl/knowledge/bpmn/good-practices/review-checklist/).
+
+Ostatni rozdział, **Złe praktyki i antywzorce**, jest w przygotowaniu; pokaże każdy problem na parze diagramów: źle i dobrze.
 
 Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
 

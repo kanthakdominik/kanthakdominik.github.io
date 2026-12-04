@@ -1,0 +1,61 @@
+---
+title: "Nazewnictwo"
+description: "Jak nazywać elementy modelu BPMN, żeby diagram dał się czytać bez objaśnień: czasownik i rzeczownik dla czynności, stan dla zdarzeń, pytanie dla bramek, odpowiedzi na przepływach oraz nazwy pul, torów i danych."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Kształty na diagramie BPMN mówią, jak płynie praca; nazwy mówią, czym ta praca jest. Model z poprawnymi kształtami i słabymi nazwami to łamigłówka: czytelnik widzi, że coś dzieje się po czymś innym, ale nie wie co. Dobre nazewnictwo to najtańsze ulepszenie, jakie można dać modelowi, i to ono w największym stopniu decyduje, czy model przeczytają ludzie spoza zespołu modelującego. Ta strona przedstawia konwencje, których trzyma się większość doświadczonych modelujących, i powody każdej z nich.
+
+## Dwie wersje tego samego procesu
+
+<BpmnViewer src="/diagrams/bpmn/naming-before-pl.bpmn" title="Słabe nazwy: kształty są dobre, sens się gubi" height="360px" />
+
+<BpmnViewer src="/diagrams/bpmn/naming-after-pl.bpmn" title="Dobre nazwy: diagram czyta się jak zdanie" height="360px" />
+
+Oba diagramy mają dokładnie tę samą strukturę. Z pierwszego czytelnik dowiaduje się, że po kroku „Reklamacja” następuje „Przetwarzanie” i „Sprawdzenie”, a proces kończy się w „Koniec” albo „Koniec 2”. Drugi, ten sam diagram, opowiada historię: reklamacja przychodzi, zostaje zarejestrowana i oceniona; jeśli jest zasadna, klient dostaje zwrot pieniędzy, a reklamacja zostaje uznana; w przeciwnym razie wysyłana jest odmowa. Nic poza nazwami się nie zmieniło.
+
+## Czynności: czasownik i rzeczownik
+
+Czynność to praca, więc jej nazwa powinna mówić, co jest robione: czasownik w trybie rozkazującym albo bezokoliczniku, a po nim przedmiot, którego dotyczy. „Zarejestruj reklamację”, „Sprawdź limit kredytowy”, „Wyślij fakturę”. Czasownik pokazuje, że to działanie; rzeczownik pokazuje, czego ono dotyczy.
+
+Kilku rodzajów nazw warto unikać. Sam rzeczownik, na przykład „Reklamacja” albo „Faktura”, nazywa rzecz, a nie działanie. Mglisty czasownik, na przykład „Przetwórz zamówienie” albo „Obsłuż wniosek”, mówi, że coś się dzieje, nie mówiąc co; jest do przyjęcia dla podprocesu grupującego kilka kroków, ale nie dla pojedynczego zadania. Nazwa zawierająca „i”, na przykład „Sprawdź i zatwierdź zamówienie”, zwykle ukrywa dwie czynności, które powinny być osobne, zwłaszcza gdy wykonują je różne osoby albo systemy. A nazwa opisująca techniczną implementację, na przykład „Wywołaj endpoint REST /orders”, należy do właściwości technicznych, a nie do etykiety.
+
+Czasownik powinien opisywać cel biznesowy, a nie mechanikę. „Powiadom klienta” jest lepsze niż „Wyślij e-mail”, bo powiadomienie może później iść SMS-em; „Oceń szkodę” jest lepsze niż „Wypełnij formularz oceny”.
+
+## Zdarzenia: osiągnięty stan
+
+Zdarzenie oznacza coś, co się wydarzyło, więc jego nazwa powinna opisywać stan albo fakt, zwykle rzeczownikiem z imiesłowem: „Reklamacja otrzymana”, „Płatność potwierdzona”, „Zamówienie wysłane”, „Upłynęło 30 dni”. Forma dokonana odróżnia zdarzenia od czynności na pierwszy rzut oka i odpowiada ich znaczeniu: gdy zdarzenie zostaje minięte, rzecz już się stała.
+
+Zdarzenia startowe mówią, co uruchamia proces, a końcowe, jaki jest wynik. Różne zdarzenia końcowe powinny mieć różne nazwy, bo to różne wyniki; „Reklamacja uznana” i „Reklamacja odrzucona” mówią czytelnikowi, jak proces może się skończyć, a „Koniec” i „Koniec 2” nie. Zdarzenia czasowe nazywa się regułą czasu, „W każdy poniedziałek o 8:00” albo „2 dni”, a zdarzenia komunikatu komunikatem, „Faktura otrzymana”.
+
+## Bramki: pytanie, przepływy: odpowiedzi
+
+Rozgałęziająca bramka wykluczająca albo włączająca zadaje pytanie i jej nazwą powinno być to pytanie: „Reklamacja zasadna?”, „Kwota powyżej limitu?”, „Których dokumentów brakuje?”. Przepływy wyjściowe nazywa się wtedy odpowiedziami: „tak” i „nie” albo „powyżej 10 000” i „do 10 000”. Pytanie i odpowiedzi razem czynią decyzję czytelną bez żadnej wiedzy o danych pod spodem.
+
+Na pytanie powinno dać się odpowiedzieć na podstawie danych dostępnych w tym miejscu i powinno dotyczyć jednej rzeczy. „Reklamacja zasadna i klient znany?” łączy dwie decyzje i jest czytelniejsze jako dwie bramki. Bramka scalająca ścieżki i każda bramka równoległa nie potrzebują nazwy: nie ma decyzji do opisania.
+
+Przepływy, które nie wychodzą z decyzji, zwykle nie potrzebują nazwy. Nazywanie każdego przepływu dodaje bałaganu bez informacji.
+
+## Pule, tory i dane
+
+Pulę nazywa się od uczestnika, którego reprezentuje: organizacji, „Towarzystwo ubezpieczeniowe”, albo roli, „Klient”. Gdy pula zawiera proces wykonywalny, proces ma często także nazwę techniczną, ale etykietą powinien pozostać uczestnik.
+
+Tor nazywa się od roli albo jednostki organizacyjnej, która wykonuje w nim pracę, „Likwidator szkód”, „Księgowość”, a nie od osoby i nie od fazy procesu. Fazy lepiej pokazuje kolejność czynności albo, jeśli trzeba je zaznaczyć, grupy.
+
+Obiekty danych nazywa się rzeczownikiem oznaczającym dokument albo informację, ze stanem w nawiasie, gdy ma on znaczenie: „Reklamacja”, „Reklamacja [oceniona]”. Magazyny danych nazywa się od systemu albo rejestru, „Baza klientów”.
+
+## Spójność
+
+Konwencje mają mniejsze znaczenie niż ich konsekwentne stosowanie. Zespół powinien uzgodnić język etykiet, formę gramatyczną nazw zdarzeń, to, czy przepływy z bramek mówią „tak”/„nie”, czy „zaakceptowano”/„odrzucono”, oraz pisownię terminów dziedzinowych. Ta sama rzecz powinna wszędzie mieć tę samą nazwę: jeśli pierwszy krok mówi o „reklamacji”, późniejsze nie powinny przechodzić na „skargę”. Krótki przewodnik nazewnictwa, na jedną stronę, oszczędza wielu uwag w przeglądach.
+
+:::note[Jak to obsługują silniki]
+Nazwy elementów to etykiety dla ludzi; silniki identyfikują elementy po technicznym identyfikatorze, a nie po nazwie. W Camundzie 7 i Camundzie 8 identyfikatory pojawiają się w logach, w monitoringu i w kodzie, który odwołuje się do elementów, więc opłaca się nadawać im znaczące wartości, na przykład `Task_RegisterComplaint` zamiast wygenerowanego `Activity_0x7k2p`. Późniejsza zmiana nazwy jest nieszkodliwa; zmiana identyfikatora psuje odwołania i migrację działających instancji.
+:::
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), która definiuje atrybut name, ale konwencje nazewnictwa zostawia modelującym
+- [Jan Mendling, Hajo Reijers i Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010, w tym styl etykiet czasownik i rzeczownik

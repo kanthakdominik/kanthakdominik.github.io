@@ -1,0 +1,53 @@
+---
+title: "Level of detail and decomposition"
+description: "How detailed a BPMN model should be, how to split a large process into sub-processes and call activities, how many elements fit on one diagram, and how to serve different audiences with different levels of the same model."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Every process can be described at many levels of detail. "Handle order" is a true description of an order process, and so is a diagram of two hundred elements with every validation and every system call. Neither is wrong, but each serves a different reader. Choosing the level of detail, and splitting a large process into manageable parts, are among the most consequential decisions in modelling. The page about [modelling levels](/knowledge/bpmn/introduction/modelling-levels/) introduced the idea; this page gives practical guidance.
+
+## Who is the model for?
+
+The first question is always the audience. A management overview needs the main phases and outcomes, perhaps ten elements. The people who do the work need to see their steps, the decisions they make and the exceptions they handle. An executable model needs every step the engine performs, every wait and every error path. Trying to serve all of them in one diagram produces a model that is too detailed for the first group and too coarse for the last.
+
+The practical answer is layering. The top level shows the process as a sequence of a few large steps, each of which is a sub-process or a call activity. The levels below show the details of each step. Readers stop at the level they need.
+
+## Decomposition with sub-processes and call activities
+
+<BpmnViewer src="/diagrams/bpmn/decomposition.bpmn" title="The top level of an order process: four steps, each with its own detail" height="340px" />
+
+In the example, the top level of an order process has only four steps. "Check order" and "Fulfil order" are collapsed sub-processes, marked with a plus: their details belong to this process and can be opened in place. "Check credit" and "Invoice customer" are call activities, drawn with a thick border: they call separate processes that are also used elsewhere, by other processes that need a credit check or an invoice.
+
+The choice between the two follows from the questions on the pages about the [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/) and the [call activity](/knowledge/bpmn/activities/call-activity/). A sub-process is part of its parent: it shares its data and its lifecycle, and it exists to group and to scope. A call activity refers to an independent process: it has its own versions and its own owner, and it exists to reuse. A good rule is to use a sub-process by default and a call activity when the same piece of work is needed in more than one place, or when it is owned and changed by a different team.
+
+## Where to cut
+
+A good sub-process has a clear purpose that can be named with one verb and object, one way in and a small number of outcomes, and a meaning that people use in conversation. "Check order", "Arrange delivery", "Settle claim" are good cuts, because people already speak of them as units. Cuts made only to reduce the number of elements, "Steps 5 to 12", produce sub-processes that nobody can name and nobody understands on their own.
+
+Scopes are also a strong reason to cut. If several activities share a deadline, an error handler or a cancellation, putting them into a sub-process gives them that shared behaviour at once, as described on the page about [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/).
+
+## How many elements per diagram
+
+There is no exact limit, but research on model comprehension gives a useful order of magnitude. Errors and misunderstandings increase markedly as models grow, and the widely cited Seven Process Modelling Guidelines recommend decomposing a model with more than about fifty elements. In practice, a diagram of twenty to thirty elements is comfortable to read on a screen; beyond fifty, a reader has to scroll and zoom, and the overview is lost.
+
+The opposite mistake also exists: decomposing so finely that every sub-process contains two tasks, and the reader has to open ten levels to follow one case. Each level should add enough to be worth opening.
+
+## Consistency across levels
+
+When a process is split into levels, the levels must fit together. The outcomes of a sub-process, its end events, should correspond to what the parent does next: if "Check order" can end with "Order valid" and "Order rejected", the parent needs a way to continue in both cases, typically a gateway on the result or an error boundary event for the rejection. And the same thing should not be modelled twice at different levels; a detail shown at the top level and again inside a sub-process will eventually disagree with itself.
+
+## Different models for different purposes
+
+Sometimes the levels are not enough, and different audiences need genuinely different models: a descriptive model for the business, with manual steps, paper and phone calls, and an executable model for the engine, with only the steps the engine performs. Keeping them as one model is attractive but often makes both worse. A workable compromise is to share the top level and let the detailed levels differ, and to make one person responsible for keeping them consistent. The page about [executable models](/knowledge/bpmn/good-practices/executable-models/) describes what changes when a model is meant to run.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 execute embedded sub-processes as part of the parent instance and call activities as separate process instances, which appear as their own instances in Cockpit or Operate, have their own versions and must be deployed separately. Variables are passed to and from a called process through explicit input and output mappings. Collapsed sub-processes are shown in Camunda Modeler on separate drill-down planes.
+:::
+
+## Sources
+
+- [Jan Mendling, Hajo Reijers and Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sections on sub-processes and call activities

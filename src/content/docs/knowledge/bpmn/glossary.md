@@ -199,3 +199,14 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | saga | saga | A long-running transaction split into steps, each with a compensating step that undoes it. See [the saga](/knowledge/bpmn/patterns/saga/). |
 | business error / technical failure | błąd biznesowy / awaria techniczna | An expected adverse outcome that the model handles, versus a failure of the infrastructure that is retried and turned into an incident. See [exception handling](/knowledge/bpmn/patterns/exceptions/). |
 | incident | incydent | A step that has failed technically and waits for an operator, in engines such as Camunda. |
+
+## Good practices
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| verb-object label | etykieta czasownik i rzeczownik | The naming convention for activities, such as "Register complaint". See [naming](/knowledge/bpmn/good-practices/naming/). |
+| decomposition | dekompozycja | Splitting a large process into sub-processes and call activities at several levels of detail. See [decomposition](/knowledge/bpmn/good-practices/decomposition/). |
+| block-structured model | model o strukturze blokowej | A model in which every split is closed by a merge of the same type and the blocks nest like brackets. |
+| wait state | stan oczekiwania | A point where an executing instance waits and the engine saves its state, such as a user task, a catching event or a timer. See [modelling for automation](/knowledge/bpmn/good-practices/executable-models/). |
+| idempotence | idempotencja | The property of a step that doing it twice has the same effect as doing it once. |
+| process instance migration | migracja instancji procesu | Moving running instances from one version of a process to another. |

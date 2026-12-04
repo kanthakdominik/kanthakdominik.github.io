@@ -1,0 +1,63 @@
+---
+title: "Układ i czytelność"
+description: "Jak rozmieścić diagram BPMN, żeby dał się przeczytać na pierwszy rzut oka: jeden kierunek przepływu, ścieżka szczęśliwa na prostej linii, wyrównane elementy, mało skrzyżowań, pętle i wyjątki w przewidywalnych miejscach i rozsądny rozmiar."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Układ diagramu nie ma znaczenia dla silnika: dwa diagramy z tymi samymi elementami i połączeniami to ten sam proces, niezależnie od tego, jak są narysowane. Dla ludzi układ to połowa znaczenia. Czytelnik śledzi przepływ wzrokiem, a układ, który zmusza wzrok do skakania, cofania się i rozplątywania skrzyżowań, każe mu pracować na informację, którą dobry układ daje za darmo. Ta strona opisuje konwencje, które czynią diagramy łatwymi do czytania.
+
+## Ten sam proces narysowany dwa razy
+
+<BpmnViewer src="/diagrams/bpmn/layout-before-pl.bpmn" title="Trudny do czytania: elementy postawione tam, gdzie było miejsce" height="560px" />
+
+<BpmnViewer src="/diagrams/bpmn/layout-after-pl.bpmn" title="Łatwy do czytania: ścieżka szczęśliwa na jednej linii, pętla pod nią" height="460px" />
+
+Oba diagramy opisują ten sam proces reklamacji, z tymi samymi elementami i tymi samymi przepływami. W pierwszym start jest pośrodku po lewej, przepływ idzie w górę, w prawo, w dół i z powrotem w lewo, ścieżki kilka razy się krzyżują, a „tak” jednej bramki trudno odróżnić od „nie” drugiej. W drugim proces czyta się od lewej do prawej jak zdanie, główny wynik leży na jednej prostej linii, a pętla dla brakujących informacji jest pod krokiem, do którego wraca.
+
+## Jeden kierunek
+
+Diagram powinien płynąć w jednym kierunku, prawie zawsze od lewej do prawej, w kierunku, w którym większość czytelników czyta tekst. Z góry na dół to możliwa alternatywa dla wąskich stron, ale mieszanie kierunków na jednym diagramie już nie. Przepływ idący wstecz, pod prąd głównego kierunku, powinien coś znaczyć: pętlę, powrót do wcześniejszego kroku. Gdy przepływy wsteczne pojawiają się bez powodu, czytelnik zaczyna szukać pętli, której nie ma.
+
+## Ścieżka szczęśliwa na prostej linii
+
+Najczęstsza ścieżka przez proces, ścieżka szczęśliwa, powinna biec jedną poziomą linią przez środek diagramu, od zdarzenia startowego do głównego zdarzenia końcowego. Wszystko inne, alternatywy, wyjątki, pętle, odgałęzia się od niej w górę albo w dół i, gdzie to możliwe, do niej wraca. Czytelnik, który chce wiedzieć tylko, co dzieje się zwykle, może przeczytać prostą linię i zignorować resztę, a czytelnik zainteresowany wyjątkami od razu widzi, gdzie każdy z nich opuszcza normalny przepływ.
+
+Pożyteczna konwencja to umieszczanie wyjątków i obsługi błędów pod ścieżką szczęśliwą, a pracy opcjonalnej albo równoległej nad nią, ale każda konsekwentna reguła jest lepsza niż żadna.
+
+## Wyrównanie i odstępy
+
+Elementy następujące po sobie powinny leżeć na tej samej osi, a elementy w równoległych gałęziach powinny być wyrównane względem siebie, tak by diagram tworzył siatkę. Równe odstępy między elementami czynią diagram spokojnym i sprawiają, że różnice w odstępach, gdy się ich użyje, coś znaczą. Przepływy sekwencji należy rysować prostymi liniami i pod kątem prostym; linie ukośne i łuki utrudniają dostrzeżenie, gdzie przepływ się zaczyna i kończy.
+
+Narzędzia do modelowania pomagają: większość przyciąga elementy do siatki i wyrównuje je automatycznie. Warto poświęcić te kilka sekund po każdej zmianie, bo diagram, który rozjeżdża się przez kolejne edycje, trudno potem uratować.
+
+## Skrzyżowania i połączenia
+
+Każde skrzyżowanie dwóch przepływów to chwila, w której czytelnik może pójść za niewłaściwą linią. Większość skrzyżowań da się usunąć, przesuwając elementy albo zmieniając kolejność gałęzi. Gdy skrzyżowania nie da się uniknąć, powinno być czyste, pod kątem prostym, a nie pod ostrym kątem.
+
+Przepływy powinny wchodzić do elementów i wychodzić z nich z przewidywalnych stron: do czynności od lewej, z niej w prawo; gałęzie bramki z górnego i dolnego rogu. Przepływ, który wchodzi do elementu od tyłu, albo dwa przepływy biegnące jeden na drugim łatwo źle odczytać.
+
+[Zdarzenia łączące](/pl/knowledge/bpmn/events/link-events/) mogą zastąpić bardzo długi przepływ, który inaczej przecinałby cały diagram, ale ukrywają połączenie, więc najlepiej używać ich oszczędnie, na przykład do kontynuacji procesu w następnym wierszu drukowanej strony.
+
+## Etykiety
+
+Etykiety powinny stać blisko elementu, do którego należą, i nie nachodzić na przepływy ani inne kształty: nazwa zdarzenia pod nim, nazwa bramki nad nią albo nad nią po lewej, nazwy przepływów wyjściowych przy bramce. Etykieta, która odpłynęła od swojego elementu, albo przez którą przechodzi przepływ, za każdym razem kosztuje czytelnika chwilę niepewności.
+
+## Rozmiar
+
+Diagram powinien mieścić się na jednym ekranie albo jednej drukowanej stronie w rozmiarze, w którym da się czytać etykiety. Badania nad rozumieniem modeli procesów wielokrotnie pokazały, że liczba błędów w modelach i trudność ich zrozumienia gwałtownie rosną z ich rozmiarem; często przytaczana wytyczna mówi, by dekomponować model, który ma więcej niż około pięćdziesiąt elementów. Strona o [dekompozycji](/pl/knowledge/bpmn/good-practices/decomposition/) opisuje, jak to robić.
+
+## Pule i tory
+
+Na diagramie z torami przepływ nadal biegnie od lewej do prawej, a tory są poziomymi pasami. Tory należy ułożyć tak, by przepływy między nimi były krótkie: role, które często przekazują sobie pracę, powinny sąsiadować. Na diagramie współpracy przepływy komunikatów biegną pionowo między pulami, a łączone przez nie elementy powinny stać mniej więcej jeden nad drugim, tak by przepływy komunikatów były prostymi liniami.
+
+:::note[Jak to obsługują silniki]
+Silniki całkowicie ignorują układ: część pliku BPMN z wymianą diagramów (diagram interchange) czytają tylko narzędzia do modelowania i monitoringu. Camunda 7 i Camunda 8 pokazują działające instancje na diagramie w postaci, w jakiej został wdrożony, więc czysty układ procentuje także w utrzymaniu, gdzie ludzie czytają diagram pod presją czasu. Camunda Modeler oferuje przyciąganie do siatki oraz automatyczne wyrównywanie i rozmieszczanie zaznaczonych elementów.
+:::
+
+## Źródła
+
+- [Jan Mendling, Hajo Reijers i Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział BPMN Diagram Interchange
