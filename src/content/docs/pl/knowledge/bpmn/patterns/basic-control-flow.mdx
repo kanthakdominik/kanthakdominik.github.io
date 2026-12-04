@@ -6,12 +6,23 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Pierwsze pięć wzorców katalogu jest tak podstawowych, że łatwo w ogóle nie zauważyć w nich wzorców. A jednak prawie każdy proces jest z nich zbudowany i prawie każdy błąd modelowania z bramkami jest błędem w którymś z nich. Ta strona opisuje każdy z nich i pokazuje je we wspólnym działaniu.
 
-<BpmnViewer src="/diagrams/bpmn/basic-patterns-pl.bpmn" title="Obsługa zamówienia zbudowana z pięciu podstawowych wzorców" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/basic-patterns-pl.bpmn" title="Obsługa zamówienia zbudowana z pięciu podstawowych wzorców" height="400px" markers={[{ element: 'Shipped', n: 1 }, { element: 'Split', n: 2 }, { element: 'Join', n: 3 }, { element: 'Express', n: 4 }, { element: 'Merge', n: 5 }]} />
 
 Przykład obsługuje zamówienie. Gdy przychodzi, towar jest kompletowany, a faktura wystawiana w tym samym czasie. Gdy oba kroki są gotowe, zamówienie zostaje wysłane kurierem, przy dostawie ekspresowej, albo pocztą, co jest wariantem domyślnym. Każdy z pięciu podstawowych wzorców pojawia się na tym małym diagramie.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Sekwencja', text: 'Każdy przepływ od jednego kroku do następnego, na przykład od końca wysyłki do zdarzenia końcowego.' },
+  { n: 2, title: 'Rozgałęzienie równoległe', text: 'Kompletowanie towaru i wystawienie faktury zaczynają się razem.' },
+  { n: 3, title: 'Synchronizacja', text: 'Wysyłka czeka, aż oba kroki się zakończą.' },
+  { n: 4, title: 'Wybór wykluczający', text: 'Kurier przy dostawie ekspresowej, domyślnie poczta.' },
+  { n: 5, title: 'Proste scalenie', text: 'Niezależnie od sposobu wysyłki dalej idzie jeden token.' },
+]} />
 
 ## Sekwencja
 
@@ -51,11 +62,25 @@ Dwie reguły czynią wzorzec bezpiecznym. Warunki powinny się wzajemnie wyklucz
 
 **Rozwiązanie.** Bramka wykluczająca użyta jako scalenie. Przepuszcza każdy nadchodzący token bez czekania. W przykładzie, niezależnie od sposobu wysyłki, token idzie dalej do końca.
 
-Proste scalenie jest poprawne tylko wtedy, gdy scalane ścieżki są naprawdę alternatywne. Jeśli dwie z nich mogą być aktywne jednocześnie, scalenie przepuszcza oba tokeny i wszystko za nim wykonuje się dwa razy. Tę wadę, brak synchronizacji, również opisuje strona o poprawności. Pożyteczny nawyk to zamykanie każdego rozgałęzienia scaleniem tego samego typu: równoległego równoległym, wykluczającego wykluczającym. Takie modele o strukturze blokowej z założenia wykluczają zarówno zakleszczenie, jak i brak synchronizacji.
+Proste scalenie jest poprawne tylko wtedy, gdy scalane ścieżki są naprawdę alternatywne. Jeśli dwie z nich mogą być aktywne jednocześnie, scalenie przepuszcza oba tokeny i wszystko za nim wykonuje się dwa razy. Tę wadę, brak synchronizacji, również opisuje strona o poprawności. Przed obiema wadami chroni jeden nawyk.
+
+<Rule>
+Zamykaj każde rozgałęzienie scaleniem tego samego typu: równoległe równoległym, wykluczające wykluczającym.
+</Rule>
+
+Takie modele o strukturze blokowej z założenia wykluczają zarówno zakleszczenie, jak i brak synchronizacji.
 
 ## Łączenie wzorców
 
 Pięć wzorców łączy się dowolnie i prawie każdy proces jest ich zagnieżdżeniem: blok równoległy zawierający wybór, wybór prowadzący do sekwencji, sekwencja kończąca się blokiem równoległym. Przykład pokazuje blok równoległy, po którym następuje blok wyboru. Same wzorce są proste; staranność polega na dopasowaniu do każdego rozgałęzienia właściwego scalenia i na tym, by każdy wybór był kompletny. Następna strona, [zaawansowane rozgałęzienia i synchronizacja](/pl/knowledge/bpmn/patterns/advanced-branching/), dotyczy przypadków, w których proste pary nie wystarczają.
+
+| | Wzorzec | Konstrukcja BPMN | Na co uważać |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Sekwencja | Przepływ sekwencji | Rysuj go tylko dla prawdziwej zależności; w przeciwnym razie kroki mogą iść równolegle |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Rozgałęzienie równoległe | Bramka równoległa | Jawna bramka zamiast kilku bezwarunkowych przepływów z czynności |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Synchronizacja | Bramka równoległa jako scalenie | Każda ścieżka wejściowa musi na pewno dostarczyć token, inaczej czeka w nieskończoność |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Wybór wykluczający | Bramka wykluczająca z warunkami | Warunki, które się nie nakładają, i przepływ domyślny |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Proste scalenie | Bramka wykluczająca jako scalenie | Tylko dla ścieżek naprawdę alternatywnych, inaczej reszta wykona się dwa razy |
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 obsługują wszystkie pięć podstawowych wzorców za pomocą bramek równoległych i wykluczających. Oba silniki oceniają warunki bramki wykluczającej w określonej kolejności i wybierają pierwszy prawdziwy, i oba zgłaszają błąd, w Camundzie 8 incydent, jeśli żaden warunek nie jest prawdziwy, a przepływu domyślnego brak.

@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Wiele procesów zawiera pracę, którą trzeba wykonać kilka razy w ramach jednego przypadku: sprawdza się każdą pozycję zamówienia, głosuje każdy członek komisji, każdego dostawcę z listy prosi się o wycenę. Katalog opisuje dla tego rodzinę wzorców, rozróżnianych przede wszystkim jednym pytaniem: kiedy wiadomo, ile razy praca zostanie wykonana? BPMN odpowiada na większość z nich [czynnością wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/), ale szczegóły się różnią.
+
+| Kiedy znana jest liczba | Przykład | Konstrukcja BPMN |
+| --- | --- | --- |
+| **W czasie projektowania** | Trzy sprawdzenia w trzech działach | <BpmnSymbol name="gateway-parallel" size={26} /> gałąź na każde albo <BpmnSymbol name="task-mi-parallel" size={26} /> stała liczba instancji |
+| **W czasie wykonania, przed startem pracy** | Jedna wycena na dostawcę z listy | <BpmnSymbol name="task-mi-parallel" size={26} /> wiele instancji na podstawie kolekcji |
+| **Nawet nie na starcie pracy** | Każdy ekspert może wskazać kolejnego | <BpmnSymbol name="task-loop" size={26} /> pętla, podproces zdarzeniowy albo proces na instancję |
+| **Bez znaczenia: bez synchronizacji** | Uruchom dalszą obsługę dla każdej pozycji i idź dalej | <BpmnSymbol name="event-intermediate-throw-signal" size={26} /> zdarzenie rzucające, które uruchamia osobne procesy |
 
 ## Liczba znana w czasie projektowania
 
@@ -15,15 +26,34 @@ Wiele procesów zawiera pracę, którą trzeba wykonać kilka razy w ramach jedn
 
 **Rozwiązanie.** Gdy instancje są naprawdę różne, z innymi ludźmi, danymi wejściowymi albo regułami, najczytelniejszym modelem jest bramka równoległa z jedną gałęzią na instancję. Gdy to ta sama praca powtarzana kilka razy, czynność wielu instancji ze stałą liczbą instancji, liczebnością pętli (loop cardinality), jest krótsza i mówi, że instancje są równoważne. Wybór dotyczy głównie czytelności: trzy nazwane zadania pokazują więcej, jedno zadanie wielu instancji zwięźlej mówi, że praca jest ta sama.
 
+<Compare kind="options" wrong="Bramka równoległa, gałąź na każdą" right="Wiele instancji, stała liczba">
+<div slot="weaker">
+
+Trzy nazwane zadania, każde z własnym wykonawcą, danymi i regułami. Czytelnik od razu widzi, kto co robi, a każda gałąź może się różnić, na przykład własnym zdarzeniem brzegowym.
+
+</div>
+<div slot="better">
+
+Jedno zadanie z liczebnością pętli równą trzy. Zwięźle mówi, że trzy razy wykonuje się tę samą pracę, a czwarta instancja to zmiana jednej liczby, a nie diagramu.
+
+</div>
+</Compare>
+
 ## Liczba znana w czasie wykonania, przed rozpoczęciem pracy
 
 **Problem.** Liczba instancji różni się między przypadkami, ale jest znana w chwili startu czynności, na przykład liczba pozycji zamówienia albo dostawcy wybrani we wcześniejszym kroku.
 
 **Rozwiązanie.** Czynność wielu instancji sterowana kolekcją: dla każdego elementu tworzona jest jedna instancja. To w praktyce najczęstszy wzorzec wielu instancji i ten, do którego czynności wielu instancji służą przede wszystkim.
 
-<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Jedna wycena na dostawcę, z limitem czasu" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Jedna wycena na dostawcę, z limitem czasu" height="400px" markers={[{ element: 'Obtain', n: 1 }, { element: 'SevenDays', n: 2 }, { element: 'Compare', n: 3 }]} />
 
 W przykładzie wycena jest pozyskiwana od każdego dostawcy z listy, równolegle. Liczba dostawców jest znana dopiero wtedy, gdy lista istnieje, więc czynność tworzy tyle instancji, ilu jest dostawców.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Podproces wielu instancji', text: 'Jedna instancja na każdego dostawcę z listy, wszystkie równolegle.' },
+  { n: 2, title: 'Limit czasu', text: 'Przerywający timer kończy zbieranie po siedmiu dniach, niezależnie od tego, co do tej pory przyszło.' },
+  { n: 3, title: 'Dalej z tym, co jest', text: 'Wyceny są porównywane, niezależnie od tego, czy przyszły wszystkie, czy tylko część.' },
+]} />
 
 Instancje mogą biec równolegle albo po kolei, co oznaczają trzy pionowe albo trzy poziome kreski. Instancje równoległe kończą się szybciej; sekwencyjne są potrzebne, gdy każda instancja zależy od poprzedniej albo gdy wszystkie wykonuje ta sama osoba i czytelniej jest dawać jej je po jednej.
 
@@ -31,7 +61,15 @@ Instancje mogą biec równolegle albo po kolei, co oznaczają trzy pionowe albo 
 
 **Problem.** Liczba instancji nie jest znana nawet w chwili rozpoczęcia pracy, bo w trakcie działania pozostałych mogą być potrzebne nowe instancje. Typowy przypadek to zbieranie opinii, gdzie każdy ekspert może wskazać kolejnego eksperta, którego też warto zapytać.
 
-**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji do dodawania instancji do działającej czynności wielu instancji. Zwykłe podejścia to pętla, która uruchamia po jednej instancji i po każdej sprawdza, czy potrzebna jest następna; podproces zdarzeniowy wewnątrz podprocesu, który uruchamia nową porcję pracy za każdym razem, gdy zażąda tego komunikat; albo osobny proces uruchamiany dla każdej nowej instancji, przy czym proces główny czeka, aż warunek stwierdzi, że wszystkie są gotowe. Każde z nich jest kompromisem, a wybór zależy od tego, czy instancje muszą biec równolegle i jak wykrywa się koniec pracy.
+**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji do dodawania instancji do działającej czynności wielu instancji. Są trzy zwykłe podejścia.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Pętla', text: 'Uruchamia po jednej instancji i po każdej sprawdza, czy potrzebna jest następna. Proste, ale instancje biegną jedna po drugiej.' },
+  { n: 2, title: 'Podproces zdarzeniowy wewnątrz podprocesu', text: 'Uruchamia nową porcję pracy za każdym razem, gdy zażąda tego komunikat, więc instancje można dodawać, gdy inne trwają.' },
+  { n: 3, title: 'Osobny proces na instancję', text: 'Proces główny czeka, aż warunek stwierdzi, że wszystkie są gotowe. Najbardziej elastyczne i najtrudniejsze do prześledzenia na jednym diagramie.' },
+]} />
+
+Każde z nich jest kompromisem, a wybór zależy od tego, czy instancje muszą biec równolegle i jak wykrywa się koniec pracy.
 
 ## Z synchronizacją i bez niej
 
@@ -43,7 +81,13 @@ Domyślnie czynność wielu instancji kończy się, gdy zakończą się wszystki
 
 **Rozwiązanie.** Warunek zakończenia na czynności wielu instancji, oceniany za każdym razem, gdy kończy się instancja. Gdy stanie się prawdziwy, pozostałe instancje są anulowane, a czynność się kończy. Typowe warunki to „otrzymano trzy wyceny”, „udzielono dwóch akceptacji” albo „ktoś odmówił”. Przykład dodaje inną postać częściowego zakończenia: brzegowe zdarzenie czasowe, które kończy zbieranie wycen po siedmiu dniach, niezależnie od tego, co do tego czasu dotarło. Jeśli timer jest przerywający, niedokończone instancje są anulowane, a proces idzie dalej z wycenami, które są.
 
-Częściowe zakończenie ma konsekwencję, którą warto uwzględnić w projekcie: praca wykonana przez anulowane instancje może wymagać cofnięcia albo przynajmniej zakomunikowania, na przykład poinformowania pozostałych dostawców, że zapytanie zostało wycofane.
+Częściowe zakończenie ma konsekwencję, którą warto uwzględnić w projekcie.
+
+<Rule>
+Gdy instancje mogą zostać anulowane, zdecyduj, co dzieje się z pracą, którą już wykonały: cofnij ją albo przynajmniej poinformuj zaangażowanych.
+</Rule>
+
+W przykładzie pozostałych dostawców trzeba poinformować, że zapytanie zostało wycofane.
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 obsługują równoległe i sekwencyjne czynności wielu instancji nad kolekcją, z warunkiem zakończenia. Oba silniki udostępniają zmienne z liczbą instancji i liczbą zakończonych instancji, których zwykle używają warunki zakończenia; ich nazwy różnią się między silnikami. Camunda 7 przyjmuje też stałą liczebność pętli, a Camunda 8 zawsze pracuje na kolekcji wejściowej, więc stała liczba instancji to tam kolekcja o danym rozmiarze. W Camundzie 8 kolekcja wyjściowa może zebrać wynik każdej instancji w jedną listę. Bardzo duże kolekcje tworzą naraz wiele instancji, co wpływa na wydajność, więc przy tysiącach elementów lepszy jest zwykle osobny proces na element albo przetwarzanie partiami.

@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
 
 The patterns on the previous pages decide the flow with data: a condition is evaluated, and a path is chosen. Some situations cannot be decided that way, because the deciding factor is something that has not happened yet, or because the process must react to an event that arrives from outside while the work is in progress. This page describes the patterns that depend on the state of the process and on outside events, and the patterns for cancelling work.
 
@@ -15,15 +18,48 @@ The patterns on the previous pages decide the flow with data: a condition is eva
 
 **Solution.** The [event-based gateway](/knowledge/bpmn/gateways/event-based/), followed by the catching events or receive tasks that represent the alternatives. The first event to occur wins, and the others are withdrawn.
 
-<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Deferred choice: accepted, rejected or expired" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Deferred choice: accepted, rejected or expired" height="420px" markers={[{ element: 'Wait', n: 1 }, { element: 'Accepted', n: 2 }, { element: 'Rejected', n: 3 }, { element: 'Days30', n: 4 }]} />
 
-In the example, after sending the quote the process waits for an acceptance, a rejection or thirty days, whichever comes first. The difference from the exclusive choice is subtle but important. An exclusive gateway decides at one moment based on what is known then; the deferred choice keeps every option open until the world decides. Modelling such a situation with an exclusive gateway, by checking a status field, means polling, and it means the process must be woken up at the right moment by something else.
+In the example, after sending the quote the process waits for an acceptance, a rejection or thirty days, whichever comes first. The difference from the exclusive choice is subtle but important. An exclusive gateway decides at one moment based on what is known then; the deferred choice keeps every option open until the world decides.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Event-based gateway', text: 'The token stops here and the three alternatives start listening.' },
+  { n: 2, title: 'Acceptance', text: 'If it arrives first, the contract is prepared and the others are withdrawn.' },
+  { n: 3, title: 'Rejection', text: 'If it arrives first, the deal is lost.' },
+  { n: 4, title: 'Thirty days', text: 'If neither message arrives in time, the quote expires.' },
+]} />
+
+<Compare wrong="Exclusive gateway on a status" right="Event-based gateway">
+<div slot="weaker">
+
+The process checks a status field at one moment. Something else must wake it up at the right time, and if nothing has happened yet, it has to poll again and again.
+
+</div>
+<div slot="better">
+
+The process waits for whichever event comes first. Nothing polls, and the diagram shows every way the wait can end.
+
+</div>
+</Compare>
 
 ## Milestone
 
 **Problem.** An activity may only be done while the process is in a certain state. For example, a customer may change the delivery address only until the parcel has been handed to the carrier.
 
-**Solution.** BPMN has no direct construct for a milestone. The most common solution is to put the window of time into a scope: the activities during which the change is allowed run inside a sub-process, and an event sub-process inside it, non-interrupting and started by a message, handles the change request. Once the sub-process has completed, the event sub-process no longer listens, so a later change request finds no one waiting. The alternative is to check a condition at the moment the change is requested, which keeps the model simpler but moves the rule into data.
+**Solution.** BPMN has no direct construct for a milestone. The most common solution is to put the window of time into a scope: the activities during which the change is allowed run inside a sub-process, and an event sub-process inside it, non-interrupting and started by a message, handles the change request. Once the sub-process has completed, the event sub-process no longer listens, so a later change request finds no one waiting. 
+
+<Compare kind="options" wrong="A scope with an event sub-process" right="A condition at request time">
+<div slot="weaker">
+
+The window of time is visible in the diagram: the change is possible exactly while the sub-process runs. The rule needs no extra data.
+
+</div>
+<div slot="better">
+
+The model stays simpler: the change request is accepted or refused by checking a status. The rule moves into data, where readers of the diagram do not see it.
+
+</div>
+</Compare>
 
 ## Interleaved routing
 
@@ -43,15 +79,36 @@ In the example, after sending the quote the process waits for an acceptance, a r
 
 **Solution.** Put the group into a sub-process and attach an interrupting boundary event to it. When the event fires, everything inside the sub-process is terminated at once, as described on the page about [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/).
 
-<BpmnViewer src="/diagrams/bpmn/cancel-region.bpmn" title="Cancel region: an order cancelled during fulfilment" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/cancel-region.bpmn" title="Cancel region: an order cancelled during fulfilment" height="460px" markers={[{ element: 'Fulfil', n: 1 }, { element: 'Cancelled', n: 2 }, { element: 'Ship', n: 3 }]} />
 
 In the example, a cancellation message can arrive at any time while the order is being fulfilled. The boundary event on "Fulfil order" stops whatever is in progress and leads to a refund. Once the parcel has been handed over to the carrier, the sub-process has completed, and a cancellation is no longer caught here, which is also a simple milestone: the region defines when the cancellation is possible.
+
+<DiagramLegend items={[
+  { n: 1, title: 'The region', text: 'Picking and packing run inside the sub-process.' },
+  { n: 2, title: 'The cancellation', text: 'An interrupting message boundary event stops whatever is in progress inside and leads to a refund.' },
+  { n: 3, title: 'After the region', text: 'Once the parcel is handed over, a cancellation is no longer caught here: the region is also a milestone.' },
+]} />
 
 ## Cancel case
 
 **Problem.** The whole process instance must be stopped, wherever it is, for example when a customer withdraws an application.
 
-**Solution.** There are two good options. An interrupting **event sub-process** at the top level of the process, started by the message or signal that cancels the case, terminates everything else and then runs its own cleanup, such as notifying the people involved. Alternatively, a **terminate end event** on a path that the process reaches when it decides to stop. The event sub-process is the better choice when the cancellation comes from outside and can arrive at any time; the terminate end event when the process itself reaches a point where all other work has become pointless.
+**Solution.** There are two good options. An interrupting **event sub-process** at the top level of the process, started by the message or signal that cancels the case, terminates everything else and then runs its own cleanup, such as notifying the people involved. Alternatively, a **terminate end event** on a path that the process reaches when it decides to stop. 
+
+Each of the two fits a different situation.
+
+<Compare kind="options" wrong="Interrupting event sub-process" right="Terminate end event">
+<div slot="weaker">
+
+The cancellation comes from outside and can arrive at any time. The event sub-process stops everything and then runs its own cleanup.
+
+</div>
+<div slot="better">
+
+The process itself reaches a point where all other work has become pointless, and ends everything from there.
+
+</div>
+</Compare>
 
 Cancelling an instance from outside, through an administrative tool or an API, also ends it, but leaves no trace of the reason in the model and runs no cleanup. It is meant for operations, not for business cancellations.
 
@@ -60,6 +117,15 @@ Cancelling an instance from outside, through an administrative tool or an API, a
 **Problem.** A multi-instance activity must be stopped, either entirely or once enough instances have completed.
 
 **Solution.** An interrupting boundary event on the multi-instance activity cancels all its instances; a completion condition cancels the remaining ones once it becomes true. Both are described on the page about [multiple-instance patterns](/knowledge/bpmn/patterns/multiple-instances/).
+
+The cancellation patterns differ in how much they stop.
+
+| | Cancels | BPMN construct |
+| --- | --- | --- |
+| <BpmnSymbol name="event-boundary-timer" size={26} /> | One activity | Interrupting boundary event on the activity |
+| <BpmnSymbol name="subprocess" size={26} /> | A region of work | Sub-process with an interrupting boundary event |
+| <BpmnSymbol name="event-subprocess" size={26} /> | The whole case | Interrupting event sub-process at the top level, or a terminate end event |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Multiple instances | Boundary event on the multi-instance activity, or a completion condition |
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 support the event-based gateway, interrupting and non-interrupting boundary events on tasks and sub-processes, event sub-processes and the terminate end event, so all the patterns on this page except interleaved routing can be built directly. Ad-hoc sub-processes are supported in Camunda 8 in recent versions; in Camunda 7 they are not supported for execution, so check the coverage of the version you use before relying on them.

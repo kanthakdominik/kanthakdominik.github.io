@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Every process meets situations that its happy path does not cover. A card is declined, a document is missing, a service does not answer, a person does not react. How these exceptions are handled decides whether a process is robust or fragile, and whether its model is readable or buried under special cases. The most important step is to tell apart two kinds of exception that look similar but need completely different treatment.
 
@@ -15,23 +18,58 @@ A **business error** is a situation that the business knows about and has a rule
 
 A **technical failure** is a situation in which the work could not be done at all: a service is unreachable, a database times out, a bug throws an exception. Technical failures say nothing about the business case; tried again a minute later, the same step may succeed. They do not belong in the model as paths, because they could occur at every service task, and drawing them everywhere would hide the process behind its plumbing. They are handled by the infrastructure: retries, monitoring and operators.
 
-The distinction is the key design decision of exception handling. A declined card modelled as a technical failure leaves the order stuck with an incident that an operator cannot fix, because nothing is broken. A timeout modelled as a business error sends the customer an apology for a problem that a retry would have solved.
+| | Business error | Technical failure |
+| --- | --- | --- |
+| **Example** | Card declined, applicant does not qualify, item out of stock | Service unreachable, database timeout, a bug |
+| **Says something about the case** | Yes, it is a legitimate outcome | No; a minute later the same step may succeed |
+| **Where it belongs** | In the model, as a path | In the infrastructure: retries, monitoring, operators |
+| **Who decides what happens** | The business | Operations |
 
-<BpmnViewer src="/diagrams/bpmn/payment-exceptions.bpmn" title="A business error with a path in the model, technical failures left to the engine" height="560px" />
+<Rule>
+Tell business errors and technical failures apart before modelling either: it is the key design decision of exception handling.
+</Rule>
+
+The wrong choice is expensive either way. A declined card modelled as a technical failure leaves the order stuck with an incident that an operator cannot fix, because nothing is broken. A timeout modelled as a business error sends the customer an apology for a problem that a retry would have solved.
+
+<BpmnViewer src="/diagrams/bpmn/payment-exceptions.bpmn" title="A business error with a path in the model, technical failures left to the engine" height="560px" markers={[{ element: 'Declined', n: 1 }, { element: 'Contact', n: 2 }, { element: 'NoAnswer', n: 3 }, { element: 'Note', n: 4 }]} />
 
 In the example, charging the card can end with the business error "Card declined", which the model catches with an error boundary event and handles by asking the customer for another card. If the customer does not react within three days, the order is cancelled. The annotation records that technical failures of the same step, such as the payment provider being unreachable, are not modelled: they are retried and, if retries are exhausted, become incidents for an operator.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Business error', text: 'The error boundary event catches "Card declined".' },
+  { n: 2, title: 'The business reaction', text: 'The customer is asked for another card.' },
+  { n: 3, title: 'Time limit', text: 'If the customer does not react within three days, the order is cancelled.' },
+  { n: 4, title: 'What is not modelled', text: 'The annotation says that technical failures are retried by the engine and become incidents.' },
+]} />
 
 ## Business errors: throwing and catching
 
 A business error is thrown either by an error end event inside a sub-process, or by the implementation of a task, which reports that the activity ended with a named error. It is caught by an error boundary event on the activity or an enclosing sub-process, or by an error event sub-process, as described on the pages about [error events](/knowledge/bpmn/events/error-events/) and [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/).
 
-Two practical rules help. Give each business error a stable error code that the implementation and the model share, and catch errors by code rather than catching everything. And catch an error at the level where the business can react to it: close to the source for a local reaction, further out when the failure ends a larger piece of work.
+Two practical rules help.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Catch by code', text: 'Give each business error a stable error code that the implementation and the model share, and catch errors by code rather than catching everything.' },
+  { n: 2, title: 'Catch where the business can react', text: 'Close to the source for a local reaction, further out when the failure ends a larger piece of work.' },
+]} />
 
 Not every unexpected result needs an error. When an outcome is common and equal in standing to the others, such as approved or rejected, an exclusive gateway on the result is clearer than an error. Errors are for outcomes that end the activity abnormally.
 
 ## Technical failures: retries and incidents
 
-The standard answer to a technical failure is to try again. A retry policy, such as three attempts with increasing pauses between them, absorbs most temporary problems without anybody noticing. When the retries are exhausted, the failure must become visible: the engine marks the step as failed, an operator is alerted, and once the cause is fixed, the step is retried and the process continues from where it stopped.
+The standard answer to a technical failure is to try again, and the failure goes through four stages.
+
+<Steps>
+
+1. **The step fails.** A service is unreachable or an exception is thrown; nothing in the model reacts.
+
+2. **The engine retries.** A retry policy, such as three attempts with increasing pauses, absorbs most temporary problems without anybody noticing.
+
+3. **The failure becomes visible.** When the retries are exhausted, the engine marks the step as failed and an operator is alerted.
+
+4. **The step is retried after the fix.** Once the cause is fixed, the step runs again and the process continues from where it stopped.
+
+</Steps>
 
 For this to work, steps must be safe to repeat. A service task that charges a card must not charge it twice because the first attempt succeeded but its answer was lost. Idempotent services, which recognise a repeated request by an identifier and return the earlier result, are the reliable solution.
 
@@ -47,9 +85,19 @@ When an exception is not an error but a delay or a need for attention, the patte
 
 When an exception occurs after other steps have already changed things in other systems, catching the error is not enough; the completed steps must be undone. That is the subject of the [saga pattern](/knowledge/bpmn/patterns/saga/), which combines error handling with compensation.
 
-:::note[How engines handle it]
-In Camunda 8, a job worker reports a business error by throwing a BPMN error with an error code, which the model catches; a technical failure is reported by failing the job, which decrements its retries and, when they reach zero, creates an incident visible in Operate. In Camunda 7, a Java delegate throws a BpmnError for a business error; other exceptions roll back the transaction, and for asynchronous steps the job is retried, by default three times, before an incident is created in Cockpit. In both engines, resolving an incident retries the step from where it failed.
-:::
+The engines differ noticeably here.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+In Camunda 8, a job worker reports a business error by throwing a BPMN error with an error code, which the model catches; a technical failure is reported by failing the job, which decrements its retries and, when they reach zero, creates an incident visible in Operate.
+</TabItem>
+<TabItem label="Camunda 7">
+In Camunda 7, a Java delegate throws a BpmnError for a business error; other exceptions roll back the transaction, and for asynchronous steps the job is retried, by default three times, before an incident is created in Cockpit. In both engines, resolving an incident retries the step from where it failed.
+</TabItem>
+<TabItem label="Specification">
+The standard knows only BPMN errors, which are part of the model. Retries, incidents and operators are not part of BPMN; they are features of each engine.
+</TabItem>
+</Tabs>
 
 ## Sources
 

@@ -6,6 +6,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The basic patterns cover processes in which either all paths are taken or exactly one. Real processes often fall in between: some paths are taken and others not, or the process should continue as soon as enough of the parallel work is done, without waiting for the rest. This page describes the patterns for those situations and the BPMN constructs that express them.
 
@@ -15,9 +19,14 @@ The basic patterns cover processes in which either all paths are taken or exactl
 
 **Solution.** An [inclusive gateway](/knowledge/bpmn/gateways/inclusive/) with a condition on each outgoing flow. Every flow whose condition is true receives a token. A default flow catches the case where no condition is true.
 
-<BpmnViewer src="/diagrams/bpmn/inclusive-gateway.bpmn" title="Multi-choice and synchronising merge: booking a trip" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/inclusive-gateway.bpmn" title="Multi-choice and synchronising merge: booking a trip" height="420px" markers={[{ element: 'What', n: 1 }, { element: 'Join', n: 2 }]} />
 
 In the example, a business trip may need a flight, a hotel, a car, or any combination of them. The inclusive split books exactly what the trip needs, and the hotel is booked by default if nothing else is required.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Multi-choice', text: 'The inclusive split starts a booking for every condition that is true, and the hotel by default.' },
+  { n: 2, title: 'Synchronising merge', text: 'The inclusive merge waits only for the bookings that were started.' },
+]} />
 
 A multi-choice can also be drawn with conditional flows leaving an activity directly, without a gateway. The effect is the same; the gateway makes the decision more visible.
 
@@ -33,7 +42,20 @@ The word "structured" matters. The pattern assumes that the merge closes a speci
 
 **Problem.** Several paths, possibly active at the same time, lead into a common part of the process, and that common part should run once for each path that arrives.
 
-**Solution.** An exclusive gateway as the merge, or flows leading directly into the common activity. Each arriving token passes through, so the common part runs once per token. This is exactly the behaviour that is a defect when it happens by accident, the missing synchronisation, but sometimes it is what the process needs: for example, each of several parallel checks that fails should create its own follow-up task. When the multi-merge is intended, it is worth saying so in a text annotation, because readers will otherwise assume a mistake.
+**Solution.** An exclusive gateway as the merge, or flows leading directly into the common activity. Each arriving token passes through, so the common part runs once per token. This is exactly the behaviour that is a defect when it happens by accident, the missing synchronisation, but sometimes it is what the process needs: for example, each of several parallel checks that fails should create its own follow-up task. When the multi-merge is intended, it is worth saying so.
+
+<Compare wrong="By accident" right="On purpose">
+<div slot="weaker">
+
+Two paths that can both be active end in an exclusive merge, and nobody planned for it. The common part runs twice, and readers cannot tell the defect from a design decision.
+
+</div>
+<div slot="better">
+
+Each failed check should create its own follow-up task, so the common part is meant to run once per token. A text annotation next to the merge says so, and readers do not assume a mistake.
+
+</div>
+</Compare>
 
 ## Discriminator and partial join
 
@@ -41,19 +63,41 @@ The word "structured" matters. The pattern assumes that the merge closes a speci
 
 The catalogue calls the case of "first one wins" a **discriminator** and the general case of "N out of M" a **partial join**. Each comes in variants: blocking, where later tokens are absorbed until all paths are finished and only then can the merge be used again; and cancelling, where the remaining paths are cancelled as soon as the threshold is reached.
 
+| Variant | Continues when | The remaining paths |
+| --- | --- | --- |
+| **Blocking discriminator** | The first path completes | Finish; their tokens are absorbed, and the merge is ready again only when all have arrived |
+| **Cancelling discriminator** | The first path completes | Are cancelled at once |
+| **Blocking partial join** | N of M paths complete | Finish; their tokens are absorbed |
+| **Cancelling partial join** | N of M paths complete | Are cancelled at once |
+
 **Solution with the complex gateway.** BPMN offers the [complex gateway](/knowledge/bpmn/gateways/complex/) for exactly this: as a merge, it continues when its activation condition becomes true, such as "two of three tokens have arrived", and absorbs later tokens.
 
-<BpmnViewer src="/diagrams/bpmn/complex-gateway.bpmn" title="Partial join: decide after two of three reviews" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/complex-gateway.bpmn" title="Partial join: decide after two of three reviews" height="400px" markers={[{ element: 'Join', n: 1 }, { element: 'R3', n: 2 }]} />
 
 In the example, a paper is sent to three reviewers, and the editor decides as soon as two reviews are in. The third review, when it arrives, does not trigger a second decision.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Activation condition', text: 'The complex gateway continues as soon as two of the three tokens have arrived.' },
+  { n: 2, title: 'The late review', text: 'Its token is absorbed by the gateway and does not trigger a second decision.' },
+]} />
 
 **Solution with a multi-instance activity.** Because the complex gateway is poorly supported by engines, the same pattern is usually built differently in practice. When the parallel paths are instances of the same work, as reviews are, a parallel [multi-instance activity](/knowledge/bpmn/activities/multi-instance/) with a completion condition, such as "two instances completed", gives the cancelling partial join: when the condition is met, the remaining instances are cancelled and the process continues.
 
 **Solution with an event sub-process or signals.** When the paths are different, a cancelling discriminator can be built by putting the parallel paths in a sub-process and ending it with a terminate end event when the first path finishes, or by letting the first path throw a signal or escalation that an interrupting event sub-process catches. These constructions are heavier, but they work in every engine.
 
+| Solution | Fits when | Executable in Camunda |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-complex" size={26} /> Complex gateway | Documenting the rule, any kind of paths | No |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Multi-instance with a completion condition | The paths are instances of the same work | Yes, the usual choice |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Sub-process with a terminate end, or a signal caught by an event sub-process | The paths are different | Yes, but heavier to model |
+
 ## Structured and unstructured merging
 
-All the merge patterns are easier when the model is block-structured: each split has a matching merge of the same type, and the blocks nest inside each other like brackets. Unstructured models, in which paths cross from one block to another, are allowed in BPMN and are sometimes more compact. But they make it hard to tell how many tokens a merge should expect, and the advanced merge patterns become hard to reason about. A useful rule is to start structured and depart from it only when the structured version becomes clearly worse to read.
+All the merge patterns are easier when the model is block-structured: each split has a matching merge of the same type, and the blocks nest inside each other like brackets. Unstructured models, in which paths cross from one block to another, are allowed in BPMN and are sometimes more compact. But they make it hard to tell how many tokens a merge should expect, and the advanced merge patterns become hard to reason about. A useful rule follows.
+
+<Rule>
+Start structured, and depart from it only when the structured version becomes clearly worse to read.
+</Rule>
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 support the inclusive gateway as split and merge, and both support multi-instance activities with completion conditions, which is the usual way to build a partial join. Neither engine documents support for the complex gateway, so the complex-gateway solution is for documentation models; executable models use multi-instance activities or the event-based constructions described above.

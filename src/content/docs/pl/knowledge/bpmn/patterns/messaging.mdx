@@ -6,12 +6,26 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Gdy tylko proces rozmawia z innymi stronami, klientem, partnerem, innym systemem albo innym procesem, musi radzić sobie z komunikatami: wysyłać je, czekać na nie i dbać o to, by każdy trafił do właściwej instancji procesu. Notację opisują strony o [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/), [zadaniach wysyłania i odbioru](/pl/knowledge/bpmn/activities/send-and-receive-task/) oraz [przepływie komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/). Ta strona opisuje wzorce z nich zbudowane.
 
 ## Korelacja: podstawa każdego wzorca
 
-Przed wzorcami jedno pojęcie. Gdy przychodzi komunikat, strona odbierająca musi znaleźć instancję procesu, która na niego czeka. Na komunikat „Płatność potwierdzona” mogą czekać tysiące instancji; właściwą identyfikuje **klucz korelacji**, wartość wspólna dla komunikatu i instancji, na przykład numer zamówienia. Każdy wzorzec komunikacji opiera się na korelacji, a większość problemów z komunikacją w praktyce to problemy z korelacją: klucz, którego brakuje w komunikacie, klucz, który nie jest unikalny, albo klucz, który zmienia się w trakcie procesu. Dobra zasada to wybrać klucz korelacji na początku projektu, uczynić go stabilnym identyfikatorem biznesowym i umieszczać go w każdym komunikacie.
+Przed wzorcami jedno pojęcie. Gdy przychodzi komunikat, strona odbierająca musi znaleźć instancję procesu, która na niego czeka. Na komunikat „Płatność potwierdzona” mogą czekać tysiące instancji; właściwą identyfikuje **klucz korelacji**, wartość wspólna dla komunikatu i instancji, na przykład numer zamówienia. Każdy wzorzec komunikacji opiera się na korelacji, a większość problemów z komunikacją w praktyce to problemy z korelacją: klucz, którego brakuje w komunikacie, klucz, który nie jest unikalny, albo klucz, który zmienia się w trakcie procesu.
+
+| Problem z korelacją | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Brak klucza w komunikacie | Komunikatu nie da się dopasować do żadnej instancji | Uczyń klucz wymaganym polem każdego komunikatu |
+| Klucz nie jest unikalny | Komunikat trafia do złej instancji albo do kilku | Użyj identyfikatora biznesowego unikalnego dla sprawy, na przykład numeru zamówienia |
+| Klucz zmienia się w trakcie procesu | Późniejsze komunikaty nie znajdują już instancji | Wybierz klucz stały przez całe życie sprawy |
+
+<Rule>
+Wybierz klucz korelacji na początku projektu, uczyń go stabilnym identyfikatorem biznesowym i umieszczaj go w każdym komunikacie.
+</Rule>
 
 ## Żądanie i odpowiedź
 
@@ -21,9 +35,16 @@ Przed wzorcami jedno pojęcie. Gdy przychodzi komunikat, strona odbierająca mus
 
 **Z limitem czasu.** Odpowiedź, która wymaga czasu, może nigdy nie przyjść. Niezawodna postać wzorca czeka więc za pomocą [bramki opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/): z jednej strony odpowiedź, z drugiej timer.
 
-<BpmnViewer src="/diagrams/bpmn/request-reply-pl.bpmn" title="Żądanie i odpowiedź z limitem czasu: raport kredytowy do wniosku" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/request-reply-pl.bpmn" title="Żądanie i odpowiedź z limitem czasu: raport kredytowy do wniosku" height="420px" markers={[{ element: 'Request', n: 1 }, { element: 'Wait', n: 2 }, { element: 'Report', n: 3 }, { element: 'Timeout', n: 4 }]} />
 
 W przykładzie proces zamawia raport kredytowy i czeka. Jeśli raport przyjdzie w ciągu godziny, wniosek trafia prosto do decyzji. Jeśli nie, osoba sprawdza zdolność kredytową wnioskodawcy ręcznie, a decyzja zapada na podstawie tego wyniku. Bez timera zgubiony raport zostawiłby wniosek w oczekiwaniu na zawsze.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Żądanie', text: 'Zadanie wysyłania zamawia raport kredytowy.' },
+  { n: 2, title: 'Czekanie', text: 'Bramka oparta na zdarzeniach pozwala rozstrzygnąć temu zdarzeniu, które nastąpi pierwsze.' },
+  { n: 3, title: 'Odpowiedź', text: 'Jeśli raport przyjdzie w ciągu godziny, wniosek trafia prosto do decyzji.' },
+  { n: 4, title: 'Limit czasu', text: 'Jeśli nie, osoba sprawdza zdolność kredytową ręcznie.' },
+]} />
 
 ## Czekanie na kilka komunikatów
 
@@ -49,7 +70,15 @@ Jeśli liczy się tylko pierwszy z komunikatów, wzorzec staje się [odroczonym 
 
 **Problem.** Komunikat może przyjść, zanim proces dojdzie do miejsca, w którym na niego czeka. Potwierdzenie płatności może nadejść, gdy zamówienie jest jeszcze sprawdzane.
 
-To jeden z najczęstszych problemów w procesach wykonywalnych, a standard nie mówi, co się wtedy dzieje. Są trzy sposoby poradzenia sobie z nim. Silnik może przez pewien czas buforować komunikaty, tak by komunikat, który przyszedł za wcześnie, został zachowany, aż pojawi się pasujące czekanie. Proces można przebudować tak, by czekał na komunikat od samego początku, na przykład w gałęzi równoległej albo w nieprzerywającym podprocesie zdarzeniowym, który zapisuje komunikat, gdy tylko nadejdzie. Albo od nadawcy można wymagać ponawiania, aż komunikat zostanie przyjęty. Wybór zależy od silnika i od tego, jak daleko od siebie mogą być komunikat i czekanie.
+To jeden z najczęstszych problemów w procesach wykonywalnych, a standard nie mówi, co się wtedy dzieje. Są trzy sposoby poradzenia sobie z nim.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Buforowanie w silniku', text: 'Silnik przez pewien czas przechowuje komunikat, który przyszedł za wcześnie, aż pojawi się pasujące czekanie.' },
+  { n: 2, title: 'Czekanie od początku', text: 'Proces zostaje przebudowany tak, by nasłuchiwał komunikatu wcześnie, na przykład w gałęzi równoległej albo w nieprzerywającym podprocesie zdarzeniowym, który zapisuje komunikat, gdy tylko nadejdzie.' },
+  { n: 3, title: 'Ponawianie przez nadawcę', text: 'Nadawca powtarza komunikat, aż zostanie przyjęty.' },
+]} />
+
+Wybór zależy od silnika i od tego, jak daleko od siebie mogą być komunikat i czekanie.
 
 ## Uruchomienie procesu komunikatem
 
@@ -57,9 +86,27 @@ To jeden z najczęstszych problemów w procesach wykonywalnych, a standard nie m
 
 **Rozwiązanie.** Zdarzenie startowe komunikatu tworzy nową instancję dla każdego komunikatu. Żeby uniknąć duplikatów, silnik albo strona wysyłająca musi sprawdzić, czy istnieje instancja z tym samym kluczem biznesowym. Niektóre silniki potrafią wymusić, by na jeden klucz korelacji przypadała naraz tylko jedna aktywna instancja; w pozostałych to sprawdzenie jest częścią logiki integracji.
 
-:::note[Jak to obsługują silniki]
-Camunda 8 koreluje komunikaty po nazwie komunikatu i kluczu korelacji, a opublikowany komunikat może dostać czas życia (time to live), w trakcie którego jest buforowany i skorelowany z subskrypcją otwartą później; rozwiązuje to problem wczesnego komunikatu w tym oknie czasowym. Camunda 8 zapewnia też, że zdarzenie startowe komunikatu tworzy najwyżej jedną aktywną instancję na klucz korelacji. Camunda 7 koreluje komunikaty przez swoje API po nazwie komunikatu i kluczu biznesowym albo zmiennych procesu i nie buforuje: skorelowanie komunikatu, na który nie czeka żadna instancja, kończy się błędem, więc wywołujący musi obsłużyć błąd i ponowić próbę albo model musi zacząć czekać wcześniej.
-:::
+| | Wzorzec | Konstrukcja BPMN |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-event-based" size={26} /> | Żądanie i odpowiedź | Wysłanie, potem czekanie na odpowiedź albo timer za bramką opartą na zdarzeniach |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Czekanie na kilka komunikatów | Blok równoległy z jednym zdarzeniem przechwytującym na komunikat |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Agregacja | Wysłanie i odbiór w wielu instancjach albo pętla wokół zadania odbioru |
+| <BpmnSymbol name="task-send" size={26} /> | Wyślij i zapomnij | Zadanie wysyłania, zdarzenie rzucające albo końcowe komunikatu |
+| <BpmnSymbol name="event-start-message" size={26} /> | Uruchomienie komunikatem | Startowe zdarzenie komunikatu ze sprawdzeniem istniejącej instancji |
+
+Silniki różnią się tutaj wyraźnie.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Camunda 8 koreluje komunikaty po nazwie komunikatu i kluczu korelacji, a opublikowany komunikat może dostać czas życia (time to live), w trakcie którego jest buforowany i skorelowany z subskrypcją otwartą później; rozwiązuje to problem wczesnego komunikatu w tym oknie czasowym. Camunda 8 zapewnia też, że zdarzenie startowe komunikatu tworzy najwyżej jedną aktywną instancję na klucz korelacji.
+</TabItem>
+<TabItem label="Camunda 7">
+Camunda 7 koreluje komunikaty przez swoje API po nazwie komunikatu i kluczu biznesowym albo zmiennych procesu i nie buforuje: skorelowanie komunikatu, na który nie czeka żadna instancja, kończy się błędem, więc wywołujący musi obsłużyć błąd i ponowić próbę albo model musi zacząć czekać wcześniej.
+</TabItem>
+<TabItem label="Specyfikacja">
+Standard nie mówi, co dzieje się z komunikatem, który przychodzi, zanim ktokolwiek na niego czeka, ani jak zapobiegać zduplikowanym instancjom uruchomionym tym samym komunikatem. Oba problemy zostawia silnikowi i integracji wokół niego.
+</TabItem>
+</Tabs>
 
 ## Źródła
 

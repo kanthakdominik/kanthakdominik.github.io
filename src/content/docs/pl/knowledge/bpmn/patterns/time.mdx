@@ -6,6 +6,11 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Prawie każdy proces biznesowy ma reguły dotyczące czasu: wniosek trzeba rozpatrzyć w ciągu trzydziestu dni, recenzent, który nie zareagował przez dwa dni, dostaje przypomnienie, oferta wygasa po dwóch tygodniach. Reguły czasowe to miejsce, w którym modele procesów najczęściej pozostają mgliste, z uwagą w opisie zamiast elementu na diagramie. BPMN wyraża je precyzyjnie za pomocą [zdarzeń czasowych](/pl/knowledge/bpmn/events/timer-events/). Ta strona opisuje typowe wzorce.
 
@@ -15,9 +20,14 @@ Prawie każdy proces biznesowy ma reguły dotyczące czasu: wniosek trzeba rozpa
 
 **Rozwiązanie.** Nieprzerywające brzegowe zdarzenie czasowe na czynności, rysowane przerywaną obwódką. Gdy czas minie, startuje nowa ścieżka, na przykład wysłanie przypomnienia, a czynność pozostaje aktywna. Jeśli timer ma zamiast jednorazowego czasu trwania cykl, na przykład „codziennie”, przypomnienie jest wysyłane wielokrotnie, aż czynność się zakończy.
 
-<BpmnViewer src="/diagrams/bpmn/deadlines-pl.bpmn" title="Termin miękki i twardy na rozpatrzeniu wniosku" height="500px" />
+<BpmnViewer src="/diagrams/bpmn/deadlines-pl.bpmn" title="Termin miękki i twardy na rozpatrzeniu wniosku" height="500px" markers={[{ element: 'Remind', n: 1 }, { element: 'Hard', n: 2 }]} />
 
 W przykładzie po dwóch dniach rozpatrujący dostaje przypomnienie i dalej pracuje nad wnioskiem.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Termin miękki', text: 'Nieprzerywający timer po dwóch dniach wysyła przypomnienie; wniosek zostaje u rozpatrującego.' },
+  { n: 2, title: 'Termin twardy', text: 'Przerywający timer po pięciu dniach odbiera wniosek i przekazuje go kierownikowi zespołu.' },
+]} />
 
 ## Termin twardy: eskalacja po upływie czasu
 
@@ -37,13 +47,32 @@ Gdy twardy termin dotyczy kilku czynności razem, na przykład „cała ocena mu
 
 **Problem.** Proces czeka na coś z zewnątrz, komunikat, odpowiedź albo dokument, i nie może czekać w nieskończoność.
 
-**Rozwiązanie.** Albo [bramka oparta na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/) z oczekiwanym zdarzeniem i timerem jako alternatywami, albo brzegowe zdarzenie czasowe na zadaniu odbioru. Oba mówią to samo: o ścieżce decyduje to, co nastąpi pierwsze, komunikat albo limit czasu. Strona o [wzorcach komunikacji](/pl/knowledge/bpmn/patterns/messaging/) pokazuje wariant z bramką. Każde czekanie na stronę zewnętrzną zasługuje na limit czasu; proces, który czeka bez niego, zamienia każdy zgubiony komunikat w instancję, która nigdy się nie kończy.
+**Rozwiązanie.** Albo [bramka oparta na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/) z oczekiwanym zdarzeniem i timerem jako alternatywami, albo brzegowe zdarzenie czasowe na zadaniu odbioru. Oba mówią to samo: o ścieżce decyduje to, co nastąpi pierwsze, komunikat albo limit czasu. Strona o [wzorcach komunikacji](/pl/knowledge/bpmn/patterns/messaging/) pokazuje wariant z bramką.
+
+<Rule>
+Każde czekanie na stronę zewnętrzną zasługuje na limit czasu.
+</Rule>
+
+Proces, który czeka bez niego, zamienia każdy zgubiony komunikat w instancję, która nigdy się nie kończy.
 
 ## Czekanie na moment w czasie
 
 **Problem.** Proces musi się zatrzymać do określonej daty albo na określony czas, na przykład do początku umowy albo na czternastodniowy okres namysłu.
 
-**Rozwiązanie.** Pośrednie przechwytujące zdarzenie czasowe w normalnym przepływie. Timer może być datą, czasem trwania albo datą wyliczoną z danych procesu. Częsty błąd to modelowanie takiego czekania jako zadania użytkownika „Odczekaj 14 dni”, które umieszcza bezsensowną pozycję na czyjejś liście zadań.
+**Rozwiązanie.** Pośrednie przechwytujące zdarzenie czasowe w normalnym przepływie. Timer może być datą, czasem trwania albo datą wyliczoną z danych procesu.
+
+<Compare wrong="Zadanie użytkownika do czekania" right="Pośrednie zdarzenie czasowe">
+<div slot="weaker">
+
+Zadanie „Odczekaj 14 dni” umieszcza bezsensowną pozycję na czyjejś liście zadań, a czekanie kończy się wtedy, gdy ta osoba je kliknie.
+
+</div>
+<div slot="better">
+
+Proces zatrzymuje się sam i rusza dokładnie wtedy, gdy minie czas; nikt nie musi o niczym pamiętać.
+
+</div>
+</Compare>
 
 ## Praca planowana i cykliczna
 
@@ -54,6 +83,25 @@ Gdy twardy termin dotyczy kilku czynności razem, na przykład „cała ocena mu
 ## Czas roboczy i kalendarze
 
 Czasy trwania timerów w BPMN to czas kalendarzowy: „2 dni” oznacza 48 godzin, łącznie z weekendami i świętami. Wiele reguł biznesowych ma na myśli dni robocze. Standard nie zna pojęcia kalendarza roboczego, więc trzeba to obsłużyć, wyliczając termin w danych, na przykład usługą, która zna dni świąteczne, i używając timera z datą będącą wynikiem.
+
+<Steps>
+
+1. **Wylicz termin.** Usługa, która zna dni robocze i święta, zamienia „pięć dni roboczych” na datę.
+
+2. **Zapisz go w zmiennej.** Wynik staje się częścią danych procesu, widoczną dla każdego, kto ogląda instancję.
+
+3. **Użyj timera z datą.** Timer odpala w zapisanym dniu zamiast po stałym czasie trwania.
+
+</Steps>
+
+| | Reguła czasowa | Konstrukcja BPMN |
+| --- | --- | --- |
+| <BpmnSymbol name="event-boundary-timer" size={26} /> | Termin miękki | Nieprzerywające brzegowe zdarzenie czasowe |
+| <BpmnSymbol name="event-boundary-timer" size={26} /> | Termin twardy | Przerywające brzegowe zdarzenie czasowe, na podprocesie dla grupy czynności |
+| <BpmnSymbol name="event-boundary-escalation" size={26} /> | Eskalacja | Nieprzerywający timer, ewentualnie rzucający eskalację na zewnątrz |
+| <BpmnSymbol name="gateway-event-based" size={26} /> | Limit czasu na czekanie | Bramka oparta na zdarzeniach z timerem albo timer na zadaniu odbioru |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> | Czekanie na moment w czasie | Pośrednie przechwytujące zdarzenie czasowe |
+| <BpmnSymbol name="event-start-timer" size={26} /> | Praca planowana | Startowe zdarzenie czasowe z datą albo cyklem |
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 obsługują czasowe zdarzenia startowe, pośrednie zdarzenia czasowe oraz przerywające i nieprzerywające brzegowe zdarzenia czasowe. Timery definiuje się datami, czasami trwania i cyklami w formacie ISO 8601, a Camunda 8 przyjmuje dla cykli także wyrażenia cron. Wartości timerów mogą być wyrażeniami, więc termin wyliczony z kalendarza roboczego można podać w zmiennej. Żaden z silników nie ma wbudowanego kalendarza roboczego dla timerów BPMN.

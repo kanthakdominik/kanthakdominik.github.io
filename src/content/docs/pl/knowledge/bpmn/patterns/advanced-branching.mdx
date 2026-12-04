@@ -6,6 +6,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Podstawowe wzorce obejmują procesy, w których wybierane są albo wszystkie ścieżki, albo dokładnie jedna. Prawdziwe procesy często mieszczą się gdzieś pomiędzy: niektóre ścieżki są wybierane, a inne nie, albo proces powinien iść dalej, gdy tylko zostanie wykonana wystarczająca część pracy równoległej, bez czekania na resztę. Ta strona opisuje wzorce dla takich sytuacji i konstrukcje BPMN, które je wyrażają.
 
@@ -15,9 +19,14 @@ Podstawowe wzorce obejmują procesy, w których wybierane są albo wszystkie śc
 
 **Rozwiązanie.** [Bramka włączająca](/pl/knowledge/bpmn/gateways/inclusive/) z warunkiem na każdym przepływie wyjściowym. Każdy przepływ, którego warunek jest prawdziwy, dostaje token. Przepływ domyślny obsługuje przypadek, w którym żaden warunek nie jest prawdziwy.
 
-<BpmnViewer src="/diagrams/bpmn/inclusive-gateway-pl.bpmn" title="Wybór wielokrotny i scalenie synchronizujące: rezerwacja wyjazdu" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/inclusive-gateway-pl.bpmn" title="Wybór wielokrotny i scalenie synchronizujące: rezerwacja wyjazdu" height="420px" markers={[{ element: 'What', n: 1 }, { element: 'Join', n: 2 }]} />
 
 W przykładzie wyjazd służbowy może wymagać lotu, hotelu, samochodu albo dowolnego ich połączenia. Rozgałęzienie włączające rezerwuje dokładnie to, czego wyjazd potrzebuje, a hotel jest rezerwowany domyślnie, jeśli nic innego nie jest wymagane.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Wybór wielokrotny', text: 'Rozgałęzienie włączające uruchamia rezerwację dla każdego spełnionego warunku, a hotel domyślnie.' },
+  { n: 2, title: 'Scalenie synchronizujące', text: 'Scalenie włączające czeka tylko na rezerwacje, które zostały uruchomione.' },
+]} />
 
 Wybór wielokrotny można też narysować za pomocą przepływów warunkowych wychodzących bezpośrednio z czynności, bez bramki. Efekt jest ten sam; bramka sprawia, że decyzja jest lepiej widoczna.
 
@@ -33,7 +42,20 @@ Słowo „strukturalne” ma znaczenie. Wzorzec zakłada, że scalenie zamyka ko
 
 **Problem.** Kilka ścieżek, potencjalnie aktywnych jednocześnie, prowadzi do wspólnej części procesu, a ta wspólna część powinna wykonać się raz dla każdej ścieżki, która dotrze.
 
-**Rozwiązanie.** Bramka wykluczająca jako scalenie albo przepływy prowadzące bezpośrednio do wspólnej czynności. Każdy nadchodzący token przechodzi, więc wspólna część wykonuje się raz na token. To dokładnie to zachowanie, które jest wadą, gdy zdarza się przypadkiem, czyli brak synchronizacji, ale czasem jest tym, czego proces potrzebuje: na przykład każde z kilku równoległych sprawdzeń, które zakończy się niepowodzeniem, powinno utworzyć własne zadanie wyjaśniające. Gdy scalenie wielokrotne jest zamierzone, warto to powiedzieć w adnotacji tekstowej, bo inaczej czytelnicy założą pomyłkę.
+**Rozwiązanie.** Bramka wykluczająca jako scalenie albo przepływy prowadzące bezpośrednio do wspólnej czynności. Każdy nadchodzący token przechodzi, więc wspólna część wykonuje się raz na token. To dokładnie to zachowanie, które jest wadą, gdy zdarza się przypadkiem, czyli brak synchronizacji, ale czasem jest tym, czego proces potrzebuje: na przykład każde z kilku równoległych sprawdzeń, które zakończy się niepowodzeniem, powinno utworzyć własne zadanie wyjaśniające. Gdy scalenie wielokrotne jest zamierzone, warto to zaznaczyć.
+
+<Compare wrong="Przez przypadek" right="Celowo">
+<div slot="weaker">
+
+Dwie ścieżki, które mogą być aktywne jednocześnie, kończą się scaleniem wykluczającym, i nikt tego nie zaplanował. Wspólna część wykonuje się dwa razy, a czytelnik nie odróżni wady od decyzji projektowej.
+
+</div>
+<div slot="better">
+
+Każde nieudane sprawdzenie ma utworzyć własne zadanie wyjaśniające, więc wspólna część ma się wykonać raz na token. Adnotacja tekstowa przy scaleniu to mówi, a czytelnik nie zakłada pomyłki.
+
+</div>
+</Compare>
 
 ## Dyskryminator i częściowe scalenie
 
@@ -41,19 +63,41 @@ Słowo „strukturalne” ma znaczenie. Wzorzec zakłada, że scalenie zamyka ko
 
 Katalog nazywa przypadek „wygrywa pierwsza” **dyskryminatorem**, a przypadek ogólny „N z M” **częściowym scaleniem**. Każdy z nich ma warianty: blokujący, w którym późniejsze tokeny są pochłaniane, dopóki nie skończą się wszystkie ścieżki, i dopiero wtedy scalenie może zostać użyte ponownie; oraz anulujący, w którym pozostałe ścieżki są anulowane, gdy tylko zostanie osiągnięty próg.
 
+| Wariant | Idzie dalej, gdy | Pozostałe ścieżki |
+| --- | --- | --- |
+| **Dyskryminator blokujący** | Zakończy się pierwsza ścieżka | Kończą się; ich tokeny są pochłaniane, a scalenie jest znowu gotowe dopiero, gdy dotrą wszystkie |
+| **Dyskryminator anulujący** | Zakończy się pierwsza ścieżka | Są natychmiast anulowane |
+| **Blokujące częściowe scalenie** | Zakończy się N z M ścieżek | Kończą się; ich tokeny są pochłaniane |
+| **Anulujące częściowe scalenie** | Zakończy się N z M ścieżek | Są natychmiast anulowane |
+
 **Rozwiązanie z bramką złożoną.** BPMN oferuje do tego dokładnie [bramkę złożoną](/pl/knowledge/bpmn/gateways/complex/): jako scalenie idzie dalej, gdy jej warunek aktywacji stanie się prawdziwy, na przykład „dotarły dwa z trzech tokenów”, a późniejsze tokeny pochłania.
 
-<BpmnViewer src="/diagrams/bpmn/complex-gateway-pl.bpmn" title="Częściowe scalenie: decyzja po dwóch z trzech recenzji" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/complex-gateway-pl.bpmn" title="Częściowe scalenie: decyzja po dwóch z trzech recenzji" height="400px" markers={[{ element: 'Join', n: 1 }, { element: 'R3', n: 2 }]} />
 
 W przykładzie artykuł trafia do trzech recenzentów, a redaktor podejmuje decyzję, gdy tylko są gotowe dwie recenzje. Trzecia recenzja, gdy nadejdzie, nie wywołuje drugiej decyzji.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Warunek aktywacji', text: 'Bramka złożona idzie dalej, gdy tylko dotrą dwa z trzech tokenów.' },
+  { n: 2, title: 'Spóźniona recenzja', text: 'Jej token zostaje pochłonięty przez bramkę i nie wywołuje drugiej decyzji.' },
+]} />
 
 **Rozwiązanie z czynnością wielu instancji.** Ponieważ bramka złożona jest słabo wspierana przez silniki, w praktyce ten sam wzorzec buduje się zwykle inaczej. Gdy ścieżki równoległe są instancjami tej samej pracy, jak recenzje, równoległa [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/) z warunkiem zakończenia, na przykład „zakończyły się dwie instancje”, daje anulujące częściowe scalenie: gdy warunek zostanie spełniony, pozostałe instancje są anulowane, a proces idzie dalej.
 
 **Rozwiązanie z podprocesem zdarzeniowym albo sygnałami.** Gdy ścieżki są różne, anulujący dyskryminator można zbudować, umieszczając ścieżki równoległe w podprocesie i kończąc go zdarzeniem końcowym zakończenia (terminate), gdy skończy się pierwsza ścieżka, albo pozwalając pierwszej ścieżce rzucić sygnał albo eskalację, którą przechwyci przerywający podproces zdarzeniowy. Te konstrukcje są cięższe, ale działają w każdym silniku.
 
+| Rozwiązanie | Pasuje, gdy | Wykonywalne w Camundzie |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-complex" size={26} /> Bramka złożona | Dokumentujemy regułę, ścieżki dowolne | Nie |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Wiele instancji z warunkiem zakończenia | Ścieżki są instancjami tej samej pracy | Tak, zwykły wybór |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Podproces ze zdarzeniem kończącym albo sygnał przechwycony przez podproces zdarzeniowy | Ścieżki są różne | Tak, ale cięższe w modelowaniu |
+
 ## Scalanie strukturalne i niestrukturalne
 
-Wszystkie wzorce scalania są łatwiejsze, gdy model ma strukturę blokową: każde rozgałęzienie ma pasujące scalenie tego samego typu, a bloki zagnieżdżają się jak nawiasy. Modele niestrukturalne, w których ścieżki przechodzą z jednego bloku do drugiego, są w BPMN dozwolone i bywają bardziej zwarte. Utrudniają jednak ustalenie, ilu tokenów scalenie powinno oczekiwać, a o zaawansowanych wzorcach scalania trudno wtedy rozumować. Dobra zasada to zaczynać strukturalnie i odchodzić od tego tylko wtedy, gdy wersja strukturalna staje się wyraźnie mniej czytelna.
+Wszystkie wzorce scalania są łatwiejsze, gdy model ma strukturę blokową: każde rozgałęzienie ma pasujące scalenie tego samego typu, a bloki zagnieżdżają się jak nawiasy. Modele niestrukturalne, w których ścieżki przechodzą z jednego bloku do drugiego, są w BPMN dozwolone i bywają bardziej zwarte. Utrudniają jednak ustalenie, ilu tokenów scalenie powinno oczekiwać, a o zaawansowanych wzorcach scalania trudno wtedy rozumować. Wynika z tego prosta zasada.
+
+<Rule>
+Zaczynaj strukturalnie i odchodź od tego tylko wtedy, gdy wersja strukturalna staje się wyraźnie mniej czytelna.
+</Rule>
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 obsługują bramkę włączającą jako rozgałęzienie i scalenie, i obie obsługują czynności wielu instancji z warunkami zakończenia, co jest zwykłym sposobem budowania częściowego scalenia. Żaden z silników nie dokumentuje obsługi bramki złożonej, więc rozwiązanie z bramką złożoną nadaje się do modeli dokumentacyjnych; modele wykonywalne używają czynności wielu instancji albo opisanych wyżej konstrukcji opartych na zdarzeniach.
