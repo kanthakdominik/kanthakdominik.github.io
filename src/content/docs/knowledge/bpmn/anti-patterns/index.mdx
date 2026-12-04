@@ -1,0 +1,64 @@
+---
+title: "Anti-patterns: overview"
+description: "Why bad process models are created, what an anti-pattern is, how to recognise a problem before it reaches production, and how the pages of this chapter show each problem as a pair of diagrams."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+
+The chapter on [patterns](/knowledge/bpmn/patterns/) collected solutions that work. This chapter collects the opposite: **anti-patterns**, solutions that look reasonable, are used often, and cause problems. Some break the process at runtime, some make the model misleading, and some only make it harder to read and change. Each of them is common enough that most modellers make it at least once, which is exactly why it is worth knowing.
+
+## Why bad models are created
+
+Few bad models are drawn by people who do not care. Most come from understandable causes.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Habits from other notations', text: 'Flowcharts have one kind of decision diamond and no notion of tokens; people used to them draw BPMN gateways the same way and are surprised when a parallel merge waits for ever. Swimlane diagrams from older methods put phases into lanes; BPMN lanes mean responsibility.' },
+  { n: 2, title: 'Modelling the happy path and adding exceptions later', text: 'A model that starts as the normal case and receives each exception as a patch, wherever there is room, ends up with crossing flows, duplicated steps and merges of the wrong type.' },
+  { n: 3, title: 'Mixing purposes', text: 'A model meant both to explain the process to the business and to run in an engine tends to collect technical detail that the business cannot read and simplifications that the engine cannot run.' },
+  { n: 4, title: 'Not playing the game', text: 'Many errors would be found in minutes by following tokens through the unusual paths. Models that are only read, never played, keep their errors until a real instance finds them.' },
+  { n: 5, title: 'No review', text: 'The author reads the model as it was meant. A second reader sees what it says.' },
+]} />
+
+
+## Recognising a problem early
+
+Three practices catch most anti-patterns before they cause harm.
+
+| Practice | What it catches |
+| --- | --- |
+| A review with the [model review checklist](/knowledge/bpmn/good-practices/review-checklist/) | Misleading names, wrong responsibility, missing exceptions: what the author cannot see |
+| The [token game](/knowledge/bpmn/execution/token-game/), played for every path | Structural errors: deadlocks, missing synchronisation, paths that never end |
+| Automated linting in the modelling tool | Mechanical problems at the moment they are drawn: gateways without default flows, unconnected elements, merges of the wrong type |
+
+## How the pages are organised
+
+Each page in this chapter groups related anti-patterns, and every problem is described in the same four steps.
+
+<Steps>
+
+1. **What it looks like.** Where a picture helps, the wrong version is shown as a diagram.
+
+2. **What goes wrong.** What the model claims, and what an engine or a reader does with it.
+
+3. **Why people do it.** The understandable reason behind the mistake.
+
+4. **The fix.** The corrected version, on the same subject, so that the difference stands out.
+
+</Steps>
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/anti-patterns/flow-mistakes/', symbol: 'gateway-parallel', title: 'Mistakes in the flow', text: 'Missing synchronisation, deadlocks and decisions hidden in the wrong elements.' },
+  { href: '/knowledge/bpmn/anti-patterns/event-mistakes/', symbol: 'event-boundary-error', title: 'Mistakes with events', text: 'Errors used for normal outcomes and signals used instead of messages.' },
+  { href: '/knowledge/bpmn/anti-patterns/collaboration-mistakes/', symbol: 'pool', title: 'Mistakes in collaboration', text: 'One pool for every participant and lanes used as phases.' },
+  { href: '/knowledge/bpmn/anti-patterns/spaghetti/', symbol: 'subprocess', title: 'Spaghetti diagrams', text: 'Models too large or too technical to be understood, and how to untangle them.' },
+]} />
+
+## Sources
+
+- [Jan Mendling, Hajo Reijers and Wil van der Aalst: Seven process modeling guidelines (7PMG)](https://doi.org/10.1016/j.infsof.2009.08.004), Information and Software Technology, 2010
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint), a library of automated checks for BPMN models

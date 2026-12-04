@@ -6,6 +6,8 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Pule, tory i przepływy komunikatów odpowiadają na pytanie, kto co robi i kto z kim się komunikuje. Błędy w tym obszarze rzadko psują proces w czasie wykonania, ale sprawiają, że model mówi coś nieprawdziwego o odpowiedzialności, a odpowiedzialność jest często dokładnie tym, co model ma wyjaśnić. Notację opisuje rozdział o [uczestnikach i współpracy](/pl/knowledge/bpmn/collaboration/pools/).
 
@@ -22,6 +24,10 @@ Pule, tory i przepływy komunikatów odpowiadają na pytanie, kto co robi i kto 
 <BpmnViewer src="/diagrams/bpmn/one-pool-right-pl.bpmn" title="Dobrze: osobni uczestnicy połączeni przepływami komunikatów" height="460px" />
 
 **Jak to naprawić.** Każdemu niezależnemu uczestnikowi daj własną pulę i połącz je przepływami komunikatów. Szczegółowo modeluj tylko proces, którego jesteś właścicielem lub za który odpowiadasz, tutaj proces sklepu; pozostałe mogą być pustymi pulami, czarnymi skrzynkami. Tory pozostają właściwym narzędziem dla ról w ramach jednej organizacji, które dzielą jeden proces.
+
+<Rule>
+Pula to jeden proces z jednym sterującym: każdy niezależny uczestnik dostaje własną pulę.
+</Rule>
 
 ## Przepływy sekwencji między pulami
 
@@ -66,6 +72,17 @@ Pule, tory i przepływy komunikatów odpowiadają na pytanie, kto co robi i kto 
 **Co idzie nie tak.** Diagram staje się nieczytelny, a zasadnicze pytanie, kto z kim się komunikuje, ginie w szczegółach.
 
 **Jak to naprawić.** Zacznij od [diagramu konwersacji](/pl/knowledge/bpmn/choreography/conversation-diagrams/), który pokazuje uczestników i tematy ich komunikacji, a dla każdej konwersacji narysuj osobny diagram współpracy.
+
+## W skrócie
+
+| | Antywzorzec | Co model błędnie mówi | Naprawa |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="lane" size={26} /> | Jedna pula dla całego świata | Sklep steruje klientami i przewoźnikami | <BpmnSymbol name="pool" size={26} /> pula na uczestnika, przepływy komunikatów między nimi |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Przepływ sekwencji między pulami | To samo fałszywe sterowanie | <BpmnSymbol name="message-flow" size={26} /> przepływ komunikatu i element odbierający |
+| <BpmnSymbol name="lane" size={26} /> | Tory jako etapy | Nic o tym, kto wykonuje pracę | Tory dla ról; grupy albo podprocesy dla etapów |
+| <BpmnSymbol name="lane" size={26} /> | Tory dla osób | Rola, która jest naprawdę jedną osobą | Tory nazwane od ról |
+| <BpmnSymbol name="message-flow" size={26} /> | Nienazwane przepływy komunikatów | Że jest komunikacja, ale nie jaka | Nazwa każdego komunikatu |
+| <BpmnSymbol name="conversation" size={26} /> | Zbyt wielu uczestników na diagramie | Nic czytelnego | Najpierw diagram konwersacji |
 
 ## Źródła
 

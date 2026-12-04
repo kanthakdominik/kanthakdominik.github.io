@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 BPMN ma bogaty zestaw zdarzeń, a każdy ich typ ma precyzyjną semantykę: kto je odbiera, czy przerywa, czy się propaguje. To bogactwo jest też źródłem błędów, ponieważ zdarzenia, które wyglądają podobnie, zachowują się bardzo różnie. Ta strona opisuje najczęstsze z nich. Same typy zdarzeń opisuje rozdział o [zdarzeniach](/pl/knowledge/bpmn/events/).
 
@@ -21,7 +24,11 @@ BPMN ma bogaty zestaw zdarzeń, a każdy ich typ ma precyzyjną semantykę: kto 
 
 <BpmnViewer src="/diagrams/bpmn/error-as-outcome-right-pl.bpmn" title="Dobrze: ocena kończy się normalnie, a bramka kieruje według jej wyniku" height="420px" />
 
-**Jak to naprawić.** Pozwól czynności zakończyć się normalnie, z wynikiem zapisanym w danych, i kieruj według tego wyniku bramką wykluczającą. Błędy zostaw dla sytuacji, które naprawdę kończą czynność nieprawidłowo i które biznes traktuje jako wyjątki, jak opisuje strona o [obsłudze wyjątków](/pl/knowledge/bpmn/patterns/exceptions/). Przydatnym testem jest częstość i oczekiwanie: jeśli wynik pojawia się w zwykłej części przypadków i ma własną, regularną kontynuację, to jest wynikiem, a nie błędem.
+**Jak to naprawić.** Pozwól czynności zakończyć się normalnie, z wynikiem zapisanym w danych, i kieruj według tego wyniku bramką wykluczającą. Błędy zostaw dla sytuacji, które naprawdę kończą czynność nieprawidłowo i które biznes traktuje jako wyjątki, jak opisuje strona o [obsłudze wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
+
+<Rule>
+Jeśli wynik pojawia się w zwykłej części przypadków i ma własną, regularną kontynuację, to jest wynikiem, a nie błędem.
+</Rule>
 
 ## Sygnał tam, gdzie chodzi o komunikat
 
@@ -34,6 +41,19 @@ BPMN ma bogaty zestaw zdarzeń, a każdy ich typ ma precyzyjną semantykę: kto 
 **Dlaczego ludzie to robią.** Sygnał łatwiej skonfigurować: nie potrzebuje klucza korelacji, a zgłaszający nie musi wiedzieć, kto czeka.
 
 **Jak to naprawić.** Użyj przechwytującego zdarzenia komunikatu albo zadania odbioru i skoreluj komunikat z właściwą instancją za pomocą klucza, takiego jak numer zamówienia. Poprawiony diagram różni się tylko symbolem, kopertą zamiast trójkąta, i właśnie dlatego ten błąd łatwo popełnić i łatwo przeoczyć. Sygnały są właściwe dla prawdziwych rozgłoszeń, na które powinien zareagować każdy oczekujący, takich jak „Cennik zaktualizowany” albo „System jest wyłączany”. Strony o [zdarzeniach sygnału](/pl/knowledge/bpmn/events/signal-events/) i [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/) porównują oba rodzaje.
+
+<Compare wrong="Przechwytujące zdarzenie sygnału" right="Przechwytujące zdarzenie komunikatu">
+<div slot="weaker">
+
+<BpmnSymbol name="event-intermediate-signal" size={26} /> Rozgłoszenie bez odbiorcy: jedna płatność zwalnia każde zamówienie, które czeka na płatność.
+
+</div>
+<div slot="better">
+
+<BpmnSymbol name="event-intermediate-message" size={26} /> Trafia do jednej instancji, dopasowanej kluczem, na przykład numerem zamówienia: dalej idzie tylko opłacone zamówienie.
+
+</div>
+</Compare>
 
 ## Zdarzenia bez znaczenia biznesowego
 
@@ -49,15 +69,14 @@ BPMN ma bogaty zestaw zdarzeń, a każdy ich typ ma precyzyjną semantykę: kto 
 
 ## Inne pomyłki w zdarzeniach
 
-**Eskalacja, która ma zatrzymać proces.** Nieprzechwycona eskalacja nie ma żadnego skutku, w odróżnieniu od nieprzechwyconego błędu. Proces, który zgłasza eskalację, aby się „zatrzymać”, będzie działał dalej, jakby nic się nie stało. Różnicę wyjaśnia strona o [zdarzeniach eskalacji](/pl/knowledge/bpmn/events/escalation-events/).
+| Pomyłka | Co dzieje się naprawdę |
+| --- | --- |
+| Eskalacja, która ma zatrzymać proces | Nieprzechwycona eskalacja nie ma żadnego skutku, w odróżnieniu od nieprzechwyconego błędu. Proces, który zgłasza eskalację, aby się „zatrzymać”, będzie działał dalej, jakby nic się nie stało. Różnicę wyjaśnia strona o [zdarzeniach eskalacji](/pl/knowledge/bpmn/events/escalation-events/). |
+| Kończące zdarzenie końcowe użyte do sprzątania | Kończące zdarzenie końcowe (terminate) kończy wszystko w swoim zakresie, łącznie z pracą, która powinna była się zakończyć. Używanie go do pozbywania się pozostałych tokenów ukrywa problem strukturalny, jak opisuje strona o [poprawności](/pl/knowledge/bpmn/execution/soundness/). |
+| Przerywające zdarzenie brzegowe tam, gdzie miało być nieprzerywające | Timer przypomnienia z ciągłą obwódką anuluje zadanie, o którym miał przypominać. Różnica między obwódką ciągłą a przerywaną jest na ekranie niewielka, a w skutkach duża. |
+| Oczekiwanie bez limitu czasu | Przechwytujące zdarzenie komunikatu lub zadanie odbioru, które czeka na stronę zewnętrzną bez timera, będzie czekać w nieskończoność, gdy komunikat zaginie. Alternatywy pokazuje strona o [wzorcach czasowych](/pl/knowledge/bpmn/patterns/time/). |
+| Startowe zdarzenie komunikatu dla każdego przychodzącego komunikatu | Jeśli komunikat dotyczy sprawy, która już trwa, zdarzenie startowe tworzy zduplikowaną instancję zamiast dostarczyć komunikat do istniejącej. |
 
-**Kończące zdarzenie końcowe użyte do sprzątania.** Kończące zdarzenie końcowe (terminate) kończy wszystko w swoim zakresie, łącznie z pracą, która powinna była się zakończyć. Używanie go do pozbywania się pozostałych tokenów ukrywa problem strukturalny, jak opisuje strona o [poprawności](/pl/knowledge/bpmn/execution/soundness/).
-
-**Przerywające zdarzenie brzegowe tam, gdzie miało być nieprzerywające.** Timer przypomnienia z ciągłą obwódką anuluje zadanie, o którym miał przypominać. Różnica między obwódką ciągłą a przerywaną jest na ekranie niewielka, a w skutkach duża.
-
-**Oczekiwanie bez limitu czasu.** Przechwytujące zdarzenie komunikatu lub zadanie odbioru, które czeka na stronę zewnętrzną bez timera, będzie czekać w nieskończoność, gdy komunikat zaginie. Alternatywy pokazuje strona o [wzorcach czasowych](/pl/knowledge/bpmn/patterns/time/).
-
-**Startowe zdarzenie komunikatu dla każdego przychodzącego komunikatu.** Jeśli komunikat dotyczy sprawy, która już trwa, zdarzenie startowe tworzy zduplikowaną instancję zamiast dostarczyć komunikat do istniejącej.
 
 ## Źródła
 

@@ -6,6 +6,8 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Pools, lanes and message flows answer the question of who does what and who talks to whom. Mistakes here rarely break a process at runtime, but they make the model say something wrong about responsibility, and responsibility is often exactly what a model is drawn to clarify. The notation is described in the chapter on [participants and collaboration](/knowledge/bpmn/collaboration/pools/).
 
@@ -22,6 +24,10 @@ Pools, lanes and message flows answer the question of who does what and who talk
 <BpmnViewer src="/diagrams/bpmn/one-pool-right.bpmn" title="Right: separate participants, connected by message flows" height="460px" />
 
 **The fix.** Give each independent participant its own pool and connect them with message flows. Model in detail only the process you own or are responsible for, here the shop's; the others can be empty pools, black boxes. Lanes remain the right tool for roles within one organisation that share a process.
+
+<Rule>
+A pool is one process with one controller: every independent participant gets its own pool.
+</Rule>
 
 ## Sequence flows between pools
 
@@ -66,6 +72,17 @@ Pools, lanes and message flows answer the question of who does what and who talk
 **What goes wrong.** The diagram becomes unreadable, and the essential question of who talks to whom is lost in the detail.
 
 **The fix.** Start with a [conversation diagram](/knowledge/bpmn/choreography/conversation-diagrams/) that shows the participants and the topics of their communication, and draw separate collaboration diagrams for each conversation.
+
+## At a glance
+
+| | Anti-pattern | What the model wrongly says | Fix |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="lane" size={26} /> | One pool for the whole world | The shop controls its customers and carriers | <BpmnSymbol name="pool" size={26} /> a pool per participant, message flows between |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Sequence flow between pools | The same false control | <BpmnSymbol name="message-flow" size={26} /> message flow and a receiving element |
+| <BpmnSymbol name="lane" size={26} /> | Lanes as phases | Nothing about who does the work | Lanes for roles; groups or sub-processes for phases |
+| <BpmnSymbol name="lane" size={26} /> | Lanes for people | A role that is really one person | Lanes named after roles |
+| <BpmnSymbol name="message-flow" size={26} /> | Unnamed message flows | That there is communication, but not what | A name for each message |
+| <BpmnSymbol name="conversation" size={26} /> | Too many participants on one diagram | Nothing readable | A conversation diagram first |
 
 ## Sources
 
