@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Przepływ sekwencji to najczęściej używany element BPMN i jednocześnie ten, nad którym najrzadziej się zastanawiamy. Wydaje się oczywisty: strzałka od jednego elementu do drugiego mówi, co jest następne. W praktyce kryje się w nim kilka reguł, które mają ogromny wpływ na to, jak proces się zachowuje, i kilka pułapek, w które wpadają nawet doświadczeni modelarze. Ta strona omawia wszystkie odmiany przepływu sekwencji i reguły ich używania.
+
+<AtAGlance symbol="sequence-flow" facts={[
+  { term: 'Wygląd', value: 'Linia ciągła z pełnym grotem' },
+  { term: 'Łączy', value: 'Zdarzenia, czynności i bramki jednego procesu' },
+  { term: 'Odmiany', value: 'Zwykły, warunkowy i domyślny' },
+  { term: 'Czas trwania', value: 'Żaden: mówi tylko o kolejności' },
+]} />
 
 ## Czym jest przepływ sekwencji
 
@@ -19,31 +31,55 @@ Przepływ sekwencji sam w sobie nie trwa. Nie oznacza przekazania dokumentów, t
 
 Przepływ sekwencji działa wyłącznie wewnątrz jednego procesu i na jednym poziomie tego procesu. Z tej zasady wynika kilka reguł, które warto znać na pamięć.
 
-Przepływ sekwencji nie może przekroczyć granicy puli. Pule reprezentują niezależnych uczestników, a każdy z nich ma własny proces. Do komunikacji między nimi służy przepływ komunikatów. Linia ciągła między dwiema pulami jest jednym z najczęstszych błędów w modelach i każde narzędzie zgodne ze standardem powinno jej odmówić.
-
-Przepływ sekwencji nie może też przekroczyć granicy podprocesu. Podproces ma własne wnętrze ze zdarzeniem początkowym i końcowym, a z zewnątrz łączy się z nim tylko przez jego krawędź: przepływ wchodzi do podprocesu jako całości i wychodzi z niego jako całości. Nie można poprowadzić strzałki z elementu wewnątrz podprocesu do elementu na zewnątrz.
-
-Przepływ sekwencji może natomiast swobodnie przechodzić między torami tej samej puli, bo tory dzielą jeden proces. Przekazanie pracy z działu sprzedaży do magazynu to zwykła strzałka, która przecina linię toru.
-
-Są też reguły dotyczące samych elementów. Zdarzenie początkowe nie może mieć przepływów wchodzących, bo nic nie poprzedza początku. Zdarzenie końcowe nie może mieć przepływów wychodzących. Zdarzenie brzegowe, czyli przyczepione do krawędzi czynności, nie może mieć przepływów wchodzących, bo jego wyzwolenie zależy od tego, co dzieje się w czynności, a nie od przyjścia tokenu. Elementy danych i artefakty w ogóle nie łączą się przepływem sekwencji, tylko asocjacjami.
+| Gdzie | Wolno? | Dlaczego |
+| --- | --- | --- |
+| <BpmnSymbol name="lane" size={28} /> Między torami jednej puli | Tak | Tory dzielą jeden proces, więc przekazanie pracy ze sprzedaży do magazynu to zwykła strzałka przecinająca linię toru. |
+| <BpmnSymbol name="pool" size={28} /> Między pulami | Nie | Pule to niezależni uczestnicy z własnymi procesami, połączeni przepływem komunikatów. Linia ciągła między pulami to jeden z najczęstszych błędów, a narzędzie zgodne ze standardem powinno jej odmówić. |
+| <BpmnSymbol name="subprocess" size={28} /> Przez podproces | Nie | Podproces ma własne wnętrze z własnym początkiem i końcem. Przepływ wchodzi do niego i wychodzi z niego jako całości, przez jego krawędź. |
+| <BpmnSymbol name="event-start" size={28} /> Do zdarzenia początkowego | Nie | Nic nie poprzedza początku. |
+| <BpmnSymbol name="event-end" size={28} /> Ze zdarzenia końcowego | Nie | Nic nie następuje po końcu. |
+| <BpmnSymbol name="event-boundary-timer" size={28} /> Do zdarzenia brzegowego | Nie | Jego wyzwolenie zależy od tego, co dzieje się w czynności, a nie od przyjścia tokenu. |
+| <BpmnSymbol name="data-object" size={28} /> Do danych i artefaktów | Nie | Łączą się wyłącznie asocjacjami. |
 
 ## Przepływ warunkowy i domyślny
 
 Zwykły przepływ sekwencji jest bezwarunkowy: zawsze, gdy element źródłowy się zakończy, token przechodzi dalej. BPMN zna jednak dwie odmiany, które pozwalają uzależnić przejście od warunku. Obie są pokazane na poniższym diagramie obsługi zgłoszenia szkody.
 
-<BpmnViewer src="/diagrams/bpmn/sequence-flow-pl.bpmn" title="Obsługa zgłoszenia szkody: przepływy warunkowe i domyślne" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/sequence-flow-pl.bpmn" title="Obsługa zgłoszenia szkody: przepływy warunkowe i domyślne" height="420px" markers={[{ element: 'AssessClaim', n: 1 }, { element: 'AmountGw', n: 2 }]} />
 
-**Przepływ warunkowy** (conditional flow) ma przypisane wyrażenie warunkowe i jest wybierany tylko wtedy, gdy warunek jest spełniony. Jeśli wychodzi z bramki, wygląda jak zwykły przepływ, a warunek zapisuje się zwykle w jego nazwie. Na diagramie tak wyglądają oba przepływy wychodzące z bramki „Kwota szkody?”. Jeśli wychodzi bezpośrednio z czynności, na jego początku rysuje się mały romb. Na diagramie tak oznaczony jest przepływ „podejrzenie nadużycia” wychodzący z zadania oceny zgłoszenia.
+| Przepływ | Wygląd | Kiedy jest wybierany |
+| --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={28} /> Zwykły | Zwykła strzałka | Zawsze, gdy element źródłowy się zakończy |
+| <BpmnSymbol name="conditional-flow" size={28} /> Warunkowy (conditional flow) | Zwykła strzałka, gdy wychodzi z bramki, zwykle nazwana warunkiem; mały romb na początku, gdy wychodzi z czynności | Tylko gdy jego wyrażenie warunkowe jest spełnione |
+| <BpmnSymbol name="default-flow" size={28} /> Domyślny (default flow) | Krótka ukośna kreska przy początku | Gdy żaden inny przepływ warunkowy z tego samego elementu nie został wybrany |
 
-**Przepływ domyślny** (default flow) jest oznaczony krótką ukośną kreską przy swoim początku. Jest wybierany wtedy, gdy żaden inny przepływ warunkowy wychodzący z tego samego elementu nie został wybrany. To zabezpieczenie przed sytuacją, w której żaden warunek nie jest spełniony i token nie ma dokąd pójść. Przepływ domyślny może wychodzić z bramki wykluczającej, włączającej i złożonej oraz z czynności. Element może mieć co najwyżej jeden przepływ domyślny, a przepływ domyślny nie ma własnego warunku.
+Przepływ domyślny zabezpiecza przed sytuacją, w której żaden warunek nie jest spełniony i token nie ma dokąd pójść. Może wychodzić z bramki wykluczającej, włączającej i złożonej oraz z czynności. Element może mieć co najwyżej jeden przepływ domyślny, a przepływ domyślny nie ma własnego warunku.
 
-Na diagramie z zadania oceny wychodzą dwa przepływy: warunkowy do działu nadużyć i domyślny do bramki. Jeśli ocena wykaże podejrzenie nadużycia, token idzie do działu nadużyć. W przeciwnym razie idzie przepływem domyślnym dalej. Z bramki „Kwota szkody?” wychodzą przepływ warunkowy dla kwot do tysiąca złotych i przepływ domyślny do rzeczoznawcy. Rzeczoznawca dostaje więc wszystko, co nie spełnia warunku wypłaty automatycznej, także przypadki, o których autor modelu nie pomyślał.
+<DiagramLegend items={[
+  { n: 1, title: 'Z zadania oceny wychodzą dwa przepływy', text: 'Warunkowy „podejrzenie nadużycia”, z rombem na początku, prowadzi do działu nadużyć. Domyślny prowadzi dalej do bramki zawsze wtedy, gdy nie ma podejrzenia nadużycia.' },
+  { n: 2, title: 'Bramka „Kwota szkody?”', text: 'Przepływ warunkowy dla kwot do tysiąca złotych prowadzi do wypłaty automatycznej, a domyślny do rzeczoznawcy. Rzeczoznawca dostaje więc wszystko, co nie spełnia warunku wypłaty automatycznej, także przypadki, o których autor modelu nie pomyślał.' },
+]} />
 
 ## Warunki na przepływach z czynności
 
 Przepływy warunkowe wychodzące bezpośrednio z czynności mają zachowanie, które wiele osób zaskakuje. Każdy z nich jest oceniany niezależnie od pozostałych. Jeśli spełnione są warunki na dwóch przepływach, token zostanie umieszczony na obu i proces rozdzieli się na dwie równoległe ścieżki. Przepływ domyślny jest wybierany tylko wtedy, gdy żaden warunek nie jest spełniony. Takie zachowanie odpowiada bramce włączającej, a nie wykluczającej.
 
-Z tego powodu wielu praktyków unika warunków na przepływach z czynności i zawsze stawia za czynnością jawną bramkę. Diagram jest wtedy dłuższy o jeden element, ale czytelnik od razu widzi, czy wybierana jest jedna ścieżka, czy wiele. Na diagramie powyżej warunek z czynności ma sens, bo podejrzenie nadużycia jest wyjątkiem z boku głównej ścieżki, ale gdyby obie ścieżki mogły być wybrane jednocześnie, model wymagałby dokładnego przemyślenia.
+Z tego powodu wielu praktyków unika warunków na przepływach z czynności.
+
+<Compare wrong="Warunki na przepływach z czynności" right="Jawna bramka za czynnością">
+<div slot="weaker">
+
+Diagram jest krótszy o jeden element, ale czytelnik musi wiedzieć, że każdy warunek jest oceniany osobno i że może zostać wybranych kilka ścieżek naraz.
+
+</div>
+<div slot="better">
+
+Diagram jest dłuższy o jeden element, ale znak bramki od razu mówi czytelnikowi, czy wybierana jest jedna ścieżka, czy wiele.
+
+</div>
+</Compare>
+
+Na diagramie powyżej warunek z czynności ma sens, bo podejrzenie nadużycia jest wyjątkiem z boku głównej ścieżki. Gdyby obie ścieżki mogły być wybrane jednocześnie, model wymagałby dokładnego przemyślenia.
 
 ## Kolejność sprawdzania warunków na bramce wykluczającej
 
@@ -51,11 +87,19 @@ Bramka wykluczająca wybiera dokładnie jedną ścieżkę. Specyfikacja mówi, �
 
 ## Niejawne rozgałęzienia i scalenia
 
-Czynność może mieć kilka przepływów wychodzących bez warunków. Wtedy po jej zakończeniu token trafia na każdy z nich, a proces rozdziela się na równoległe ścieżki, dokładnie tak samo jak po bramce równoległej. Specyfikacja nazywa to przepływem niekontrolowanym (uncontrolled flow). Jest to poprawne, ale mniej czytelne niż jawna bramka równoległa, bo czytelnik musi zauważyć, że z czynności wychodzą dwie strzałki.
+Czynność może mieć kilka przepływów wychodzących albo wchodzących bez żadnej bramki. Każdy taki przypadek zachowuje się jak jedna z bramek i warto wiedzieć, jak która.
 
-Czynność może też mieć kilka przepływów wchodzących. To jest znacznie bardziej podchwytliwe. Czynność z kilkoma wejściami nie czeka na wszystkie, tylko uruchamia się za każdym razem, gdy na którymkolwiek z wejść pojawi się token. Jeśli więc dwie równoległe ścieżki zbiegają się bezpośrednio w jednej czynności, ta czynność wykona się dwa razy. Jeśli zbiegają się w niej alternatywne ścieżki, z których w danej instancji zawsze idzie tylko jedna, wykona się raz i wszystko jest w porządku. Takie zachowanie odpowiada scaleniu wykluczającemu.
+| Jak narysowane | Zachowuje się jak | Na co uważać |
+| --- | --- | --- |
+| Z czynności wychodzi kilka przepływów bez warunków | <BpmnSymbol name="gateway-parallel" size={28} /> Rozgałęzienie równoległe | Poprawne, specyfikacja nazywa to przepływem niekontrolowanym (uncontrolled flow), ale mniej czytelne: czytelnik musi zauważyć, że z czynności wychodzą dwie strzałki. |
+| Z czynności wychodzi kilka przepływów warunkowych | <BpmnSymbol name="gateway-inclusive" size={28} /> Rozgałęzienie włączające | Każdy spełniony warunek dostaje token, jak opisano wyżej. |
+| Do czynności wchodzi kilka przepływów | <BpmnSymbol name="gateway-exclusive" size={28} /> Scalenie wykluczające | Czynność nie czeka na wszystkie wejścia, tylko uruchamia się za każdym tokenem. Dwie równoległe ścieżki zbiegające się w niej sprawią, że wykona się dwa razy. Ścieżki alternatywne, z których idzie tylko jedna, są w porządku. |
 
-Bezpieczna zasada brzmi: równoległe ścieżki zawsze scalaj jawną bramką równoległą, a alternatywne ścieżki możesz scalać bezpośrednio w czynności lub jawną bramką wykluczającą, zależnie od tego, co jest czytelniejsze w danym miejscu. Wiele zespołów przyjmuje dla prostoty regułę, że każde scalenie i każde rozgałęzienie robi się jawną bramką.
+<Rule>
+Równoległe ścieżki zawsze scalaj jawną bramką równoległą.
+</Rule>
+
+Ścieżki alternatywne możesz scalać bezpośrednio w czynności albo jawną bramką wykluczającą, zależnie od tego, co jest czytelniejsze w danym miejscu. Wiele zespołów przyjmuje dla prostoty regułę, że każde rozgałęzienie i każde scalenie robi się jawną bramką.
 
 ## Pętle
 
