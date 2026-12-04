@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Podproces osadzony (embedded sub-process) to czynność, która zawiera własny mały proces: zdarzenie początkowe, czynności, bramki, przepływy i zdarzenia końcowe. Jest zdefiniowany wewnątrz procesu, który go zawiera, i istnieje tylko tam. Od niego zaczyna się druga część rozdziału o czynnościach, bo każda inna czynność złożona, czyli podproces zdarzeniowy, transakcja i podproces ad hoc, jest jego szczególnym przypadkiem, a czynność wywołania najłatwiej zrozumieć w kontraście z nim.
+
+<AtAGlance symbol="subprocess" facts={[
+  { term: 'Wygląd', value: 'Duży zaokrąglony prostokąt albo zwinięty, z plusem' },
+  { term: 'Definicja', value: 'Wewnątrz procesu, który go zawiera' },
+  { term: 'Tworzy', value: 'Zakres z własnym początkiem, końcem i danymi' },
+  { term: 'Początek wewnątrz', value: 'Zawsze puste zdarzenie początkowe' },
+]} />
 
 ## Rozwinięty i zwinięty
 
@@ -19,9 +30,28 @@ Wybór jest czysto wizualny. Zwinięty i rozwinięty podproces o tej samej zawar
 
 Najważniejszą właściwością podprocesu jest to, że tworzy **zakres** (scope): wydzielony obszar procesu z własnym początkiem, własnym końcem i własnymi danymi. Wiele reguł BPMN jest zdefiniowanych w kategoriach zakresów, a podproces to miejsce, w którym zakresy stają się widoczne.
 
-Gdy token dotrze do podprocesu, podproces się zaczyna, a token pojawia się na jego wewnętrznym zdarzeniu początkowym. To zdarzenie początkowe musi być puste, bo podproces uruchamia token, który przyszedł, a nie własny wyzwalacz. Przepływ wewnętrzny biegnie potem jak w każdym procesie. Może rozgałęziać się na ścieżki równoległe, czekać na zdarzenia i kończyć się w kilku zdarzeniach końcowych. Podproces kończy się, gdy nie zostaje w nim żaden token, czyli według tej samej reguły, która kończy instancję procesu. Dopiero wtedy token wychodzi przez przepływ wychodzący z podprocesu.
+Oto co dzieje się, gdy token dotrze do podprocesu.
 
-Ponieważ podproces jest zakresem, działa na niego kilka rzeczy, które działają na „zakres”. Zdarzenie końcowe błędu w jego wnętrzu kończy podproces. Zdarzenie końcowe zakończenia w jego wnętrzu kończy tylko podproces, a nie cały proces. Zdarzenie kompensacji bez wskazanego celu kompensuje zakończone czynności w jego wnętrzu. A podproces zdarzeniowy umieszczony w jego środku jest aktywny tylko wtedy, gdy podproces trwa.
+<Steps>
+
+1. **Podproces się zaczyna.** Token pojawia się na jego wewnętrznym zdarzeniu początkowym. Musi to być puste zdarzenie początkowe, bo podproces uruchamia token, który nadszedł, a nie własny wyzwalacz.
+
+2. **Przepływ wewnętrzny biegnie jak w każdym procesie.** Może rozdzielić się na ścieżki równoległe, czekać na zdarzenia i kończyć się w kilku zdarzeniach końcowych.
+
+3. **Podproces kończy się, gdy nie zostaje w nim żaden token.** To ta sama zasada, która kończy instancję procesu.
+
+4. **Token wychodzi przepływem wychodzącym.** Dopiero teraz proces nadrzędny idzie dalej.
+
+</Steps>
+
+Ponieważ podproces jest zakresem, działa na niego wszystko, co działa na „zakres”.
+
+| Wewnątrz podprocesu | Skutek |
+| --- | --- |
+| Zdarzenie końcowe błędu | Kończy podproces, a błąd trafia do obsługi |
+| Zdarzenie końcowe zakończenia | Kończy tylko podproces, a nie cały proces |
+| Zdarzenie kompensacji bez wskazanego celu | Kompensuje zakończone czynności w jego wnętrzu |
+| Podproces zdarzeniowy | Jest aktywny tylko w czasie trwania podprocesu |
 
 ## Zdarzenia brzegowe na podprocesie
 
@@ -31,9 +61,13 @@ Zdarzenie brzegowe przypięte do podprocesu jest aktywne przez cały czas trwani
 
 Poniższy diagram pokazuje sprawdzanie wniosku jako podproces.
 
-<BpmnViewer src="/diagrams/bpmn/embedded-subprocess-pl.bpmn" title="Wniosek: podproces osadzony" height="500px" />
+<BpmnViewer src="/diagrams/bpmn/embedded-subprocess-pl.bpmn" title="Wniosek: podproces osadzony" height="500px" markers={[{ element: 'CheckApp', n: 1 }, { element: 'TenDays', n: 2 }, { element: 'Decide', n: 3 }]} />
 
-Dwie czynności, sprawdzenie dokumentów i weryfikacja tożsamości, są zgrupowane w podprocesie „Sprawdź wniosek”. Do podprocesu, a nie do któregokolwiek z zadań, przypięte jest przerywające zdarzenie czasowe na dziesięć dni. Termin dotyczy więc całego sprawdzenia: które zadanie by nie trwało, gdy minie dziesięć dni, zostaje anulowane, a niekompletny wniosek jest zamykany. Jeśli sprawdzenie skończy się na czas, podproces się kończy, a wniosek trafia do rozstrzygnięcia. Bez podprocesu ta sama reguła wymagałaby zdarzenia czasowego na każdym zadaniu i sposobu na liczenie już zużytego czasu, co jest znacznie trudniejsze do wyrażenia.
+<DiagramLegend items={[
+  { n: 1, title: 'Podproces „Sprawdź wniosek”', text: 'Sprawdzenie dokumentów i weryfikacja tożsamości są zgrupowane w jedną jednostkę pracy.' },
+  { n: 2, title: 'Zdarzenie czasowe na całym podprocesie', text: 'Przerywające zdarzenie dziesięciu dni jest przypięte do podprocesu, a nie do któregoś z zadań, więc termin dotyczy całego sprawdzenia. Zadanie, które trwa w chwili upływu czasu, zostaje anulowane, a niekompletny wniosek zamknięty.' },
+  { n: 3, title: 'Decyzja', text: 'Jeśli sprawdzenie skończy się na czas, podproces się kończy, a wniosek trafia do decyzji. Bez podprocesu każde zadanie potrzebowałoby własnego zdarzenia czasowego i sposobu liczenia czasu już zużytego.' },
+]} />
 
 ## Dane w podprocesie
 
@@ -43,7 +77,20 @@ Silniki realizują to na swoje sposoby, zwykle zmiennymi lokalnymi podprocesu i 
 
 ## Podproces czy grupa
 
-BPMN ma też **grupę**, przerywany zaokrąglony prostokąt rysowany wokół elementów. Wygląda podobnie do rozwiniętego podprocesu, ale jest artefaktem: nie wpływa na wykonanie, nie tworzy zakresu, nie może mieć zdarzeń brzegowych i może nawet przekraczać tory i pule. Grupy używaj, żeby pokazać czytelnikowi, że jakieś elementy z jakiegoś powodu do siebie należą. Podprocesu używaj, gdy elementy tworzą jednostkę pracy, która się zaczyna, kończy i jest obsługiwana jako całość.
+BPMN ma też **grupę**, przerywany zaokrąglony prostokąt rysowany wokół elementów. Wygląda podobnie jak rozwinięty podproces, ale znaczy coś zupełnie innego.
+
+<Compare kind="options" wrong="Grupa" right="Podproces">
+<div slot="weaker">
+
+Artefakt bez wpływu na wykonanie. Nie tworzy zakresu, nie może mieć zdarzeń brzegowych i może nawet przecinać tory i pule. Służy do pokazania czytelnikowi, że jakieś elementy z jakiegoś powodu należą do siebie.
+
+</div>
+<div slot="better">
+
+Jednostka pracy, która się zaczyna, kończy i jest obsługiwana jako całość, z własnym zakresem, danymi i zdarzeniami brzegowymi. Używaj go, gdy elementy naprawdę tworzą taką jednostkę.
+
+</div>
+</Compare>
 
 :::note[Jak to obsługują silniki]
 Podprocesy osadzone obsługuje każdy silnik. Camunda 7 i Camunda 8 tworzą zakres dla każdej instancji podprocesu, w którym można definiować zmienne lokalne, i obie pokazują wewnętrzne czynności podprocesu w swoich narzędziach monitorujących. Zwinięte podprocesy Camunda Modeler pokazuje jako osobny diagram, do którego można wejść.
@@ -51,7 +98,12 @@ Podprocesy osadzone obsługuje każdy silnik. Camunda 7 i Camunda 8 tworzą zakr
 
 ## Częste błędy
 
-Pierwszym błędem jest podproces użyty tylko do narysowania ramki wokół czynności, które nie mają ze sobą nic wspólnego, gdzie wystarczyłaby grupa albo nic. Drugim jest zdarzenie początkowe z wyzwalaczem wewnątrz podprocesu osadzonego, co jest niedozwolone. Trzecim jest przepływ sekwencji przecinający krawędź podprocesu, z czynności w środku do czynności na zewnątrz. Do podprocesu wchodzi się i wychodzi z niego tylko przez jego własną krawędź. Czwartym jest termin przypięty osobno do każdego zadania fragmentu procesu, gdy w rzeczywistości dotyczy fragmentu jako całości.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Podproces jako ramka wokół niezwiązanych czynności | Powstaje zakres, którego nic nie potrzebuje | Użyj grupy albo niczego |
+| Zdarzenie początkowe z wyzwalaczem w podprocesie osadzonym | Model jest niepoprawny | Użyj pustego zdarzenia początkowego; wyzwalacze to podproces zdarzeniowy |
+| Przepływ sekwencji przecinający krawędź podprocesu | Model jest niepoprawny; do podprocesu wchodzi się i wychodzi tylko przez jego krawędź | Podłączaj przepływy do samego podprocesu |
+| Ten sam termin na każdym zadaniu fragmentu procesu | Czas liczy się dla każdego zadania, a nie dla całego fragmentu | Zgrupuj zadania w podproces i przypnij do niego jedno zdarzenie czasowe |
 
 ## Źródła
 

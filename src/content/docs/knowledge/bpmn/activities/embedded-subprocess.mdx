@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 An embedded sub-process is an activity that contains a small process of its own: a start event, activities, gateways, flows and end events. It is defined inside the process that contains it and exists only there. This second part of the chapter on activities starts with it, because every other compound activity, the event sub-process, the transaction and the ad hoc sub-process, is a special case of it, and the call activity is best understood in contrast to it.
+
+<AtAGlance symbol="subprocess" facts={[
+  { term: 'Drawn as', value: 'A large rounded rectangle, or collapsed with a plus sign' },
+  { term: 'Defined', value: 'Inside the process that contains it' },
+  { term: 'Creates', value: 'A scope with its own start, end and data' },
+  { term: 'Inner start', value: 'Always a none start event' },
+]} />
 
 ## Expanded and collapsed
 
@@ -19,9 +30,28 @@ The choice is purely visual. A collapsed and an expanded sub-process with the sa
 
 The most important property of a sub-process is that it creates a **scope**: an enclosed area of the process with its own beginning, its own end and its own data. Many rules of BPMN are defined in terms of scopes, and the sub-process is where scopes become visible.
 
-When a token reaches a sub-process, the sub-process starts, and a token appears at its inner start event. That start event must be a none start event, because the sub-process is started by the token that arrived, not by a trigger of its own. The inner flow then runs as in any process. It can split into parallel paths, wait for events and end in several end events. The sub-process completes when no token is left inside it, which is the same rule that ends a process instance. Only then does a token leave through the sub-process's outgoing flow.
+This is what happens when a token reaches a sub-process.
 
-Because a sub-process is a scope, several things that act on "the scope" act on it. An error end event inside it ends the sub-process. A terminate end event inside it ends only the sub-process, not the whole process. A compensation event without a specific target compensates the completed activities inside it. And an event sub-process placed inside it is active only while the sub-process runs.
+<Steps>
+
+1. **The sub-process starts.** A token appears at its inner start event. That start event must be a none start event, because the sub-process is started by the token that arrived, not by a trigger of its own.
+
+2. **The inner flow runs as in any process.** It can split into parallel paths, wait for events and end in several end events.
+
+3. **The sub-process completes when no token is left inside it.** This is the same rule that ends a process instance.
+
+4. **A token leaves through the outgoing flow.** Only now does the parent process continue.
+
+</Steps>
+
+Because a sub-process is a scope, everything that acts on "the scope" acts on it.
+
+| Inside the sub-process | Effect |
+| --- | --- |
+| An error end event | Ends the sub-process, and the error is passed to its handler |
+| A terminate end event | Ends only the sub-process, not the whole process |
+| A compensation event without a specific target | Compensates the completed activities inside it |
+| An event sub-process | Is active only while the sub-process runs |
 
 ## Boundary events on a sub-process
 
@@ -31,9 +61,13 @@ A boundary event attached to a sub-process is active for the whole time the sub-
 
 The diagram below shows the checking of an application as a sub-process.
 
-<BpmnViewer src="/diagrams/bpmn/embedded-subprocess.bpmn" title="Application: embedded sub-process" height="500px" />
+<BpmnViewer src="/diagrams/bpmn/embedded-subprocess.bpmn" title="Application: embedded sub-process" height="500px" markers={[{ element: 'CheckApp', n: 1 }, { element: 'TenDays', n: 2 }, { element: 'Decide', n: 3 }]} />
 
-Two activities, checking the documents and verifying the identity, are grouped into the sub-process "Check application". An interrupting timer of ten days is attached to the sub-process, not to either task. The deadline therefore applies to the whole check: whichever task is running when the ten days have passed is cancelled, and the incomplete application is closed. If the check finishes in time, the sub-process completes and the application goes on to a decision. Without the sub-process, the same rule would need a timer on each task and a way of counting the time already spent, which is much harder to express.
+<DiagramLegend items={[
+  { n: 1, title: 'Sub-process "Check application"', text: 'Checking the documents and verifying the identity are grouped into one unit of work.' },
+  { n: 2, title: 'A timer on the whole sub-process', text: 'The interrupting ten-day timer is attached to the sub-process, not to either task, so the deadline applies to the whole check. Whichever task is running when the time is up is cancelled, and the incomplete application is closed.' },
+  { n: 3, title: 'The decision', text: 'If the check finishes in time, the sub-process completes and the application goes on to a decision. Without the sub-process, each task would need its own timer and a way of counting the time already spent.' },
+]} />
 
 ## Data in a sub-process
 
@@ -43,7 +77,20 @@ Engines implement this in their own ways, usually with local variables of the su
 
 ## Sub-process or group
 
-BPMN also has a **group**, a dashed rounded rectangle drawn around elements. It looks similar to an expanded sub-process, but it is an artifact: it has no effect on execution, does not create a scope, cannot have boundary events and can even cross lanes and pools. Use a group to show the reader that some elements belong together for some reason. Use a sub-process when the elements form a unit of work that starts, ends and is handled as a whole.
+BPMN also has a **group**, a dashed rounded rectangle drawn around elements. It looks similar to an expanded sub-process, but it means something quite different.
+
+<Compare kind="options" wrong="Group" right="Sub-process">
+<div slot="weaker">
+
+An artifact with no effect on execution. It does not create a scope, cannot have boundary events and can even cross lanes and pools. Use it to show the reader that some elements belong together for some reason.
+
+</div>
+<div slot="better">
+
+A unit of work that starts, ends and is handled as a whole, with its own scope, data and boundary events. Use it when the elements really form such a unit.
+
+</div>
+</Compare>
 
 :::note[How engines handle it]
 Embedded sub-processes are supported by every engine. Camunda 7 and Camunda 8 both create a scope for each sub-process instance, in which local variables can be defined, and both show the inner activities of a sub-process in their monitoring tools. Collapsed sub-processes are shown by Camunda Modeler as a separate drill-down diagram.
@@ -51,7 +98,12 @@ Embedded sub-processes are supported by every engine. Camunda 7 and Camunda 8 bo
 
 ## Common mistakes
 
-The first mistake is a sub-process used only to draw a frame around activities that have nothing in common, where a group or nothing would do. The second is a start event with a trigger inside an embedded sub-process, which is not allowed. The third is a sequence flow crossing the border of a sub-process, from an activity inside to an activity outside. A sub-process is entered and left only through its own border. The fourth is a deadline attached to each task of a part of a process separately, when it really applies to the part as a whole.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A sub-process as a frame around unrelated activities | A scope is created where nothing needs one | Use a group, or nothing |
+| A start event with a trigger inside an embedded sub-process | The model is invalid | Use a none start event; for triggers use an event sub-process |
+| A sequence flow crossing the border of a sub-process | The model is invalid; a sub-process is entered and left only through its border | Connect flows to the sub-process itself |
+| The same deadline on each task of a part of the process | Time is counted per task, not for the part as a whole | Group the tasks into a sub-process and put one timer on it |
 
 ## Sources
 
