@@ -28,8 +28,6 @@ się skończyło.
 
 ## Planowany zakres
 
-- Silnik osadzony a zdalny
-- Java delegates i external tasks
-- Transakcje i async continuations
-- Historia, Cockpit i utrzymanie
-- Koniec wsparcia wersji community i co z tego wynika
+- Czym jest Camunda 7 i gdzie jest po ostatnim wydaniu 7.24
+- Jak łączą się rozdziały tej bazy wiedzy
+- Angielska wersja kursu

@@ -55,10 +55,12 @@ src/content/docs/
   knowledge/
     index.md                    knowledge overview
     bpmn/                       BPMN 2.0 as a standard, one subfolder per chapter (introduction/, then
-                                fundamentals, events, activities, gateways, ...), glossary, dmn-feel
-    camunda/                    camunda-7/ (overview; its course is in public/), camunda-8/ (zeebe, operate,
-                                tasklist, connectors, job-workers),
-                                migration (7 → 8), advanced
+                                fundamentals, events, activities, gateways, ...), glossary
+    camunda/                    index, versions, comparison, decision-guide, cheat-sheets, glossary;
+                                chapter folders platform/, adoption/, dmn/, feel/, migration/ (7 → 8);
+                                camunda-7/ and camunda-8/ each = overview + one folder per chapter
+                                (C8 described as of 8.10, whats-new/ per version). Courses in public/.
+                                Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
   blog/                         index + posts
@@ -132,6 +134,8 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
 - Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`.
+- Planned: Camunda 8 course (Polish first, then English; key `c8course.v1`) under
+  `knowledge/camunda/camunda-8/course/`, and an English version of the Camunda 7 course.
 
 ### Playground
 

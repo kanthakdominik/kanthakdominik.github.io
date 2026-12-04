@@ -14,6 +14,19 @@ export default defineConfig({
 		// Starlight prefixes sidebar links with /pl/ on Polish pages, but the course is one
 		// shared file, so send the Polish path to it.
 		'/pl/knowledge/camunda/camunda-7/course/': '/knowledge/camunda/camunda-7/course/',
+		// Placeholders replaced by the Camunda section skeleton (2026-12-04).
+		'/knowledge/bpmn/dmn-feel/': '/knowledge/camunda/dmn/',
+		'/pl/knowledge/bpmn/dmn-feel/': '/pl/knowledge/camunda/dmn/',
+		'/knowledge/camunda/advanced/': '/knowledge/camunda/camunda-8/',
+		'/pl/knowledge/camunda/advanced/': '/pl/knowledge/camunda/camunda-8/',
+		'/knowledge/camunda/camunda-8/zeebe/': '/knowledge/camunda/camunda-8/architecture/',
+		'/pl/knowledge/camunda/camunda-8/zeebe/': '/pl/knowledge/camunda/camunda-8/architecture/',
+		'/knowledge/camunda/camunda-8/tasklist/': '/knowledge/camunda/camunda-8/human-tasks/',
+		'/pl/knowledge/camunda/camunda-8/tasklist/': '/pl/knowledge/camunda/camunda-8/human-tasks/',
+		'/knowledge/camunda/camunda-8/connectors/': '/knowledge/camunda/camunda-8/integrations/',
+		'/pl/knowledge/camunda/camunda-8/connectors/': '/pl/knowledge/camunda/camunda-8/integrations/',
+		'/knowledge/camunda/camunda-8/job-workers/': '/knowledge/camunda/camunda-8/development/',
+		'/pl/knowledge/camunda/camunda-8/job-workers/': '/pl/knowledge/camunda/camunda-8/development/',
 	},
 	integrations: [
 		starlight({
@@ -99,7 +112,6 @@ export default defineConfig({
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/anti-patterns' } }],
 						},
 						'knowledge/bpmn/glossary',
-						'knowledge/bpmn/dmn-feel',
 					],
 				},
 				{
@@ -107,11 +119,69 @@ export default defineConfig({
 					translations: { pl: 'Camunda' },
 					items: [
 						'knowledge/camunda',
+						'knowledge/camunda/versions',
+						'knowledge/camunda/comparison',
+						'knowledge/camunda/decision-guide',
+						{
+							label: 'Company and products',
+							translations: { pl: 'Firma i produkty' },
+							items: [{ autogenerate: { directory: 'knowledge/camunda/platform' } }],
+						},
+						{
+							label: 'Adopting Camunda',
+							translations: { pl: 'Wdrażanie w organizacji' },
+							items: [{ autogenerate: { directory: 'knowledge/camunda/adoption' } }],
+						},
 						{
 							label: 'Camunda 7',
 							translations: { pl: 'Camunda 7' },
 							items: [
 								'knowledge/camunda/camunda-7',
+								{
+									label: 'Architecture',
+									translations: { pl: 'Architektura' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/architecture' } }],
+								},
+								{
+									label: 'Modelling for Camunda 7',
+									translations: { pl: 'Modelowanie pod Camundę 7' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/modelling' } }],
+								},
+								{
+									label: 'Java development',
+									translations: { pl: 'Programowanie w Javie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/java' } }],
+								},
+								{
+									label: 'Transactions and async',
+									translations: { pl: 'Transakcje i asynchroniczność' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/transactions' } }],
+								},
+								{
+									label: 'Human tasks',
+									translations: { pl: 'Zadania ludzkie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/human-tasks' } }],
+								},
+								{
+									label: 'DMN in Camunda 7',
+									translations: { pl: 'DMN w Camundzie 7' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/dmn' } }],
+								},
+								{
+									label: 'Testing',
+									translations: { pl: 'Testowanie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/testing' } }],
+								},
+								{
+									label: 'Operations',
+									translations: { pl: 'Utrzymanie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/operations' } }],
+								},
+								{
+									label: 'After end of life',
+									translations: { pl: 'Po końcu wsparcia' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/after-eol' } }],
+								},
 								{
 									label: 'Course (in Polish)',
 									translations: { pl: 'Kurs' },
@@ -122,10 +192,102 @@ export default defineConfig({
 						{
 							label: 'Camunda 8',
 							translations: { pl: 'Camunda 8' },
-							items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8' } }],
+							items: [
+								'knowledge/camunda/camunda-8',
+								{
+									label: 'Architecture',
+									translations: { pl: 'Architektura' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/architecture' } }],
+								},
+								{
+									label: 'Hub and modelling tools',
+									translations: { pl: 'Hub i narzędzia modelowania' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/hub-and-modeler' } }],
+								},
+								{
+									label: 'Modelling for Zeebe',
+									translations: { pl: 'Modelowanie pod Zeebe' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/modelling' } }],
+								},
+								{
+									label: 'Development',
+									translations: { pl: 'Programowanie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/development' } }],
+								},
+								{
+									label: 'Errors and reliability',
+									translations: { pl: 'Błędy i niezawodność' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/reliability' } }],
+								},
+								{
+									label: 'Human tasks',
+									translations: { pl: 'Zadania ludzkie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/human-tasks' } }],
+								},
+								{
+									label: 'Integrations',
+									translations: { pl: 'Integracje' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/integrations' } }],
+								},
+								{
+									label: 'Agentic orchestration',
+									translations: { pl: 'Agentic orchestration' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/ai-agents' } }],
+								},
+								{
+									label: 'Operate',
+									translations: { pl: 'Operate' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/operate' } }],
+								},
+								{
+									label: 'Optimize',
+									translations: { pl: 'Optimize' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/optimize' } }],
+								},
+								{
+									label: 'Testing',
+									translations: { pl: 'Testowanie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/testing' } }],
+								},
+								{
+									label: 'Deployment and operations',
+									translations: { pl: 'Wdrożenie i utrzymanie' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/deployment' } }],
+								},
+								{
+									label: 'Security and multi-tenancy',
+									translations: { pl: 'Bezpieczeństwo i multi-tenancy' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/security' } }],
+								},
+								{
+									label: 'Good practices',
+									translations: { pl: 'Dobre praktyki' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/good-practices' } }],
+								},
+								{
+									label: 'What\'s new',
+									translations: { pl: 'Co nowego' },
+									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/whats-new' } }],
+								},
+							],
 						},
-						'knowledge/camunda/migration',
-						'knowledge/camunda/advanced',
+						{
+							label: 'Migrating 7 → 8',
+							translations: { pl: 'Migracja 7 → 8' },
+							items: [{ autogenerate: { directory: 'knowledge/camunda/migration' } }],
+						},
+						{
+							label: 'DMN',
+							translations: { pl: 'DMN' },
+							items: [{ autogenerate: { directory: 'knowledge/camunda/dmn' } }],
+						},
+						{
+							label: 'FEEL',
+							translations: { pl: 'FEEL' },
+							items: [{ autogenerate: { directory: 'knowledge/camunda/feel' } }],
+						},
+						'knowledge/camunda/cheat-sheets',
+						'knowledge/camunda/glossary',
 					],
 				},
 				{

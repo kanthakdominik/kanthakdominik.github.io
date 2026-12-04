@@ -27,8 +27,6 @@ it is kept per browser and device and you can pick up where you left off.
 
 ## Planned scope
 
-- Embedded vs. remote engine
-- Java delegates and external tasks
-- Transactions and async continuations
-- History, Cockpit and operations
-- End of community support and what it means
+- What Camunda 7 is and where it stands after the final 7.24 release
+- How the chapters of this knowledge base fit together
+- An English version of the course
