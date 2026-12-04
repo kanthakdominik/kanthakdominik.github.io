@@ -6,24 +6,47 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A multi-instance activity performs the same work several times within one process instance: once for each item of an order, once for each member of a committee, once for each supplier asked for a quote. It is marked with three short lines at the bottom of the activity. Three vertical lines mean that the instances run in parallel; three horizontal lines mean that they run sequentially, one after another. It is one of the most useful markers in executable models.
+
+<AtAGlance symbol="task-mi-parallel" facts={[
+  { term: 'Marker', value: 'Three vertical lines (parallel) or horizontal lines (sequential)' },
+  { term: 'Instances', value: 'One per element of a collection, or a fixed number' },
+  { term: 'Fixed', value: 'When the activity starts' },
+  { term: 'Ends', value: 'When all complete, or the completion condition is true' },
+]} />
 
 ## How many instances
 
 The number of instances is decided when the activity starts, in one of two ways.
 
-The activity can be driven by a **collection**. The process data contains a list, for example of order items, and one instance is created for each element. Each instance gets its own element, usually as a local variable, so that it knows which item it is working on. This is by far the most common form.
+<Compare kind="options" wrong="Collection" right="Cardinality">
+<div slot="weaker">
 
-The activity can also be given a **cardinality**, an expression that evaluates to a number. That number of instances is created, without a list behind them. This is useful when what matters is the number, such as "collect three signatures".
+The process data contains a list, for example of order items, and one instance is created for each element. Each instance gets its own element, usually as a local variable. By far the most common form.
+
+</div>
+<div slot="better">
+
+An expression that evaluates to a number, and that many instances are created without a list behind them. Useful when what matters is the number, such as "collect three signatures".
+
+</div>
+</Compare>
 
 In both cases the number is fixed at the start. Adding an item to the list while the activity is running does not create another instance.
 
 ## Sequential or parallel
 
-In a **parallel** multi-instance activity, all instances are created at once and run at the same time. This is the natural choice for independent work that can happen simultaneously, such as sending a request to five suppliers.
-
-In a **sequential** multi-instance activity, the instances run one after another: the second starts only when the first has completed. This is the right choice when the instances must not overlap, for example because each one uses a resource that only one can use at a time, or when the order of processing matters.
+| Variant | How the instances run | When to use it |
+| --- | --- | --- |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Parallel | All are created at once and run at the same time | Independent work that can happen simultaneously, such as sending a request to five suppliers |
+| <BpmnSymbol name="task-mi-sequential" size={26} /> Sequential | One after another; the second starts only when the first has completed | Instances must not overlap, for example because they share a resource, or the order of processing matters |
 
 ## When it is finished
 
@@ -39,23 +62,44 @@ Each instance usually produces a result, such as a quote from a supplier. To use
 
 The diagram below shows obtaining quotes from several suppliers.
 
-<BpmnViewer src="/diagrams/bpmn/multi-instance.bpmn" title="Supplier quotes: multi-instance activity" height="360px" />
+<BpmnViewer src="/diagrams/bpmn/multi-instance.bpmn" title="Supplier quotes: multi-instance activity" height="360px" markers={[{ element: 'Obtain', n: 1 }, { element: 'SevenDays', n: 2 }, { element: 'Compare', n: 3 }]} />
 
-The collapsed sub-process "Obtain supplier quote" is a parallel multi-instance activity driven by the list of suppliers: for each supplier, it sends a request and waits for the reply. An interrupting timer of seven days is attached to the multi-instance activity. When the timer fires, every instance still waiting is cancelled together, and the process goes on to compare the quotes that have arrived. If all suppliers reply in time, the activity completes normally and the comparison starts sooner.
+<DiagramLegend items={[
+  { n: 1, title: 'Parallel multi-instance sub-process', text: '"Obtain supplier quote" runs once for each supplier on the list: it sends a request and waits for the reply.' },
+  { n: 2, title: 'A timer on the whole activity', text: 'The interrupting seven-day timer belongs to the multi-instance activity. When it fires, every instance still waiting is cancelled together.' },
+  { n: 3, title: 'Compare quotes', text: 'The process compares the quotes that have arrived. If all suppliers reply in time, the activity completes normally and the comparison starts sooner.' },
+]} />
 
 ## Boundary events on a multi-instance activity
 
-A boundary event on a multi-instance activity belongs to the activity as a whole, not to each instance. An interrupting boundary event, as in the example, cancels all instances at once. A non-interrupting one starts its path once for the whole activity. If each instance needs its own timeout or its own error handling, the boundary event must be placed inside the repeated work, which usually means making the multi-instance activity a sub-process and attaching the events to the activities inside it.
+<Rule>
+A boundary event on a multi-instance activity belongs to the activity as a whole, not to each instance.
+</Rule>
+
+An interrupting boundary event, as in the example, cancels all instances at once. A non-interrupting one starts its path once for the whole activity. If each instance needs its own timeout or its own error handling, the boundary event must be placed inside the repeated work, which usually means making the multi-instance activity a sub-process and attaching the events to the activities inside it.
 
 An error thrown inside one instance and not handled there ends that instance and propagates to the multi-instance activity as a whole, which cancels the other instances too, unless the error is caught inside the instance.
 
-:::note[How engines handle it]
-Camunda 7 and Camunda 8 both support sequential and parallel multi-instance on tasks, sub-processes and call activities, with completion conditions and collected outputs. Camunda 8 drives multi-instance from an input collection; Camunda 7 also accepts a fixed cardinality. Both make the loop counter available to each instance.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Sequential and parallel multi-instance on tasks, sub-processes and call activities, driven by an input collection, with completion conditions, collected outputs and a loop counter for each instance.
+</TabItem>
+<TabItem label="Camunda 7">
+The same, and a fixed cardinality is accepted as well as a collection.
+</TabItem>
+<TabItem label="Specification">
+Multi-instance loop characteristics define the collection or cardinality, the completion condition, the output collection and values such as the number of active and completed instances.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is a parallel multi-instance activity whose instances write to the same variable, so that results overwrite each other. Each instance should write to its own local variable, collected into an output list. The second is a boundary event placed on the multi-instance activity when it was meant for each instance. The third is a sequential multi-instance where the work could run in parallel, which makes the process needlessly slow. The fourth is a multi-instance activity over a very large collection in an engine where every instance is stored and tracked; tens of thousands of instances at once may call for a different design, such as batching.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Parallel instances writing to the same variable | Results overwrite each other | Write to a local variable per instance and collect an output list |
+| A boundary event on the activity meant for each instance | One timeout cancels every instance at once | Make it a sub-process and attach the event inside |
+| Sequential where the work could run in parallel | The process is needlessly slow | Use parallel unless instances must not overlap |
+| A very large collection | Tens of thousands of stored and tracked instances strain the engine | Consider batching or another design |
 
 ## Sources
 

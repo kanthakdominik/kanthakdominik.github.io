@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A compensation activity is an activity marked with two small triangles pointing left, the same rewind symbol used by compensation events. It describes how to undo the work of another activity after that activity has completed. The mechanism that triggers it is described on the page about [compensation events](/knowledge/bpmn/events/compensation-events/). This page looks at the compensation activity itself.
+
+<AtAGlance symbol="event-boundary-compensation" facts={[
+  { term: 'Marker', value: 'Two small triangles pointing left' },
+  { term: 'Flows', value: 'None; outside the normal flow' },
+  { term: 'Connected', value: 'By an association from a compensation boundary event' },
+  { term: 'Runs', value: 'Only for activities that have completed' },
+]} />
 
 ## Outside the normal flow
 
@@ -25,29 +35,47 @@ For a sub-process, there is a second way to define compensation: a compensation 
 
 The diagram below, also used on the page about compensation events, shows two compensation activities.
 
-<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="Trip booking: compensation activities" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="Trip booking: compensation activities" height="420px" markers={[{ element: 'FlightComp', n: 1 }, { element: 'CancelHotel', n: 2 }, { element: 'BookingsUndone', n: 3 }]} />
 
-"Cancel flight" and "Cancel hotel" are service tasks with the compensation marker. Each is connected by an association to the compensation boundary event of the booking it undoes. They are never reached by the normal flow. When the payment fails and the compensation end event is reached, the engine runs "Cancel hotel" and then "Cancel flight", the reverse of the order in which the bookings completed.
+<DiagramLegend items={[
+  { n: 1, title: 'A compensation handler', text: 'The compensation boundary event on "Book flight" is connected by an association to "Cancel flight", a service task with the compensation marker. The hotel booking has the same pair.' },
+  { n: 2, title: 'Never reached by the normal flow', text: '"Cancel hotel" and "Cancel flight" have no sequence flows. They run only when compensation is triggered.' },
+  { n: 3, title: 'Compensation end event', text: 'When the payment fails, the engine runs "Cancel hotel" and then "Cancel flight", the reverse of the order in which the bookings completed.' },
+]} />
 
 ## What gets compensated
 
-Only activities that have **completed** are compensated. An activity that never started, or that was cancelled while it was running, has no completed work to undo, so its compensation activity does not run.
-
-For an activity that completed **several times**, for example in a loop or as a multi-instance activity, the specification has the compensation run for each completed execution. A multi-instance booking task that completed for three hotels is compensated three times, once for each hotel. This is where the data available to the compensation activity matters: each run must be able to find out which booking it is undoing.
-
-For a completed **sub-process**, compensation runs either its compensation event sub-process, if it has one, or otherwise the compensation handlers of the completed activities inside it, in reverse order.
+| What happened to the activity | What compensation does |
+| --- | --- |
+| It **completed** | Its compensation activity runs |
+| It never started, or was cancelled while running | Nothing: there is no completed work to undo |
+| It completed **several times**, in a loop or as multi-instance | The compensation runs once for each completed execution; a booking task that completed for three hotels is compensated three times, so each run must be able to find out which booking it undoes |
+| It is a completed **sub-process** | Its compensation event sub-process runs if it has one; otherwise the compensation handlers of the completed activities inside it run, in reverse order |
 
 ## Designing compensation
 
 Good compensation activities are designed together with the activities they undo. The booking task should store what the cancellation will need, such as a booking reference. The cancellation should be safe to run even if the booking has already been partly undone by someone else. And the business should agree on what "undo" means in each case: a full refund, a refund minus a fee, or a credit note. These are business decisions, and the compensation activity is where they become visible in the model.
 
-:::note[How engines handle it]
-Camunda 7 supports compensation activities on tasks and sub-processes, compensation event sub-processes, and compensation of multi-instance activities. Camunda 8 supports compensation handlers attached through compensation boundary events since version 8.5; check its documentation for which kinds of activity and which compensation features are available in the version you run.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Compensation handlers attached through compensation boundary events are supported since version 8.5. Check the documentation of the version you run for which kinds of activity and which compensation features are available.
+</TabItem>
+<TabItem label="Camunda 7">
+Compensation activities on tasks and sub-processes, compensation event sub-processes, and compensation of multi-instance activities are supported.
+</TabItem>
+<TabItem label="Specification">
+A compensation activity is marked with `isForCompensation`, and an activity can have at most one compensation handler.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is connecting a compensation activity with sequence flows, which turns it into normal work. The second is a compensation activity that cannot find the data it needs, because the original activity did not store it. The third is assuming compensation runs for activities that were interrupted. The fourth is compensation that silently assumes it always succeeds; a failed cancellation is a real business situation that needs its own handling.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Sequence flows to or from a compensation activity | It becomes normal work that runs every time | Connect it only by an association from the compensation boundary event |
+| A compensation activity without the data it needs | It cannot tell which booking to cancel | Have the original activity store what the undoing will need |
+| Expecting compensation for interrupted activities | Nothing runs, because nothing completed | Handle interrupted work on the interrupting path |
+| Assuming compensation always succeeds | A failed cancellation goes unnoticed | Treat a failed undo as a business situation with its own handling |
 
 ## Sources
 

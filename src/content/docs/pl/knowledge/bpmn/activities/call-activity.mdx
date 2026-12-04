@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Czynność wywołania (call activity) to czynność, która wywołuje coś zdefiniowanego poza bieżącym procesem: inny proces albo zadanie globalne. Rysuje się ją jak zadanie albo zwinięty podproces, ale z grubą krawędzią. Jeśli podproces osadzony przypomina blok kodu napisany w miejscu użycia, to czynność wywołania przypomina wywołanie funkcji: wywoływany proces ma własną definicję, a ten sam proces można wywoływać z wielu miejsc.
+
+<AtAGlance symbol="call-activity" facts={[
+  { term: 'Wygląd', value: 'Zadanie albo zwinięty podproces z grubą krawędzią' },
+  { term: 'Wywołuje', value: 'Osobno zdefiniowany proces albo zadanie globalne' },
+  { term: 'Dane', value: 'Przekazywane jawnie w obie strony' },
+  { term: 'Wersje', value: 'Ustala je silnik, a nie BPMN' },
+]} />
 
 ## Co wywołuje czynność wywołania
 
@@ -17,19 +27,38 @@ Czynność wywołania może też wywołać **zadanie globalne** (global task). S
 
 ## Dlaczego wywoływać zamiast osadzać
 
-Głównym powodem jest wielokrotne użycie. Jeśli kilka procesów zawiera tę samą pracę, na przykład pobranie płatności, sprawdzenie klienta na liście sankcyjnej albo wysyłkę zamówienia, zdefiniowanie jej raz i wywoływanie wszędzie oznacza, że jest opisywana, zmieniana i testowana w jednym miejscu.
+<Compare kind="options" wrong="Podproces osadzony" right="Czynność wywołania">
+<div slot="weaker">
 
-Drugim powodem jest niezależność. Wywoływany proces jest wdrażany i wersjonowany osobno. Może go rozwijać inny zespół, wydawać według innego harmonogramu i monitorować oddzielnie. Tak zwykle organizuje się duże krajobrazy procesów: niewielka liczba procesów najwyższego poziomu wywołuje bibliotekę procesów współdzielonych.
+Jak blok kodu napisany w miejscu. Zdefiniowany w rodzicu, widzi jego dane i jest wdrażany razem z nim. Właściwy dla pracy, która należy tylko do tego procesu.
 
-Trzecim powodem jest rozmiar. Nawet bez wielokrotnego użycia podział bardzo dużego procesu na proces główny i procesy wywoływane ułatwia czytanie każdego z nich i pracę z nim.
+</div>
+<div slot="better">
+
+Jak wywołanie funkcji. Wywoływany proces ma własną definicję, dane i wersje, a ten sam proces można wywoływać z wielu miejsc. Właściwy dla pracy współdzielonej albo niezależnej.
+
+</div>
+</Compare>
+
+Są trzy główne powody, żeby wywoływać, a nie osadzać.
+
+| Powód | Co daje |
+| --- | --- |
+| **Wielokrotne użycie** | Praca wspólna dla kilku procesów, na przykład pobranie płatności, sprawdzenie klienta na liście sankcyjnej albo wysyłka zamówienia, jest opisywana, zmieniana i testowana w jednym miejscu. |
+| **Niezależność** | Wywoływany proces jest wdrażany i wersjonowany osobno, może go rozwijać inny zespół, wydawać w innym rytmie i monitorować oddzielnie. Tak zwykle organizuje się duże krajobrazy procesów: kilka procesów najwyższego poziomu wywołuje bibliotekę procesów współdzielonych. |
+| **Rozmiar** | Nawet bez wielokrotnego użycia podział bardzo dużego procesu na proces główny i procesy wywoływane ułatwia czytanie każdego z nich i pracę z nim. |
 
 ## Przykład
 
 Poniższy diagram pokazuje proces zamówienia, który wywołuje dwa procesy współdzielone.
 
-<BpmnViewer src="/diagrams/bpmn/call-activity-pl.bpmn" title="Zamówienie: czynności wywołania" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/call-activity-pl.bpmn" title="Zamówienie: czynności wywołania" height="420px" markers={[{ element: 'Collect', n: 1 }, { element: 'Failed', n: 2 }, { element: 'ShipOrder', n: 3 }]} />
 
-Po sprawdzeniu zamówienia czynność wywołania „Pobierz płatność” wywołuje osobny proces płatności, używany też przez inne procesy firmy. Jeśli ten proces zakończy się zdarzeniem końcowym błędu „Płatność nieudana”, błąd jest przekazywany do czynności wywołania i łapany przez jej zdarzenie brzegowe błędu, a zamówienie zostaje anulowane. W przeciwnym razie czynność wywołania „Wyślij zamówienie” wywołuje proces wysyłki. Proces zamówienia nie wie, jak odbywa się płatność ani wysyłka; wie tylko, że się odbywają.
+<DiagramLegend items={[
+  { n: 1, title: 'Czynność wywołania „Pobierz płatność”', text: 'Po sprawdzeniu zamówienia wywoływany jest osobny proces płatności. Używają go też inne procesy firmy.' },
+  { n: 2, title: 'Zdarzenie brzegowe błędu „Płatność nieudana”', text: 'Jeśli proces płatności zakończy się tym błędem i sam go nie obsłuży, błąd trafia do czynności wywołania i jest łapany tutaj, a zamówienie zostaje anulowane.' },
+  { n: 3, title: 'Czynność wywołania „Wyślij zamówienie”', text: 'W przeciwnym razie wywoływany jest proces wysyłki. Proces zamówienia nie wie, jak przebiegają płatność i wysyłka, wie tylko, że się odbyły.' },
+]} />
 
 ## Dane między wywołującym a wywoływanym
 
@@ -39,11 +68,24 @@ Ten jawny interfejs to zaleta, a nie ciężar. Wyjaśnia, czego wywoływany proc
 
 ## Zdarzenia między wywołującym a wywoływanym
 
-Czynność wywołania może mieć zdarzenia brzegowe jak każda czynność. Zdarzenie czasowe na czynności wywołania ogranicza, jak długo może trwać wywoływany proces. Zdarzenie brzegowe błędu łapie błąd, który wywoływany proces rzuca zdarzeniem końcowym błędu i sam nie obsługuje, jak w przykładzie. Zdarzenie brzegowe eskalacji łapie eskalację zgłoszoną w wywoływanym procesie. Jeśli czynność wywołania zostanie anulowana przez przerywające zdarzenie brzegowe, wywołana instancja zostaje anulowana razem z nią.
+Czynność wywołania może mieć zdarzenia brzegowe jak każda czynność.
+
+| Zdarzenie brzegowe | Co robi |
+| --- | --- |
+| Czasowe | Ogranicza, jak długo może trwać wywoływany proces |
+| Błędu | Łapie błąd, który wywoływany proces rzuca zdarzeniem końcowym błędu i sam go nie obsługuje, jak w przykładzie |
+| Eskalacji | Łapie eskalację zgłoszoną w wywoływanym procesie |
+| Dowolne przerywające | Anuluje wywołaną instancję razem z czynnością wywołania |
 
 ## Wersje
 
-Ponieważ wywoływany proces jest wdrażany osobno, pojawia się pytanie, którego nie ma przy podprocesach osadzonych: którą jego wersję wywołać? BPMN na nie nie odpowiada; czynność wywołania tylko nazywa proces. Silniki oferują opcje, zwykle wywołanie najnowszej wdrożonej wersji, wersji wdrożonej razem z wywołującym albo konkretnej wersji. Najnowsza wersja jest wygodna, ale oznacza, że nowe wdrożenie wywoływanego procesu natychmiast zmienia zachowanie wszystkich wywołujących.
+Ponieważ wywoływany proces jest wdrażany osobno, pojawia się pytanie, którego nie ma przy podprocesach osadzonych: którą jego wersję wywołać? BPMN na nie nie odpowiada; czynność wywołania tylko nazywa proces. Silniki zwykle dają trzy możliwości.
+
+| Wywoływana wersja | Skutek |
+| --- | --- |
+| Najnowsza wdrożona | Wygodne, ale nowe wdrożenie wywoływanego procesu od razu zmienia zachowanie każdego wywołującego |
+| Wdrożona razem z wywołującym | Wywołujący i wywoływany zmieniają się razem, jako całość |
+| Konkretna wersja | W pełni przewidywalne, ale każda aktualizacja wywoływanego procesu wymaga zmiany w wywołującym |
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 tworzą dla każdego wywołania osobną instancję podrzędną z własnymi zmiennymi i obie pozwalają czynności wywołania określić, które zmienne są przekazywane do środka i na zewnątrz, albo przekazać wszystkie. Obie pozwalają wybrać, jak ustalana jest wersja wywoływanego procesu. Narzędzia monitorujące pokazują instancje nadrzędne i podrzędne powiązane ze sobą.
@@ -51,7 +93,12 @@ Camunda 7 i Camunda 8 tworzą dla każdego wywołania osobną instancję podrzę
 
 ## Częste błędy
 
-Pierwszym błędem jest domyślne przekazywanie wszystkich zmiennych w obie strony, które wiąże wywoływany proces z wnętrzem każdego wywołującego. Drugim jest wywoływany proces, który rzuca błędy, których nikt nie łapie na czynności wywołania. Trzecim jest wydzielanie każdego małego fragmentu do wywoływanego procesu, co rozrzuca jedną spójną pracę po wielu plikach i utrudnia czytanie. Czwartym jest zapominanie, że zmiana współdzielonego procesu wywoływanego zmienia wszystkich jego wywołujących.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Przekazywanie wszystkich zmiennych w obie strony | Wywoływany proces zależy od wnętrza każdego wywołującego | Utrzymuj mały, jawny interfejs |
+| Błędy wywoływanego procesu, których nikt nie łapie | Błąd dociera na szczyt wywołującego, zwykle jako incydent | Łap każdy znany błąd na czynności wywołania |
+| Każdy mały fragment wydzielony do osobnego procesu | Jedna spójna praca rozpada się na wiele plików | Wywołuj to, co wspólne albo niezależne; resztę osadzaj |
+| Zapominanie, że proces współdzielony ma wielu wywołujących | Zmiana dla jednego wywołującego zmienia wszystkich | Wersjonuj świadomie i wiedz, kto co wywołuje |
 
 ## Źródła
 
