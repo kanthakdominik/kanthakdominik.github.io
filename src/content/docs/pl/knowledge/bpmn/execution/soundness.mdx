@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Diagram BPMN może być w pełni prawidłowy formalnie, z każdym elementem poprawnie połączonym i każdą regułą notacji zachowaną, a mimo to opisywać proces, który nie może działać. Równoległe scalenie czekające na ścieżkę, która nigdy się nie zaczyna, krok wykonywany dwa razy, czynność, do której nie da się dotrzeć: żadna z tych rzeczy nie łamie składni, ale każda łamie proces. Badania nad modelami procesów mają nazwę dla własności, która je wyklucza: **poprawność** (soundness). Ta strona wyjaśnia, co ona oznacza, i opisuje typowe wady, które ją naruszają.
 
@@ -13,11 +14,11 @@ Diagram BPMN może być w pełni prawidłowy formalnie, z każdym elementem popr
 
 Model procesu jest poprawny, jeśli spełnia trzy warunki, które razem wyrażają intuicyjną myśl, że „proces zawsze działa”.
 
-**Możliwość zakończenia.** Z każdego stanu, który instancja może osiągnąć, musi wciąż dać się dojść do końca. Żadna instancja nie może utknąć w sytuacji, z której nie prowadzi żadna droga do zakończenia.
-
-**Prawidłowe zakończenie.** Gdy instancja się kończy, nic po niej nie zostaje. Żaden token nie czeka jeszcze gdzieś, gdy praca zostaje uznana za wykonaną.
-
-**Brak martwych elementów.** Każdy element modelu jest osiągalny w co najmniej jednym możliwym przebiegu. Czynność, do której żadna instancja nigdy nie dotrze, to znak, że coś jest nie tak, a przynajmniej że coś jest zbędne.
+| Warunek | Znaczenie | Typowe naruszenie |
+| --- | --- | --- |
+| **Możliwość zakończenia** | Z każdego osiągalnego stanu da się jeszcze dojść do końca | Zakleszczenie; nieskończona pętla |
+| **Prawidłowe zakończenie** | Gdy instancja się kończy, nie zostaje po niej żaden token | Brak synchronizacji; pozostawione tokeny |
+| **Brak martwych elementów** | Każdy element jest osiągalny w co najmniej jednym przebiegu | Warunki, które nigdy nie mogą być prawdziwe |
 
 Te warunki pochodzą z analizy sieci przepływu pracy (workflow nets), formalnego modelu spokrewnionego z sieciami Petriego, i zostały przeniesione na BPMN w pracach naukowych. Sama specyfikacja nie używa tego pojęcia, ale każdy modelujący zyskuje na sprawdzeniu modelu pod kątem tych trzech pytań.
 
@@ -31,9 +32,13 @@ Inne zakleszczenia wynikają ze zdarzeń. Pośrednie zdarzenie komunikatu czekaj
 
 Wada odwrotna to scalenie, które nie czeka, choć powinno. Ścieżki równoległe scalone bramką wykluczającą albo wprowadzone bezpośrednio do jednej czynności przepuszczają każdy token, więc wszystko za scaleniem wykonuje się raz na każdą ścieżkę.
 
-<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-pl.bpmn" title="Brak synchronizacji: ścieżki równoległe scalone bramką wykluczającą" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/missing-synchronisation-pl.bpmn" title="Brak synchronizacji: ścieżki równoległe scalone bramką wykluczającą" height="380px" markers={[{ element: 'Split', n: 1 }, { element: 'Merge', n: 2 }, { element: 'Ship', n: 3 }]} />
 
-W przykładzie sprawdzenie zdolności płatniczej i sprawdzenie stanu magazynu biegną równolegle, a obie ścieżki spotykają się w wykluczającym scaleniu. Każde sprawdzenie wytwarza własny token, oba przechodzą, a zamówienie zostaje wysłane dwa razy. Instancja się kończy, ale w istocie narusza prawidłowe zakończenie: praca została wykonana częściej, niż proces zakładał, a w ściślejszej analizie drugi token docierający do zdarzenia końcowego, gdy pierwszy już wykonał pracę, to dokładnie ten rodzaj pozostałości, który warunek wyklucza. Naprawą jest równoległe scalenie.
+<DiagramLegend items={[
+  { n: 1, title: 'Rozgałęzienie równoległe', text: 'Sprawdzenie zdolności płatniczej i sprawdzenie stanu magazynu biegną równolegle, każde z własnym tokenem.' },
+  { n: 2, title: 'Scalenie wykluczające', text: 'Oba tokeny przechodzą, jeden po drugim, bo scalenie wykluczające nie czeka.' },
+  { n: 3, title: 'Wysłane dwa razy', text: 'Zamówienie zostaje wysłane raz na każdy token. Instancja się kończy, ale praca jest wykonywana częściej, niż zamierzano, co w duchu narusza prawidłowe zakończenie. Rozwiązaniem jest scalenie równoległe.' },
+]} />
 
 ## Martwe ścieżki i martwe czynności
 
@@ -53,7 +58,13 @@ Zdarzenie końcowe zakończenia (terminate) bywa używane do sprzątania takich 
 
 ## Jak sprawdzić model
 
-W praktyce pomagają trzy techniki. Pierwsza to [gra w tokeny](/pl/knowledge/bpmn/execution/token-game/): rozegraj ręcznie każdą ścieżkę, także nietypowe, i zobacz, gdzie kończą tokeny. Druga to utrzymywanie modeli w strukturze blokowej tam, gdzie to możliwe, z każdym rozgałęzieniem zamkniętym scaleniem tego samego typu, co z założenia wyklucza większość zakleszczeń i braków synchronizacji. Trzecia to wsparcie narzędzi: narzędzia modelowania coraz częściej mają reguły lintujące, które wskazują scalenia niewłaściwego typu, brakujące przepływy domyślne i elementy nieosiągalne, a narzędzia badawcze potrafią formalnie zweryfikować poprawność modeli, które nie są zbyt duże.
+W praktyce pomagają trzy techniki.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Rozegraj grę w tokeny', text: 'Przejdź ręcznie każdą ścieżkę, także nietypowe, i zobacz, gdzie kończą tokeny, jak na stronie o <a href="/pl/knowledge/bpmn/execution/token-game/">grze w tokeny</a>.' },
+  { n: 2, title: 'Trzymaj modele w strukturze bloków', text: 'Gdzie się da, zamykaj każde rozgałęzienie scaleniem tego samego typu. To z założenia wyklucza większość zakleszczeń i braków synchronizacji.' },
+  { n: 3, title: 'Korzystaj z narzędzi', text: 'Reguły lintowania wskazują scalenia złego typu, brakujące przepływy domyślne i nieosiągalne elementy, a narzędzia badawcze potrafią formalnie zweryfikować poprawność niezbyt dużych modeli.' },
+]} />
 
 :::note[Jak to obsługują silniki]
 Ani Camunda 7, ani Camunda 8 nie sprawdzają poprawności przy wdrażaniu modelu; model z zakleszczeniem wdraża się i działa, a instancja po prostu zostaje przy czekającej bramce. Camunda Modeler ma reguły lintujące, które wyłapują część problemów strukturalnych, takich jak brak zdarzenia startowego albo końcowego czy przepływy warunkowe bez warunku, a tryb symulacji tokenów pomaga rozegrać grę w tokeny. W działaniu typowymi objawami niepoprawnego modelu są instancje, które pozostają aktywne znacznie dłużej niż oczekiwano, albo tokeny czekające przy równoległym scaleniu.

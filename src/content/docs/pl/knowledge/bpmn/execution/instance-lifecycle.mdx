@@ -6,12 +6,25 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Model procesu opisuje wiele możliwych przebiegów. Instancja procesu to jeden z nich: konkretne zamówienie, wniosek albo szkoda w trakcie obsługi. Ta strona opisuje dwa momenty, które wyznaczają ramy każdej instancji, jej powstanie i jej koniec, oraz zasady, które o nich decydują. Różnicę między procesem a jego instancjami wprowadza strona o [procesie i instancji](/pl/knowledge/bpmn/fundamentals/process-and-instance/).
 
 ## Jak powstaje instancja
 
-Instancja powstaje, gdy zostaje wyzwolone jedno ze zdarzeń startowych procesu. Zdarzenie startowe bez typu wyzwala się jawnie, przez osobę albo system, który uruchamia proces. Zdarzenie startowe komunikatu wyzwala nadejście komunikatu, zdarzenie startowe czasowe upływ czasu, zdarzenie startowe sygnału sygnał, a zdarzenie startowe warunkowe spełnienie warunku. Każde wyzwolenie tworzy nową, niezależną instancję; dziesięć komunikatów to dziesięć instancji.
+Instancja powstaje, gdy zostaje wyzwolone jedno ze zdarzeń startowych procesu. Każde wyzwolenie tworzy nową, niezależną instancję; dziesięć komunikatów tworzy dziesięć instancji.
+
+| Zdarzenie startowe | Co je wyzwala |
+| --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> Puste | Człowiek albo system, który jawnie uruchamia proces |
+| <BpmnSymbol name="event-start-message" size={26} /> Komunikatu | Nadejście komunikatu |
+| <BpmnSymbol name="event-start-timer" size={26} /> Czasowe | Upływ czasu |
+| <BpmnSymbol name="event-start-signal" size={26} /> Sygnału | Rozgłoszony sygnał |
+| <BpmnSymbol name="event-start-conditional" size={26} /> Warunkowe | Spełnienie warunku |
 
 Specyfikacja dopuszcza też dwa rzadsze sposoby utworzenia instancji. **Zadanie odbioru tworzące instancję**, czyli zadanie odbioru bez przepływu wejściowego oznaczone jako instancjonujące, tworzy instancję, gdy nadejdzie jego komunikat. **Bramka oparta na zdarzeniach tworząca instancję**, opisana na stronie o [bramce opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/), tworzy instancję, gdy wystąpi pierwsze z jej zdarzeń.
 
@@ -21,17 +34,25 @@ Proces bez żadnego zdarzenia startowego jest w niektórych sytuacjach dozwolony
 
 Proces może mieć kilka zdarzeń startowych. Każde opisuje inny sposób, w jaki proces może się zacząć, i każde po wyzwoleniu tworzy własną instancję. Są alternatywami, a nie połączeniem: instancja uruchomiona przez jedno zdarzenie startowe nie czeka na pozostałe.
 
-<BpmnViewer src="/diagrams/bpmn/instance-lifecycle-pl.bpmn" title="Proces zamówienia z dwoma zdarzeniami startowymi i dwoma zdarzeniami końcowymi" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/instance-lifecycle-pl.bpmn" title="Proces zamówienia z dwoma zdarzeniami startowymi i dwoma zdarzeniami końcowymi" height="380px" markers={[{ element: 'Web', n: 1 }, { element: 'Phone', n: 2 }, { element: 'Split', n: 3 }, { element: 'Shipped', n: 4 }, { element: 'Surveyed', n: 5 }]} />
 
-W przykładzie zamówienie może przyjść ze sklepu internetowego albo telefonicznie. Każde nadejście tworzy nową instancję przez własne zdarzenie startowe. Obie ścieżki prowadzą do tego samego zadania, „Przetwórz zamówienie”, które obsługuje więc zamówienia z obu kanałów. Diagram pokazuje oba kanały wprost, czego jedno zdarzenie startowe bez typu by nie zrobiło.
+<DiagramLegend items={[
+  { n: 1, title: 'Zamówienie internetowe', text: 'Każde nadejście tworzy nową instancję przez własne zdarzenie startowe.' },
+  { n: 2, title: 'Zamówienie telefoniczne', text: 'Druga, alternatywna droga wejścia. Obie prowadzą do „Obsłuż zamówienie”, które obsługuje zamówienia z obu kanałów; jedno puste zdarzenie startowe ukryłoby oba kanały.' },
+  { n: 3, title: 'Rozgałęzienie równoległe', text: 'Po obsłudze jeden token idzie do wysyłki, a drugi do ankiety.' },
+  { n: 4, title: 'Pierwsze zdarzenie końcowe', text: 'Gdy zamówienie zostanie wysłane, ten token zostaje pochłonięty, ale instancja trwa, bo token ankiety wciąż żyje.' },
+  { n: 5, title: 'Ostatnie zdarzenie końcowe', text: 'Dopiero gdy ankieta zostanie wysłana, a ten token pochłonięty, instancja się kończy.' },
+]} />
 
 Jeśli proces naprawdę potrzebuje kilku rzeczy, zanim się zacznie, na przykład dwóch dokumentów od dwóch różnych nadawców, kilka zdarzeń startowych jest złym narzędziem, bo każdy dokument utworzyłby własną instancję. Właściwe narzędzia to jedno zdarzenie startowe, po którym proces czeka na pozostałe zdarzenia, równoległa bramka oparta na zdarzeniach tworząca instancję albo równoległe zdarzenie startowe wielokrotne, które wymaga wszystkich swoich wyzwalaczy.
 
 ## Kiedy instancja się kończy
 
-Instancja kończy się, gdy nie ma w niej już żadnego tokenu. To zasada centralna i ma kilka konsekwencji.
+<Rule>
+Instancja kończy się, gdy nie ma w niej już żadnego tokenu. Zdarzenie końcowe pochłania tylko token, który do niego dotarł.
+</Rule>
 
-Zdarzenie końcowe nie kończy instancji; pochłania tylko token, który do niego dotarł. W przykładzie po równoległym rozgałęzieniu jeden token idzie do „Wyślij zamówienie” i jego zdarzenia końcowego, drugi do „Wyślij ankietę” i jej zdarzenia końcowego. Gdy zamówienie zostaje wysłane, pierwszy token zostaje pochłonięty, ale instancja trwa, bo token ankiety wciąż żyje. Dopiero gdy ankieta zostanie wysłana, a drugi token pochłonięty, instancja się kończy.
+Diagram powyżej pokazuje to na swoich dwóch zdarzeniach końcowych.
 
 To samo dotyczy tokenów czekających w zdarzeniach przechwytujących, w zadaniach użytkownika albo wewnątrz podprocesów. Dopóki gdziekolwiek w instancji istnieje jakikolwiek token, także wewnątrz podprocesu albo na ścieżce nieprzerywającego zdarzenia brzegowego, instancja działa.
 
@@ -47,15 +68,41 @@ Dwa mechanizmy kończą instancję, zanim skończą się wszystkie ścieżki.
 
 ## Instancje, które kończą się same, i instancje, które ktoś kończy
 
-Instancja kończy się **normalnie**, gdy jej ostatni token zostaje pochłonięty przez zdarzenie końcowe, niezależnie od tego, czy przeszła jedną ścieżkę, czy wiele. Kończy się **nienormalnie**, gdy zostaje przerwana przez zdarzenie końcowe zakończenia, anulowana z zewnątrz przez administratora albo system, albo zatrzymana przez nieobsłużony błąd. To rozróżnienie ma znaczenie dla historii i raportów: narzędzie monitorujące pokazuje, czy instancja została zakończona, czy anulowana, a dla biznesu to dwie zupełnie różne rzeczy.
+<Compare kind="options" wrong="Kończy się normalnie" right="Kończy się nienormalnie">
+<div slot="weaker">
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 tworzą instancje przez zdarzenia startowe: zdarzenie startowe bez typu przez wywołanie API, zdarzenie startowe komunikatu przez korelację komunikatu, zdarzenie startowe czasowe według harmonogramu, zdarzenie startowe sygnału przez rozgłoszenie sygnału. Instancja kończy się, gdy nie zostają w niej tokeny; do tego czasu widać ją jako aktywną w Cockpicie albo Operate. Oba silniki pozwalają też operatorowi anulować instancję i oba prowadzą historię, która odróżnia instancje zakończone od anulowanych. Błąd, którego nie przechwyci żadne zdarzenie brzegowe ani podproces zdarzeniowy, nie kończy instancji po cichu: Camunda 8 zgłasza incydent, a Camunda 7 rzuca wyjątek do wywołującego albo tworzy incydent w zadaniu asynchronicznym.
-:::
+Ostatni token zostaje pochłonięty przez zdarzenie końcowe, niezależnie od tego, czy instancja szła jedną ścieżką, czy wieloma.
+
+</div>
+<div slot="better">
+
+Kończy ją zdarzenie końcowe zakończenia, anuluje ją z zewnątrz administrator albo system, albo zatrzymuje ją nieobsłużony błąd.
+
+</div>
+</Compare>
+
+To rozróżnienie ma znaczenie dla historii i raportów: narzędzie monitorujące pokazuje, czy instancja się zakończyła, czy została anulowana, a dla biznesu to dwie zupełnie różne rzeczy.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Instancje powstają przez zdarzenia startowe: puste przez wywołanie API, komunikatu przez publikację albo korelację komunikatu, czasowe według harmonogramu, sygnału przez rozgłoszenie. Instancja jest aktywna w Operate, dopóki zostają tokeny. Nieprzechwycony błąd zgłasza incydent.
+</TabItem>
+<TabItem label="Camunda 7">
+Te same wyzwalacze, z korelacją dla komunikatów. Instancje są aktywne w Cockpit, dopóki zostają tokeny. Nieprzechwycony błąd zgłasza wyjątek do wywołującego albo incydent w zadaniu asynchronicznym.
+</TabItem>
+<TabItem label="Specyfikacja">
+Nieprzechwycony błąd jest traktowany jak wyjątek. W obu silnikach operator może anulować instancję, a historia odróżnia instancje zakończone od anulowanych.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to oczekiwanie, że zdarzenie końcowe zakończy całą instancję, podczas gdy inne ścieżki wciąż trwają. Drugi to używanie kilku zdarzeń startowych tam, gdzie proces potrzebuje kilku rzeczy przed startem, co tworzy kilka instancji zamiast jednej. Trzeci to ścieżka równoległa bez scalenia, która niepostrzeżenie utrzymuje instancję przy życiu długo po zakończeniu głównej pracy. Czwarty to używanie zdarzenia końcowego zakończenia do „sprzątania” ścieżek równoległych, które powinny zostać poprawnie scalone.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Oczekiwanie, że zdarzenie końcowe zakończy całą instancję | Inne ścieżki biegną dalej | Śledź każdy token do jego własnego końca |
+| Kilka zdarzeń startowych, gdy najpierw musi się stać kilka rzeczy | Każde tworzy własną instancję | Zacznij jednym zdarzeniem i czekaj na resztę albo użyj równoległego wielokrotnego zdarzenia startowego |
+| Ścieżka równoległa bez scalenia | Instancja żyje długo po głównej pracy i nikt tego nie zauważa | Scalaj ścieżki równoległe albo zadbaj, by każda szybko się kończyła |
+| Zdarzenie zakończenia do sprzątania ścieżek równoległych | Problem strukturalny zostaje ukryty | Scal ścieżki prawidłowo |
 
 ## Źródła
 

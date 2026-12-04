@@ -1,0 +1,76 @@
+---
+title: "Cykl życia czynności"
+description: "Stany, przez które przechodzi każda czynność BPMN, od nieaktywnej po zakończoną, nieudaną, przerwaną albo skompensowaną, przejścia między nimi i to, co wyjaśniają w sprawie zdarzeń brzegowych, pętli i podprocesów."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../../../components/Rule.astro';
+
+Każda czynność w działającym procesie przechodzi przez określony ciąg stanów. Specyfikacja opisuje je jako cykl życia, niewielką maszynę stanów z kilkoma stanami i przejściami między nimi. [Przegląd czynności](/pl/knowledge/bpmn/activities/) krótko wprowadził ten cykl. Ta strona opisuje go w całości, bo wyjaśnia wiele reguł, które bez niego wyglądają na przypadkowe: kiedy nasłuchują zdarzenia brzegowe, dlaczego kompensacja dotyczy tylko niektórych czynności, co zapisuje historia silnika i co oznacza „anulowane” w przypadku zadania.
+
+## Ścieżka główna: od nieaktywnej do zakończonej
+
+<Steps>
+
+1. **Nieaktywna** (inactive). Nic się z czynnością jeszcze nie stało; żaden token do niej nie dotarł. Większość czynności w większości instancji zostaje nieaktywna na zawsze, bo instancja idzie inną ścieżką.
+
+2. **Gotowa** (ready). Na przepływie wejściowym pojawił się token. Czynność została osiągnięta i może się zacząć, ale może jeszcze czekać na coś, czego potrzebuje, zwykle na dane wejściowe. W większości praktycznych przypadków kolejne przejście jest natychmiastowe.
+
+3. **Aktywna** (active). Czynność rzeczywiście zaczyna pracę: zadanie użytkownika pojawia się na czyjejś liście, zadanie usługi wywołuje usługę, podproces umieszcza token na wewnętrznym zdarzeniu startowym. Dopóki czynność jest aktywna, jej zdarzenia brzegowe nasłuchują wyzwalaczy.
+
+4. **Kończenie** (completing). Praca jest wykonana, ale coś może jeszcze trwać w imieniu czynności: ścieżka uruchomiona przez nieprzerywające zdarzenie brzegowe albo tokeny wciąż obecne w podprocesie. Czynność czeka tu, aż wszystko się skończy.
+
+5. **Zakończona** (completed). Dane wyjściowe zostają zapisane, tokeny trafiają na przepływy wyjściowe, a instancja idzie dalej.
+
+</Steps>
+
+## Ścieżki alternatywne
+
+Cykl życia ma trzy wyjścia inne niż pomyślne zakończenie.
+
+| Droga | Kiedy | Co dalej |
+| --- | --- | --- |
+| **Niepowodzenie → nieudana** (failing, failed) | Coś idzie źle, gdy czynność jest aktywna, na przykład błąd rzucony w podprocesie albo błąd biznesowy zgłoszony przez usługę | Zdarzenie brzegowe błędu może go przechwycić i proces idzie jego ścieżką, choć sama czynność pozostaje nieudana. W przeciwnym razie błąd wędruje do zakresu nadrzędnego, jak opisuje strona o [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/). |
+| **Przerywanie → przerwana** (terminating, terminated) | Czynność zostaje zatrzymana z zewnątrz: przerywające zdarzenie brzegowe, przerywający podproces zdarzeniowy w zakresie nadrzędnym, zdarzenie końcowe zakończenia w tym samym zakresie albo przegrany wyścig za bramką opartą na zdarzeniach | Nic; przerwana czynność nie zawiodła, tylko została ucięta. |
+| **Wycofana** (withdrawn) | Czynność była gotowa, ale nigdy nie stała się aktywna | Typowe za bramką opartą na zdarzeniach: pierwsze wyzwolone zdarzenie staje się aktywne, pozostałe są wycofywane. |
+
+## Kompensacja
+
+Zakończona czynność może później zostać skompensowana, jeśli ma procedurę kompensacji i kompensacja zostanie dla niej wyzwolona. Przechodzi wtedy w stan **kompensowania** (compensating), gdy działa jej czynność kompensacyjna, i w stan **skompensowana** (compensated), gdy ta czynność się zakończy. Jeśli sama kompensacja się nie powiedzie, czynność kończy jako nieudana.
+
+<Rule>
+Kompensować można tylko czynności zakończone, a kompensacja to kolejny etap po zakończeniu, a nie jego odwrócenie.
+</Rule>
+
+Czynność, która się nie powiodła, została przerwana albo nigdy nie działała, nie ma czego cofać, przynajmniej z punktu widzenia modelu. Czynność nie wraca też do stanu nieaktywnego; przechodzi dalej, do stanu skompensowanego. Strona o [kompensacji i transakcjach](/pl/knowledge/bpmn/execution/compensation-and-transactions/) opisuje cały mechanizm.
+
+## Co wyjaśnia cykl życia
+
+| Reguła | Co znaczy w praktyce |
+| --- | --- |
+| **Zdarzenia brzegowe nasłuchują tylko, gdy ich czynność jest aktywna** | Timer zaczyna liczyć, gdy zadanie staje się aktywne, i przestaje, gdy się kończy, zawodzi albo zostaje przerwane, więc mierzy czas trwania tego zadania i nic więcej. Błędu sprzed rozpoczęcia czynności albo po jej zakończeniu jej zdarzenie brzegowe nie przechwyci. |
+| **Zdarzenia przerywające i nieprzerywające prowadzą do różnych stanów** | Przerywające zdarzenie brzegowe przenosi czynność w stan przerywania. Nieprzerywające zostawia ją aktywną, a dodatkowa ścieżka musi się skończyć, zanim czynność opuści stan kończenia. |
+| **Pętle i wiele instancji mają cykl życia dla każdego powtórzenia** | Czynność wielu instancji jest aktywna, dopóki działa którakolwiek instancja. Gdy spełni się warunek zakończenia, wciąż aktywne instancje wewnętrzne są przerywane, a czynność się kończy. |
+| **Podprocesy zagnieżdżają cykle życia** | Każda czynność w środku ma własny cykl życia. Gdy podproces zostaje przerwany, przerywana jest też każda aktywna czynność w jego wnętrzu. |
+
+## Cykl życia w monitoringu i historii
+
+Cykl życia to właśnie to, co pokazują narzędzia monitorujące. Czynność oznaczona jako aktywna w działającej instancji jest w stanie aktywnym; czynność pokazana jako zakończona osiągnęła stan zakończony; czynność pokazana jako anulowana albo przerwana została ucięta. Tabele historii w silnikach przechowują czas rozpoczęcia, czas zakończenia i stan końcowy każdej instancji czynności. Znajomość cyklu życia pomaga je poprawnie czytać: zadanie użytkownika, które po trzech dniach skończyło się jako przerwane, nie zostało źle wykonane, tylko wyprzedził je timer, anulowanie albo inne zdarzenie.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 stosują uproszczone wersje tego cyklu życia. Elementy są aktywowane, a potem kończone albo przerywane; stany gotowości i kończenia nie są widoczne jako osobne stany. Awarie techniczne, które zatrzymują czynność, takie jak wyjątek w delegacie albo zadanie, któremu skończyły się ponowienia, są pokazywane jako incydenty na aktywnym elemencie, a nie jako stan nieudany; czynność pozostaje aktywna, dopóki incydent nie zostanie rozwiązany. Kompensacja, tam gdzie jest obsługiwana, widoczna jest jako wykonanie procedury kompensacji dla każdej zakończonej czynności.
+:::
+
+## Częste nieporozumienia
+
+| Nieporozumienie | Co dzieje się naprawdę | Jak o tym myśleć |
+| --- | --- | --- |
+| Brzegowy timer obejmuje czas przed startem zadania | Timer rusza dopiero, gdy dotrze token i zadanie stanie się aktywne; czas czekania na człowieka po tej chwili już się liczy | Przypnij timer do zakresu, którego czas chcesz mierzyć |
+| Przerwana czynność zostanie skompensowana | Nic nie jest kompensowane, bo nic się nie zakończyło | Przerwaną pracę obsłuż na ścieżce przerywającej |
+| „Przerwana” w narzędziu monitorującym oznacza błąd | Zwykle pierwszeństwo wzięło inne zdarzenie: timer, anulowanie, przegrany wyścig | Prawdziwych błędów szukaj w incydentach i stanach nieudanych |
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Execution Semantics, sekcja o czynnościach i diagram cyklu życia czynności

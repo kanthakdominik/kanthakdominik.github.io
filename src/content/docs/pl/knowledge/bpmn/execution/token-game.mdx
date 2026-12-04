@@ -6,12 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Specyfikacja opisuje zachowanie procesu za pomocą wyobrażonego obiektu, tokenu. Token pojawia się na diagramie, gdy startuje instancja, przesuwa się po przepływach sekwencji, jest pochłaniany i wytwarzany przez elementy, przez które przechodzi, i znika w zdarzeniach końcowych. Śledzenie tokenów ręcznie, element po elemencie, nazywa się grą w tokeny. To najpewniejszy sposób, by sprawdzić, co diagram naprawdę mówi, a nie co autor miał na myśli, i dokładnie tak myślą silniki procesowe. Strona o [tokenach](/pl/knowledge/bpmn/fundamentals/tokens/) w rozdziale o podstawach wprowadziła tę ideę; ta strona podaje pełne zasady i stosuje je do przykładu.
 
 ## Zasada ogólna
 
 Każdy węzeł przepływu, czyli każde zdarzenie, czynność i bramka, działa według tego samego schematu. Czeka, aż na jego przepływy wejściowe dotrą potrzebne mu tokeny. Następnie je pochłania, robi to, co do niego należy, i wytwarza tokeny na niektórych albo na wszystkich przepływach wyjściowych. Typ elementu rozstrzyga trzy sprawy: ilu tokenów wejściowych potrzebuje, co robi pomiędzy, i które przepływy wyjściowe dostają tokeny.
+
+<Rule>
+Każdy węzeł przepływu czeka na potrzebne tokeny, pochłania je, wykonuje swoją pracę i wytwarza tokeny na niektórych albo wszystkich przepływach wyjściowych.
+</Rule>
 
 Same przepływy sekwencji nie robią nic poza przenoszeniem tokenów. Token położony na przepływie dociera do jego elementu docelowego. Warunki na przepływach ocenia element, który kładzie token, a nie sam przepływ.
 
@@ -39,35 +46,39 @@ Czynność ze znacznikiem **pętli** albo **wielu instancji** pochłania jeden t
 
 ## Bramki
 
-**Bramka wykluczająca** użyta jako rozgałęzienie pochłania jeden token i wytwarza jeden na pierwszym przepływie wyjściowym, którego warunek jest prawdziwy, albo na przepływie domyślnym. Użyta jako scalenie pochłania każdy nadchodzący token i od razu wytwarza jeden na swoim przepływie wyjściowym.
-
-**Bramka równoległa** użyta jako rozgałęzienie pochłania jeden token i wytwarza po jednym na każdym przepływie wyjściowym. Użyta jako scalenie czeka, aż na każdym przepływie wejściowym będzie co najmniej jeden token, potem pochłania po jednym z każdego i wytwarza jeden na wyjściu.
-
-**Bramka włączająca** użyta jako rozgałęzienie pochłania jeden token i wytwarza po jednym na każdym przepływie wyjściowym, którego warunek jest prawdziwy, albo na przepływie domyślnym, jeśli żaden nie jest. Użyta jako scalenie czeka, aż na żaden pusty przepływ wejściowy nie może już dotrzeć token, potem pochłania obecne tokeny i wytwarza jeden.
-
-**Bramka oparta na zdarzeniach** pochłania jeden token i w praktyce przekazuje go naraz wszystkim zdarzeniom przechwytującym, które za nią stoją. Pierwsze zdarzenie, którego wyzwalacz nastąpi, przejmuje token i wytwarza token na swoim przepływie wyjściowym; pozostałe zostają wycofane.
-
-**Bramka złożona** użyta jako scalenie czeka, aż jej warunek aktywacji stanie się prawdziwy, potem pochłania obecne tokeny i wytwarza jeden; tokeny, które dotrą później, są pochłaniane bez wytwarzania czegokolwiek, dopóki bramka się nie zresetuje.
+| Bramka | Jako rozgałęzienie | Jako scalenie |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Wykluczająca | Pochłania jeden token i wytwarza jeden na pierwszym przepływie z prawdziwym warunkiem albo na domyślnym | Natychmiast przepuszcza każdy nadchodzący token |
+| <BpmnSymbol name="gateway-parallel" size={26} /> Równoległa | Wytwarza po tokenie na każdym przepływie wyjściowym | Czeka na token na każdym przepływie wejściowym, pochłania po jednym z każdego i wytwarza jeden |
+| <BpmnSymbol name="gateway-inclusive" size={26} /> Włączająca | Wytwarza po tokenie na każdym przepływie z prawdziwym warunkiem albo na domyślnym, jeśli żaden nie jest prawdziwy | Czeka, aż na pusty przepływ wejściowy nie może już nadejść żaden token, potem pochłania obecne tokeny i wytwarza jeden |
+| <BpmnSymbol name="gateway-event-based" size={26} /> Oparta na zdarzeniach | Przekazuje token naraz wszystkim następującym zdarzeniom przechwytującym; bierze go pierwsze wyzwolone, pozostałe są wycofywane | Nie służy do scalania |
+| <BpmnSymbol name="gateway-complex" size={26} /> Złożona | Jak włączająca, z warunkami | Czeka, aż jej warunek aktywacji stanie się prawdziwy, i wytwarza jeden token; późniejsze tokeny są pochłaniane bez skutku, dopóki się nie zresetuje |
 
 ## Gra krok po kroku
 
-<BpmnViewer src="/diagrams/bpmn/token-game-pl.bpmn" title="Podróż służbowa: ścieżki równoległe i alternatywne" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/token-game-pl.bpmn" title="Podróż służbowa: ścieżki równoległe i alternatywne" height="460px" markers={[{ element: 'Approved', n: 1 }, { element: 'Split', n: 2 }, { element: 'Flight', n: 3 }, { element: 'Avail', n: 4 }, { element: 'Merge', n: 5 }, { element: 'Join', n: 6 }, { element: 'Sent', n: 7 }]} />
 
 Przykład rezerwuje podróż służbową. Lot i hotel są rezerwowane równolegle; jeśli nie ma wolnego pokoju, szuka się alternatywy. Gdy obie rezerwacje są gotowe, wysyłany jest plan podróży.
 
-**Krok 1.** Wyjazd zostaje zatwierdzony i zdarzenie startowe wytwarza jeden token. Przesuwa się on do równoległego rozgałęzienia.
+<Steps>
 
-**Krok 2.** Rozgałęzienie równoległe pochłania token i wytwarza dwa: jeden na przepływie do „Zarezerwuj lot”, drugi na przepływie do „Zarezerwuj hotel”. Od tej chwili w instancji są dwa tokeny.
+1. **Jeden token.** Wyjazd zostaje zatwierdzony, a zdarzenie startowe wytwarza jeden token. Ten idzie do rozgałęzienia równoległego.
 
-**Krok 3.** Oba zadania są aktywne jednocześnie. Załóżmy, że lot zostaje zarezerwowany pierwszy. „Zarezerwuj lot” kończy się i wytwarza token, który wędruje do równoległego scalenia. Scalenie ma teraz token na górnym przepływie wejściowym, ale nie na dolnym, więc czeka. Instancja nadal ma dwa tokeny: jeden przy scaleniu i jeden w „Zarezerwuj hotel”.
+2. **Dwa tokeny.** Rozgałęzienie pochłania go i wytwarza dwa: jeden w stronę „Zarezerwuj lot”, drugi w stronę „Zarezerwuj hotel”.
 
-**Krok 4.** „Zarezerwuj hotel” kończy się i wytwarza token, który dociera do bramki wykluczającej „Pokój dostępny?”. Bramka ocenia warunki. Załóżmy, że pokoju nie ma: token idzie do „Znajdź alternatywę”.
+3. **Jeden token czeka na scaleniu.** Oba zadania są aktywne. Załóżmy, że lot zostaje zarezerwowany pierwszy: jego token dociera do scalenia równoległego, które ma token na górnym przepływie wejściowym, ale nie na dolnym, więc czeka. Wciąż są dwa tokeny: jeden na scaleniu, drugi w „Zarezerwuj hotel”.
 
-**Krok 5.** Gdy alternatywa zostanie znaleziona, token dociera do wykluczającego scalenia, które od razu go przepuszcza, i trafia do równoległego scalenia dolnym przepływem.
+4. **Decyzja.** „Zarezerwuj hotel” się kończy, a jego token dociera do „Pokój dostępny?”. Załóżmy, że pokoju nie ma: token idzie do „Znajdź alternatywę”.
 
-**Krok 6.** Równoległe scalenie ma teraz token na każdym przepływie wejściowym. Pochłania oba i wytwarza jeden token, który idzie do „Wyślij plan podróży”. W instancji znowu jest jeden token.
+5. **Scalenie wykluczające go przepuszcza.** Gdy alternatywa zostanie znaleziona, token od razu przechodzi przez scalenie wykluczające i dociera dolnym przepływem do scalenia równoległego.
 
-**Krok 7.** Plan zostaje wysłany, token dociera do zdarzenia końcowego i jest pochłonięty. Nie zostaje żaden token, więc instancja jest zakończona.
+6. **Znowu jeden token.** Scalenie równoległe ma teraz token na każdym przepływie wejściowym. Pochłania oba i wytwarza jeden, który idzie do „Wyślij plan podróży”.
+
+7. **Nie zostaje żaden token.** Plan zostaje wysłany, token dociera do zdarzenia końcowego i zostaje pochłonięty, a instancja jest zakończona.
+
+</Steps>
+
+Numery na diagramie odpowiadają krokom.
 
 Gdyby w kroku 4 pokój był dostępny, token poszedłby z „Pokój dostępny?” prosto do wykluczającego scalenia, a reszta wyglądałaby tak samo. Tak czy inaczej na dolny przepływ wejściowy równoległego scalenia dociera dokładnie jeden token i właśnie dlatego model działa.
 
