@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 An end event shows where a path of the process ends and with what result. It is drawn as a circle with a thick single border. It seems the simplest element in BPMN, but it hides one of the most commonly misunderstood rules: an end event ends a path, not the whole process. This page explains that rule and introduces every kind of result an end event can have.
+
+<AtAGlance symbol="event-end" facts={[
+  { term: 'Drawn as', value: 'A circle with a thick single border' },
+  { term: 'Direction', value: 'Always throwing; any icon is filled' },
+  { term: 'Flows', value: 'Incoming only, never outgoing' },
+  { term: 'Ends', value: 'One path, not the instance (except terminate)' },
+]} />
 
 ## The role of an end event
 
@@ -23,31 +34,31 @@ A process instance ends when there is no token left in it. If the instance has o
 
 The complaint-handling diagram below shows this in an example.
 
-<BpmnViewer src="/diagrams/bpmn/end-events.bpmn" title="Complaint: different end events" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/end-events.bpmn" title="Complaint: different end events" height="460px" markers={[{ element: 'Split', n: 1 }, { element: 'VoucherSent', n: 2 }, { element: 'RefundIssued', n: 3 }, { element: 'RejectionSent', n: 4 }, { element: 'CaseClosed', n: 5 }]} />
 
-If the complaint is accepted, the parallel gateway splits the token into two: one goes to refunding the payment, the other to sending a discount voucher. Each path has its own end event. When the voucher has been sent, the voucher path ends, but the instance continues, because there is still a token in the refund task. The instance ends only when the refund has been made as well. So you do not have to merge parallel paths before the end for the instance to finish correctly, although it is sometimes done for readability.
+<DiagramLegend items={[
+  { n: 1, title: 'Two tokens after the split', text: 'If the complaint is accepted, the parallel gateway sends one token to refunding the payment and another to sending a discount voucher. Each path has its own end event.' },
+  { n: 2, title: 'The voucher path ends first', text: 'When the voucher has been sent, this path ends, but the instance continues, because there is still a token in the refund task.' },
+  { n: 3, title: 'The last token ends the instance', text: 'Only when the refund has been made as well does the instance end. Parallel paths do not have to be merged before the end, although it is sometimes done for readability.' },
+  { n: 4, title: 'Message end event', text: 'The rejection path ends by sending the customer a refusal.' },
+  { n: 5, title: 'Terminate end event', text: 'The fraud path closes the case for good, as described further down.' },
+]} />
 
 ## Results of end events
 
-An end event can have one of nine results. I describe each of them in detail in the second part of the chapter; here I introduce them briefly, with a focus on what happens to the instance.
+An end event can have one of nine results. Each has its own page in the second part of the chapter; the table focuses on what happens to the instance.
 
-The **none** end event, with no icon, simply ends the path. It is by far the most common end event.
-
-The **message** end event, with a filled envelope, sends a message to another participant and then ends the path. On the diagram, this is how the rejection path ends: the customer gets a refusal.
-
-The **signal** end event, with a filled triangle, broadcasts a signal and ends the path.
-
-The **error** end event, with a filled lightning bolt, throws an error. The error ends the whole scope in which it occurs, the sub-process or the process, and is passed upwards to the nearest place that can handle it: an error boundary event on that sub-process or an error event sub-process. This is the way to tell the parent process that a piece of work ended in a business failure.
-
-The **escalation** end event, with a filled upward arrow, raises an escalation to the enclosing scope and ends the path. Unlike an error, it does not automatically interrupt work in the enclosing scope; whoever catches the escalation decides whether work is interrupted.
-
-The **cancel** end event, with a filled X, can occur only inside a transaction sub-process. It cancels the transaction, which triggers compensation of the activities completed within it.
-
-The **compensation** end event, with filled rewind arrows, triggers compensation, that is, undoing the effects of activities completed earlier, and then ends the path.
-
-The **terminate** end event, drawn as a thick circle with a filled disc inside, immediately ends the whole scope it is in, together with all other work still running there. I discuss it in more detail below.
-
-The **multiple** end event, with a filled pentagon, performs several of the above results at once, for example sending a message and broadcasting a signal.
+| Result | What it does |
+| --- | --- |
+| <BpmnSymbol name="event-end" size={26} /> None | Simply ends the path. By far the most common end event. |
+| <BpmnSymbol name="event-end-message" size={26} /> Message | Sends a message to another participant, then ends the path. On the diagram, the rejection path ends this way. |
+| <BpmnSymbol name="event-end-signal" size={26} /> Signal | Broadcasts a signal, then ends the path. |
+| <BpmnSymbol name="event-end-error" size={26} /> Error | Throws an error that ends the whole scope it occurs in and is passed upwards to the nearest handler: an error boundary event or an error event sub-process. This is how a piece of work reports a business failure. |
+| <BpmnSymbol name="event-end-escalation" size={26} /> Escalation | Raises an escalation to the enclosing scope and ends the path. Unlike an error, it does not automatically interrupt the enclosing scope; whoever catches it decides. |
+| <BpmnSymbol name="event-end-cancel" size={26} /> Cancel | Only inside a transaction sub-process: cancels the transaction, which triggers compensation of the activities completed within it. |
+| <BpmnSymbol name="event-end-compensation" size={26} /> Compensation | Triggers compensation of activities completed earlier, then ends the path. |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Terminate | Immediately ends the whole scope it is in, together with all other work still running there. |
+| <BpmnSymbol name="event-end-multiple" size={26} /> Multiple | Performs several of these results at once, for example a message and a signal. |
 
 ## The terminate end event
 
@@ -55,7 +66,20 @@ The terminate end event is the only end event that affects other paths. When a t
 
 On the complaint diagram, the fraud path ends with a terminate end event. In this particular case it behaves the same as a plain end event, because after the exclusive gateway there is only one token in the instance. It is used deliberately, though, as a signal to the reader: this path closes the case for good. If someone later adds work before the gateway that runs in parallel, such as sending reminders, the terminate end event will cancel it.
 
-Use the terminate end event with care. It is useful when several parallel paths race for a result and, once one achieves it, the others make no sense, or when a path means the case is closed for good. It is not a good way to "tidy up" a process where you do not know where tokens have been left behind. If the author of a model does not know why an instance does not end, a terminate end event will hide the problem instead of solving it.
+Use the terminate end event with care.
+
+<Compare wrong="To tidy up unknown tokens" right="For a deliberate race or a final closure">
+<div slot="weaker">
+
+The author does not know why an instance does not end, and adds a terminate end event so that it does. The event hides the synchronisation problem instead of solving it.
+
+</div>
+<div slot="better">
+
+Several parallel paths race for a result, and once one achieves it the others make no sense; or a path means the case is closed for good. The terminate end event says exactly that.
+
+</div>
+</Compare>
 
 :::note[How engines handle it]
 Engines record in the instance history which end event was reached, and for a terminate end event also that other work was cancelled. Error and escalation end events are widely supported, the cancel end event only in engines that support transaction sub-processes, and the multiple end event rarely.
@@ -67,7 +91,12 @@ The specification does not require a process to have an end event, but if a proc
 
 ## Common mistakes
 
-The first mistake is believing that an end event ends the whole process, and then being surprised that the instance carries on because some parallel path is still waiting. The second is a path with no end event, for example the handling path of a boundary event. The third is using the terminate end event everywhere "just in case", which hides synchronisation errors. The fourth is an error end event where nothing catches it: the error then travels all the way up to the top-level process, and if there is no handler there either, the specification does not define what happens next, and an engine will usually raise an incident.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Believing an end event ends the whole process | The instance carries on, because a parallel path is still waiting | Follow every token to its own end |
+| A path with no end event, such as a boundary event's handling path | The token has nowhere to go and the path never ends cleanly | Give every path an explicit end event |
+| A terminate end event everywhere "just in case" | Synchronisation errors are hidden instead of fixed | Use terminate only for a deliberate race or final closure |
+| An error end event that nothing catches | The error travels up to the top-level process; if nothing handles it there, the specification does not say what happens, and an engine usually raises an incident | Catch every error with a boundary event or an error event sub-process |
 
 ## Sources
 

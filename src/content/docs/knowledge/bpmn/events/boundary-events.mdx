@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 A boundary event is an intermediate event attached to the border of an activity. It lets you react to something that happens while the activity is running: a deadline passing, a message arriving, an error occurring. It is one of the most powerful mechanisms in BPMN, because it lets you describe exception handling without cluttering the main path of the process. It is also a source of many misunderstandings, so it is worth understanding exactly how it works.
+
+<AtAGlance symbol="event-boundary-timer" facts={[
+  { term: 'Drawn as', value: 'A double-bordered circle on the border of a task, sub-process or call activity' },
+  { term: 'Direction', value: 'Always catching; no incoming flows' },
+  { term: 'Active', value: 'Exactly while the activity runs' },
+  { term: 'Variants', value: 'Interrupting (solid border) or non-interrupting (dashed)' },
+]} />
 
 ## What it looks like and where it goes
 
@@ -27,27 +38,42 @@ This has an important consequence for timers. A "5 days" boundary event counts f
 
 A boundary event can be interrupting or non-interrupting, which you recognise by the border of the circle: solid means interrupting, dashed means non-interrupting. The diagram below shows both on one activity.
 
-<BpmnViewer src="/diagrams/bpmn/boundary-events.bpmn" title="Preparing an offer: boundary events" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/boundary-events.bpmn" title="Preparing an offer: boundary events" height="400px" markers={[{ element: 'CustomerQuestion', n: 1 }, { element: 'FiveDays', n: 2 }]} />
 
 A salesperson prepares an offer at a customer's request. The task has two boundary events.
 
-The upper one, "Customer question", is a message event with a dashed border, so it is non-interrupting. If the customer sends a question while the offer is being prepared, an additional path starts: someone answers the question, and that path ends with its own end event. The offer task carries on throughout, as if nothing had happened. If the customer sends three questions, the path runs three times, each time with a new token.
-
-The lower one, "5 days", is a timer event with a solid border, so it is interrupting. If the offer is not ready within five days, the task is cancelled and the process continues only along the path that hands the case to the sales manager. The offer the salesperson was working on will not be sent along this path. That behaviour has to be accepted deliberately: do we really want to take the task away from the salesperson after five days? If not, a non-interrupting timer that only notifies the manager would be the right choice.
+<DiagramLegend items={[
+  { n: 1, title: 'Non-interrupting message: "Customer question"', text: 'If the customer sends a question while the offer is being prepared, an additional path starts: someone answers the question, and that path ends with its own end event. The offer task carries on throughout. Three questions mean three runs of the path, each with a new token.' },
+  { n: 2, title: 'Interrupting timer: "5 days"', text: 'If the offer is not ready within five days, the task is cancelled and the process continues only along the path that hands the case to the sales manager. The offer the salesperson was working on will not be sent. If taking the task away is not intended, a non-interrupting timer that only notifies the manager is the right choice.' },
+]} />
 
 ## What happens to the token
 
-The most precise way to describe boundary events is in terms of tokens.
+The most precise way to describe boundary events is in terms of tokens. The table follows one occurrence of the event.
 
-When an **interrupting** event occurs, the activity is cancelled and the token that was in it disappears. A new token appears on the flow leaving the boundary event. If the activity was a sub-process, all work inside it is cancelled, including every token that was moving there. The flow leaving the activity itself is not used, because the activity did not complete normally. The number of tokens in the instance does not change: one disappears, one appears.
-
-When a **non-interrupting** event occurs, the activity carries on and its token stays where it is. An additional token appears on the flow leaving the boundary event. From then on there are two tokens in the instance: one in the activity, the other on the handling path. So the handling path must take its token to some end, or the instance will never finish. Usually it ends with its own end event, but it can also rejoin the main path through a merging gateway, provided the synchronisation is thought through carefully.
+| Moment | Interrupting | Non-interrupting |
+| --- | --- | --- |
+| The activity | Is cancelled; if it is a sub-process, all work and tokens inside it are cancelled too | Carries on as if nothing had happened |
+| The token in the activity | Disappears | Stays where it is |
+| The flow leaving the boundary event | Gets a new token | Gets an additional token |
+| The flow leaving the activity | Is not used, because the activity did not complete normally | Is used later, when the activity completes |
+| Tokens in the instance | The same number: one disappears, one appears | One more: the handling path must take its token to some end, usually its own end event, or the instance never finishes |
 
 ## Which triggers can be attached
 
-Boundary events can have these triggers: message, timer, error, escalation, cancel, compensation, conditional, signal, multiple and parallel multiple. Error, cancel and compensation come only in the interrupting variant. Cancel can be attached only to a transaction sub-process. The other triggers have both variants.
+Ten triggers can be attached to an activity. Three of them are by far the most common, and three come only in the interrupting variant.
 
-Three of them are by far the most common. The **timer** event is used for time limits, reminders and escalation after a deadline. The **message** event lets you react to a message that arrives during the work, for example a customer cancelling an order. The **error** event catches a business error raised by the activity, for example a payment refusal, and routes the process to the path that handles it.
+| Trigger | Variants | Typical use |
+| --- | --- | --- |
+| <BpmnSymbol name="event-boundary-timer" size={26} /> Timer | Both | Time limits, reminders and escalation after a deadline |
+| <BpmnSymbol name="event-boundary-message" size={26} /> Message | Both | Reacting to a message that arrives during the work, such as a customer cancelling an order |
+| <BpmnSymbol name="event-boundary-error" size={26} /> Error | Interrupting only | Catching a business error raised by the activity, such as a payment refusal |
+| <BpmnSymbol name="event-boundary-escalation" size={26} /> Escalation | Both | Reacting to an escalation raised inside a sub-process |
+| <BpmnSymbol name="event-boundary-cancel" size={26} /> Cancel | Interrupting only | Only on a transaction sub-process |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> Compensation | Interrupting only | Linking the activity to its compensation activity by an association |
+| <BpmnSymbol name="event-boundary-conditional" size={26} /> Conditional | Both | Reacting when data changes during the work |
+| <BpmnSymbol name="event-boundary-signal" size={26} /> Signal | Both | Reacting to a broadcast, such as a general stop |
+| <BpmnSymbol name="event-boundary-multiple" size={26} /> Multiple, parallel multiple | Both | Any one, or all, of several triggers |
 
 ## Several events on one activity
 
@@ -65,11 +91,29 @@ An error event attached to a sub-process catches errors thrown inside it by an e
 
 ## Boundary event versus event sub-process
 
-A similar effect to a boundary event on a sub-process can be achieved with an event sub-process placed inside it. The difference is where the handling lands. A boundary event takes the handling outside the scope, into the parent process, so it has access to that process's data rather than to the sub-process's local data. An event sub-process handles the event inside the scope, so it has access to its local data, and an interrupting event sub-process ends the scope as if it had completed normally, after which the process continues along the normal outgoing flow. A good rule is to use a boundary event when the reaction concerns the parent process and should send it down a different path, and an event sub-process when the reaction is an internal matter of the scope.
+A similar effect to a boundary event on a sub-process can be achieved with an event sub-process placed inside it. The difference is where the handling lands.
+
+<Compare kind="options" wrong="Boundary event on the sub-process" right="Event sub-process inside it">
+<div slot="weaker">
+
+Takes the handling outside the scope, into the parent process, with access to that process's data rather than the sub-process's local data. Use it when the reaction concerns the parent process and should send it down a different path.
+
+</div>
+<div slot="better">
+
+Handles the event inside the scope, with access to its local data. An interrupting one ends the scope as if it had completed normally, and the process continues along the normal outgoing flow. Use it when the reaction is an internal matter of the scope.
+
+</div>
+</Compare>
 
 ## Common mistakes
 
-The first mistake is confusing interrupting and non-interrupting, that is, the wrong border on the circle. The consequences are serious: either work is cancelled unexpectedly, or the process does not react as expected. The second is a handling path of a non-interrupting event that rejoins the main path through a parallel gateway: the gateway will wait for a token that, if the event never occurs, will never come. The third is a handling path that does not end anywhere. The fourth is expecting a boundary event to catch something that arrived before the activity started or after it finished.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| The wrong border on the circle: interrupting and non-interrupting confused | Either work is cancelled unexpectedly, or the process does not react as expected | Decide deliberately whether the work should stop, and check the border |
+| A non-interrupting handling path rejoins the main path through a parallel gateway | The gateway waits for a token that never comes if the event does not occur | End the handling path with its own end event, or merge it with careful thought |
+| A handling path that does not end anywhere | The instance never finishes | Lead every handling path to an end event |
+| Expecting the event to catch something that arrived before the activity started or after it finished | Nothing is caught, because the event was not active | Attach the event to a sub-process that covers the whole period that matters |
 
 ## Sources
 
