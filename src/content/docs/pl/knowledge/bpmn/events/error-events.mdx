@@ -6,34 +6,62 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zdarzenie błędu (error) oznacza się błyskawicą. Opisuje sytuację, w której fragmentu pracy nie da się dokończyć w zwykły sposób, a wywołujący musi zareagować. W BPMN błąd jest zawsze sprawą biznesową, o której model wie i którą planuje: odrzucona płatność kartą, klient nieznaleziony w rejestrze, brak towaru. To nie jest awaria serwera ani błąd w kodzie.
+
+<AtAGlance symbol="event-intermediate-error" facts={[
+  { term: 'Ikona', value: 'Błyskawica' },
+  { term: 'Rzucane przez', value: 'Wyłącznie zdarzenie końcowe błędu' },
+  { term: 'Łapane przez', value: 'Zdarzenie brzegowe albo podproces zdarzeniowy, zawsze przerywające' },
+  { term: 'Oznacza', value: 'Zaplanowane niepowodzenie biznesowe, a nie awarię techniczną' },
+]} />
 
 ## Gdzie może wystąpić zdarzenie błędu
 
 Błąd ma bardzo charakterystyczny zestaw miejsc, a logika za nim stojąca jest prosta: błąd rzuca się na końcu zakresu i łapie poza nim.
 
-**Zdarzenie końcowe błędu**, z wypełnioną błyskawicą, rzuca błąd. To jedyny sposób na rzucenie błędu. Nie ma pośredniego rzucającego zdarzenia błędu, bo błąd zawsze kończy zakres, w którym wystąpił, więc zdarzenie, które go zgłasza, musi też kończyć ścieżkę.
-
-**Zdarzenie brzegowe błędu**, z pustą błyskawicą, łapie błąd rzucony wewnątrz czynności, do której jest przypięte. Jest zawsze przerywające, bo czynność już się nie powiodła i nie może trwać dalej.
-
-**Zdarzenie początkowe błędu** może uruchamiać podproces zdarzeniowy, również tylko w wariancie przerywającym. Łapie błąd rzucony w dowolnym miejscu zakresu, w którym leży podproces zdarzeniowy, i obsługuje go wewnątrz tego zakresu.
-
-Błąd nie może uruchomić procesu najwyższego poziomu i nie ma pośredniego łapiącego zdarzenia błędu na ścieżce procesu.
+| Położenie | Wolno? | Co robi |
+| --- | --- | --- |
+| <BpmnSymbol name="event-end-error" size={26} /> Zdarzenie końcowe | Tak | Rzuca błąd. To jedyny sposób, żeby go rzucić: błąd zawsze kończy zakres, w którym wystąpił, więc zdarzenie, które go zgłasza, musi też kończyć ścieżkę. |
+| <BpmnSymbol name="event-boundary-error" size={26} /> Zdarzenie brzegowe | Tak, tylko przerywające | Łapie błąd rzucony wewnątrz czynności, do której jest przyczepione. Czynność już się nie powiodła i nie może trwać dalej. |
+| <BpmnSymbol name="event-subprocess" size={26} /> Start podprocesu zdarzeniowego | Tak, tylko przerywające | Łapie błąd rzucony gdziekolwiek w otaczającym zakresie i obsługuje go wewnątrz tego zakresu. |
+| <BpmnSymbol name="event-start" size={26} /> Start procesu najwyższego poziomu | Nie | Błąd nigdy nie jest powodem rozpoczęcia procesu. |
+| <BpmnSymbol name="event-intermediate" size={26} /> Pośrednie, łapiące albo rzucające | Nie | Na błąd nie czeka się na ścieżce i nie zgłasza się go w jej środku. |
 
 ## Przykład
 
 Poniższy diagram pokazuje obsługę płatności jako podproces procesu zamówienia.
 
-<BpmnViewer src="/diagrams/bpmn/error-events-pl.bpmn" title="Płatność: zdarzenia błędu" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/error-events-pl.bpmn" title="Płatność: zdarzenia błędu" height="480px" markers={[{ element: 'PaymentRefused', n: 1 }, { element: 'PaymentFailed', n: 2 }, { element: 'AskOtherMethod', n: 3 }]} />
 
-Wewnątrz podprocesu karta jest obciążana, a bramka sprawdza wynik. Jeśli karta zostanie przyjęta, podproces kończy się pustym zdarzeniem końcowym, a proces zamówienia przechodzi do wysyłki. Jeśli karta zostanie odrzucona, ścieżka kończy się zdarzeniem końcowym błędu „Płatność odrzucona”. Błąd kończy cały podproces i zostaje złapany przez przypięte do niego zdarzenie brzegowe błędu. Proces zamówienia idzie wtedy ścieżką zdarzenia brzegowego: klient jest proszony o inną formę płatności. Zwykły przepływ wychodzący z podprocesu nie jest w tym przypadku używany.
+Wewnątrz podprocesu karta jest obciążana, a bramka sprawdza wynik. Jeśli karta zostanie przyjęta, podproces kończy się zdarzeniem pustym, a proces zamówienia idzie dalej do wysyłki.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie końcowe błędu', text: 'Jeśli karta zostanie odrzucona, ścieżka kończy się zdarzeniem „Płatność odrzucona”. Błąd kończy cały podproces.' },
+  { n: 2, title: 'Zdarzenie brzegowe błędu', text: 'Błąd łapie zdarzenie brzegowe przyczepione do podprocesu. Zwykły przepływ wychodzący z podprocesu nie zostaje użyty.' },
+  { n: 3, title: 'Proces nadrzędny idzie inną ścieżką', text: 'Proces zamówienia idzie ścieżką zdarzenia brzegowego, a klient zostaje poproszony o inną formę płatności.' },
+]} />
 
 ## Jak błąd znajduje swoją obsługę
 
-Gdy token dotrze do zdarzenia końcowego błędu, zakres, w którym ono leży, zostaje zakończony: wszystkie inne tokeny w tym zakresie znikają, a wszystkie trwające w nim czynności są anulowane. Następnie błąd jest przekazywany do kolejnych poziomów nadrzędnych, żeby znaleźć najbliższą pasującą obsługę.
+Gdy token dotrze do zdarzenia końcowego błędu, błąd szuka swojej obsługi w ustalonej kolejności.
 
-Pierwszym kandydatem jest podproces zdarzeniowy błędu wewnątrz zakresu, który rzucił błąd. Jeśli go nie ma, kolejnym kandydatem jest zdarzenie brzegowe błędu na czynności reprezentującej ten zakres, czyli na podprocesie albo czynności wywołania. Jeśli i tam go nie ma, błąd przechodzi poziom wyżej, do zakresu zawierającego tę czynność, i poszukiwanie się powtarza. Trwa to aż do procesu najwyższego poziomu.
+<Steps>
+
+1. **Zakres zostaje zakończony.** Wszystkie inne tokeny w zakresie, który rzucił błąd, zostają usunięte, a wszystkie trwające w nim czynności anulowane.
+
+2. **Najpierw sprawdzany jest podproces zdarzeniowy błędu wewnątrz zakresu.** Jeśli zakres zawiera pasujący, to on obsługuje błąd wewnątrz zakresu.
+
+3. **Potem zdarzenie brzegowe błędu na czynności.** Jeśli czynność reprezentująca zakres, czyli podproces albo wywołanie, ma pasujące zdarzenie brzegowe, proces nadrzędny idzie jego ścieżką.
+
+4. **W przeciwnym razie szukanie przechodzi poziom wyżej.** W ten sam sposób przeszukiwany jest zakres zawierający tę czynność, i tak dalej aż do procesu najwyższego poziomu.
+
+</Steps>
 
 Dopasowanie odbywa się po tożsamości błędu. Definicja błędu ma zwykle kod błędu, na przykład `PAYMENT_REFUSED`. Zdarzenie łapiące, które wskazuje konkretny błąd, łapie tylko ten błąd. Zdarzenie łapiące bez wskazania błędu łapie każdy błąd. Pozwala to budować zarówno precyzyjną obsługę znanych niepowodzeń, jak i ogólną obsługę wszystkiego innego, podobnie jak przy obsłudze wyjątków w językach programowania.
 
@@ -45,9 +73,20 @@ Oba łapią ten sam błąd. Różnica polega na tym, gdzie odbywa się obsługa.
 
 ## Błędy biznesowe i awarie techniczne
 
-Najważniejszą decyzją przy modelowaniu jest to, co w ogóle uznać za błąd. Błąd biznesowy to wynik, którego biznes się spodziewa i który potrafi nazwać: odmowa, odrzucenie, brakujący dokument. Należy do diagramu, ze zdarzeniem końcowym błędu i obsługą.
+Najważniejszą decyzją przy modelowaniu jest to, co w ogóle uznać za błąd.
 
-Awaria techniczna, na przykład przekroczony czas odpowiedzi usługi sieciowej, niedostępna baza danych albo wyjątek w kodzie, to coś innego. Zwykle nie zmienia biznesowego przebiegu procesu; pracę trzeba po prostu powtórzyć, a jeśli wciąż się nie udaje, ktoś musi się temu przyjrzeć. Rysowanie każdej awarii technicznej jako błędu BPMN czyni diagram nieczytelnym i miesza dwa rodzaje problemów. Większość silników obsługuje awarie techniczne poza modelem: ponawia próbę, a potem zgłasza incydent, który rozwiązuje operator.
+<Compare kind="options" wrong="Awaria techniczna" right="Błąd biznesowy">
+<div slot="weaker">
+
+Przekroczony czas odpowiedzi usługi, niedostępna baza danych, wyjątek w kodzie. Zwykle nie zmienia biznesowego przebiegu procesu: pracę trzeba ponowić, a jeśli dalej się nie udaje, ktoś musi się temu przyjrzeć. Silniki obsługują to poza modelem, przez ponowienia i incydent.
+
+</div>
+<div slot="better">
+
+Wynik, którego biznes się spodziewa i potrafi go nazwać: odmowa, odrzucenie, brak dokumentu. Należy na diagram, ze zdarzeniem końcowym błędu i obsługą. Rysowanie w ten sposób każdej awarii technicznej czyni diagram nieczytelnym.
+
+</div>
+</Compare>
 
 :::note[Jak to obsługują silniki]
 Zdarzenia błędu są szeroko obsługiwane we wszystkich miejscach dopuszczonych przez specyfikację. W Camundzie kod wykonujący zadanie, na przykład job worker albo delegat Javy, może jawnie rzucić błąd BPMN o danym kodzie, który model łapie tak samo jak błąd rzucony zdarzeniem końcowym błędu. Zwykły wyjątek w tym samym kodzie jest traktowany jako awaria techniczna: silnik ponawia zadanie i zgłasza incydent, gdy wyczerpią się próby.
@@ -55,7 +94,12 @@ Zdarzenia błędu są szeroko obsługiwane we wszystkich miejscach dopuszczonych
 
 ## Częste błędy
 
-Pierwszym błędem jest zdarzenie końcowe błędu bez żadnej obsługi powyżej, co w większości silników prowadzi do incydentu zamiast do zamierzonej ścieżki biznesowej. Drugim jest sytuacja odwrotna: modelowanie awarii technicznych jako błędów BPMN i rysowanie obsługi dla każdego wyjątku. Trzecim jest użycie błędu tam, gdzie praca nie powinna się zatrzymać. Jeśli proces nadrzędny ma się tylko dowiedzieć, że stało się coś nietypowego, a praca w podprocesie ma trwać dalej, właściwym narzędziem jest [eskalacja](/pl/knowledge/bpmn/events/escalation-events/). Czwartym jest zdarzenie brzegowe łapiące wszystkie błędy, które ukrywa błędy, których nikt nie zamierzał obsługiwać; lepiej łapać konkretne kody, a nieoczekiwane błędy pozwolić ujawnić.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Zdarzenie końcowe błędu bez żadnej obsługi wyżej | Większość silników zgłasza incydent zamiast pójść zamierzoną ścieżką biznesową | Każdemu rzucanemu błędowi daj pasujące zdarzenie łapiące |
+| Awarie techniczne modelowane jako błędy BPMN, z obsługą każdego wyjątku | Diagram staje się nieczytelny i miesza dwa rodzaje problemów | Ponowienia i incydenty zostaw silnikowi |
+| Błąd tam, gdzie praca nie powinna się zatrzymać | Podproces zostaje anulowany z powodu czegoś, co wymagało tylko powiadomienia | Użyj [eskalacji](/pl/knowledge/bpmn/events/escalation-events/) |
+| Zdarzenie brzegowe łapiące wszystkie błędy | Ukrywa błędy, których nikt nie zamierzał obsługiwać | Łap konkretne kody, a nieoczekiwane błędy niech wychodzą na wierzch |
 
 ## Źródła
 
