@@ -6,18 +6,44 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 
 Artifacts are the elements of BPMN that exist only for the reader. They have no effect on how a process runs: no token passes through them, no data is copied through them, and an engine ignores them. Their job is to make a diagram easier to understand by adding explanations and visual structure that the other elements cannot express. The specification defines two standard artifacts, the text annotation and the group, and the association that connects an annotation to what it describes.
 
-<BpmnViewer src="/diagrams/bpmn/artifacts.bpmn" title="Payment handling: annotations and a group" height="400px" />
+<AtAGlance symbol="annotation" facts={[
+  { term: 'Standard artifacts', value: 'Text annotation, group, association' },
+  { term: 'For', value: 'The reader only' },
+  { term: 'Execution', value: 'No effect; engines ignore them' },
+  { term: 'Connected by', value: 'Associations only' },
+]} />
 
-The example shows a short payment process with all three. A group gathers the three steps of payment handling. One text annotation explains that only card and bank transfer payments are accepted, and another says how long documents are kept. Each annotation is attached with an association to the activity it describes.
+<BpmnViewer src="/diagrams/bpmn/artifacts.bpmn" title="Payment handling: annotations and a group" height="400px" markers={[{ element: 'PaymentGroup', n: 1 }, { element: 'Note1', n: 2 }, { element: 'Note2', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Group', text: 'Gathers the three steps of payment handling, without changing how they run.' },
+  { n: 2, title: 'Text annotation', text: 'Says that only card and bank transfer payments are accepted, a constraint the diagram could not show otherwise. An association attaches it to the activity it describes.' },
+  { n: 3, title: 'Another annotation', text: 'Says how long documents are kept: a retention rule.' },
+]} />
 
 ## Text annotations
 
 A text annotation is drawn as an open square bracket with text beside it. It contains any comment that the modeller wants to add: a business rule that applies at this point, a reason for a design decision, a reference to a document, a known limitation. It is the BPMN equivalent of a comment in source code.
 
-A good annotation says something that the diagram cannot show by itself. "Only card and bank transfer" adds a constraint that would otherwise be invisible. "Kept for 5 years" adds a retention rule. An annotation that repeats what the diagram already shows, such as "The customer is notified" next to a task called "Notify customer", only adds clutter.
+<Compare wrong="Repeats the diagram" right="Adds what the diagram cannot show">
+<div slot="weaker">
+
+"The customer is notified" next to a task called "Notify customer". It adds clutter and nothing else.
+
+</div>
+<div slot="better">
+
+"Only card and bank transfer" adds a constraint that would otherwise be invisible. "Kept for 5 years" adds a retention rule.
+
+</div>
+</Compare>
 
 Annotations should be short. If an explanation needs more than two or three lines, it belongs in the documentation of the element, which modelling tools show when the element is selected, or in a separate document referenced from the annotation.
 
@@ -31,7 +57,13 @@ The same kind of dotted line, with an arrowhead, is used to connect a compensati
 
 A group is drawn as a rounded rectangle with a dash-dot border. It gathers elements that belong together for some reason that is not expressed by the flow: steps of one phase, activities subject to one regulation, work done by one team, a part of the process that is being redesigned.
 
-A group has three properties that distinguish it from a sub-process. It has no effect on execution: elements inside a group behave exactly as if the group were not there, tokens cross its border freely, and nothing starts or ends at it. It can cross the borders of lanes and even of pools, which a sub-process cannot. And it can overlap other groups, so the same element can belong to several groupings at the same time.
+A group has three properties that distinguish it from a sub-process.
+
+| | <BpmnSymbol name="group" size={26} /> Group | <BpmnSymbol name="subprocess" size={26} /> Sub-process |
+| --- | --- | --- |
+| Effect on execution | None: tokens cross its border freely, nothing starts or ends at it | A scope that starts, ends and can have boundary events |
+| Lanes and pools | Can cross both | Stays inside one pool |
+| Overlap | Can overlap other groups, so an element can belong to several | Cannot overlap |
 
 Formally, a group stands for a category value: the group "Payment handling" says that the elements inside it are in the category "Payment handling". Most modellers never need to know this, but it explains why groups can be used to express any classification, not only phases.
 
@@ -47,13 +79,12 @@ Custom artifacts can be valuable within an organisation, but they are not portab
 
 Artifacts are cheap to add, and a diagram can easily drown in them. A few habits keep them useful.
 
-Annotate the exceptions, not the rules. An annotation is most valuable where the reader would otherwise draw a wrong conclusion or miss an important constraint.
-
-Place annotations close to what they describe, with a short association, and away from the main flow, so that the reader can follow the process without reading every comment.
-
-Use groups sparingly, and only when the grouping says something that matters for the purpose of the diagram. Two or three groups on a diagram are informative; ten overlapping groups are noise.
-
-Keep annotations up to date. An annotation describes a rule that the diagram does not enforce, so when the rule changes, nothing reminds anyone to update the text. Outdated annotations are worse than none, because readers trust them.
+<DiagramLegend items={[
+  { n: 1, title: 'Annotate the exceptions, not the rules', text: 'An annotation is most valuable where the reader would otherwise draw a wrong conclusion or miss an important constraint.' },
+  { n: 2, title: 'Keep annotations close, and off the main flow', text: 'Use a short association, so that the reader can follow the process without reading every comment.' },
+  { n: 3, title: 'Use groups sparingly', text: 'Only when the grouping says something that matters for the purpose of the diagram. Two or three groups inform; ten overlapping groups are noise.' },
+  { n: 4, title: 'Keep annotations up to date', text: 'An annotation describes a rule that the diagram does not enforce, so nothing reminds anyone to update it. Outdated annotations are worse than none, because readers trust them.' },
+]} />
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 ignore text annotations, groups and associations when executing a process. The modelling tools display them, and Camunda's own modelling guidance recommends text annotations for explaining what the diagram cannot express by itself. Many teams also use the documentation field of each element, which is kept in the model file and shown in the modeller, for longer explanations.
@@ -61,7 +92,12 @@ Camunda 7 and Camunda 8 ignore text annotations, groups and associations when ex
 
 ## Common mistakes
 
-The first mistake is an annotation that repeats what the diagram already shows. The second is an annotation without an association, which leaves the reader unsure what it refers to. The third is using a group where a sub-process is needed, expecting it to scope events or data. The fourth is relying on custom artifacts in a diagram that will be opened in another tool.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| An annotation that repeats the diagram | Clutter without information | Annotate only what the diagram cannot show |
+| An annotation without an association | The reader cannot tell what it refers to | Attach it to the element it describes |
+| A group where a sub-process is needed | Events or data are expected to be scoped, and they are not | Use a sub-process when the elements share an event or data |
+| Custom artifacts in a diagram for other tools | Another tool shows plain shapes or nothing | Use text annotations and groups for exchanged diagrams |
 
 ## Sources
 

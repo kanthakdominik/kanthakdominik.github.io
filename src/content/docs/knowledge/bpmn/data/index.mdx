@@ -1,0 +1,57 @@
+---
+title: "Data in BPMN: overview"
+description: "What the BPMN standard says about data, what it deliberately leaves to process engines and other models, and how the data elements and artifacts of this chapter fit together."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Every process works with information. An order has items and a delivery address, a loan application has an amount and an applicant, an insurance claim has photos and an estimate. BPMN is a language for describing the flow of work, not the structure of information, but it does have a family of elements for showing which information a process needs, produces and keeps. This chapter describes those elements, and also the artifacts: text annotations, groups and associations, which add information for the reader without affecting how the process runs.
+
+## What BPMN says about data
+
+The specification gives data a modest but clear place. It lets a model show that information exists, where it comes from, which activities read it and which write it, and whether it lives only for the duration of one process instance or longer. It also lets a model define formally what goes into a process or an activity and what comes out of it.
+
+| BPMN does | BPMN does not |
+| --- | --- |
+| Show that information exists and where it comes from | Describe the structure of the data: fields, types, relations. A data element can point to an external definition, typically an XML Schema type; data models belong in UML class diagrams, entity-relationship diagrams or database schemas |
+| Show which activities read it and which write it | Say whether data is copied or shared, how it is stored, or how concurrent work on the same data is coordinated |
+| Show whether it lives for one instance or longer | Say how data is passed to an external system |
+| Define what goes into a process or activity and what comes out | Prescribe how an engine keeps data at run time; engines use their own variables and mappings, and the diagram's data elements mostly document them |
+
+## The data elements
+
+The data elements can be divided by how long the data lives and where it comes from.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/data/data-objects/', symbol: 'data-object', title: 'Data objects', text: 'Information within one process instance, created when needed and gone when the instance ends. Can be a collection and carry a state.' },
+  { href: '/knowledge/bpmn/data/data-io/', symbol: 'data-input', title: 'Data inputs and outputs', text: 'What a process or activity needs from outside and what it hands back: its interface.' },
+  { href: '/knowledge/bpmn/data/data-stores/', symbol: 'data-store', title: 'Data stores', text: 'Information that exists independently of the process and outlives every instance, such as a customer database.' },
+  { href: '/knowledge/bpmn/data/data-associations/', symbol: 'association', title: 'Data associations and properties', text: 'How data moves into and out of activities, the hidden variables of elements, and messages as data.' },
+]} />
+
+## Artifacts
+
+Artifacts are a separate family. A **text annotation** adds a comment for the reader, a **group** visually gathers elements that belong together, even across lanes, and an **association** attaches an annotation to the element it comments on. None of them affects the flow of the process.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/data/artifacts/', symbol: 'annotation', title: 'Artifacts', text: 'Text annotations, groups and associations: elements that exist only for the reader.' },
+]} />
+
+## How much data to show
+
+Data elements make a diagram richer and also busier. Every data object adds a shape and at least one dotted line, and a process with ten activities that each read and write three pieces of data quickly becomes unreadable. A good rule is to show data where it helps the reader understand the process: where a document is created, where its state changes in a way that matters, where a decision depends on it, and where information leaves the process for good. Data that every activity uses, such as the order in an order-handling process, does not need to be connected to every activity; it is often enough to show it once, or to say in a text annotation that all activities work on it.
+
+<Rule>
+Show data where it helps the reader understand the process: where a document is created, where its state changes in a way that matters, where a decision depends on it, and where it leaves the process.
+</Rule>
+
+Diagrams meant for execution are a slightly different case. There the data is defined in the engine's own terms, as variables and mappings, and drawing every variable as a data object duplicates information that is already in the model. Many teams draw data objects only for the documents and records that matter to business readers, and leave the technical data to the engine configuration.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Items and Data sub-clause and the Artifacts sub-clause

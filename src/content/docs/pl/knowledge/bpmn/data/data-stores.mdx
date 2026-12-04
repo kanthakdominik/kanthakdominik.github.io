@@ -6,22 +6,48 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Magazyn danych (data store) reprezentuje informację, która istnieje niezależnie od procesu: bazę klientów, katalog produktów, archiwum dokumentów, system księgowy. Rysuje się go jako walec, tradycyjny symbol bazy danych. Proces z niego czyta i do niego pisze, ale nie jest jego właścicielem. Magazyn danych był, zanim ruszyła instancja procesu, i będzie po jej zakończeniu.
+
+<AtAGlance symbol="data-store" facts={[
+  { term: 'Wygląd', value: 'Walec' },
+  { term: 'Żyje', value: 'Niezależnie od procesu, przed i po każdej instancji' },
+  { term: 'Współdzielony', value: 'Przez wszystkie instancje wszystkich procesów, które go używają' },
+  { term: 'Oznacza', value: 'Magazyn logiczny: tabelę, system, szafę z aktami' },
+]} />
 
 ## Magazyn danych czy obiekt danych
 
 Różnica między magazynem danych a [obiektem danych](/pl/knowledge/bpmn/data/data-objects/) to czas życia informacji i to, do kogo należy.
 
-Obiekt danych należy do jednej instancji procesu. Powstaje w trakcie instancji i znika razem z nią. Dwie instancje nigdy nie współdzielą obiektu danych.
+<Compare kind="options" wrong="Obiekt danych" right="Magazyn danych">
+<div slot="weaker">
 
-Magazyn danych nie należy do żadnej instancji. Istnieje samodzielnie, a każda instancja każdego procesu, który go używa, widzi tę samą zawartość. Gdy jedna instancja zapisze w CRM nowego klienta, następna instancja może go odczytać.
+Należy do jednej instancji procesu. Powstaje w trakcie instancji i znika razem z nią, a dwie instancje nigdy go nie współdzielą.
 
-<BpmnViewer src="/diagrams/bpmn/data-stores-pl.bpmn" title="Obsługa zamówienia: magazyny danych i obiekt danych" height="400px" />
+</div>
+<div slot="better">
 
-W przykładzie zamówienie jest sprawdzane w CRM, zapisywane w bazie zamówień i potwierdzane klientowi. CRM i baza zamówień to magazyny danych: istnieją niezależnie od tego konkretnego zamówienia, a wiele zamówień z nich czyta i do nich pisze. Samo zamówienie to obiekt danych: należy do tej instancji, a zadania, które je zapisują i potwierdzają, pracują na nim.
+Nie należy do żadnej instancji. Istnieje samodzielnie, a każda instancja każdego procesu, który go używa, widzi tę samą zawartość: gdy jedna instancja zapisze nowego klienta w CRM, następna może go odczytać.
 
-Przy wyborze między nimi przydaje się pytanie: „Czy ktoś będzie szukał tej informacji po zakończeniu procesu?”. Jeśli tak, bo informacja jest przechowywana na potrzeby raportowania, ze względów prawnych albo dla innych procesów, to jest to magazyn danych. Jeśli informacja ma znaczenie tylko, dopóki proces działa, to jest to obiekt danych.
+</div>
+</Compare>
+
+<BpmnViewer src="/diagrams/bpmn/data-stores-pl.bpmn" title="Obsługa zamówienia: magazyny danych i obiekt danych" height="400px" markers={[{ element: 'Crm', n: 1 }, { element: 'OrderDb', n: 2 }, { element: 'Order', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Magazyn danych „CRM”', text: 'Zamówienie jest w nim sprawdzane. Istnieje niezależnie od tego zamówienia.' },
+  { n: 2, title: 'Magazyn danych „Baza zamówień”', text: 'Tu zamówienie zostaje zapisane, razem ze wszystkimi innymi.' },
+  { n: 3, title: 'Obiekt danych „Zamówienie”', text: 'Należy do tej instancji; pracują z nim zadania, które je zapisują i potwierdzają.' },
+]} />
+
+<Rule>
+Zapytaj: czy ktoś będzie szukał tej informacji po zakończeniu procesu? Jeśli tak, to magazyn danych; jeśli liczy się tylko w trakcie procesu, obiekt danych.
+</Rule>
 
 ## Co reprezentuje magazyn danych
 
@@ -47,7 +73,12 @@ Camunda 7 i Camunda 8 nie wykonują magazynów danych. Odczyt i zapis w bazie da
 
 ## Częste błędy
 
-Pierwszy błąd to użycie obiektu danych dla informacji, która przeżywa instancję, na przykład rekordu klienta, albo magazynu danych dla informacji, która istnieje tylko w trakcie jednej instancji. Drugi to oczekiwanie, że czynność ruszy, gdy w magazynie pojawią się dane. Trzeci to rysowanie bezpośrednich asocjacji danych do bazy innego uczestnika zamiast modelowania komunikacji z nim. Czwarty to nazywanie magazynów danych od produktów technicznych na diagramie dla czytelników biznesowych, którzy znają system pod inną nazwą.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Zły czas życia | Kartoteka klienta narysowana jako obiekt danych albo dane jednej instancji jako magazyn | Zapytaj, czy ktoś będzie ich szukał po zakończeniu procesu |
+| Oczekiwanie, że czynność ruszy, gdy dane pojawią się w magazynie | Nic nie czeka na magazyn | Zamodeluj zmianę jako zdarzenie, na przykład warunkowe albo komunikat |
+| Asocjacje danych prosto do bazy innego uczestnika | Szczegół integracji technicznej ukrywa prawdziwą relację | Zamodeluj komunikację z tym uczestnikiem |
+| Nazwy produktów technicznych na diagramie biznesowym | Czytelnicy nie rozpoznają systemu | Używaj nazwy, którą zna biznes |
 
 ## Źródła
 

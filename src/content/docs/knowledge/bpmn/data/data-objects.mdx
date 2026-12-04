@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A data object stands for information that a process works with during one instance: an application, an order, an invoice, a report. It is drawn as a sheet of paper with a folded top right corner, and it is connected to the activities that read or write it with dotted lines. It is the most common data element on BPMN diagrams, and the one that business readers understand most easily, because it looks like a document.
+
+<AtAGlance symbol="data-object" facts={[
+  { term: 'Drawn as', value: 'A sheet with a folded top right corner' },
+  { term: 'Lives', value: 'Within one instance of its process or sub-process' },
+  { term: 'Variants', value: 'Collection (three lines), state in square brackets' },
+  { term: 'Drives the flow', value: 'Never; only sequence flow and events do' },
+]} />
 
 ## Data object and data object reference
 
@@ -17,15 +27,24 @@ This distinction matters mainly for states. Each reference can show the data obj
 
 ## An example
 
-<BpmnViewer src="/diagrams/bpmn/data-objects.bpmn" title="Loan application: data objects, a collection and a state" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/data-objects.bpmn" title="Loan application: data objects, a collection and a state" height="400px" markers={[{ element: 'Check', n: 1 }, { element: 'Docs', n: 2 }, { element: 'AppChecked', n: 3 }, { element: 'Score', n: 4 }]} />
 
-In the example, a bank handles a loan application. The "Check application" task reads two data objects: the application itself and the supporting documents. It produces the application in the state "checked", which the risk assessment then reads. The risk assessment produces a risk score, which the decision reads. The diagram shows not only the order of the work, but also what each step needs and what it leaves behind.
+<DiagramLegend items={[
+  { n: 1, title: 'Check application', text: 'The task reads two data objects: the application itself and the supporting documents.' },
+  { n: 2, title: 'A collection', text: '"Supporting documents" carries the three-line marker, because an application comes with several documents.' },
+  { n: 3, title: 'A state', text: 'The check produces "Application [checked]", which the risk assessment then reads.' },
+  { n: 4, title: 'Risk score', text: 'The assessment produces a score, which the decision reads. The diagram shows not only the order of the work, but what each step needs and leaves behind.' },
+]} />
 
 ## Reading and writing
 
 The dotted line between a data object and an activity is a data association, and its arrowhead shows the direction. An arrow from the data object to the activity means the activity reads it; an arrow from the activity to the data object means the activity writes it. A task can have several inputs and several outputs.
 
 Data associations do not affect the order of execution. The "Assess risk" task in the example does not start because the checked application exists; it starts because the sequence flow from "Check application" brings a token to it. The data association only documents that the task uses the application. If a process depends on data being available, that dependency must be expressed with sequence flow or events, not with data associations alone. This is one of the most common misreadings of BPMN diagrams, and it is worth stating plainly: data does not drive the flow.
+
+<Rule>
+Data does not drive the flow: an activity starts because a token reaches it, not because its input exists.
+</Rule>
 
 Data objects can also be connected to events. A message start event can output the data of the message that started the process, and a throwing message event can take a data object as the content of the message it sends.
 
@@ -51,7 +70,12 @@ Camunda 7 and Camunda 8 keep the data of a process instance in process variables
 
 ## Common mistakes
 
-The first mistake is expecting a data association to start an activity, when only sequence flow does that. The second is connecting a data object to every activity in the process, which buries the flow under dotted lines. The third is using a data object for information that outlives the instance, such as a customer record, which belongs in a data store. The fourth is showing many states of the same document without any of them mattering for the process, which adds shapes without adding meaning.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Expecting a data association to start an activity | Nothing happens until a token arrives | Express dependencies with sequence flow or events |
+| A data object connected to every activity | The flow is buried under dotted lines | Show it once, or say in an annotation that all activities use it |
+| A data object for information that outlives the instance | A customer record looks as if it disappears with the order | Use a data store |
+| Many states that do not matter | Shapes are added without meaning | Show only the states the process depends on |
 
 ## Sources
 

@@ -6,22 +6,44 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Obiekt danych to informacja, którą proces tworzy i używa wewnętrznie. **Wejście danych** (data input) i **wyjście danych** (data output) to coś innego: opisują, co proces albo czynność musi otrzymać z zewnątrz, żeby działać, i co oddaje, gdy kończy. Razem tworzą interfejs danych procesu, tak jak parametry i wartość zwracana tworzą interfejs funkcji w języku programowania.
 
+<AtAGlance symbol="data-input" facts={[
+  { term: 'Wygląd', value: 'Obiekt danych z pustą (wejście) albo wypełnioną (wyjście) strzałką' },
+  { term: 'Opisuje', value: 'Czego proces potrzebuje z zewnątrz i co oddaje' },
+  { term: 'Jak', value: 'Parametry i wartość zwracana funkcji' },
+  { term: 'Najważniejsze', value: 'Dla procesów wywoływanych i uruchamianych z zewnątrz' },
+]} />
+
 ## Jak wyglądają
 
-Wejście danych rysuje się jak obiekt danych, kartkę z zagiętym rogiem, z pustą strzałką w lewym górnym rogu. Wyjście danych wygląda tak samo, ale z wypełnioną strzałką. Różnica między pustym a wypełnionym jest taka sama jak przy zdarzeniach: puste znaczy odbieranie, wypełnione wytwarzanie.
+| Element | Wygląd | Znaczenie |
+| --- | --- | --- |
+| <BpmnSymbol name="data-object" size={26} /> Obiekt danych | Kartka z zagiętym rogiem | Informacja tworzona i używana wewnątrz procesu |
+| <BpmnSymbol name="data-input" size={26} /> Wejście danych | To samo, z pustą strzałką | Coś, co proces otrzymuje z zewnątrz |
+| <BpmnSymbol name="data-output" size={26} /> Wyjście danych | To samo, z wypełnioną strzałką | Coś, co proces oddaje, gdy kończy pracę |
 
-<BpmnViewer src="/diagrams/bpmn/data-io-pl.bpmn" title="Proces oceny kredytowej z wejściem i wyjściem danych" height="400px" />
+Różnica między pustym a wypełnionym jest taka sama jak przy zdarzeniach: puste oznacza odbieranie, wypełnione wytwarzanie.
 
-W przykładzie proces oceny kredytowej otrzymuje wniosek kredytowy jako wejście danych i zwraca decyzję kredytową jako wyjście danych. Wewnątrz procesu pierwsze zadanie odczytuje wejście i wytwarza ocenę, zwykły obiekt danych, który istnieje tylko w procesie. Drugie zadanie odczytuje ocenę i zapisuje wyjście. Wywołujący ten proces nie musi wiedzieć o ocenie; musi tylko przekazać wniosek i odebrać decyzję.
+<BpmnViewer src="/diagrams/bpmn/data-io-pl.bpmn" title="Proces oceny kredytowej z wejściem i wyjściem danych" height="400px" markers={[{ element: 'In', n: 1 }, { element: 'Assessment', n: 2 }, { element: 'Out', n: 3 }]} />
 
+<DiagramLegend items={[
+  { n: 1, title: 'Wejście danych „Wniosek kredytowy”', text: 'To, co proces otrzymuje. Odczytuje je pierwsze zadanie.' },
+  { n: 2, title: 'Obiekt danych „Ocena”', text: 'Zwykły obiekt danych, który istnieje tylko w obrębie procesu. Odczytuje go drugie zadanie.' },
+  { n: 3, title: 'Wyjście danych „Decyzja kredytowa”', text: 'To, co proces zwraca. Wywołujący musi tylko dostarczyć wniosek i odebrać decyzję; nie musi wiedzieć o ocenie.' },
+]} />
 ## Specyfikacja wejść i wyjść
 
 Za kształtami na diagramie specyfikacja definiuje dla każdego procesu i każdej czynności **specyfikację wejść i wyjść** (input-output specification). Wymienia ona wejścia i wyjścia danych i grupuje je w **zestawy wejść** (input sets) i **zestawy wyjść** (output sets).
 
-Zestaw wejść to kombinacja wejść, która wystarcza, żeby proces albo czynność mogły ruszyć. Najczęściej jest jeden zestaw wejść zawierający wszystkie wejścia. Kilka zestawów wejść wyraża alternatywy: na przykład weryfikacja tożsamości mogłaby ruszyć albo z numerem paszportu, albo z numerem dowodu osobistego i datą urodzenia. Zestaw wyjść to kombinacja wyjść wytwarzana razem, gdy praca się kończy; kilka zestawów wyjść wyraża różne rodzaje wyniku, na przykład wynik zwykły i wyjątkowy.
+| | Czym jest | Kilka takich zestawów wyraża |
+| --- | --- | --- |
+| **Zestaw wejść** (input set) | Kombinacja wejść, która wystarcza, żeby proces albo czynność mogły się zacząć | Alternatywy: sprawdzenie tożsamości może się zacząć od numeru paszportu albo od numeru PESEL i daty urodzenia |
+| **Zestaw wyjść** (output set) | Kombinacja wyjść wytwarzanych razem, gdy praca się kończy | Różne rodzaje wyniku, na przykład zwykły i wyjątkowy |
 
 Zestawów wejść i wyjść rzadko używa się na diagramach biznesowych, a większość narzędzi do modelowania nie daje wygodnego sposobu na ich edycję. Mają znaczenie głównie dla narzędzi i silników, które generują interfejsy z modelu. Czytelnikowi diagramu wystarczy wiedzieć, że wejścia i wyjścia istnieją i czym są.
 
@@ -43,7 +65,12 @@ Ani Camunda 7, ani Camunda 8 nie używa do wykonania wejść, wyjść i specyfik
 
 ## Częste błędy
 
-Pierwszy błąd to mylenie wejść danych z obiektami danych: wejście przychodzi spoza procesu, obiekt danych powstaje w jego wnętrzu. Drugi to wywoływany proces bez określonych wejść i wyjść, przez co każdy wywołujący musi zgadywać, co przekazać. Trzeci to modelowanie szczegółowych zestawów wejść i wyjść na diagramie dla czytelników biznesowych, którzy nic z nich nie mają. Czwarty to użycie wyjścia danych dla informacji, która jest używana tylko wewnątrz procesu i nigdy nie jest zwracana.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Mylenie wejść danych z obiektami danych | Informacja tworzona w procesie wygląda, jakby musiał ją dostarczyć wywołujący | Wejścia przychodzą z zewnątrz; obiekty danych powstają w środku |
+| Wywoływany proces bez określonych wejść i wyjść | Każdy wywołujący musi zgadywać, co przekazać | Zapisz interfejs, choćby jako wejścia danych na diagramie |
+| Szczegółowe zestawy wejść i wyjść na diagramie biznesowym | Czytelnicy nic z nich nie mają | Zostaw je narzędziom generującym interfejsy |
+| Wyjście danych dla informacji używanej tylko w środku | Interfejs obiecuje wynik, który nigdy nie jest zwracany | Użyj obiektu danych |
 
 ## Źródła
 
