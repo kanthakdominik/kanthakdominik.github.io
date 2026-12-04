@@ -6,6 +6,10 @@ sidebar:
   label: "Overview"
 ---
 
+import ElementCards from '../../../../../components/ElementCards.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 Gateways are the points of a process where the flow branches or comes together. They are drawn as diamonds, and the marker inside the diamond says how the gateway behaves. Gateways are among the most frequently used elements of BPMN and, at the same time, the elements where most modelling mistakes happen, because a diagram can look perfectly reasonable and still describe a process that hangs, runs a step twice or never ends. This chapter explains each type of gateway precisely enough that such mistakes can be recognised by reading the diagram.
 
 ## A gateway routes, it does not decide
@@ -13,6 +17,10 @@ Gateways are the points of a process where the flow branches or comes together. 
 A gateway is not work. It takes no time, nobody performs it and it has no result of its own. It only looks at the situation when a token arrives and sends the token on accordingly. This is why the specification places gateways next to activities and events as a separate family of flow objects: they control the flow, but they are not part of what the process does.
 
 This distinction has a practical consequence that is worth taking seriously. If a decision has to be made, for example whether a loan application is creditworthy, the decision is made by an activity: a person assesses the application, a service calculates a score, or a business rule task evaluates a DMN table. The gateway after that activity only reads the result and routes the process. A diagram in which the gateway itself is called "Assess creditworthiness" hides real work inside an element that, by definition, does none. Nobody can be assigned to it, nothing about it can be measured, and an engine cannot run it. The correct form is an activity "Assess creditworthiness" followed by a gateway "Creditworthy?".
+
+<Rule source="Chapter 11, good practices" href="/knowledge/bpmn/good-practices/">
+A gateway routes, it does not decide. The decision is made by the activity before it, and the gateway only reads the result.
+</Rule>
 
 The only exception to the rule that a gateway takes no time is the event-based gateway, which waits for one of several events. Even there, however, the waiting is done by the events after the gateway; the gateway only expresses that they compete with each other.
 
@@ -26,19 +34,28 @@ The specification also allows a gateway to have several incoming and several out
 
 ## The five types of gateway
 
-BPMN has five types of gateway, distinguished by the marker inside the diamond.
+BPMN has five types of gateway, distinguished by the marker inside the diamond. A process can also split and merge without any gateway, which is the subject of the last page of the chapter. Each card leads to the page about that type.
 
-The **exclusive gateway**, marked with an X or with no marker at all, chooses exactly one of several paths. It is the gateway for alternatives: either this or that. It is described on the page about the [exclusive gateway](/knowledge/bpmn/gateways/exclusive/).
+<ElementCards items={[
+  { href: '/knowledge/bpmn/gateways/exclusive/', symbol: 'gateway-exclusive', title: 'Exclusive gateway', text: 'Marked with an X or with no marker at all, it chooses exactly one of several paths. It is the gateway for alternatives: either this or that.' },
+  { href: '/knowledge/bpmn/gateways/parallel/', symbol: 'gateway-parallel', title: 'Parallel gateway', text: 'Marked with a plus sign, it starts all outgoing paths at once and, as a merge, waits until all incoming paths have arrived.' },
+  { href: '/knowledge/bpmn/gateways/inclusive/', symbol: 'gateway-inclusive', title: 'Inclusive gateway', text: 'Marked with a circle, it starts every path whose condition is true. As a merge, it waits for exactly those paths that are still on their way.' },
+  { href: '/knowledge/bpmn/gateways/event-based/', symbol: 'gateway-event-based', title: 'Event-based gateway', text: 'Marked with a pentagon inside a double circle, it chooses a path according to which event happens first, not according to data.' },
+  { href: '/knowledge/bpmn/gateways/complex/', symbol: 'gateway-complex', title: 'Complex gateway', text: 'Marked with an asterisk, it expresses rules the others cannot, such as continuing when two of three reviews have arrived. Rarely used and rarely supported.' },
+  { href: '/knowledge/bpmn/gateways/implicit-flows/', symbol: 'sequence-flow', title: 'Without a gateway', text: 'Several flows drawn out of or into an activity also split and merge the process. Sometimes this is a useful shortcut, sometimes a mistake.' },
+]} />
 
-The **parallel gateway**, marked with a plus sign, starts all outgoing paths at once and, as a merge, waits until all incoming paths have arrived. It is the gateway for work that happens at the same time. It is described on the page about the [parallel gateway](/knowledge/bpmn/gateways/parallel/).
+### Both roles in one table
 
-The **inclusive gateway**, marked with a circle, starts every path whose condition is true, which may be one, several or all of them. As a merge, it waits for exactly those paths that are still on their way. It is the most flexible gateway and also the hardest to understand; it is described on the page about the [inclusive gateway](/knowledge/bpmn/gateways/inclusive/).
+The same type behaves differently as a split and as a merge, so the table puts the two roles side by side. The pages of the chapter explain each cell in detail.
 
-The **event-based gateway**, marked with a pentagon inside a double circle, chooses a path not according to data, but according to which event happens first. It is described on the page about the [event-based gateway](/knowledge/bpmn/gateways/event-based/).
-
-The **complex gateway**, marked with an asterisk, expresses rules that the other gateways cannot, such as "continue when two of the three reviews have arrived". It is rarely used and rarely supported by engines; it is described on the page about the [complex gateway](/knowledge/bpmn/gateways/complex/).
-
-Finally, a process can also split and merge without any gateway at all, by drawing several flows out of or into an activity. These implicit splits and merges are described on the page about [splitting and merging without gateways](/knowledge/bpmn/gateways/implicit-flows/).
+| Gateway | As a split | As a merge |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Exclusive | One path: the first flow whose condition is true, otherwise the default flow | Lets every arriving token through immediately |
+| <BpmnSymbol name="gateway-parallel" size={26} /> Parallel | All paths, without conditions | Waits for a token on every incoming flow |
+| <BpmnSymbol name="gateway-inclusive" size={26} /> Inclusive | Every path whose condition is true | Waits for the paths that were started and can still arrive |
+| <BpmnSymbol name="gateway-event-based" size={26} /> Event-based | The path of the event that happens first | Not used for merging |
+| <BpmnSymbol name="gateway-complex" size={26} /> Complex | A rule written in words or as an expression | Continues when its activation rule is met |
 
 ## Conditions and the data they read
 
@@ -57,10 +74,6 @@ Not every process can or should be strictly block-structured. Paths may end sepa
 ## Naming gateways
 
 A splitting exclusive or inclusive gateway is usually named with a short question, and its outgoing flows with the answers. "Order complete?" with "yes" and "no", or "Claim amount?" with ranges, read naturally and make the diagram understandable without opening any properties. A parallel gateway is usually not named at all, because it makes no choice. A merging gateway is usually not named either, because its behaviour follows from its type. An event-based gateway is often left unnamed, because the events after it say what the process is waiting for.
-
-## The pages of this chapter
-
-The chapter continues with one page for each type of gateway. The [exclusive gateway](/knowledge/bpmn/gateways/exclusive/) page covers the choice of one path, the order of conditions, the default flow and the exclusive merge. The [parallel gateway](/knowledge/bpmn/gateways/parallel/) page covers splitting and synchronising, and the typical deadlocks. The [inclusive gateway](/knowledge/bpmn/gateways/inclusive/) page covers choosing one or more paths and, in detail, the semantics of the inclusive merge. The [event-based gateway](/knowledge/bpmn/gateways/event-based/) page covers the race between events, the elements that may follow it and the variant that starts a process. The [complex gateway](/knowledge/bpmn/gateways/complex/) page covers custom activation rules. The last page, on [splitting and merging without gateways](/knowledge/bpmn/gateways/implicit-flows/), covers multiple flows leaving and entering activities, and when that is a mistake and when it is a useful shortcut.
 
 ## Sources
 

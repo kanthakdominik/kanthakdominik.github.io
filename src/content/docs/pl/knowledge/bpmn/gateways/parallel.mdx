@@ -5,9 +5,21 @@ sidebar:
   order: 2
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Bramka równoległa to bramka dla pracy, która dzieje się w tym samym czasie. Jako rozgałęzienie uruchamia od razu wszystkie ścieżki wyjściowe, a jako scalenie czeka, aż dotrą wszystkie ścieżki wejściowe. Rysuje się ją jako romb ze znakiem plus w środku i często nazywa bramką AND. Niczego nie wybiera, co czyni ją najprostszą do opisania bramką, a jako scalenie jedną z najłatwiejszych do niewłaściwego użycia.
+
+<AtAGlance symbol="gateway-parallel" facts={[
+  { term: 'Jako rozgałęzienie', value: 'Uruchamia wszystkie ścieżki wyjściowe, bez warunków' },
+  { term: 'Jako scalenie', value: 'Czeka na token z każdego przepływu wejściowego, potem idzie dalej raz' },
+  { term: 'Typowy błąd', value: 'Scalanie ścieżek alternatywnych, które czeka bez końca' },
+  { term: 'W pliku modelu', value: '<code>parallelGateway</code>' },
+]} />
 
 ## Rozgałęzienie: wszystkie ścieżki, bez warunków
 
@@ -19,9 +31,16 @@ Gdy token dociera do rozgałęziającej bramki równoległej, bramka umieszcza p
 
 Scalająca bramka równoległa czeka, aż na każdym jej przepływie wejściowym pojawi się token. Tokeny, które przyjdą wcześniej, czekają przy bramce. Gdy dotrze ostatni, bramka zużywa po jednym tokenie z każdego przepływu wejściowego i wysyła jeden token przepływem wyjściowym. Nazywa się to synchronizacją i to jest powód, dla którego scalenie istnieje: krok za nim może potrzebować wyników wszystkich ścieżek i musi wykonać się raz, a nie raz na każdą ścieżkę.
 
-<BpmnViewer src="/diagrams/bpmn/parallel-gateway-pl.bpmn" title="Realizacja zamówienia: rozgałęzienie i scalenie równoległe" height="400px" />
+W przykładzie po otrzymaniu zamówienia, zanim paczka zostanie przekazana, muszą się wydarzyć trzy rzeczy. Żadna z nich nie zależy od pozostałych, więc są zamodelowane równolegle.
 
-W przykładzie po otrzymaniu zamówienia, zanim paczka zostanie przekazana, muszą się wydarzyć trzy rzeczy: towar zostaje skompletowany, faktura wystawiona, a kurier zamówiony. Żadna z nich nie zależy od pozostałych, więc są zamodelowane równolegle. Scalenie pilnuje, żeby paczka została przekazana dopiero wtedy, gdy wszystkie trzy są gotowe, i tylko raz.
+<BpmnViewer src="/diagrams/bpmn/parallel-gateway-pl.bpmn" title="Realizacja zamówienia: rozgałęzienie i scalenie równoległe" height="400px" markers={[{ element: 'Pick', n: 1 }, { element: 'Invoice', n: 2 }, { element: 'Courier', n: 3 }, { element: 'Join', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Skompletuj towar', text: 'Magazynier zbiera pozycje zamówienia.' },
+  { n: 2, title: 'Wystaw fakturę', text: 'W tym samym czasie system księgowy wystawia fakturę.' },
+  { n: 3, title: 'Zamów kuriera', text: 'Kurier zostaje zamówiony, również niezależnie od dwóch pozostałych kroków.' },
+  { n: 4, title: 'Scalenie', text: 'Paczka zostaje przekazana dopiero wtedy, gdy wszystkie trzy kroki są gotowe, i tylko raz.' },
+]} />
 
 ## Co dzieje się z nadmiarowymi tokenami
 
@@ -33,11 +52,19 @@ W dobrze zbudowanym modelu to się nigdy nie zdarza, bo każda ścieżka niesie 
 
 Najczęstszy błąd z bramką równoległą to użycie jej do scalenia ścieżek, które nie są równoległe. Jeśli bramka wykluczająca wybiera jedną z dwóch ścieżek, a te dwie ścieżki spotykają się w scaleniu równoległym, scalenie czeka na token na obu przepływach wejściowych. Przychodzi tylko jeden, bo bramka wykluczająca wysłała token tylko jedną ścieżką. Scalenie czeka bez końca, a instancja procesu się zawiesza.
 
-<BpmnViewer src="/diagrams/bpmn/parallel-deadlock-pl.bpmn" title="Zakleszczenie: alternatywne ścieżki scalone bramką równoległą" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock-pl.bpmn" title="Zakleszczenie: alternatywne ścieżki scalone bramką równoległą" height="380px" markers={[{ element: 'Warehouse', n: 1 }, { element: 'Supplier', n: 2 }, { element: 'Join', n: 3 }]} />
 
-W przykładzie zamówienie jest albo wysyłane z magazynu, albo zamawiane u dostawcy, nigdy jedno i drugie. Scalenie równoległe przed „Wyślij fakturę” nigdy więc nie dostanie drugiego tokenu i faktura nigdy nie zostanie wysłana. Na pierwszy rzut oka diagram wygląda wiarygodnie i to właśnie czyni ten błąd niebezpiecznym. Poprawka polega na scaleniu ścieżek alternatywnych bramką wykluczającą albo na doprowadzeniu ich bezpośrednio do następnej czynności.
+<DiagramLegend items={[
+  { n: 1, title: 'Wyślij z magazynu', text: 'Ta ścieżka rusza, gdy towar jest na stanie.' },
+  { n: 2, title: 'Zamów u dostawcy', text: 'Ta rusza w przeciwnym razie. W jednej instancji wykonuje się zawsze tylko jedna z dwóch.' },
+  { n: 3, title: 'Scalenie równoległe', text: 'Czeka na drugi token, który nigdy nie przyjdzie, więc faktura nigdy nie zostanie wysłana.' },
+]} />
 
-Takie zakleszczenie to odpowiednik klasycznego problemu z programowania współbieżnego. Warto zapamiętać prostą zasadę, która za nim stoi: typ scalenia musi pasować do liczby tokenów, które rzeczywiście mogą dotrzeć. Scalenie równoległe oczekuje wszystkich, scalenie wykluczające jednego.
+Na pierwszy rzut oka diagram wygląda wiarygodnie i to właśnie czyni ten błąd niebezpiecznym. Poprawka polega na scaleniu ścieżek alternatywnych bramką wykluczającą albo na doprowadzeniu ich bezpośrednio do następnej czynności. Takie zakleszczenie to odpowiednik klasycznego problemu z programowania współbieżnego, a zasada, która za nim stoi, jest na tyle krótka, że łatwo ją zapamiętać.
+
+<Rule>
+Typ scalenia musi pasować do liczby tokenów, które rzeczywiście mogą dotrzeć. Scalenie równoległe oczekuje wszystkich, scalenie wykluczające jednego.
+</Rule>
 
 ## Brak synchronizacji
 
@@ -53,11 +80,38 @@ Gdy ścieżki się nie scalają, nic jednak na nie nie czeka. Jeśli główna ś
 
 ## Bramka równoległa czy wiele instancji
 
-Rozgałęzienie równoległe z identycznymi gałęziami, takimi jak „Zapytaj dostawcę A”, „Zapytaj dostawcę B” i „Zapytaj dostawcę C”, zwykle lepiej zamodelować jako jedną [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/). Bramka równoległa pasuje, gdy gałęzie wykonują różne rodzaje pracy, jak w przykładzie z zamówieniem, albo gdy liczba gałęzi jest stała i każda ma własne znaczenie. Czynność wielu instancji pasuje, gdy ta sama praca jest wykonywana dla każdego elementu kolekcji, której rozmiar znany jest dopiero w trakcie wykonania.
+Rozgałęzienie równoległe z identycznymi gałęziami zwykle lepiej zamodelować jako jedną [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/).
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 realizują bramkę równoległą tak, jak opisuje ją specyfikacja: rozgałęzienie uruchamia wszystkie przepływy wyjściowe, scalenie czeka na token na każdym przepływie wejściowym. Żaden z silników nie wykrywa zakleszczenia spowodowanego złym scaleniem; instancja po prostu zostaje przy bramce, co w narzędziach do monitorowania (Cockpit i Operate) widać jako token, który się nie rusza. W Camundzie 7 warto też wiedzieć, że ścieżki po rozgałęzieniu nie działają w osobnych wątkach; są wykonywane jedna po drugiej w tej samej transakcji, aż każda dojdzie do stanu oczekiwania, chyba że skonfigurowano kontynuacje asynchroniczne.
-:::
+<Compare wrong="Trzy identyczne gałęzie" right="Jedna czynność wielu instancji">
+<div slot="wrong">
+
+Rozgałęzienie równoległe na „Zapytaj dostawcę A”, „Zapytaj dostawcę B” i „Zapytaj dostawcę C”, a po nim scalenie równoległe. Czwarty dostawca oznacza zmianę diagramu, a trzy gałęzie mówią trzy razy to samo.
+
+</div>
+<div slot="right">
+
+Jedna czynność „Zapytaj dostawcę”, oznaczona jako równoległa czynność wielu instancji na liście dostawców. Ta sama praca jest wykonywana dla każdego elementu kolekcji, której rozmiar znany jest dopiero w trakcie wykonania.
+
+</div>
+</Compare>
+
+Bramka równoległa pozostaje właściwym wyborem, gdy gałęzie wykonują różne rodzaje pracy, jak w przykładzie z zamówieniem, albo gdy liczba gałęzi jest stała i każda ma własne znaczenie.
+
+## Jak to obsługują silniki
+
+Camunda 7 i Camunda 8 realizują bramkę równoległą tak, jak opisuje ją specyfikacja: rozgałęzienie uruchamia wszystkie przepływy wyjściowe, scalenie czeka na token na każdym przepływie wejściowym. Żaden z silników nie wykrywa zakleszczenia spowodowanego złym scaleniem.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zakleszczona instancja po prostu zostaje przy bramce. W Operate widać ją jako token, który się nie rusza; incydent nie powstaje, bo z punktu widzenia silnika nic nie poszło źle.
+</TabItem>
+<TabItem label="Camunda 7">
+Zakleszczona instancja zostaje przy bramce i w Cockpicie widać ją jako token, który się nie rusza. Warto też wiedzieć, że ścieżki po rozgałęzieniu nie działają w osobnych wątkach: są wykonywane jedna po drugiej w tej samej transakcji, aż każda dojdzie do stanu oczekiwania, chyba że skonfigurowano kontynuacje asynchroniczne.
+</TabItem>
+<TabItem label="Specyfikacja">
+Specyfikacja określa, kiedy scalenie się uruchamia i które tokeny zużywa, ale nie to, jak wykryć albo zgłosić scalenie, które czeka. To zostawia narzędziom.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 

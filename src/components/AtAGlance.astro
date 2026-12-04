@@ -1,0 +1,104 @@
+---
+/**
+ * "At a glance" card shown right under the lead paragraph of an element page:
+ * the element's symbol and a handful of key facts (ideally four).
+ *
+ *   <AtAGlance symbol="gateway-exclusive" facts={[
+ *     { term: 'Splitting', value: 'Picks exactly one path' },
+ *     { term: 'In the model file', value: '<code>exclusiveGateway</code>' },
+ *   ]} />
+ *
+ * `value` may contain inline HTML (e.g. <code>). `symbol` is a BpmnSymbol name; omit it for
+ * topics without a notation symbol.
+ */
+import BpmnSymbol from './BpmnSymbol.astro';
+
+interface Props {
+	symbol?: string;
+	title?: string;
+	facts: { term: string; value: string }[];
+}
+const { symbol, facts } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const title = Astro.props.title ?? (lang === 'pl' ? 'W skrócie' : 'At a glance');
+---
+
+<aside class="at-a-glance not-content" aria-label={title} data-has-symbol={symbol ? '' : undefined}>
+	{
+		symbol && (
+			<div class="aag-symbol">
+				<BpmnSymbol name={symbol} size={60} />
+			</div>
+		)
+	}
+	<dl>
+		{
+			facts.map((f) => (
+				<div>
+					<dt>{f.term}</dt>
+					<dd set:html={f.value} />
+				</div>
+			))
+		}
+	</dl>
+</aside>
+
+<style>
+	.at-a-glance {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 1.25rem;
+		align-items: center;
+		margin: 1.75rem 0 2.25rem;
+		padding: 1.1rem 1.35rem;
+		border: 1px solid var(--fj-p-low);
+		border-radius: 0.6rem;
+		background: var(--fj-nav);
+	}
+	.at-a-glance[data-has-symbol] {
+		grid-template-columns: auto 1fr;
+	}
+	.aag-symbol {
+		width: 5.25rem;
+		height: 5.25rem;
+		display: grid;
+		place-items: center;
+		border-radius: 0.5rem;
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		--fj-card: var(--fj-p-low);
+	}
+	dl {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem 1.6rem;
+		margin: 0;
+	}
+	dt {
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.07em;
+		color: var(--sl-color-gray-3);
+	}
+	dd {
+		margin: 0.1rem 0 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+		color: var(--sl-color-white);
+	}
+	dd :global(code) {
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		padding: 0.05rem 0.3rem;
+		border-radius: 0.25rem;
+		font-size: 0.9em;
+	}
+	@media (max-width: 40rem) {
+		.at-a-glance[data-has-symbol] {
+			grid-template-columns: 1fr;
+		}
+		dl {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

@@ -6,14 +6,29 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A process can split and merge without a single diamond on the diagram. It is enough to draw several sequence flows out of an activity, or several flows into one. BPMN gives such constructions a precise meaning, and each of them behaves like one of the gateways described in this chapter. The difficulty is that the meaning is not written on the diagram: the reader has to know the rules. This page sets them out and explains when the shortcut is worth taking.
 
-The [sequence flow](/knowledge/bpmn/fundamentals/sequence-flow/) page in the fundamentals chapter introduces these rules briefly. Here they are described in full, in the context of the gateways they replace.
+The [sequence flow](/knowledge/bpmn/fundamentals/sequence-flow/) page in the fundamentals chapter introduces these rules briefly. Here they are described in full, in the context of the gateways they replace. In short, each construction behaves like one gateway:
 
-<BpmnViewer src="/diagrams/bpmn/implicit-flows.bpmn" title="Order handling: implicit split, conditional flows and implicit merge" height="400px" />
+| Drawn as | Behaves like |
+| --- | --- |
+| Several plain flows leaving an activity | <BpmnSymbol name="gateway-parallel" size={26} /> a parallel split |
+| Conditional flows (and a default flow) leaving an activity | <BpmnSymbol name="gateway-inclusive" size={26} /> an inclusive split, not an exclusive one |
+| Several flows entering an activity | <BpmnSymbol name="gateway-exclusive" size={26} /> an exclusive merge, which never waits |
 
-The example shows all three constructions in one process. After an order is registered, two plain flows leave the activity: confirmation and stock reservation start in parallel. After packing, one flow with a condition and one default flow leave the activity: an express courier or a standard one. Finally, two flows enter "Hand over parcel" directly, without a merging gateway.
+The example shows all three constructions in one process.
+
+<BpmnViewer src="/diagrams/bpmn/implicit-flows.bpmn" title="Order handling: implicit split, conditional flows and implicit merge" height="400px" markers={[{ element: 'Register', n: 1 }, { element: 'Pack', n: 2 }, { element: 'Ship', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Implicit parallel split', text: 'Two plain flows leave "Register order", so confirmation and stock reservation start in parallel.' },
+  { n: 2, title: 'Conditional flows', text: 'One flow with a condition and one default flow leave "Pack order": an express courier or a standard one.' },
+  { n: 3, title: 'Implicit merge', text: 'Two flows enter "Hand over parcel" directly, without a merging gateway.' },
+]} />
 
 ## Several flows leaving an activity
 
@@ -45,7 +60,13 @@ The same rule applies to end events with several incoming flows: each arriving t
 
 The three constructions are not equally risky. The implicit merge of alternative paths is the most widely accepted shortcut; many experienced modellers use it routinely, because it makes diagrams smaller without hiding anything that matters. The implicit parallel split is valid but often misread, so it suits technical audiences better than business ones. Conditional flows on activities are the most likely to be misunderstood, because their inclusive behaviour is counter-intuitive, and they are best kept for clearly secondary paths.
 
-Many teams adopt a simpler rule for the whole organisation: every split and every merge is drawn with an explicit gateway. Diagrams become slightly larger, but every branching point is visible, every type of branching is named by its marker, and no reader needs to remember the implicit rules. For models that will be executed by an engine and maintained by different people over years, this rule is a good default. For quick sketches and discussions, the shortcuts are perfectly acceptable.
+Many teams adopt a simpler rule for the whole organisation.
+
+<Rule>
+Every split and every merge is drawn with an explicit gateway.
+</Rule>
+
+Diagrams become slightly larger, but every branching point is visible, every type of branching is named by its marker, and no reader needs to remember the implicit rules. For models that will be executed by an engine and maintained by different people over years, this rule is a good default. For quick sketches and discussions, the shortcuts are perfectly acceptable.
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 both execute implicit splits and merges according to the specification: several unconditioned flows leaving an activity start parallel paths, conditional flows leaving an activity are evaluated independently, and an activity with several incoming flows starts once for every arriving token. Camunda's own modelling guidance recommends explicit gateways for readability.

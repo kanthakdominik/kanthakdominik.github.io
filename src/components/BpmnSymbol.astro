@@ -1,0 +1,203 @@
+---
+/**
+ * Small inline BPMN notation symbol, drawn as SVG in the current text colour.
+ * Used by AtAGlance, ElementCards and in tables.
+ *
+ *   <BpmnSymbol name="gateway-exclusive" size={28} />
+ *
+ * Names:
+ *   gateway-{exclusive|parallel|inclusive|event-based|event-based-start|parallel-event-based|complex}
+ *   event-{start|intermediate|boundary|end}[-throw][-{message|timer|error|signal|escalation|
+ *          conditional|link|compensation|cancel|terminate|multiple|parallel-multiple}]
+ *   task, task-{user|service|send|receive|script|business-rule|manual|mi-parallel|mi-sequential|loop}
+ *   subprocess, call-activity, transaction, event-subprocess, ad-hoc
+ *   data-object, data-input, data-output, data-store, pool, lane, group, annotation
+ *   sequence-flow, default-flow, conditional-flow, message-flow, association
+ */
+interface Props {
+	name: string;
+	size?: number;
+	label?: string;
+}
+const { name, size = 40, label } = Astro.props;
+
+const sw = 1.8;
+const fill = 'var(--fj-card, #fff)';
+
+function gatewayMarker(kind: string): string {
+	switch (kind) {
+		case 'exclusive':
+			return '<path d="M17.5 17.5 L30.5 30.5 M30.5 17.5 L17.5 30.5" stroke-width="3.2"/>';
+		case 'parallel':
+			return '<path d="M24 14.5 V33.5 M14.5 24 H33.5" stroke-width="3.2"/>';
+		case 'inclusive':
+			return '<circle cx="24" cy="24" r="8.5" stroke-width="2.6"/>';
+		case 'event-based':
+			return (
+				'<circle cx="24" cy="24" r="10" stroke-width="1.3"/><circle cx="24" cy="24" r="7.8" stroke-width="1.3"/>' +
+				'<path d="M24 19.2 L28.4 22.4 L26.7 27.4 H21.3 L19.6 22.4 Z" stroke-width="1.3"/>'
+			);
+		case 'event-based-start':
+			return '<circle cx="24" cy="24" r="10" stroke-width="1.3"/><path d="M24 19.2 L28.4 22.4 L26.7 27.4 H21.3 L19.6 22.4 Z" stroke-width="1.3"/>';
+		case 'parallel-event-based':
+			return '<circle cx="24" cy="24" r="10" stroke-width="1.3"/><path d="M24 17 V31 M17 24 H31" stroke-width="2.4"/>';
+		case 'complex':
+			return '<path d="M24 14.5 V33.5 M14.5 24 H33.5 M17.3 17.3 L30.7 30.7 M30.7 17.3 L17.3 30.7" stroke-width="2.8"/>';
+		default:
+			return '';
+	}
+}
+
+function eventMarker(trigger: string, filled: boolean): string {
+	const f = filled ? 'currentColor' : 'none';
+	switch (trigger) {
+		case 'message':
+			return filled
+				? '<rect x="16" y="18.5" width="16" height="11" fill="currentColor" stroke-width="1.2"/><path d="M16 18.5 L24 24.5 L32 18.5" stroke="var(--fj-card, #fff)" stroke-width="1.2"/>'
+				: '<rect x="16" y="18.5" width="16" height="11" stroke-width="1.4"/><path d="M16 18.5 L24 24.5 L32 18.5" stroke-width="1.4"/>';
+		case 'timer':
+			return '<circle cx="24" cy="24" r="9" stroke-width="1.5"/><path d="M24 24 L24 17.5 M24 24 L28.5 26" stroke-width="1.5"/><path d="M24 15 v1.6 M33 24 h-1.6 M24 33 v-1.6 M15 24 h1.6" stroke-width="1.2"/>';
+		case 'error':
+			return `<path d="M16.5 31 L20.5 18 L26 26 L31.5 16.5 L27.5 29.5 L22 22 Z" fill="${f}" stroke-width="1.4" stroke-linejoin="round"/>`;
+		case 'signal':
+			return `<path d="M24 15.5 L32.5 30.5 H15.5 Z" fill="${f}" stroke-width="1.5" stroke-linejoin="round"/>`;
+		case 'escalation':
+			return `<path d="M24 15.5 L30.5 31.5 L24 26.5 L17.5 31.5 Z" fill="${f}" stroke-width="1.5" stroke-linejoin="round"/>`;
+		case 'conditional':
+			return '<rect x="18" y="16" width="12" height="16" stroke-width="1.4"/><path d="M20.5 20 h7 M20.5 23 h7 M20.5 26 h7 M20.5 29 h7" stroke-width="1.2"/>';
+		case 'link':
+			return `<path d="M16 21 H25 V17 L32.5 24 L25 31 V27 H16 Z" fill="${f}" stroke-width="1.4" stroke-linejoin="round"/>`;
+		case 'compensation':
+			return `<path d="M23.5 17.5 V30.5 L16 24 Z M32 17.5 V30.5 L24.5 24 Z" fill="${f}" stroke-width="1.4" stroke-linejoin="round"/>`;
+		case 'cancel':
+			return `<path d="M18.5 16.2 L24 21.7 L29.5 16.2 L31.8 18.5 L26.3 24 L31.8 29.5 L29.5 31.8 L24 26.3 L18.5 31.8 L16.2 29.5 L21.7 24 L16.2 18.5 Z" fill="${f}" stroke-width="1.3" stroke-linejoin="round"/>`;
+		case 'terminate':
+			return '<circle cx="24" cy="24" r="9.5" fill="currentColor" stroke="none"/>';
+		case 'multiple':
+			return `<path d="M24 15.5 L32.2 21.5 L29.1 31 H18.9 L15.8 21.5 Z" fill="${f}" stroke-width="1.4" stroke-linejoin="round"/>`;
+		case 'parallel-multiple':
+			return '<path d="M21.5 15.5 H26.5 V21.5 H32.5 V26.5 H26.5 V32.5 H21.5 V26.5 H15.5 V21.5 H21.5 Z" stroke-width="1.4" stroke-linejoin="round"/>';
+		default:
+			return '';
+	}
+}
+
+function event(parts: string[]): string {
+	const position = parts[0];
+	const throwing = parts.includes('throw') || position === 'end';
+	const trigger = parts.filter((p) => p !== 'throw').slice(1).join('-');
+	let ring = '';
+	if (position === 'start') ring = `<circle cx="24" cy="24" r="17" stroke-width="${sw}" fill="${fill}"/>`;
+	if (position === 'end') ring = `<circle cx="24" cy="24" r="16.5" stroke-width="3.6" fill="${fill}"/>`;
+	if (position === 'intermediate' || position === 'boundary')
+		ring = `<circle cx="24" cy="24" r="17.5" stroke-width="1.5" fill="${fill}"/><circle cx="24" cy="24" r="14.5" stroke-width="1.5"/>`;
+	return ring + eventMarker(trigger, throwing);
+}
+
+function taskIcon(kind: string): string {
+	switch (kind) {
+		case 'user':
+			return '<circle cx="12.5" cy="14.5" r="2.6" stroke-width="1.2"/><path d="M7.5 21.5 c0-3.4 2.2-4.6 5-4.6 s5 1.2 5 4.6" stroke-width="1.2"/>';
+		case 'service':
+			return '<circle cx="12.5" cy="16" r="2.2" stroke-width="1.2"/><circle cx="12.5" cy="16" r="4.6" stroke-width="1.2" stroke-dasharray="2 1.6"/>';
+		case 'send':
+			return '<rect x="8" y="12.5" width="10" height="7" fill="currentColor" stroke-width="1"/><path d="M8 12.5 L13 16.5 L18 12.5" stroke="var(--fj-card, #fff)" stroke-width="1"/>';
+		case 'receive':
+			return '<rect x="8" y="12.5" width="10" height="7" stroke-width="1.1"/><path d="M8 12.5 L13 16.5 L18 12.5" stroke-width="1.1"/>';
+		case 'script':
+			return '<path d="M9 11.5 h8 c-2 2-2 4 0 6 s2 4 0 6 h-8 c2-2 2-4 0-6 s-2-4 0-6 Z" stroke-width="1.1"/><path d="M10.5 14.5 h4.5 M11 17.5 h4.5 M10.5 20.5 h4.5" stroke-width="0.9"/>';
+		case 'business-rule':
+			return '<rect x="7.5" y="11.5" width="11" height="8.5" stroke-width="1.1"/><path d="M7.5 14.3 h11 M7.5 17.1 h11 M11 14.3 v5.7" stroke-width="1"/><rect x="7.5" y="11.5" width="11" height="2.8" fill="currentColor"/>';
+		case 'manual':
+			return '<path d="M7.5 19.5 V15 l4-3 h6.5 M11 15.2 h7.5 M11 17.4 h7 M11 19.5 h5.5" stroke-width="1.1" stroke-linejoin="round"/>';
+		default:
+			return '';
+	}
+}
+
+function draw(n: string): string {
+	const [head, ...rest] = n.split('-');
+	if (head === 'gateway') {
+		return `<path d="M24 3.5 L44.5 24 L24 44.5 L3.5 24 Z" stroke-width="${sw}" fill="${fill}" stroke-linejoin="round"/>` + gatewayMarker(rest.join('-'));
+	}
+	if (head === 'event') return event(rest);
+	const box = (extra = '', w = sw) => `<rect x="4" y="9" width="40" height="30" rx="5" stroke-width="${w}" fill="${fill}"/>${extra}`;
+	const plus = '<rect x="20" y="30" width="8" height="8" stroke-width="1.2"/><path d="M24 31.6 v4.8 M21.6 34 h4.8" stroke-width="1.2"/>';
+	switch (n) {
+		case 'task':
+			return box();
+		case 'task-mi-parallel':
+			return box('<path d="M20.5 30 v7 M24 30 v7 M27.5 30 v7" stroke-width="1.6"/>');
+		case 'task-mi-sequential':
+			return box('<path d="M20.5 30.5 h7 M20.5 33.5 h7 M20.5 36.5 h7" stroke-width="1.6"/>');
+		case 'task-loop':
+			return box('<path d="M27 33.5 a3.4 3.4 0 1 1 -1.2 -2.6" stroke-width="1.4"/><path d="M26.4 29 l-0.3 2.4 l2.4 0.1" stroke-width="1.3"/>');
+		case 'subprocess':
+			return box(plus);
+		case 'call-activity':
+			return box(plus, 3.6);
+		case 'transaction':
+			return box('<rect x="7" y="12" width="34" height="24" rx="3" stroke-width="1.3"/>' + plus);
+		case 'event-subprocess':
+			return box(plus).replace(`stroke-width="${sw}"`, `stroke-width="${sw}" stroke-dasharray="3 2.2"`);
+		case 'ad-hoc':
+			return box('<path d="M20 33 c1.3-2 2.7-2 4 0 s2.7 2 4 0" stroke-width="1.5"/>');
+		case 'data-object':
+		case 'data-input':
+		case 'data-output': {
+			let s = `<path d="M12 4.5 H29 L37 12.5 V43.5 H12 Z" stroke-width="${sw}" fill="${fill}" stroke-linejoin="round"/><path d="M29 4.5 V12.5 H37" stroke-width="${sw}" stroke-linejoin="round"/>`;
+			if (n !== 'data-object')
+				s += `<path d="M15 13 H19.5 V10.5 L24 14.5 L19.5 18.5 V16 H15 Z" fill="${n === 'data-output' ? 'currentColor' : 'none'}" stroke-width="1.2" stroke-linejoin="round"/>`;
+			return s;
+		}
+		case 'data-store':
+			return `<path d="M7 11 V37 C7 41.5 41 41.5 41 37 V11" stroke-width="${sw}" fill="${fill}"/><ellipse cx="24" cy="11" rx="17" ry="4.5" stroke-width="${sw}" fill="${fill}"/><path d="M7 15.5 C7 20 41 20 41 15.5 M7 20 C7 24.5 41 24.5 41 20" stroke-width="1.3"/>`;
+		case 'pool':
+			return `<rect x="3" y="9" width="42" height="30" stroke-width="${sw}" fill="${fill}"/><path d="M10 9 V39" stroke-width="${sw}"/>`;
+		case 'lane':
+			return `<rect x="3" y="9" width="42" height="30" stroke-width="${sw}" fill="${fill}"/><path d="M10 9 V39 M10 24 H45" stroke-width="${sw}"/>`;
+		case 'group':
+			return `<rect x="4" y="9" width="40" height="30" rx="5" stroke-width="1.6" stroke-dasharray="6 2.5 1.2 2.5"/>`;
+		case 'annotation':
+			return '<path d="M16 9 H9 V39 H16" stroke-width="1.8"/><path d="M14 18 h22 M14 24 h18 M14 30 h20" stroke-width="1.2" opacity=".55"/>';
+		case 'sequence-flow':
+			return '<path d="M5 24 H39" stroke-width="1.8"/><path d="M38 19.5 L44 24 L38 28.5 Z" fill="currentColor" stroke-width="1"/>';
+		case 'default-flow':
+			return '<path d="M5 24 H39 M10 20 L14 28" stroke-width="1.8"/><path d="M38 19.5 L44 24 L38 28.5 Z" fill="currentColor" stroke-width="1"/>';
+		case 'conditional-flow':
+			return `<path d="M15 24 H39" stroke-width="1.8"/><path d="M4 24 L9.5 20 L15 24 L9.5 28 Z" stroke-width="1.4" fill="${fill}"/><path d="M38 19.5 L44 24 L38 28.5 Z" fill="currentColor" stroke-width="1"/>`;
+		case 'message-flow':
+			return `<circle cx="7.5" cy="24" r="3" stroke-width="1.4" fill="${fill}"/><path d="M10.5 24 H38" stroke-width="1.6" stroke-dasharray="4 2.6"/><path d="M37.5 19.5 L44 24 L37.5 28.5 Z" stroke-width="1.4" fill="${fill}"/>`;
+		case 'association':
+			return '<path d="M5 24 H43" stroke-width="1.6" stroke-dasharray="1.6 3" stroke-linecap="round"/>';
+		default: {
+			if (head === 'task') return box(taskIcon(rest.join('-')));
+			return box();
+		}
+	}
+}
+
+const svg = draw(name);
+---
+
+<svg
+	class="bpmn-symbol"
+	viewBox="0 0 48 48"
+	width={size}
+	height={size}
+	fill="none"
+	stroke="currentColor"
+	stroke-linecap="round"
+	role={label ? 'img' : undefined}
+	aria-label={label}
+	aria-hidden={label ? undefined : 'true'}
+	set:html={svg}
+/>
+
+<style>
+	.bpmn-symbol {
+		display: inline-block;
+		flex: none;
+		vertical-align: middle;
+	}
+</style>

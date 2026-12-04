@@ -1,0 +1,93 @@
+---
+/**
+ * Page title with a chapter bar for pages inside a chapter listed in src/data/chapters.ts.
+ * The first page of a chapter (its overview) shows "Chapter 5 of 12 · 7 pages · about 40 min"
+ * with a position bar; every other page shows a small "Chapter 5 · Gateways" link back to it.
+ */
+import { getCollection } from 'astro:content';
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { sections } from '../../data/chapters';
+
+const route = Astro.locals.starlightRoute;
+const lang: 'en' | 'pl' = route.lang === 'pl' ? 'pl' : 'en';
+const prefix = lang === 'pl' ? 'pl/' : '';
+const id = route.entry.id.replace(/^pl\//, '');
+
+let bar: null | { kind: 'overview' | 'page'; n: number; total: number; title: string; pages: number; minutes: number; href: string } = null;
+
+for (const chapters of sections) {
+	const i = chapters.findIndex((c) => id === c.dir || id.startsWith(c.dir + '/'));
+	if (i === -1) continue;
+	const ch = chapters[i];
+	const pages = (await getCollection('docs', (e) => e.id === prefix + ch.dir || e.id.startsWith(prefix + ch.dir + '/')))
+		.sort((a, b) => (a.data.sidebar.order ?? 999) - (b.data.sidebar.order ?? 999) || a.id.localeCompare(b.id));
+	const words = pages.reduce((sum, e) => sum + (e.body ?? '').split(/\s+/).length, 0);
+	const first = pages[0];
+	bar = {
+		kind: first && first.id === route.entry.id ? 'overview' : 'page',
+		n: i + 1,
+		total: chapters.length,
+		title: ch.title[lang],
+		pages: pages.length,
+		minutes: Math.max(5, Math.round(words / 180 / 5) * 5),
+		href: first ? '/' + first.id.replace(/\/index$/, '') + '/' : '#',
+	};
+}
+
+const t = {
+	en: { chapter: 'Chapter', of: 'of', pages: (n: number) => `${n} pages`, min: (m: number) => `about ${m} min` },
+	pl: {
+		chapter: 'Rozdział',
+		of: 'z',
+		pages: (n: number) => `${n} ${n === 1 ? 'strona' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'strony' : 'stron'}`,
+		min: (m: number) => `ok. ${m} min`,
+	},
+}[lang];
+---
+
+{
+	bar && bar.kind === 'overview' && (
+		<p class="chapter-bar">
+			<span>
+				{t.chapter} {bar.n} {t.of} {bar.total} · {t.pages(bar.pages)} · {t.min(bar.minutes)}
+			</span>
+			<i style={`--progress: ${(bar.n / bar.total) * 100}%`} aria-hidden="true" />
+		</p>
+	)
+}
+{
+	bar && bar.kind === 'page' && (
+		<p class="chapter-bar">
+			<a href={bar.href}>
+				{t.chapter} {bar.n} · {bar.title}
+			</a>
+		</p>
+	)
+}
+<Default />
+
+<style>
+	.chapter-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin: 0.75rem 0 -0.5rem;
+		font-size: var(--sl-text-xs);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--fj-p-text);
+	}
+	.chapter-bar a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.chapter-bar a:hover {
+		text-decoration: underline;
+	}
+	.chapter-bar i {
+		flex: 0 0 7.5rem;
+		height: 4px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, var(--fj-p) var(--progress), var(--fj-p-low) var(--progress));
+	}
+</style>

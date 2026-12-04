@@ -6,6 +6,10 @@ sidebar:
   label: "Przegląd"
 ---
 
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Bramki to miejsca procesu, w których przepływ się rozgałęzia albo schodzi z powrotem. Rysuje się je jako romby, a znacznik wewnątrz rombu mówi, jak bramka się zachowuje. Bramki należą do najczęściej używanych elementów BPMN i zarazem do tych, przy których popełnia się najwięcej błędów, bo diagram może wyglądać zupełnie rozsądnie, a mimo to opisywać proces, który się zawiesza, wykonuje krok dwa razy albo nigdy się nie kończy. Ten rozdział opisuje każdy typ bramki na tyle dokładnie, żeby takie błędy dało się rozpoznać przy czytaniu diagramu.
 
 ## Bramka kieruje, nie rozstrzyga
@@ -13,6 +17,10 @@ Bramki to miejsca procesu, w których przepływ się rozgałęzia albo schodzi z
 Bramka nie jest pracą. Nie zajmuje czasu, nikt jej nie wykonuje i nie ma własnego wyniku. Patrzy tylko na sytuację w chwili, gdy dociera do niej token, i odpowiednio przesyła token dalej. Dlatego specyfikacja traktuje bramki jako osobną rodzinę obiektów przepływu, obok czynności i zdarzeń: sterują przepływem, ale nie są częścią tego, co proces robi.
 
 To rozróżnienie ma praktyczną konsekwencję, którą warto traktować poważnie. Jeśli trzeba podjąć decyzję, na przykład czy wnioskodawca kredytu jest wiarygodny, podejmuje ją czynność: człowiek ocenia wniosek, usługa oblicza scoring albo zadanie reguły biznesowej oblicza tabelę DMN. Bramka za tą czynnością tylko odczytuje wynik i kieruje procesem. Diagram, na którym sama bramka nazywa się „Oceń zdolność kredytową”, ukrywa prawdziwą pracę w elemencie, który z definicji żadnej pracy nie wykonuje. Nie da się jej nikomu przydzielić, niczego w niej zmierzyć, a silnik nie potrafi jej wykonać. Poprawna postać to czynność „Oceń zdolność kredytową”, a po niej bramka „Zdolność kredytowa?”.
+
+<Rule source="Rozdział 11, dobre praktyki" href="/pl/knowledge/bpmn/good-practices/">
+Bramka kieruje, ale nie rozstrzyga. Decyzję podejmuje czynność przed nią, a bramka tylko odczytuje jej wynik.
+</Rule>
 
 Jedynym wyjątkiem od zasady, że bramka nie zajmuje czasu, jest bramka oparta na zdarzeniach, która czeka na jedno z kilku zdarzeń. Ale i tam czekają w istocie zdarzenia za bramką; bramka wyraża tylko, że rywalizują one ze sobą.
 
@@ -26,19 +34,28 @@ Specyfikacja pozwala też, żeby bramka miała jednocześnie kilka przepływów 
 
 ## Pięć typów bramek
 
-BPMN ma pięć typów bramek, które różnią się znacznikiem wewnątrz rombu.
+BPMN ma pięć typów bramek, które różnią się znacznikiem wewnątrz rombu. Proces może się też rozgałęziać i scalać bez żadnej bramki; temu poświęcona jest ostatnia strona rozdziału. Każda karta prowadzi do strony o danym typie.
 
-**Bramka wykluczająca**, oznaczona literą X albo bez znacznika, wybiera dokładnie jedną z kilku ścieżek. To bramka dla alternatyw: albo to, albo tamto. Opisuje ją strona o [bramce wykluczającej](/pl/knowledge/bpmn/gateways/exclusive/).
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/gateways/exclusive/', symbol: 'gateway-exclusive', title: 'Bramka wykluczająca', text: 'Oznaczona literą X albo bez znacznika, wybiera dokładnie jedną z kilku ścieżek. To bramka dla alternatyw: albo to, albo tamto.' },
+  { href: '/pl/knowledge/bpmn/gateways/parallel/', symbol: 'gateway-parallel', title: 'Bramka równoległa', text: 'Oznaczona znakiem plus, uruchamia od razu wszystkie ścieżki wyjściowe, a jako scalenie czeka, aż dotrą wszystkie ścieżki wejściowe.' },
+  { href: '/pl/knowledge/bpmn/gateways/inclusive/', symbol: 'gateway-inclusive', title: 'Bramka włączająca', text: 'Oznaczona okręgiem, uruchamia każdą ścieżkę, której warunek jest prawdziwy. Jako scalenie czeka dokładnie na te ścieżki, które są jeszcze w drodze.' },
+  { href: '/pl/knowledge/bpmn/gateways/event-based/', symbol: 'gateway-event-based', title: 'Bramka oparta na zdarzeniach', text: 'Oznaczona pięciokątem w podwójnym okręgu, wybiera ścieżkę według tego, które zdarzenie nastąpi pierwsze, a nie według danych.' },
+  { href: '/pl/knowledge/bpmn/gateways/complex/', symbol: 'gateway-complex', title: 'Bramka złożona', text: 'Oznaczona gwiazdką, wyraża reguły, których inne bramki nie potrafią, na przykład „idź dalej, gdy przyjdą dwie z trzech recenzji”. Rzadko używana i rzadko obsługiwana.' },
+  { href: '/pl/knowledge/bpmn/gateways/implicit-flows/', symbol: 'sequence-flow', title: 'Bez bramki', text: 'Kilka przepływów wychodzących z czynności albo do niej wchodzących też rozgałęzia i scala proces. Czasem to przydatny skrót, a czasem błąd.' },
+]} />
 
-**Bramka równoległa**, oznaczona znakiem plus, uruchamia od razu wszystkie ścieżki wyjściowe, a jako scalenie czeka, aż dotrą wszystkie ścieżki wejściowe. To bramka dla pracy, która dzieje się w tym samym czasie. Opisuje ją strona o [bramce równoległej](/pl/knowledge/bpmn/gateways/parallel/).
+### Obie role w jednej tabeli
 
-**Bramka włączająca**, oznaczona okręgiem, uruchamia każdą ścieżkę, której warunek jest prawdziwy, czyli jedną, kilka albo wszystkie. Jako scalenie czeka dokładnie na te ścieżki, które są jeszcze w drodze. To najbardziej elastyczna bramka i zarazem najtrudniejsza do zrozumienia; opisuje ją strona o [bramce włączającej](/pl/knowledge/bpmn/gateways/inclusive/).
+Ten sam typ bramki zachowuje się inaczej jako rozgałęzienie i jako scalenie, więc tabela zestawia obie role obok siebie. Strony rozdziału wyjaśniają szczegółowo każdą komórkę.
 
-**Bramka oparta na zdarzeniach**, oznaczona pięciokątem w podwójnym okręgu, wybiera ścieżkę nie według danych, lecz według tego, które zdarzenie nastąpi pierwsze. Opisuje ją strona o [bramce opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/).
-
-**Bramka złożona**, oznaczona gwiazdką, wyraża reguły, których inne bramki wyrazić nie potrafią, na przykład „idź dalej, gdy przyjdą dwie z trzech recenzji”. Jest rzadko używana i rzadko obsługiwana przez silniki; opisuje ją strona o [bramce złożonej](/pl/knowledge/bpmn/gateways/complex/).
-
-Wreszcie proces może się też rozgałęziać i scalać bez żadnej bramki, przez narysowanie kilku przepływów wychodzących z czynności albo do niej wchodzących. Te niejawne rozgałęzienia i scalenia opisuje strona o [rozgałęzianiu i scalaniu bez bramek](/pl/knowledge/bpmn/gateways/implicit-flows/).
+| Bramka | Jako rozgałęzienie | Jako scalenie |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Wykluczająca | Jedna ścieżka: pierwszy przepływ z prawdziwym warunkiem, a jeśli takiego nie ma, przepływ domyślny | Przepuszcza od razu każdy token, który dotrze |
+| <BpmnSymbol name="gateway-parallel" size={26} /> Równoległa | Wszystkie ścieżki, bez warunków | Czeka na token z każdego przepływu wejściowego |
+| <BpmnSymbol name="gateway-inclusive" size={26} /> Włączająca | Każda ścieżka z prawdziwym warunkiem | Czeka na ścieżki, które ruszyły i mogą jeszcze dotrzeć |
+| <BpmnSymbol name="gateway-event-based" size={26} /> Oparta na zdarzeniach | Ścieżka zdarzenia, które nastąpi pierwsze | Nie używa się jej do scalania |
+| <BpmnSymbol name="gateway-complex" size={26} /> Złożona | Reguła zapisana słowami albo wyrażeniem | Idzie dalej, gdy spełniona jest jej reguła aktywacji |
 
 ## Warunki i dane, które odczytują
 
@@ -57,10 +74,6 @@ Nie każdy proces może albo powinien być ściśle blokowy. Ścieżki mogą ko�
 ## Nazywanie bramek
 
 Rozgałęziającą bramkę wykluczającą albo włączającą nazywa się zwykle krótkim pytaniem, a jej przepływy wyjściowe odpowiedziami. „Zamówienie kompletne?” z „tak” i „nie” albo „Kwota szkody?” z przedziałami czyta się naturalnie, a diagram jest zrozumiały bez otwierania żadnych właściwości. Bramki równoległej zwykle się nie nazywa, bo niczego nie wybiera. Bramki scalającej zwykle też nie, bo jej zachowanie wynika z typu. Bramkę opartą na zdarzeniach często zostawia się bez nazwy, bo to zdarzenia za nią mówią, na co proces czeka.
-
-## Strony tego rozdziału
-
-Rozdział ma po jednej stronie na każdy typ bramki. Strona o [bramce wykluczającej](/pl/knowledge/bpmn/gateways/exclusive/) opisuje wybór jednej ścieżki, kolejność warunków, przepływ domyślny i scalenie wykluczające. Strona o [bramce równoległej](/pl/knowledge/bpmn/gateways/parallel/) opisuje rozgałęzianie i synchronizację oraz typowe zakleszczenia. Strona o [bramce włączającej](/pl/knowledge/bpmn/gateways/inclusive/) opisuje wybór jednej lub wielu ścieżek i szczegółowo semantykę scalania włączającego. Strona o [bramce opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/) opisuje wyścig zdarzeń, elementy, które mogą po niej wystąpić, i wariant, który uruchamia proces. Strona o [bramce złożonej](/pl/knowledge/bpmn/gateways/complex/) opisuje własne reguły aktywacji. Ostatnia strona, o [rozgałęzianiu i scalaniu bez bramek](/pl/knowledge/bpmn/gateways/implicit-flows/), opisuje wiele przepływów wychodzących z czynności i do niej wchodzących oraz to, kiedy jest to błąd, a kiedy przydatny skrót.
 
 ## Źródła
 

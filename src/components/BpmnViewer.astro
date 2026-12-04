@@ -7,16 +7,22 @@
  *   <BpmnViewer src="/diagrams/order-approval.bpmn" height="420px" />
  *
  * `src` is a path to a .bpmn file in /public. Several viewers per page are fine.
+ *
+ * `markers` puts numbered badges on diagram elements (by BPMN id), to be explained by a
+ * <DiagramLegend> right under the diagram. `top`/`left` move a badge relative to the element's
+ * top-right corner (default: top -10, right -10; give `left` to anchor on the left instead):
+ *   <BpmnViewer src="..." markers={[{ element: 'PayOut', n: 1 }, { element: 'F_Adj', n: 2, top: -24 }]} />
  */
 interface Props {
 	src: string;
 	height?: string;
 	title?: string;
+	markers?: { element: string; n: number | string; top?: number; left?: number }[];
 }
-const { src, height = '420px', title } = Astro.props;
+const { src, height = '420px', title, markers } = Astro.props;
 ---
 
-<bpmn-viewer data-src={src}>
+<bpmn-viewer data-src={src} data-markers={markers ? JSON.stringify(markers) : undefined}>
 	<figure class="bpmn-figure not-content">
 		<div class="bpmn-canvas" style={`height: ${height}`} role="img" aria-label={title ?? 'BPMN diagram'}>
 		</div>
@@ -51,6 +57,19 @@ const { src, height = '420px', title } = Astro.props;
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
 				await viewer.importXML(await res.text());
 				canvas.zoom('fit-viewport', 'auto');
+				if (this.dataset.markers) {
+					const overlays = viewer.get('overlays') as any;
+					for (const m of JSON.parse(this.dataset.markers)) {
+						const badge = document.createElement('span');
+						badge.className = 'bpmn-marker';
+						badge.textContent = String(m.n);
+						try {
+							overlays.add(m.element, { position: m.left !== undefined ? { top: m.top ?? -10, left: m.left } : { top: m.top ?? -10, right: -10 }, html: badge });
+						} catch {
+							console.warn(`BpmnViewer: no element "${m.element}" in ${src}`);
+						}
+					}
+				}
 			} catch (err) {
 				container.textContent = `Could not load diagram (${src}): ${(err as Error).message}`;
 				container.classList.add('bpmn-error');
@@ -72,6 +91,18 @@ const { src, height = '420px', title } = Astro.props;
 </script>
 
 <style>
+	.bpmn-figure :global(.bpmn-marker) {
+		display: grid;
+		place-items: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 50%;
+		background: var(--fj-p, #5ba8e6);
+		color: #fff;
+		font: 600 0.78rem/1 var(--sl-font, sans-serif);
+		box-shadow: 0 0 0 3px #fff;
+		pointer-events: none;
+	}
 	.bpmn-figure {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);

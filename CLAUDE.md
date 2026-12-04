@@ -144,3 +144,53 @@ Interactive tools run client-side only (no backend):
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.
+
+## Page design and layout
+
+These rules apply to **every section of the site** (BPMN, Camunda, engines, blog, playground),
+not only to the BPMN chapters. Dominik's goal: pages must not read as one continuous block of
+text. Keep the writing in full sentences and in depth, but give each page structure and
+variety, while staying calm and restrained: no busy colours, no decorative charts, no
+over-complicated diagrams, nothing that looks like a generic "AI layout".
+
+### Colours: "Fiord"
+
+Defined once in `src/styles/theme.css` (tokens `--fj-*`, light and dark). Primary: light sky blue
+`#5BA8E6`; accent 1: sea green `#5EC2AF`; accent 2: soft violet `#9C9EEA`. Roles: primary for the
+header bar, current sidebar item, links, inline code and `:::note`; accent 1 for the short rule
+under `h2`, `:::tip` and the "better" side of comparisons; accent 2 for `:::caution` and the
+"weaker" side. Do not introduce other colours; use the tokens in new components.
+
+### Three approaches, mixed where they fit
+
+Do not put every element on every page. Pick what suits the content, and vary between pages.
+
+- **A. At a glance + annotated diagram + comparison.** `AtAGlance` (symbol + about four key facts)
+  right under the lead paragraph of an element or concept page; the same card on every page of
+  that kind. `BpmnViewer markers={[...]}` puts numbered badges on diagram elements, and
+  `DiagramLegend` under the diagram explains them in full sentences, instead of a long paragraph
+  that walks through the example. `Compare` shows a weaker and a better way side by side
+  (`kind="options"` for two valid alternatives with no verdict).
+- **B. Steps, rule, engine tabs.** Starlight `<Steps>` where the text describes a sequence (what
+  happens when a token arrives); each step is a bold lead sentence plus a full sentence. `Rule`
+  for one sentence worth remembering, at most one or two per page. Engine behaviour in
+  `<Tabs syncKey="engine">` with Camunda 8 / Camunda 7 / Specification, when the engines differ;
+  when they behave the same, a single `:::note` is enough.
+- **C. Overview pages.** The chapter bar above the title is automatic for chapters listed in
+  `src/data/chapters.ts` (add new multi-chapter sections there). `ElementCards` with notation
+  symbols lead to the pages of a chapter; a summary table collects what the pages explain.
+
+Other forms are welcome where they show the content better, for example: a table of moments in a
+token's life (complex gateway), an "allowed / not allowed" table with symbols (event-based
+gateway), an equivalence table (implicit flows), a mistakes table "mistake / what happens / how to
+avoid it", numbered points without a diagram (`DiagramLegend` works for those too). Invent new
+ones when a page calls for it, keep them consistent with the tokens and components above, and add
+a reusable component under `src/components/` once a form is used on more than one page.
+
+### Components
+
+`BpmnSymbol` (inline notation symbols: gateways, events with triggers, tasks, sub-processes,
+data, flows; see the list at the top of the file), `AtAGlance`, `DiagramLegend`, `Compare`,
+`Rule`, `ElementCards`, `BpmnViewer` (with `markers`), `NotationFigure`, plus Starlight's
+`Steps`, `Tabs`/`TabItem`, `Aside`, `Card`/`CardGrid`. A page that uses components is `.mdx`.
+Symbols can be used inside Markdown tables in `.mdx` files.

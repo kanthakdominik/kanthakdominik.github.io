@@ -1,0 +1,59 @@
+---
+/**
+ * One highlighted sentence worth remembering (a rule of thumb). At most one or two per page.
+ *
+ *   <Rule source="Chapter 11, good practices" href="/knowledge/bpmn/good-practices/">
+ *     A gateway routes, it does not decide.
+ *   </Rule>
+ */
+interface Props {
+	source?: string;
+	href?: string;
+}
+const { source, href } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const label = lang === 'pl' ? 'Zasada' : 'Rule';
+---
+
+<figure class="rule not-content">
+	<blockquote><slot /></blockquote>
+	<figcaption>
+		{label}
+		{source && ' · '}
+		{source && (href ? <a href={href}>{source}</a> : source)}
+	</figcaption>
+</figure>
+
+<style>
+	.rule {
+		margin: 2rem 0;
+		padding: 0.3rem 0 0.3rem 1.4rem;
+		border-inline-start: 3px solid var(--fj-a);
+	}
+	blockquote {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		font-size: var(--sl-text-xl);
+		line-height: 1.45;
+		font-weight: 500;
+		color: var(--sl-color-white);
+	}
+	blockquote :global(p) {
+		margin: 0;
+	}
+	figcaption {
+		margin-top: 0.45rem;
+		font-size: var(--sl-text-xs);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--sl-color-gray-3);
+	}
+	figcaption a {
+		color: var(--fj-a-text);
+		text-decoration: none;
+	}
+	figcaption a:hover {
+		text-decoration: underline;
+	}
+</style>

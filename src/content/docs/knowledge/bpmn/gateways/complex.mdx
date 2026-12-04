@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
 
 The complex gateway is the gateway for rules that the other gateways cannot express. It is drawn as a diamond with an asterisk inside. Its typical use is a merge that continues before all incoming paths have arrived, for example after two of three reviews, after the first positive answer, or as soon as either of two checks has failed. It is part of the standard for completeness, but it appears rarely in real models and even more rarely in executable ones. This page explains how it works and why it is usually replaced by something else.
+
+<AtAGlance symbol="gateway-complex" facts={[
+  { term: 'Typical use', value: 'A merge that continues before all paths have arrived, such as two of three' },
+  { term: 'Rule', value: 'An activation condition, written in the name for human readers' },
+  { term: 'Remaining paths', value: 'Keep running; the gateway only stops waiting for them' },
+  { term: 'Engine support', value: 'Rare; Camunda does not execute it' },
+]} />
 
 ## The problem it solves
 
@@ -23,7 +33,13 @@ The merging complex gateway has an **activation condition**, an expression that 
 
 Firing does not end the gateway's work. The paths that have not yet arrived are still running, and their tokens will eventually reach the gateway. The specification therefore describes a second phase, in which the gateway waits for the remaining tokens in order to **reset**. Those tokens are consumed when they arrive but do not trigger the outgoing flows again. Only after the reset can the gateway fire again, for example in a later pass through a loop.
 
-In the example, when the second review arrives, the activation condition "two tokens have arrived" becomes true, and the paper goes to the editor. The third reviewer is still working. When that review is finished, its token arrives at the gateway, is absorbed as part of the reset, and the decision is not started a second time.
+In the paper review example, the three reviews finish one after another, and the gateway goes through both phases.
+
+| Moment | Tokens that have arrived | What the gateway does |
+| --- | --- | --- |
+| First review finished | 1 | Waits, because "two tokens have arrived" is still false |
+| Second review finished | 2 | Fires: the paper goes to the editor for a decision |
+| Third review finished | 3 | Absorbs the token as part of the reset; the decision does not start a second time |
 
 This behaviour has a consequence that is easy to miss: the third review is still done. The complex gateway does not cancel the remaining paths; it only stops waiting for them. If the remaining work should be stopped, something else has to stop it, for example a [multi-instance activity](/knowledge/bpmn/activities/multi-instance/) with a completion condition, which cancels the instances that are still running.
 
@@ -33,9 +49,21 @@ A complex gateway can also be used as a split. It then has conditions on its out
 
 ## Why it is rarely used
 
-The complex gateway has three weaknesses. The first is readability: the asterisk tells the reader nothing about the rule, so everything depends on the name and the documentation of the gateway. A business reader who meets an asterisk usually has to ask what it means. The second is portability: the activation condition is an expression in the language of the model, and few tools and engines implement it, so a model that relies on it cannot be executed in most environments. The third is that the remaining paths keep running, which is often not what the modeller intended.
+The complex gateway has three weaknesses.
 
-For these reasons, rules like "two of three" are usually expressed differently. The most common alternative is a multi-instance activity with a completion condition, which counts completed instances and cancels the rest. Another is a parallel merge followed by a decision that looks at the results, if waiting for all paths is acceptable. A third is an event sub-process or a boundary event that reacts to a counter reaching a threshold. Each of these alternatives is more verbose, but each is understood by more readers and more engines.
+<DiagramLegend items={[
+  { n: 1, title: 'Readability', text: 'The asterisk tells the reader nothing about the rule, so everything depends on the name and the documentation of the gateway. A business reader who meets an asterisk usually has to ask what it means.' },
+  { n: 2, title: 'Portability', text: 'The activation condition is an expression in the language of the model, and few tools and engines implement it, so a model that relies on it cannot be executed in most environments.' },
+  { n: 3, title: 'Remaining work', text: 'The remaining paths keep running after the gateway fires, which is often not what the modeller intended.' },
+]} />
+
+For these reasons, rules like "two of three" are usually expressed differently. Each of the alternatives below is more verbose, but each is understood by more readers and more engines.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/activities/multi-instance/', symbol: 'task-mi-parallel', title: 'Multi-instance with a completion condition', text: 'The most common alternative. It counts the completed instances and cancels the ones that are still running.' },
+  { href: '/knowledge/bpmn/gateways/parallel/', symbol: 'gateway-parallel', title: 'Parallel merge, then a decision', text: 'If waiting for all paths is acceptable, a parallel merge followed by a decision that looks at the results.' },
+  { href: '/knowledge/bpmn/activities/event-subprocess/', symbol: 'event-subprocess', title: 'Event sub-process or boundary event', text: 'It reacts when a counter reaches a threshold, while the rest of the process carries on.' },
+]} />
 
 The complex gateway remains useful on descriptive diagrams, where its job is to tell a human reader that a special rule applies at this point, with the rule written in its name. On executable diagrams, it is best avoided unless the engine explicitly supports it.
 

@@ -5,17 +5,37 @@ sidebar:
   order: 4
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
 
 Wszystkie pozostałe bramki wybierają ścieżkę według danych, które istnieją już w chwili, gdy dociera token. Bramka oparta na zdarzeniach wybiera według czegoś, co jeszcze się nie wydarzyło. Gdy token do niej dociera, proces zaczyna czekać na kilka zdarzeń naraz, a pierwsze zdarzenie, które nastąpi, rozstrzyga, którą ścieżką pójść. Na pozostałe zdarzenia proces już wtedy nie czeka. Bramkę rysuje się jako romb z pięciokątem w podwójnym okręgu, co przypomina, że jest ściśle związana ze zdarzeniami pośrednimi.
+
+<AtAGlance symbol="gateway-event-based" facts={[
+  { term: 'Wybiera według', value: 'Tego, które zdarzenie nastąpi pierwsze, a nie danych' },
+  { term: 'Po niej', value: 'Tylko łapiące zdarzenia pośrednie albo zadania odbioru' },
+  { term: 'Jako scalenie', value: 'Nigdy; jej ścieżki scala się bramką wykluczającą' },
+  { term: 'W pliku modelu', value: '<code>eventBasedGateway</code>' },
+]} />
 
 ## Wyścig zdarzeń
 
 Bramka oparta na zdarzeniach wyraża wyścig. Typowe przykłady to „klient przyjmie ofertę, odrzuci ją albo nie odpowie w ciągu trzydziestu dni”, „przyjdzie płatność albo rezerwacja wygaśnie” oraz „kurier potwierdzi odbiór albo zgłosi problem”. W każdym z nich proces nie wie z góry, które zdarzenie nastąpi, ale wie, że dokładnie jedno z nich rozstrzygnie, jak iść dalej.
 
-<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Oferta handlowa: bramka oparta na zdarzeniach" height="400px" />
+W przykładzie oferta zostaje wysłana do klienta, a proces czeka na jeden z trzech możliwych wyników.
 
-W przykładzie oferta zostaje wysłana do klienta, a proces czeka. Jeśli pierwsza przyjdzie akceptacja, przygotowywana jest umowa. Jeśli pierwsze przyjdzie odrzucenie, sprzedaż jest odnotowywana jako utracona. Jeśli w ciągu trzydziestu dni nie przyjdzie ani jedno, ani drugie, wygrywa zdarzenie czasowe i oferta zostaje zamknięta. Którekolwiek zdarzenie nastąpi pierwsze, czekanie na dwa pozostałe kończy się w tej samej chwili. Akceptacja, która przyjdzie trzydziestego pierwszego dnia, gdy zdarzenie czasowe już nastąpiło, nie jest już przez tę instancję oczekiwana.
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Oferta handlowa: bramka oparta na zdarzeniach" height="400px" markers={[{ element: 'Accepted', n: 1 }, { element: 'Rejected', n: 2 }, { element: 'Days30', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Oferta przyjęta', text: 'Jeśli pierwsza przyjdzie akceptacja, przygotowywana jest umowa.' },
+  { n: 2, title: 'Oferta odrzucona', text: 'Jeśli pierwsze przyjdzie odrzucenie, sprzedaż jest odnotowywana jako utracona.' },
+  { n: 3, title: '30 dni', text: 'Jeśli w ciągu trzydziestu dni nie przyjdzie ani jedno, ani drugie, wygrywa zdarzenie czasowe i oferta zostaje zamknięta.' },
+]} />
+
+Którekolwiek zdarzenie nastąpi pierwsze, czekanie na dwa pozostałe kończy się w tej samej chwili. Akceptacja, która przyjdzie trzydziestego pierwszego dnia, gdy zdarzenie czasowe już nastąpiło, nie jest już przez tę instancję oczekiwana.
 
 Na tym polega zasadnicza różnica w stosunku do bramki wykluczającej. Bramka wykluczająca rozstrzyga natychmiast, na podstawie danych. Bramka oparta na zdarzeniach niczego nie rozstrzyga w chwili, gdy dociera token; decyzja zapada później, podejmuje ją świat poza procesem, a bramka mówi tylko, że możliwe wyniki się wykluczają.
 
@@ -23,7 +43,19 @@ Na tym polega zasadnicza różnica w stosunku do bramki wykluczającej. Bramka w
 
 Przepływy wyjściowe bramki opartej na zdarzeniach mogą prowadzić tylko do elementów, które na coś czekają: łapiących zdarzeń pośrednich i zadań odbioru. Specyfikacja dopuszcza pośrednie zdarzenia komunikatu, czasowe, sygnału, warunkowe i wielokrotne, a także zadania odbioru jako alternatywę dla zdarzeń komunikatu. Zabrania mieszania zadań odbioru ze zdarzeniami komunikatu po tej samej bramce, bo oba czekałyby na komunikaty na różne sposoby. Każdy przepływ wyjściowy prowadzi bezpośrednio do jednego takiego elementu, a przepływy nie mają warunków. Bramka z mniej niż dwoma przepływami wyjściowymi nie ma sensu, bo nie byłoby wyścigu.
 
-Po bramce opartej na zdarzeniach nie mogą wystąpić zdarzenia rzucające, zwykłe zadania ani inne bramki. Sama bramka nie czeka; pozwala czekać razem elementom za nią, a te muszą być takie, które potrafią czekać.
+Po bramce opartej na zdarzeniach nie mogą wystąpić zdarzenia rzucające, zwykłe zadania ani inne bramki. Sama bramka nie czeka; pozwala czekać razem elementom za nią, a te muszą być takie, które potrafią czekać. Tabela zbiera to, co specyfikacja dopuszcza bezpośrednio za bramką.
+
+| Element | Dozwolony za bramką |
+| --- | --- |
+| <BpmnSymbol name="event-intermediate-message" size={28} /> Łapiące zdarzenie komunikatu | Tak, ale nie razem z zadaniami odbioru |
+| <BpmnSymbol name="event-intermediate-timer" size={28} /> Łapiące zdarzenie czasowe | Tak, to zwykły sposób na ograniczenie czekania |
+| <BpmnSymbol name="event-intermediate-signal" size={28} /> Łapiące zdarzenie sygnału | Tak |
+| <BpmnSymbol name="event-intermediate-conditional" size={28} /> Łapiące zdarzenie warunkowe | Tak |
+| <BpmnSymbol name="event-intermediate-multiple" size={28} /> Łapiące zdarzenie wielokrotne | Tak |
+| <BpmnSymbol name="task-receive" size={28} /> Zadanie odbioru | Tak, ale nie razem ze zdarzeniami komunikatu |
+| <BpmnSymbol name="event-intermediate-throw-message" size={28} /> Zdarzenie rzucające | Nie, bo nie czeka |
+| <BpmnSymbol name="task-user" size={28} /> Każde inne zadanie | Nie |
+| <BpmnSymbol name="gateway-exclusive" size={28} /> Inna bramka | Nie |
 
 Warto zauważyć, co bramka oparta na zdarzeniach zastępuje. Łapiące zdarzenie pośrednie umieszczone bezpośrednio na ścieżce nie może mieć zdarzeń brzegowych, więc samo w sobie nie może dostać limitu czasu. Bramka oparta na zdarzeniach ze zdarzeniem czasowym jako jedną z opcji to standardowy sposób, żeby powiedzieć „czekaj na ten komunikat, ale nie bez końca”. Drugi sposób to zadanie odbioru ze zdarzeniem brzegowym czasowym, które wyraża to samo w formie czynności. Oba porównuje strona o [zdarzeniach pośrednich](/pl/knowledge/bpmn/events/intermediate-events/).
 
@@ -39,15 +71,28 @@ Bramka oparta na zdarzeniach czeka w jednym punkcie ścieżki, a proces nie robi
 
 Bramka oparta na zdarzeniach ma dwa specjalne warianty, które tworzą instancję procesu. Używa się ich tam, gdzie proces może się zacząć na kilka różnych sposobów i ważne jest, który sposób był pierwszy. Bramka tworząca instancję nie ma przepływów wejściowych, a jej atrybut oznacza ją jako początek procesu.
 
-W wariancie **wykluczającym**, rysowanym z pojedynczym okręgiem wokół pięciokąta, pierwsze ze zdarzeń za bramką tworzy nową instancję procesu, która idzie dalej ścieżką tego zdarzenia. Na pozostałe zdarzenia ta instancja nie czeka. Przydaje się to na przykład wtedy, gdy sprawę ubezpieczeniową można otworzyć telefonem, listem albo formularzem internetowym, a każdy z tych kanałów ma uruchamiać proces z własnymi pierwszymi krokami.
-
-W wariancie **równoległym**, rysowanym ze znakiem plus w okręgu, pierwsze zdarzenie tworzy instancję, a na pozostałe zdarzenia czeka ta sama instancja. Każde kolejne zdarzenie jest korelowane z istniejącą instancją, zamiast tworzyć nową. Wyraża to sytuacje, w których kilka komunikatów należy do siebie, na przykład dokumenty jednego wniosku, które przychodzą osobno i w dowolnej kolejności. Wariant równoległy to jedyna forma bramki opartej na zdarzeniach, w której skutek ma więcej niż jedno z następujących po niej zdarzeń.
+<ElementCards items={[
+  { symbol: 'gateway-event-based-start', title: 'Wykluczająca bramka tworząca instancję', text: 'Rysowana z pojedynczym okręgiem wokół pięciokąta. Pierwsze zdarzenie tworzy nową instancję, która idzie dalej ścieżką tego zdarzenia; na pozostałe zdarzenia ta instancja nie czeka. Przydaje się, gdy na przykład sprawę ubezpieczeniową można otworzyć telefonem, listem albo formularzem, a każdy kanał ma własne pierwsze kroki.' },
+  { symbol: 'gateway-parallel-event-based', title: 'Równoległa bramka tworząca instancję', text: 'Rysowana ze znakiem plus w okręgu. Pierwsze zdarzenie tworzy instancję, a każde kolejne jest korelowane z tą samą instancją, zamiast tworzyć nową. Pasuje do dokumentów jednego wniosku, które przychodzą osobno i w dowolnej kolejności, i to jedyna forma, w której skutek ma więcej niż jedno z następujących zdarzeń.' },
+]} />
 
 Oba warianty tworzące instancję są w praktyce rzadko używane, a ich obsługa w silnikach jest ograniczona. W wielu przypadkach tę samą intencję wyraża się prościej kilkoma zdarzeniami początkowymi, każde z własną ścieżką, albo jednym zdarzeniem początkowym, po którym następują zadania odbioru.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 obsługują bramkę opartą na zdarzeniach w jej zwykłej postaci wewnątrz procesu. Dokumentacja Camundy 8 mówi, że bramka musi mieć co najmniej dwa przepływy wyjściowe, a każdy z nich prowadzi do łapiącego zdarzenia pośredniego typu komunikat, czas albo sygnał. Camunda 7 wymaga za bramką łapiących zdarzeń pośrednich i podaje, że zadania odbioru nie są tam obsługiwane, więc przenośnym wyborem są zdarzenia komunikatu. Warianty tworzące instancję, wykluczający i równoległy, nie należą do tego, co którykolwiek z silników dokumentuje jako wykonywalne; proces, który może zacząć się na kilka sposobów, modeluje się zamiast tego kilkoma zdarzeniami początkowymi.
-:::
+## Jak to obsługują silniki
+
+Camunda 7 i Camunda 8 obsługują bramkę opartą na zdarzeniach w jej zwykłej postaci wewnątrz procesu. Żaden z silników nie dokumentuje wariantów tworzących instancję jako wykonywalnych; proces, który może zacząć się na kilka sposobów, modeluje się zamiast tego kilkoma zdarzeniami początkowymi.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Bramka musi mieć co najmniej dwa przepływy wyjściowe, a każdy z nich prowadzi do łapiącego zdarzenia pośredniego typu komunikat, czas albo sygnał.
+</TabItem>
+<TabItem label="Camunda 7">
+Za bramką wymagane są łapiące zdarzenia pośrednie, a zadania odbioru nie są tam obsługiwane, więc przenośnym wyborem są zdarzenia komunikatu.
+</TabItem>
+<TabItem label="Specyfikacja">
+Dozwolone są łapiące zdarzenia komunikatu, czasowe, sygnału, warunkowe i wielokrotne, a zamiast zdarzeń komunikatu także zadania odbioru. Oba warianty tworzące instancję też należą do standardu.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 

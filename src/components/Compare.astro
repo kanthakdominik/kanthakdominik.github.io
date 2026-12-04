@@ -1,0 +1,92 @@
+---
+/**
+ * Two cards side by side: a weaker way and a better way of doing the same thing.
+ * Use it where a page shows a typical mistake. Content of each side goes in a named slot.
+ * With kind="options" the two sides are two valid alternatives instead (no verdict).
+ *
+ *   <Compare wrong="Conditions overlap" right="Conditions exclude each other">
+ *     <div slot="wrong">...</div>
+ *     <div slot="right">...</div>
+ *   </Compare>
+ */
+interface Props {
+	wrong: string;
+	right: string;
+	kind?: 'verdict' | 'options';
+}
+const { wrong, right, kind = 'verdict' } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const badges = {
+	verdict: lang === 'pl' ? { wrong: 'Gorzej', right: 'Lepiej' } : { wrong: 'Weaker', right: 'Better' },
+	options: lang === 'pl' ? { wrong: 'Jeden sposób', right: 'Drugi sposób' } : { wrong: 'One way', right: 'Another way' },
+};
+const badge = badges[kind];
+---
+
+<div class="compare" data-kind={kind}>
+	<section class="wrong">
+		<p class="cmp-badge">{badge.wrong}</p>
+		<p class="cmp-title">{wrong}</p>
+		<slot name="wrong" />
+	</section>
+	<section class="right">
+		<p class="cmp-badge">{badge.right}</p>
+		<p class="cmp-title">{right}</p>
+		<slot name="right" />
+	</section>
+</div>
+
+<style>
+	.compare {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 1rem;
+		margin: 1.5rem 0;
+	}
+	section {
+		margin: 0 !important;
+		padding: 1rem 1.15rem;
+		border: 1px solid var(--sl-color-gray-6);
+		border-radius: 0.6rem;
+		font-size: var(--sl-text-sm);
+	}
+	.wrong {
+		border-top: 3px solid var(--fj-b);
+	}
+	.right {
+		border-top: 3px solid var(--fj-a);
+	}
+	.cmp-badge {
+		margin: 0 !important;
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--sl-color-gray-3);
+	}
+	.cmp-title {
+		margin: 0.15rem 0 0.6rem !important;
+		font-weight: 600;
+		font-size: var(--sl-text-base);
+	}
+	.wrong .cmp-title {
+		color: var(--fj-b-text);
+	}
+	.right .cmp-title {
+		color: var(--fj-a-text);
+	}
+	[data-kind='options'] .wrong {
+		border-top-color: var(--fj-p);
+	}
+	[data-kind='options'] .wrong .cmp-title {
+		color: var(--fj-p-text);
+	}
+	section :global(> div > :first-child) {
+		margin-top: 0;
+	}
+	section :global(.expressive-code) {
+		margin: 0.5rem 0;
+	}
+	section :global(.expressive-code pre) {
+		font-size: 0.78rem;
+	}
+</style>
