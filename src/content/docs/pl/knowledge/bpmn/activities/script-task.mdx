@@ -5,7 +5,18 @@ sidebar:
   order: 5
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Zadanie skryptu (script task), oznaczone małym zwojem papieru, to praca wykonywana przez sam silnik procesów, przez uruchomienie krótkiego skryptu. W odróżnieniu od zadania usługi, które przekazuje pracę zewnętrznemu systemowi albo kodowi poza silnikiem, zadanie skryptu niesie swoją logikę wewnątrz modelu. To czyni je wygodnym, a używane bez umiaru staje się źródłem modeli trudnych w utrzymaniu.
+
+<AtAGlance symbol="task-script" facts={[
+  { term: 'Ikona', value: 'Mały zwój papieru' },
+  { term: 'Wykonawca', value: 'Sam silnik, uruchamiając skrypt' },
+  { term: 'Skrypt mieszka', value: 'W pliku BPMN' },
+  { term: 'Język', value: 'Dowolny obsługiwany przez silnik' },
+]} />
 
 ## Co mówi specyfikacja
 
@@ -21,19 +32,43 @@ W tych przypadkach zadanie skryptu ma prawdziwe zalety. Logika jest widoczna w m
 
 Zadanie skryptu staje się problemem, gdy rośnie. Skrypt na setki linii w pliku XML nie ma testów, przeglądu kodu w zwykłym sensie, debuggera ani możliwości ponownego użycia. Nie da się go wersjonować oddzielnie od procesu, a poprawka oznacza wdrożenie nowej wersji procesu. Skrypty, które wywołują zewnętrzne systemy, są jeszcze gorsze: wplatają logikę integracji w model i omijają ponowienia i obsługę błędów, które silnik zapewnia zadaniom usługi.
 
-Przydatna zasada brzmi: zadanie skryptu powinno dać się przeczytać jednym spojrzeniem. Jeśli zrozumienie go wymaga przewijania albo jeśli rozmawia z czymkolwiek poza instancją, należy do zadania usługi z porządnym kodem za nim. Jeśli zawiera reguły biznesowe, na przykład progi rabatów albo limity zatwierdzeń, należy do [zadania reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/), gdzie reguły mogą utrzymywać osoby, do których należą.
+<Rule>
+Zadanie skryptu powinno dać się przeczytać jednym spojrzeniem.
+</Rule>
+
+Jeśli się nie da, logika należy gdzie indziej.
+
+| Logika | Gdzie należy |
+| --- | --- |
+| Krótkie przekształcenie własnych danych instancji, na przykład obliczenie terminu albo ustawienie flagi | Zadanie skryptu |
+| Wszystko, co wymaga przewijania albo rozmawia z czymś poza instancją | [Zadanie usługi](/pl/knowledge/bpmn/activities/service-task/) z prawdziwym kodem, testami i ponowieniami silnika |
+| Reguły biznesowe, na przykład progi rabatów albo limity zatwierdzeń | [Zadanie reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/), gdzie reguły utrzymują ludzie, do których należą |
+| Przenoszenie zmiennych, żeby przygotować dane wejściowe następnego zadania | Mapowania wejścia i wyjścia zadania, które ich potrzebuje |
 
 ## Skrypty poza zadaniami skryptu
 
 Wiele silników dopuszcza skrypty i wyrażenia także w innych miejscach: w warunkach na przepływach sekwencji, w mapowaniach wejścia i wyjścia, w słuchaczach przypiętych do czynności. To nie są zadania skryptu i nie widać ich na diagramie, przez co jeszcze łatwiej ich nadużyć. Obowiązują je te same granice co zadania skryptu, z jedną dodatkową: logika, której czytelnik nie widzi na diagramie, powinna ograniczać się do tego, co ściśle techniczne.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 uruchamia zadania skryptu przez interfejs skryptowy Javy, z językami takimi jak Groovy albo JavaScript dostępnymi, gdy ich silniki są na ścieżce klas, i może zapisać wynik w zmiennej. Camunda 8 oferuje dwie formy: zadanie skryptu, które oblicza wyrażenie FEEL wewnątrz silnika i zapisuje wynik w zmiennej, oraz zadanie skryptu realizowane przez job workera, które w praktyce zachowuje się jak zadanie usługi.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zadanie skryptu może obliczyć wyrażenie FEEL wewnątrz silnika i zapisać wynik w zmiennej. Może też być zaimplementowane przez job workera i wtedy zachowuje się jak zadanie usługi.
+</TabItem>
+<TabItem label="Camunda 7">
+Zadania skryptu działają przez interfejs skryptowy Javy, z językami takimi jak Groovy albo JavaScript, gdy ich silniki są na ścieżce klas. Wynik można zapisać w zmiennej.
+</TabItem>
+<TabItem label="Specyfikacja">
+Skrypt i jego format, na przykład typ MIME, są atrybutami zadania. Specyfikacja nie narzuca żadnego języka.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszym błędem jest długi skrypt, który w istocie jest kawałkiem kodu aplikacji ukrytym w modelu. Drugim jest skrypt wywołujący zewnętrzne systemy z pominięciem obsługi błędów i ponowień silnika. Trzecim są reguły biznesowe zapisane jako warunki w skryptach, gdzie biznes nie może ich znaleźć ani zmienić. Czwartym jest wiele małych zadań skryptu, które tylko przekładają zmienne, przez co diagram się wydłuża, nie mówiąc czytelnikowi nic o biznesie; takie mapowania lepiej umieścić w mapowaniach wejścia i wyjścia zadań, które ich potrzebują.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Długi skrypt, który jest w istocie kodem aplikacji | Bez testów, debuggera i ponownego użycia, a każda poprawka to nowa wersja procesu | Przenieś go do zadania usługi z prawdziwym kodem |
+| Skrypt, który wywołuje systemy zewnętrzne | Omija ponowienia i obsługę błędów silnika | Każdą integrację rób zadaniem usługi |
+| Reguły biznesowe zapisane jako warunki w skryptach | Biznes nie może znaleźć ani zmienić własnych reguł | Użyj zadania reguły biznesowej i decyzji |
+| Wiele małych zadań skryptu, które tylko przekładają zmienne | Diagram rośnie, nie mówiąc nic o biznesie | Użyj mapowań wejścia i wyjścia |
 
 ## Źródła
 

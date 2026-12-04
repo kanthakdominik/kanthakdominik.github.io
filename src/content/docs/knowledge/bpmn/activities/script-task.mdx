@@ -5,7 +5,18 @@ sidebar:
   order: 5
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 A script task, marked with a small scroll of paper, is work done by the process engine itself, by running a short script. Unlike a service task, which hands the work to an external system or to code outside the engine, a script task carries its logic inside the model. That makes it convenient and, used carelessly, a source of models that are hard to maintain.
+
+<AtAGlance symbol="task-script" facts={[
+  { term: 'Icon', value: 'A small scroll of paper' },
+  { term: 'Performed by', value: 'The engine itself, running a script' },
+  { term: 'Script lives', value: 'Inside the BPMN file' },
+  { term: 'Language', value: 'Whatever the engine supports' },
+]} />
 
 ## What the specification says
 
@@ -21,19 +32,43 @@ In these cases, a script task has real advantages. The logic is visible in the m
 
 A script task becomes a problem when it grows. A script of hundreds of lines inside an XML file has no tests, no code review in the normal sense, no debugger and no reuse. It cannot be versioned separately from the process, and a fix to it means deploying a new version of the process. Scripts that call external systems are worse still: they mix integration logic into the model, and they bypass the retry and error handling that the engine provides for service tasks.
 
-A useful rule is that a script task should be readable at a glance. If understanding it needs scrolling, or if it talks to anything outside the instance, it belongs in a service task with proper code behind it. If it encodes business rules, such as discount levels or approval limits, it belongs in a [business rule task](/knowledge/bpmn/activities/business-rule-task/), where the rules can be maintained by the people who own them.
+<Rule>
+A script task should be readable at a glance.
+</Rule>
+
+If it is not, the logic belongs somewhere else.
+
+| The logic | Where it belongs |
+| --- | --- |
+| A short transformation of the instance's own data, such as computing a deadline or setting a flag | A script task |
+| Anything that needs scrolling, or that talks to something outside the instance | A [service task](/knowledge/bpmn/activities/service-task/) with proper code, tests and the engine's retries |
+| Business rules, such as discount levels or approval limits | A [business rule task](/knowledge/bpmn/activities/business-rule-task/), where the people who own the rules can maintain them |
+| Moving variables around to prepare the next task's input | Input and output mappings of the task that needs them |
 
 ## Scripts outside script tasks
 
 Many engines allow scripts and expressions in other places too: in conditions on sequence flows, in input and output mappings, in listeners attached to activities. These are not script tasks and are not visible on the diagram, which makes them even easier to overuse. The same limits apply to them as to script tasks, with one more: logic that the reader cannot see in the diagram should be kept to what is strictly technical.
 
-:::note[How engines handle it]
-Camunda 7 runs script tasks through the Java scripting interface, with languages such as Groovy or JavaScript available when their engines are on the classpath, and can store the result in a variable. Camunda 8 offers two forms: a script task that evaluates a FEEL expression inside the engine and stores the result in a variable, and a script task implemented by a job worker, which in practice behaves like a service task.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+A script task can evaluate a FEEL expression inside the engine and store the result in a variable. It can also be implemented by a job worker, in which case it behaves like a service task.
+</TabItem>
+<TabItem label="Camunda 7">
+Script tasks run through the Java scripting interface, with languages such as Groovy or JavaScript available when their engines are on the classpath. The result can be stored in a variable.
+</TabItem>
+<TabItem label="Specification">
+The script and its format, such as a MIME type, are attributes of the task. No language is prescribed.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is a long script that is really a piece of application code hidden in the model. The second is a script that calls external systems, bypassing the engine's error handling and retries. The third is business rules written as script conditions, where they cannot be found or changed by the business. The fourth is many small script tasks that only shuffle variables, which make the diagram longer without telling the reader anything about the business; such mappings are usually better placed in input and output mappings of the tasks that need them.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A long script that is really application code | No tests, no debugger, no reuse, and every fix is a new process version | Move it to a service task with real code |
+| A script that calls external systems | The engine's retries and error handling are bypassed | Use a service task for every integration |
+| Business rules written as script conditions | The business cannot find or change its own rules | Use a business rule task and a decision |
+| Many small script tasks that only shuffle variables | The diagram grows without telling the reader anything about the business | Use input and output mappings instead |
 
 ## Sources
 
