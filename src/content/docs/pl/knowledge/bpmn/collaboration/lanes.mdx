@@ -6,16 +6,31 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Tor (lane) to poziomy pas wewnątrz puli. Tory dzielą pulę na obszary, najczęściej według tego, kto odpowiada za pracę: rola, dział albo system. Każdy element umieszczony w torze do niego należy. To od torów takie diagramy często nazywa się diagramami torów pływackich (swimlane), przez analogię do basenu podzielonego na tory.
+
+<AtAGlance symbol="lane" facts={[
+  { term: 'Wygląd', value: 'Poziomy pas wewnątrz puli' },
+  { term: 'Odpowiada na', value: '„Kto to robi?” w obrębie jednego procesu' },
+  { term: 'Przepływy', value: 'Przepływ sekwencji swobodnie przecina tory' },
+  { term: 'W czasie wykonania', value: 'Bez skutku; przydział to właściwość zadania' },
+]} />
 
 ## Co pokazują tory
 
 Tory odpowiadają na pytanie „kto to robi?” w obrębie jednego procesu. Proces, który przechodzi przez kilka działów, a praca wędruje od jednego do drugiego, rysuje się jako jedną pulę z torem dla każdego działu. Czytelnik widzi wtedy od razu, które kroki wykonuje każda strona i, co równie ważne, gdzie praca zmienia ręce.
 
-<BpmnViewer src="/diagrams/bpmn/lanes-pl.bpmn" title="Szkoda ubezpieczeniowa obsługiwana w trzech torach" height="440px" />
+<BpmnViewer src="/diagrams/bpmn/lanes-pl.bpmn" title="Szkoda ubezpieczeniowa obsługiwana w trzech torach" height="440px" markers={[{ element: 'Register', n: 1 }, { element: 'Assess', n: 2 }, { element: 'Pay', n: 3 }]} />
 
-W przykładzie towarzystwo ubezpieczeniowe obsługuje szkodę w trzech torach. Obsługa klienta rejestruje szkodę, likwidator ocenia szkodę i rozstrzyga, czy roszczenie jest zasadne, a potem albo obsługa klienta wysyła odmowę, albo system płatności wypłaca odszkodowanie. Każda strzałka, która przekracza granicę toru, to przekazanie: sprawa przechodzi z jednego biurka na drugie albo od człowieka do systemu. To właśnie przy przekazaniach procesy najczęściej zwalniają, gubią się albo wymagają wyjaśnień, więc pokazanie ich to jedna z głównych korzyści z torów.
+<DiagramLegend items={[
+  { n: 1, title: 'Obsługa klienta rejestruje szkodę', text: 'Szkoda zaczyna się przy stanowisku, które rozmawia z klientem.' },
+  { n: 2, title: 'Przekazanie do likwidatora', text: 'Strzałka przecinająca granicę toru to przekazanie: likwidator ocenia szkodę i decyduje, czy roszczenie jest zasadne. W przekazaniach procesy najczęściej zwalniają, gubią się albo wymagają wyjaśnień, więc ich uwidocznienie to jedna z głównych korzyści torów.' },
+  { n: 3, title: 'Przekazanie do systemu płatności', text: 'Jeśli roszczenie jest zasadne, system wypłaca odszkodowanie; w przeciwnym razie obsługa klienta wysyła odmowę.' },
+]} />
 
 Inaczej niż między pulami, przepływ sekwencji swobodnie przechodzi między torami. Wszystkie tory należą do tego samego procesu, którym steruje ten sam uczestnik, więc kolejność pracy jest określona ponad nimi.
 
@@ -23,13 +38,17 @@ Inaczej niż między pulami, przepływ sekwencji swobodnie przechodzi między to
 
 Specyfikacja celowo nie mówi, co oznaczają tory. Definiuje je jako sposób podziału i porządkowania elementów procesu, a kryterium zostawia modelującemu. W praktyce tory najczęściej przedstawiają jedną z poniższych rzeczy.
 
-**Role** to najczęstszy i zwykle najlepszy wybór. „Likwidator szkód”, „Obsługa klienta” czy „Zatwierdzający” opisują odpowiedzialność niezależnie od aktualnego schematu organizacyjnego, który zmienia się zwykle częściej niż proces.
+| Tory jako | Ocena | Dlaczego |
+| --- | --- | --- |
+| **Role**, na przykład „Likwidator szkód” albo „Zatwierdzający” | Zwykle najlepszy wybór | Opisują odpowiedzialność niezależnie od schematu organizacyjnego, który zmienia się częściej niż proces |
+| **Działy** albo jednostki organizacyjne | Częste na diagramach dla kierownictwa | Kruchsze: reorganizacja psuje diagram, choć proces się nie zmienił |
+| **Systemy**, na przykład system płatności | Przydatne, gdy duża część pracy jest zautomatyzowana | Jasno pokazują, których kroków nie wykonuje człowiek, jak w przykładzie |
 
-**Działy albo jednostki organizacyjne** są częste na diagramach dla kierownictwa, które chce zobaczyć, jak praca przepływa przez organizację. Są bardziej kruche, bo reorganizacja sprawia, że diagram staje się nieaktualny, nawet jeśli proces się nie zmienił.
+<Rule>
+W jednej puli używaj jednego kryterium podziału na tory.
+</Rule>
 
-**Systemy** przydają się, gdy znaczna część pracy jest zautomatyzowana. Tor dla systemu płatności albo systemu obiegu dokumentów jasno pokazuje, których kroków nie wykonuje żaden człowiek. W przykładzie system płatności ma własny tor właśnie z tego powodu.
-
-Dobrą praktyką jest jedno kryterium na pulę. Pula, w której część torów to role, część działy, a część systemy, zostawia czytelnika w niepewności, co znaczy tor, a element może należeć tylko do jednego toru, więc kategorie ze sobą konkurują.
+Pula, w której część torów to role, część działy, a część systemy, zostawia czytelnika w niepewności, co oznacza tor, a ponieważ element może leżeć tylko w jednym torze, kategorie ze sobą konkurują.
 
 ## Tory zagnieżdżone
 
@@ -41,15 +60,28 @@ Zagnieżdżenie pomaga, gdy diagram czyta się na dwóch poziomach: ktoś zainte
 
 Tory należą do najczęściej źle rozumianych elementów BPMN i warto nazwać trzy nieporozumienia.
 
-Pierwsze to przekonanie, że tory **przydzielają pracę**. W modelu dla ludzi tor mówi, kto odpowiada. Ale BPMN nie definiuje dla torów żadnej semantyki wykonania: nie rozstrzygają, która osoba dostanie zadanie użytkownika, nie sprawdzają uprawnień, a przeniesienie zadania do innego toru nie zmienia tego, kto może je wykonać w działającym systemie. Pracę przydziela się właściwościami samego zadania, takimi jak jego potencjalni właściciele.
-
-Drugie to przekonanie, że tory to **osobne procesy**. Nie są. Proces z pięcioma torami to jeden proces z jednym zbiorem instancji. Jeśli strony w torach pracują niezależnie i tylko wysyłają sobie komunikaty, powinny być osobnymi pulami.
-
-Trzecie to przekonanie, że element **musi** być w torze. To częste, ale nieobowiązkowe. Pula bez torów jest w pełni poprawna i często czytelniejsza, zwłaszcza w procesach zautomatyzowanych, gdzie pytanie „kto?” ma tylko jedną odpowiedź.
+| Nieporozumienie | W rzeczywistości |
+| --- | --- |
+| Tory **przydzielają pracę** | BPMN nie definiuje dla torów semantyki wykonania. Nie decydują, kto dostanie zadanie użytkownika, nie sprawdzają uprawnień, a przeniesienie zadania do innego toru niczego nie zmienia w działającym systemie. Przydział to właściwość zadania, na przykład jego potencjalni właściciele. |
+| Tory to **osobne procesy** | Proces z pięcioma torami to jeden proces z jednym zbiorem instancji. Strony, które pracują niezależnie i tylko wysyłają sobie komunikaty, należą do osobnych pul. |
+| Element **musi** leżeć w torze | Często tak jest, ale to nieobowiązkowe. Pula bez torów jest poprawna i często czytelniejsza, zwłaszcza w procesach zautomatyzowanych, gdzie na pytanie „kto?” jest jedna odpowiedź. |
 
 ## Tory a czytelność
 
-Tory powiększają diagram, zwłaszcza w pionie, a każde przejście między torami dodaje załamanie strzałek. W procesie z wieloma drobnymi przekazaniami tory mogą zdominować diagram. Pomagają dwie techniki. Pierwsza to takie ułożenie torów, żeby główna ścieżka biegła głównie w jednym kierunku, zwykle od lewego górnego rogu do prawego dolnego. Druga to zastanowienie się, czy każde przekazanie naprawdę ma znaczenie dla odbiorców; czasem jeden tor z zadaniami nazwanymi od roli, na przykład „Likwidator: oceń szkodę”, przekazuje to samo zwięźlej. Obie formy są poprawne, a wybór zależy od tego, czy przekazania są tym, co diagram ma pokazać.
+Tory powiększają diagram, zwłaszcza w pionie, a każde przejście między torami dodaje załamanie strzałek. Pomaga ułożenie torów tak, żeby główna ścieżka biegła głównie od lewej góry do prawego dołu. Poza tym warto zapytać, czy każde przekazanie naprawdę ma znaczenie dla odbiorców.
+
+<Compare kind="options" wrong="Tory" right="Rola w nazwie zadania">
+<div slot="weaker">
+
+Każde przekazanie widać jako strzałkę przecinającą granicę. Właściwe, gdy przekazania są sednem diagramu.
+
+</div>
+<div slot="better">
+
+Jeden tor z zadaniami w rodzaju „Likwidator: oceń szkodę” mówi, kto co robi, zwięźlej. Właściwe dla procesów z wieloma drobnymi przekazaniami, które inaczej zdominowałyby diagram.
+
+</div>
+</Compare>
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 pomijają tory przy wykonywaniu procesu. To, kto może pracować nad zadaniem użytkownika, określają własne właściwości przydziału zadania: wykonawca (assignee), użytkownicy kandydujący i grupy kandydujące. Tory pozostają widoczne w narzędziach do modelowania i monitorowania, gdzie pomagają ludziom zrozumieć model, ale przeniesienie zadania między torami niczego nie zmienia w trakcie wykonania.
@@ -57,7 +89,12 @@ Camunda 7 i Camunda 8 pomijają tory przy wykonywaniu procesu. To, kto może pra
 
 ## Częste błędy
 
-Pierwszy błąd to oczekiwanie, że tory przydzielą zadania w działającym systemie. Drugi to mieszanie kryteriów: część torów dla ról, część dla działów, a część dla systemów w tej samej puli. Trzeci to używanie torów dla niezależnych stron, które powinny być osobnymi pulami. Czwarty to tworzenie toru dla każdej osoby, co zamienia diagram w schemat organizacyjny, który trzeba przerysować za każdym razem, gdy ktoś zmienia stanowisko.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Oczekiwanie, że tory przydzielą zadania | Przeniesienie zadania między torami nic nie zmienia w działającym systemie | Ustaw przydział na samym zadaniu |
+| Mieszane kryteria w jednej puli | Czytelnik nie wie, co oznacza tor | Jedno kryterium na pulę |
+| Tory dla niezależnych stron | Niezależne procesy wyglądają jak jeden | Użyj osobnych pul połączonych komunikatami |
+| Tor dla każdej osoby | Diagram staje się schematem organizacyjnym, który trzeba przerysować przy każdej zmianie stanowiska | Używaj ról |
 
 ## Źródła
 

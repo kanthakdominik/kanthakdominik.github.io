@@ -6,8 +6,20 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Przepływ komunikatów (message flow) to jedyne połączenie dozwolone między pulami. Rysuje się go jako linię przerywaną z małym pustym kółkiem na początku i pustym grotem na końcu, a pokazuje on, że jeden uczestnik wysyła komunikat do drugiego. Przepływ sekwencji opisuje kolejność pracy w jednym procesie, a przepływ komunikatów komunikację między niezależnymi procesami. Pomylenie tych dwóch to jeden z najczęstszych błędów w BPMN, a reguły na tej stronie istnieją po to, żeby mu zapobiec.
+
+<AtAGlance symbol="message-flow" facts={[
+  { term: 'Wygląd', value: 'Przerywana linia, puste kółko na początku, pusty grot' },
+  { term: 'Łączy', value: 'Dwie różne pule, nigdy pulę z samą sobą' },
+  { term: 'Niesie', value: 'Komunikat: list, e-mail, wywołanie API, telefon' },
+  { term: 'Wykonywany', value: 'Nie; dokumentuje, co robią końce' },
+]} />
 
 ## Czym jest komunikat
 
@@ -17,11 +29,21 @@ Komunikat to nie to samo co przepływ komunikatów. Komunikat to treść, któr�
 
 ## Co może łączyć przepływ komunikatów
 
-Przepływ komunikatów zawsze łączy dwie różne pule. Jego źródłem może być sama pula (gdy jest czarną skrzynką), rzucające zdarzenie komunikatu (pośrednie albo końcowe), zadanie wysyłania albo każda inna czynność, która coś wysyła. Jego celem może być pula (gdy jest czarną skrzynką), łapiące zdarzenie komunikatu (początkowe, pośrednie albo brzegowe), zadanie odbioru albo inna czynność, która coś odbiera.
+Przepływ komunikatów zawsze łączy dwie różne pule.
 
-<BpmnViewer src="/diagrams/bpmn/message-flow-pl.bpmn" title="Klient i sklep wymieniający komunikaty" height="460px" />
+| | Może to być | Typowe elementy |
+| --- | --- | --- |
+| **Źródło** | Coś, co wysyła | Pula jako czarna skrzynka, rzucające zdarzenie komunikatu (pośrednie albo końcowe), zadanie wysyłania albo inna czynność, która coś wysyła |
+| **Cel** | Coś, co odbiera | Pula jako czarna skrzynka, łapiące zdarzenie komunikatu (początkowe, pośrednie albo brzegowe), zadanie odbioru albo inna czynność, która coś odbiera |
 
-W przykładzie obie pule są białymi skrzynkami. Zadanie wysyłania klienta „Złóż zamówienie” jest połączone ze zdarzeniem początkowym komunikatu sklepu i w ten sposób zaczyna się proces sklepu. Później zadanie wysyłania sklepu „Wyślij potwierdzenie” jest połączone z pośrednim zdarzeniem komunikatu klienta, na które czeka proces klienta. Każdy przepływ komunikatów prowadzi od elementu, który wysyła, do elementu, który odbiera, a oba końce mówią to samo: tu komunikat wychodzi, a tu dociera.
+<BpmnViewer src="/diagrams/bpmn/message-flow-pl.bpmn" title="Klient i sklep wymieniający komunikaty" height="460px" markers={[{ element: 'Place', n: 1 }, { element: 'Received', n: 2 }, { element: 'SendConf', n: 3 }, { element: 'Confirmed', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Klient wysyła', text: 'Obie pule są białymi skrzynkami. Zadanie wysyłania klienta „Złóż zamówienie” to miejsce, z którego wychodzi zamówienie.' },
+  { n: 2, title: 'Zaczyna się proces sklepu', text: 'Zamówienie trafia do zdarzenia początkowego komunikatu sklepu.' },
+  { n: 3, title: 'Sklep odpowiada', text: 'Później zadanie wysyłania sklepu „Wyślij potwierdzenie” wysyła odpowiedź.' },
+  { n: 4, title: 'Klient czekał', text: 'Potwierdzenie trafia do pośredniego zdarzenia komunikatu klienta. Oba końce każdego przepływu mówią to samo: tu komunikat wychodzi, a tu dociera.' },
+]} />
 
 Końce muszą do siebie pasować. Przepływ komunikatów do zdarzenia początkowego komunikatu, łapiącego zdarzenia komunikatu albo zadania odbioru jest naturalny, bo te elementy istnieją po to, żeby odbierać. Przepływ komunikatów do zwykłego zadania jest dozwolony i znaczy, że zadanie otrzymuje informację w trakcie wykonania, na przykład urzędnik, do którego ktoś dzwoni; przydaje się na diagramach opisowych, ale silnik nie potrafi nic z nim zrobić. Przepływ komunikatów wychodzący z łapiącego zdarzenia komunikatu albo wchodzący do rzucającego zdarzenia komunikatu jest błędny, bo kierunek przeczy elementowi.
 
@@ -29,17 +51,28 @@ Końce muszą do siebie pasować. Przepływ komunikatów do zdarzenia początkow
 
 Dwie reguły są bezwzględne.
 
-**Przepływ komunikatów nigdy nie łączy elementów tej samej puli.** Jeśli dwa kroki należą do tego samego procesu, uczestnik steruje ich kolejnością, a połączenie między nimi to przepływ sekwencji. Linia przerywana między dwoma zadaniami tej samej puli, pomyślana jako „pierwsze wysyła coś drugiemu”, to błąd modelowania. Jeśli informacja rzeczywiście się przemieszcza, to są dane, pokazywane obiektami danych; jeśli ważna jest kolejność, to jest przepływ sekwencji.
+| | W obrębie jednej puli | Między pulami |
+| --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={26} /> Przepływ sekwencji | Tak: uczestnik steruje kolejnością własnej pracy | **Nigdy.** Ciągła strzałka do innej puli oznaczałaby, że jeden uczestnik decyduje, kiedy zaczyna się praca drugiego, co wyklucza ich niezależność |
+| <BpmnSymbol name="message-flow" size={26} /> Przepływ komunikatów | **Nigdy.** Jeśli informacja wędruje w obrębie procesu, to są dane; jeśli liczy się kolejność, to przepływ sekwencji | Tak: jeden uczestnik wysyła, a drugi ma element, który czeka |
 
-**Przepływ sekwencji nigdy nie przekracza granicy puli.** Ciągła strzałka od zadania w jednej puli do zadania w drugiej znaczyłaby, że jeden uczestnik decyduje, kiedy zaczyna się praca drugiego. Właśnie to wyklucza niezależność uczestników. Poprawny model to komunikat od pierwszego do drugiego i element w drugim procesie, który na niego czeka.
+<Rule>
+Przepływ komunikatów nigdy nie zostaje w puli, a przepływ sekwencji nigdy z niej nie wychodzi.
+</Rule>
 
-Ta sama reguła działa w odwrotną stronę dla torów: między torami tej samej puli jest tylko przepływ sekwencji, bo wszystkie tory należą do jednego procesu.
+Ta sama reguła działa odwrotnie dla torów: między torami tej samej puli jest tylko przepływ sekwencji, bo wszystkie tory należą do jednego procesu.
 
 ## Przepływ komunikatów a procesy, które łączy
 
 Przepływ komunikatów nie przesuwa tokenu. Nie jest częścią wykonania żadnego z procesów, a procesy nie czekają na siebie tylko dlatego, że łączy je linia. Czekanie odbywa się wewnątrz każdego procesu: zadanie odbioru albo łapiące zdarzenie komunikatu zatrzymuje token, dopóki komunikat nie dotrze. Przepływ komunikatów tylko dokumentuje, na jaki komunikat czeka ten element i skąd komunikat przychodzi.
 
-Ma to praktyczną konsekwencję. Każdy przepływ komunikatów, który dociera do puli w postaci białej skrzynki, powinien kończyć się na elemencie, który potrafi na niego czekać, a ten element powinien stać w procesie dokładnie tam, gdzie proces potrzebuje komunikatu. Jeśli komunikat może przyjść w dowolnej chwili, powinien trafiać do zdarzenia brzegowego albo podprocesu zdarzeniowego; jeśli przychodzi w określonym punkcie, do zadania odbioru albo pośredniego zdarzenia łapiącego. Przepływ komunikatów kończący się na zwykłym zadaniu w środku procesu sugeruje, że proces jakoś zauważy komunikat w trakcie tego zadania, a silnik tego nie zrobi.
+Ma to praktyczną konsekwencję: każdy przepływ komunikatów, który dociera do puli w postaci białej skrzynki, powinien trafić do elementu, który potrafi na niego czekać, umieszczonego tam, gdzie proces potrzebuje komunikatu.
+
+| Kiedy komunikat może przyjść | Gdzie powinien trafić |
+| --- | --- |
+| W dowolnej chwili | Do zdarzenia brzegowego albo podprocesu zdarzeniowego |
+| W określonym miejscu | Do zadania odbioru albo pośredniego zdarzenia łapiącego |
+| W środku zwykłego zadania | Donikąd użytecznie: rysunek sugeruje, że proces zauważy komunikat w trakcie zadania, czego silnik nie zrobi |
 
 Pula w postaci czarnej skrzynki nie ma takiego elementu, więc przepływy komunikatów po prostu kończą się na jej granicy. Diagram mówi wtedy, że uczestnik wysyła albo odbiera komunikat, nie mówiąc jak.
 
@@ -47,13 +80,26 @@ Pula w postaci czarnej skrzynki nie ma takiego elementu, więc przepływy komuni
 
 Strony o [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/) i o [zadaniach wysyłania i odbioru](/pl/knowledge/bpmn/activities/send-and-receive-task/) opisują elementy na obu końcach przepływu komunikatów. Przepływ komunikatów bez tych elementów jest możliwy na diagramach opisowych, zwłaszcza gdy jedna strona jest czarną skrzynką. Na diagramie wykonywalnym każdy komunikat, który proces odbiera, wymaga elementu odbierającego, a każdy, który wysyła, wysyła jakaś czynność albo zdarzenie; przepływ komunikatów jest wtedy wizualnym potwierdzeniem, że oba końce zostały przemyślane.
 
-:::note[Jak to obsługują silniki]
-Ani Camunda 7, ani Camunda 8 nie wykonuje przepływów komunikatów. Są dokumentacją. Silniki wykonują elementy na końcach: łapiące zdarzenie komunikatu albo zadanie odbioru subskrybuje komunikat według nazwy i klucza korelacji, a komunikat dostarcza wywołanie API (w Camundzie 8 publikacja albo korelacja komunikatu, w Camundzie 7 korelacja komunikatu). Po stronie wysyłającej Camunda 8 realizuje rzucające zdarzenia komunikatu i zadania wysyłania tak jak zadania usługi, z job workerem, który faktycznie wysyła komunikat; Camunda 7 używa delegata albo zadania zewnętrznego. Przepływ komunikatów narysowany między dwiema wykonywalnymi pulami sam ich nie łączy.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Przepływy komunikatów są dokumentacją. Łapiące zdarzenie komunikatu albo zadanie odbioru subskrybuje komunikat po nazwie i kluczu korelacji, a komunikat dostarcza się, publikując go albo korelując przez API. Rzucające zdarzenia komunikatu i zadania wysyłania działają jak zadania usługi: komunikat faktycznie wysyła job worker.
+</TabItem>
+<TabItem label="Camunda 7">
+Przepływy komunikatów są dokumentacją. Elementy łapiące osiąga się przez korelację komunikatów. Wysyłaniem zajmuje się delegat albo zadanie zewnętrzne.
+</TabItem>
+<TabItem label="Specyfikacja">
+Przepływ komunikatów łączy dwóch uczestników i pokazuje, jaki komunikat wędruje między którymi elementami. Nie jest częścią wykonania żadnego procesu i nie przesuwa tokenu.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to przerywany przepływ komunikatów między dwoma elementami tej samej puli. Drugi to ciągły przepływ sekwencji przez granicę dwóch pul. Trzeci to przepływ komunikatów, który dociera do zwykłego zadania w środku wykonywalnego procesu, gdzie nic na niego nie czeka. Czwarty to przepływ komunikatów, którego kierunek przeczy elementowi na jego końcu, na przykład wychodzący ze zdarzenia łapiącego.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Przepływ komunikatów w obrębie jednej puli | Zwykła kolejność pracy udaje komunikację | Użyj przepływu sekwencji albo obiektu danych dla informacji |
+| Przepływ sekwencji między dwiema pulami | Jeden uczestnik wygląda, jakby sterował drugim | Wyślij komunikat i czekaj na niego po drugiej stronie |
+| Przepływ komunikatów do zwykłego zadania w procesie wykonywalnym | Nic nie czeka na komunikat | Kieruj go do zadania odbioru, zdarzenia łapiącego, brzegowego albo podprocesu zdarzeniowego |
+| Kierunek sprzeczny z elementem | Przepływ wychodzi ze zdarzenia łapiącego albo wchodzi do rzucającego | Komunikaty wychodzą z elementów rzucających i trafiają do łapiących |
 
 ## Źródła
 
