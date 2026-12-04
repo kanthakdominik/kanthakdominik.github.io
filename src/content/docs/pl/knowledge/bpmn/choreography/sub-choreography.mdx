@@ -1,0 +1,58 @@
+---
+title: "Podchoreografie i bramki w choreografii"
+description: "Jak zagnieżdża się choreografie za pomocą podchoreografii i choreografii wywołania, jak działają pasma uczestników między poziomami i jakie ograniczenia musi spełniać każda bramka i zdarzenie brzegowe w choreografii."
+sidebar:
+  order: 2
+---
+
+import NotationFigure from '../../../../../../components/NotationFigure.astro';
+
+Choreografia prawdziwej relacji biznesowej szybko wyrasta poza kilka interakcji. Tak jak w procesach, sposobem na zachowanie czytelności jest zgrupowanie powiązanych interakcji i ukrycie szczegółów za jednym kształtem. W choreografii służą do tego podchoreografia i choreografia wywołania. Ta strona opisuje obie, a potem omawia po kolei bramki i zdarzenia brzegowe w choreografii, bo przy zagnieżdżeniu ich ograniczenia łatwiej zobaczyć. Podstawy notacji są na stronie o [choreografiach](/pl/knowledge/bpmn/choreography/choreography-diagrams/).
+
+## Podchoreografia
+
+**Podchoreografia** (sub-choreography) to czynność choreografii, która zawiera własną choreografię. Pełni tę samą rolę co podproces w procesie: grupuje fragment wymiany pod jedną nazwą i może być pokazana zwinięta albo rozwinięta.
+
+Zwinięta wygląda jak zadanie choreografii ze znacznikiem plusa u dołu środkowej części. W odróżnieniu od zadania choreografii, w którym zawsze biorą udział dokładnie dwaj uczestnicy, podchoreografia może obejmować dowolnie wielu i pokazuje pasmo dla każdego z nich. Jak wcześniej, pasmo uczestnika inicjującego, tego, który rozpoczyna pierwszą interakcję w środku, jest niewypełnione, a pozostałe pasma są zacienione. Pasma są rozdzielone między górę i dół kształtu, a ich położenie, tak jak przy zadaniach choreografii, nie ma znaczenia.
+
+Rozwinięta podchoreografia jest rysowana jako duży zaokrąglony prostokąt z pasmami uczestników na krawędziach i wewnętrzną choreografią pośrodku, z własnym zdarzeniem startowym, interakcjami i zdarzeniem końcowym.
+
+<NotationFigure src="/diagrams/bpmn/sub-choreography-pl.svg" title="Rozwinięta podchoreografia z trzema uczestnikami" />
+
+W przykładzie klient składa zamówienie w sklepie, a dostawa jest organizowana w podchoreografii z udziałem trzech uczestników: sklepu, który ją inicjuje, przewoźnika i klienta. W środku sklep zamawia odbiór u przewoźnika, a przewoźnik zapowiada dostawę klientowi. Zasada kolejności jest spełniona na każdym kroku: sklep otrzymał zamówienie, zanim zainicjował podchoreografię, a przewoźnik otrzymał zlecenie odbioru, zanim zapowiedział dostawę. Po zwinięciu cała dostawa byłaby jednym kształtem z trzema pasmami, a czytelnik zainteresowany tylko zamówieniem nie musiałby oglądać szczegółów.
+
+## Choreografia wywołania
+
+**Choreografia wywołania** (call choreography) to choreograficzny odpowiednik czynności wywołania. Odwołuje się do choreografii zdefiniowanej gdzie indziej albo do globalnego zadania choreografii, czyli pojedynczej interakcji zdefiniowanej raz do wielokrotnego użytku, i włącza ją w tym miejscu. Rysuje się ją jak podchoreografię albo zadanie choreografii, ale z grubą ramką. Ponowne użycie przydaje się w choreografiach z tego samego powodu co w procesach: standardowa wymiana, na przykład płatność u operatora płatności albo podpisanie dokumentu, pojawia się w wielu umowach, a zdefiniowanie jej raz utrzymuje je wszystkie spójne.
+
+Gdy choreografia jest wywoływana, jej uczestników trzeba odwzorować na uczestników choreografii wywołującej. Wywoływana choreografia „Płatność” może mówić o „płatniku” i „odbiorcy płatności”, a wywołująca o „kliencie” i „sklepie”. Specyfikacja przewiduje do tego powiązanie uczestników (participant association), które nie jest widoczne na diagramie, ale jest częścią modelu.
+
+## Uczestnicy na różnych poziomach
+
+Zagnieżdżenie dokłada do zasady kolejności jedną kwestię. Inicjatorem podchoreografii jest uczestnik, który inicjuje jej pierwszą wewnętrzną interakcję, więc z zewnątrz zasada dotyczy podchoreografii jako całości: jej inicjator musi brać udział w czynności poprzedzającej. W środku pierwsza interakcja nie ma poprzednika na tym samym poziomie, więc jej inicjatorem musi być ktoś, kto brał udział w czynności przed podchoreografią. Gdy podchoreografia się kończy, czynność po niej musi zainicjować ktoś, kto brał udział w jej ostatniej wewnętrznej interakcji, inaczej następny krok nie ma nikogo, kto wie, że może się zacząć.
+
+Praktyczna konsekwencja jest taka, że uczestnicy pokazani na zwiniętej podchoreografii są podsumowaniem wszystkich zaangażowanych w środku. Uczestnik, który pojawia się tylko głęboko wewnątrz podchoreografii, i tak dostaje pasmo na zewnątrz, więc czytelnik najwyższego poziomu widzi, kogo sprawa dotyczy, bez otwierania jej.
+
+## Bramki w szczegółach
+
+Każda bramka w choreografii to decyzja albo synchronizacja, której nie wykonuje żaden silnik. Dlatego specyfikacja dodaje ograniczenia, które gwarantują, że uczestnicy mogą ją zrealizować sami. U podstaw wszystkich leży to samo pytanie: kto wie wystarczająco dużo, żeby podjąć decyzję, i jak dowiadują się o niej pozostali?
+
+**Bramka wykluczająca.** Decyduje jeden uczestnik, a pozostali poznają wynik z następnego komunikatu. Decyzja musi opierać się na danych, które ma decydujący uczestnik, własnych albo otrzymanych we wcześniejszym komunikacie. Uczestnicy, którzy mają działać za bramką, muszą dowiedzieć się, która gałąź została wybrana, co w praktyce oznacza, że każda gałąź zaczyna się od interakcji zainicjowanej przez uczestnika, który podjął decyzję, albo od takiej, którą otrzymują ci, którzy muszą wiedzieć. Bramki, której warunek odwołuje się do danych mających tylko innego uczestnika, nie da się zrealizować.
+
+**Bramka oparta na zdarzeniach.** Gałąź wybiera ta interakcja, która nastąpi pierwsza. Żeby dało się to zaobserwować, alternatywy za bramką muszą mieć wspólnego uczestnika, który widzi je wszystkie: albo wszystkie alternatywne interakcje inicjuje ten sam uczestnik, albo wszystkie trafiają do tego samego uczestnika. Typowy przypadek to kupujący czekający na potwierdzenie albo odmowę od sprzedającego: sprzedający wysyła jedno z nich, a kupujący odbiera to, co przyjdzie pierwsze. Gdyby każdą z alternatyw wysyłał inny, niezwiązany uczestnik, żaden z nich nie wiedziałby, czy drugi już wysłał swój komunikat.
+
+**Bramka równoległa.** Równoległe rozgałęzienie mówi, że następne interakcje mogą się odbyć niezależnie, w dowolnej kolejności. Równoległe scalenie mówi, że interakcja za nim może się zacząć dopiero wtedy, gdy odbędą się wszystkie interakcje równoległe, co znowu wymaga, by jej inicjator brał udział w każdej z nich albo był w inny sposób poinformowany. Bramka równoległa jest najmniej restrykcyjna, ale to właśnie przy scaleniu zasada kolejności jest łamana najczęściej.
+
+**Bramka włączająca.** Rozgałęzienie włączające łączy ograniczenia bramki wykluczającej, bo warunki musi ocenić ktoś, kto ma dane, z ograniczeniami rozgałęzienia równoległego. Scalenie włączające jest trudniejsze: uczestnik, który kontynuuje za nim, musi wiedzieć, ile gałęzi zostało wybranych, a może to wiedzieć tylko wtedy, gdy sam podjął decyzję albo ktoś mu o niej powiedział. W praktyce bramka włączająca w choreografii sprawdza się tylko wtedy, gdy jeden uczestnik kontroluje wszystkie gałęzie.
+
+**Bramka złożona.** Bramka złożona jest dozwolona, ale jej warunek aktywacji musi dać się ocenić uczestnikowi, który widzi wszystkie przychodzące interakcje. Używa się jej rzadko i w choreografiach, gdzie przejrzystość liczy się bardziej niż gdziekolwiek indziej, lepiej jej unikać.
+
+## Zdarzenia brzegowe na czynnościach choreografii
+
+Czynności choreografii mogą mieć zdarzenia brzegowe, z tym samym ograniczeniem co wszystkie zdarzenia w choreografii: zdarzenie musi być obserwowalne dla zaangażowanych uczestników. Brzegowe zdarzenie **czasowe** na zadaniu choreografii albo podchoreografii wyraża termin, który jest częścią umowy, na przykład „jeśli przewoźnik nie potwierdzi odbioru w ciągu 24 godzin, sklep zamawia innego przewoźnika”. Obie strony muszą o tym terminie wiedzieć, inaczej jedna z nich może nadal działać w ramach wymiany, którą druga już porzuciła. Brzegowe zdarzenie **komunikatu** wyraża interakcję, która może wtargnąć w czynność, na przykład anulowanie wysłane w trakcie organizowania dostawy.
+
+Tak jak w procesach, zdarzenie brzegowe może być przerywające albo nieprzerywające. Przerywające oznacza, że oczekiwana wymiana zostaje porzucona, a choreografia idzie dalej ścieżką zdarzenia brzegowego; nieprzerywające dodaje wymianę, podczas gdy pierwotna trwa dalej.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Choreography, sekcje o podchoreografiach, choreografiach wywołania, bramkach i zdarzeniach w choreografiach

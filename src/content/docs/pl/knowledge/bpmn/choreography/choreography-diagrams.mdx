@@ -1,0 +1,63 @@
+---
+title: "Choreografie"
+description: "Jak choreografia BPMN modeluje wymianę komunikatów między uczestnikami zamiast ich wewnętrznych procesów: zadanie choreografii, pasma uczestników, uczestnik inicjujący i zasady kolejności."
+sidebar:
+  order: 1
+---
+
+import NotationFigure from '../../../../../../components/NotationFigure.astro';
+
+Diagram współpracy pokazuje procesy kilku uczestników i komunikaty, które sobie wysyłają. To właściwy widok, gdy odpowiadamy za jeden z tych procesów. Gdy pytanie brzmi raczej „co uzgodniliśmy z partnerami”, procesy wewnętrzne są w większości szumem: klienta nie obchodzi, jak dostawca przygotowuje ofertę, tylko to, że po zapytaniu przyjdzie oferta. Choreografia odpowiada dokładnie na to pytanie. Modeluje samą wymianę, ciąg interakcji między uczestnikami, i pomija to, co każdy z nich robi u siebie. Strona o [rodzajach diagramów](/pl/knowledge/bpmn/introduction/diagram-types/) wprowadziła tę ideę; ta strona szczegółowo opisuje notację i jej reguły.
+
+## Orkiestracja i choreografia
+
+Proces w BPMN jest orkiestracją: jest jedna strona, która ma kontrolę, właściciel procesu, i ona decyduje, co dzieje się dalej. Choreografia takiej strony nie ma. Każdy uczestnik prowadzi własny proces i podejmuje własne decyzje, a choreografia opisuje tylko umowę między nimi: kto wysyła co do kogo, w jakiej kolejności i pod jakimi warunkami. To biznesowy odpowiednik specyfikacji interfejsu między systemami, ale wyrażony przepływem, bramkami i zdarzeniami, więc potrafi opisać wymianę, która trwa kilka rund.
+
+Ponieważ nikt choreografią nie steruje, nie da się jej wykonać w zwykłym sensie. Jest opisem oczekiwanego zachowania, którego musi przestrzegać proces każdego uczestnika. Zmienia to sposób czytania znanych elementów przepływu i jest źródłem większości opisanych niżej reguł.
+
+## Zadanie choreografii
+
+Centralnym elementem jest **zadanie choreografii** (choreography task), zaokrąglony prostokąt jak zwykłe zadanie, ale podzielony na pasma. Pasmo górne i dolne zawierają nazwy dwóch uczestników interakcji; nazwa interakcji jest zapisana pośrodku. Jeden z dwóch uczestników jest **uczestnikiem inicjującym**, tym, który wysyła pierwszy komunikat. Jego pasmo pozostaje niewypełnione, a pasmo drugiego uczestnika jest zacienione.
+
+Komunikaty interakcji można pokazać jako koperty dołączone do pasm kropkowanymi liniami. Koperta komunikatu inicjującego, tego, który rozpoczyna interakcję, jest niewypełniona. Zadanie choreografii może też obejmować odpowiedź, komunikat zwrotny wysłany przez drugiego uczestnika; jego koperta jest zacieniona. Zadanie choreografii z komunikatem inicjującym i odpowiedzią opisuje żądanie i odpowiedź jako jedną całość, i często właśnie tak myślą o tym uczestnicy.
+
+Położenie pasm, u góry albo u dołu, nie ma znaczenia. Uczestnik inicjujący może być u góry albo u dołu, a różne zadania choreografii na tym samym diagramie mogą układać tych samych uczestników inaczej. Liczy się cieniowanie, a nie położenie.
+
+## Przykład
+
+<NotationFigure src="/diagrams/bpmn/choreography-pl.svg" title="Choreografia: oferta i zamówienie między klientem a dostawcą" />
+
+Przykład pokazuje umowę między klientem a dostawcą. Klient prosi o ofertę i w tej samej interakcji dostawca odpowiada ofertą: niewypełniona koperta dla zapytania, zacieniona dla odpowiedzi. Potem choreografia się rozgałęzia. Jeśli oferta zostanie przyjęta, klient składa zamówienie, a dostawca potwierdza termin dostawy; jeśli nie, klient wysyła odmowę. Diagram nie mówi nic o tym, jak dostawca liczy cenę, kto po stronie klienta zatwierdza ofertę ani jakie systemy biorą w tym udział. Każda strona może to zorganizować po swojemu, byle komunikaty płynęły zgodnie z umową.
+
+## Przepływ sekwencji i zasada kolejności
+
+Zadania choreografii łączą zwykłe przepływy sekwencji, a przepływ ma znane znaczenie: jedna interakcja następuje po drugiej. Ale kto pilnuje, żeby tak było? W procesie token przesuwa silnik. W choreografii silnika nie ma, więc następna interakcja może się zacząć tylko wtedy, gdy uczestnik, który ją inicjuje, wie, że poprzednia już się odbyła.
+
+Prowadzi to do najważniejszej reguły choreografii. **Inicjator zadania choreografii musi brać udział w zadaniu poprzedzającym**, jako nadawca albo odbiorca komunikatu. W przykładzie dostawca inicjuje „Potwierdź termin dostawy”; brał udział w „Złóż zamówienie”, bo otrzymał zamówienie, więc wie, kiedy działać. Gdyby na diagramie trzeci uczestnik, na przykład przewoźnik, inicjował interakcję zaraz po „Złóż zamówienie”, nie miałby jak się dowiedzieć, że zamówienie zostało złożone. Takiej choreografii uczestnicy nie są w stanie zrealizować sami, a specyfikacja traktuje ją jako nieprawidłową.
+
+Regułę łatwo sprawdzić wzrokiem: przejdź diagram i przy każdym zadaniu choreografii zapytaj, czy pasmo inicjatora pojawia się też w zadaniu poprzedzającym. Jeśli nie, brakuje jakiejś interakcji, zwykle powiadomienia, o którego zamodelowaniu ktoś zapomniał.
+
+## Decyzje w choreografii
+
+Bramka wykluczająca w choreografii wygląda tak samo jak w procesie, ale znaczy co innego. Nie ma silnika, który oceni warunek, więc decyzję podejmuje jeden z uczestników, we własnym procesie, a pozostali mogą poznać jej wynik dopiero z następnego komunikatu. Wynikają z tego dwa warunki. Dane, na których opiera się decyzja, musi znać uczestnik, który decyduje, czyli w praktyce muszą one pochodzić z wcześniejszego komunikatu albo i tak należeć do tego uczestnika. A uczestnicy, którzy mają działać za bramką, muszą móc ustalić, która gałąź została wybrana, czyli w praktyce decyzję podejmuje uczestnik, który na każdej gałęzi inicjuje następną interakcję.
+
+W przykładzie oba warunki są spełnione. Klient decyduje, czy oferta jest do przyjęcia, korzystając z oferty, którą właśnie otrzymał, i to klient inicjuje zarówno „Złóż zamówienie”, jak i „Odrzuć ofertę”. Dostawca poznaje decyzję z komunikatu, który przyjdzie. Gdyby na jednej gałęzi diagram kazał inicjować następny krok dostawcy, dostawca musiałby zgadywać, co postanowił klient.
+
+Bramka oparta na zdarzeniach działa według tej samej logiki: gałąź wybiera ta interakcja, która nastąpi pierwsza. Żeby wynik był obserwowalny, alternatywne interakcje za bramką powinny albo być wysyłane przez tego samego uczestnika, albo trafiać do tego samego uczestnika, tak by przynajmniej jedna strona widziała wszystkie alternatywy i wiedziała, która z nich zaszła. Najmniej kłopotliwa jest bramka równoległa: mówi tylko, że kilka interakcji może odbyć się niezależnie od siebie.
+
+## Zdarzenia w choreografii
+
+Zdarzenia w choreografii również tracą część znaczenia, bo nikt nie jest ich właścicielem. Zdarzenie startowe oznacza początek wymiany, a zdarzenie końcowe jej koniec, ale nie uruchamiają ani nie zatrzymują żadnego procesu; są granicami opisu. Dlatego specyfikacja ogranicza typy zdarzeń dopuszczalne w choreografii do tych, które mają sens bez centralnego właściciela. Komunikatów na przykład nie modeluje się jako osobnych zdarzeń, bo należą do zadań choreografii, a zdarzenia końcowe, które coś rzucają, na przykład błąd, nie mają do kogo tego rzucić. Timer w choreografii ma sens tylko wtedy, gdy wszyscy zaangażowani uczestnicy zgadzają się co do tego, kiedy odpala, typowo jako termin będący częścią umowy, na przykład „jeśli w ciągu 30 dni nie przyjdzie zamówienie, oferta wygasa”.
+
+## Znaczniki na zadaniach choreografii
+
+Zadanie choreografii może mieć znane znaczniki u dołu swojej środkowej części. Znacznik pętli oznacza, że interakcja się powtarza; znacznik wielu instancji, że odbywa się kilka razy, równolegle albo po kolei, na przykład zapytanie ofertowe wysłane do kilku dostawców. Pasmo uczestnika może też mieć własny znacznik wielu instancji, trzy pionowe kreski, co oznacza, że interakcja odbywa się z kilkoma uczestnikami tego samego rodzaju, na przykład ze wszystkimi dostawcami z krótkiej listy.
+
+## Kiedy używać choreografii
+
+Choreografia jest najbardziej użyteczna, gdy kilka organizacji albo kilka niezależnych zespołów musi uzgodnić, jak ze sobą współpracują, i gdy ta umowa jest ważniejsza niż wewnętrzny proces którejkolwiek ze stron. Typowe przypadki to łańcuchy dostaw, szkody obsługiwane przez kilka firm, procedury administracji publicznej z udziałem kilku urzędów i kontrakty integracyjne między systemami należącymi do różnych zespołów. Strona o [choreografiach w praktyce](/pl/knowledge/bpmn/choreography/in-practice/) omawia granice wsparcia narzędzi i alternatywy stosowane wtedy, gdy choreografie nie wchodzą w grę.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Choreography, w szczególności sekcje o zadaniach choreografii, kolejności czynności choreografii, bramkach i zdarzeniach w choreografiach
+- [chor-js](https://github.com/bptlab/chor-js), otwartoźródłowy modeler choreografii oparty na bpmn-js

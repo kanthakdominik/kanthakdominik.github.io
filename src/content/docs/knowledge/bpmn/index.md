@@ -32,7 +32,9 @@ The **Data and artifacts** chapter starts with an [overview](/knowledge/bpmn/dat
 
 The **Execution semantics** chapter brings the rules of the earlier chapters together into one picture of how a process runs. It describes [the token game](/knowledge/bpmn/execution/token-game/), [starting and ending instances](/knowledge/bpmn/execution/instance-lifecycle/), [the activity lifecycle](/knowledge/bpmn/execution/activity-lifecycle/), [scopes and event propagation](/knowledge/bpmn/execution/scopes-and-propagation/), [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/) and, finally, [soundness](/knowledge/bpmn/execution/soundness/), the question of whether a model can work at all.
 
-The following chapters are being written and will appear one at a time: **Choreographies and conversations**, **Patterns**, **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
+The **Choreographies and conversations** chapter turns to the views that describe how independent parties work together without showing their internal processes: [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/), [sub-choreographies and gateways in choreographies](/knowledge/bpmn/choreography/sub-choreography/), [conversations](/knowledge/bpmn/choreography/conversation-diagrams/) and, because tools hardly support them, [choreographies in practice](/knowledge/bpmn/choreography/in-practice/).
+
+The following chapters are being written and will appear one at a time: **Patterns**, **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
 
 At the end of the section there is a [glossary](/knowledge/bpmn/glossary/) that pairs the English terms from the specification with the Polish terms used in the Polish version of this site. It grows with each chapter.
 

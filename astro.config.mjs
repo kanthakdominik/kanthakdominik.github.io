@@ -78,6 +78,11 @@ export default defineConfig({
 							translations: { pl: 'Semantyka wykonania' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/execution' } }],
 						},
+						{
+							label: 'Choreographies and conversations',
+							translations: { pl: 'Choreografie i konwersacje' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/choreography' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

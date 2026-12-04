@@ -168,3 +168,17 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | soundness | poprawność (soundness) | Własność modelu, w którym każda instancja może się zakończyć, nic nie zostaje po zakończeniu i każdy element jest osiągalny. Zob. [poprawność](/pl/knowledge/bpmn/execution/soundness/). |
 | missing synchronisation | brak synchronizacji | Ścieżki równoległe scalone bez czekania, przez co wszystko za scaleniem wykonuje się raz na każdą ścieżkę. |
 | dead element | martwy element | Element, do którego nie dociera żaden możliwy przebieg. |
+
+## Choreografie i konwersacje
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| choreography task | zadanie choreografii | Interakcja między dwoma uczestnikami, rysowana jako zaokrąglony prostokąt z pasmem dla każdego uczestnika. Zob. [choreografie](/pl/knowledge/bpmn/choreography/choreography-diagrams/). |
+| participant band | pasmo uczestnika | Pasek na czynności choreografii z nazwą uczestnika; niewypełniony dla uczestnika inicjującego, zacieniony dla pozostałych. |
+| initiating participant | uczestnik inicjujący | Uczestnik, który wysyła pierwszy komunikat czynności choreografii. |
+| return message | komunikat zwrotny | Odpowiedź w ramach zadania choreografii, rysowana jako zacieniona koperta. |
+| sequencing rule | zasada kolejności | Inicjator czynności choreografii musi brać udział w czynności poprzedzającej. |
+| sub-choreography / call choreography | podchoreografia / choreografia wywołania | Czynność choreografii, która zawiera własną choreografię albo odwołuje się do zdefiniowanej gdzie indziej (gruba ramka). Zob. [podchoreografie](/pl/knowledge/bpmn/choreography/sub-choreography/). |
+| conversation node | węzeł konwersacji | Sześciokąt oznaczający grupę powiązanych, skorelowanych komunikatów między uczestnikami. Zob. [konwersacje](/pl/knowledge/bpmn/choreography/conversation-diagrams/). |
+| sub-conversation / call conversation | podkonwersacja / konwersacja wywołania | Węzeł konwersacji, który zawiera dalsze konwersacje (znacznik plusa) albo odwołuje się do zdefiniowanej gdzie indziej (gruba ramka). |
+| conversation link | łącze konwersacji | Podwójna linia łącząca węzeł konwersacji z uczestnikiem. |

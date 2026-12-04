@@ -168,3 +168,17 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | soundness | poprawność (soundness) | The property of a model in which every instance can complete, nothing is left behind at completion and every element is reachable. See [soundness](/knowledge/bpmn/execution/soundness/). |
 | missing synchronisation | brak synchronizacji | Parallel paths merged without waiting, so that everything after the merge runs once per path. |
 | dead element | martwy element | An element that no possible run can reach. |
+
+## Choreographies and conversations
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| choreography task | zadanie choreografii | An interaction between two participants, drawn as a rounded rectangle with a band for each participant. See [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/). |
+| participant band | pasmo uczestnika | The strip on a choreography activity that names a participant; unfilled for the initiating participant, shaded for the others. |
+| initiating participant | uczestnik inicjujący | The participant who sends the first message of a choreography activity. |
+| return message | komunikat zwrotny | The reply within a choreography task, drawn as a shaded envelope. |
+| sequencing rule | zasada kolejności | The initiator of a choreography activity must have taken part in the activity before it. |
+| sub-choreography / call choreography | podchoreografia / choreografia wywołania | A choreography activity that contains its own choreography, or refers to one defined elsewhere (thick border). See [sub-choreographies](/knowledge/bpmn/choreography/sub-choreography/). |
+| conversation node | węzeł konwersacji | A hexagon standing for a group of related, correlated messages between participants. See [conversations](/knowledge/bpmn/choreography/conversation-diagrams/). |
+| sub-conversation / call conversation | podkonwersacja / konwersacja wywołania | A conversation node that contains further conversations (plus marker), or refers to one defined elsewhere (thick border). |
+| conversation link | łącze konwersacji | The double line connecting a conversation node to a participant. |

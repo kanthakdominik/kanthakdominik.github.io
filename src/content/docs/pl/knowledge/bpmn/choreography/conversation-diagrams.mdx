@@ -1,0 +1,44 @@
+---
+title: "Konwersacje"
+description: "Diagram konwersacji jako widok z lotu ptaka na komunikację między uczestnikami: węzły konwersacji, podkonwersacje, konwersacje wywołania, łącza konwersacji i rola korelacji."
+sidebar:
+  order: 3
+---
+
+import NotationFigure from '../../../../../../components/NotationFigure.astro';
+
+Diagram współpracy pokazuje każdy komunikat, a choreografia kolejność każdej interakcji. Oba stają się trudne do czytania, gdy uczestników jest wielu. Czasem najpierw trzeba odpowiedzieć na znacznie prostsze pytanie: kto rozmawia z kim i o czym? Odpowiada na nie diagram konwersacji. Pokazuje uczestników i tematy ich komunikacji, i nic poza tym: bez kolejności, bez treści, bez procesów wewnętrznych. To widok z lotu ptaka na sieć współprac i często warto go narysować przed którymkolwiek z diagramów szczegółowych.
+
+## Elementy
+
+Uczestnicy są rysowani jako **pule**, zwykle puste, bo procesy wewnętrzne nie są przedmiotem diagramu. Między nimi znajdują się **węzły konwersacji** (conversation nodes) rysowane jako sześciokąty. Każdy węzeł konwersacji oznacza zbiór komunikatów, które należą do siebie, bo dotyczą tej samej sprawy, na przykład wszystkie komunikaty o jednym zamówieniu między klientem a sklepem. Węzeł jest połączony z każdym uczestnikiem tej konwersacji **łączem konwersacji** (conversation link) rysowanym podwójną linią.
+
+Konwersacja może obejmować dwóch uczestników albo więcej. Konwersacja z trzema uczestnikami, na przykład płatność z udziałem klienta, sklepu i operatora płatności, ma trzy łącza konwersacji.
+
+Węzeł konwersacji ma dwa warianty. **Podkonwersacja** (sub-conversation), sześciokąt ze znacznikiem plusa, grupuje w sobie dalsze konwersacje albo przepływy komunikatów, tak jak podproces grupuje czynności; jej otwarcie pokazałoby bardziej szczegółowy diagram konwersacji albo kryjące się za nią przepływy komunikatów. **Konwersacja wywołania** (call conversation), sześciokąt z grubą ramką, odwołuje się do konwersacji zdefiniowanej gdzie indziej, co pozwala zdefiniować standardową wymianę raz i używać jej wielokrotnie.
+
+<NotationFigure src="/diagrams/bpmn/conversation-pl.svg" title="Diagram konwersacji zamówienia internetowego" />
+
+W przykładzie w zamówieniu internetowym biorą udział czterej uczestnicy: klient, sklep internetowy, operator płatności i przewoźnik. Diagram pokazuje trzy konwersacje. Obsługa zamówienia toczy się między klientem a sklepem. W płatności biorą udział klient, sklep i operator płatności. W dostawie biorą udział sklep, przewoźnik i klient, a jest ona podkonwersacją, bo składa się z kilku mniejszych wymian, takich jak zamówienie odbioru i zapowiedź dostawy, które można by pokazać na bardziej szczegółowym diagramie. Nawet ten mały diagram pokazuje coś, co poszczególne procesy by ukryły: klient uczestniczy we wszystkich trzech konwersacjach, więc jego doświadczenie zależy od tego, jak dobrze sklep je wszystkie koordynuje.
+
+## Co oznacza konwersacja
+
+Konwersacja to nie tylko ułatwienie rysunkowe. W modelu BPMN grupuje przepływy komunikatów, które są ze sobą skorelowane, czyli komunikaty rozpoznawane jako należące do tej samej wymiany dzięki wspólnemu kluczowi, na przykład numerowi zamówienia. Potwierdzenie zamówienia, żądanie płatności i awizo dostawy jednego zamówienia niosą ten sam numer zamówienia i to właśnie czyni je częściami tej samej konwersacji albo konwersacji powiązanych, a nie niezależnymi komunikatami.
+
+Łączy to diagram konwersacji z najbardziej technicznym fragmentem BPMN, korelacją, opisaną na stronie o [przepływie komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/). Węzeł konwersacji może wskazywać klucze korelacji, które spinają jego komunikaty. W modelu wykonywalnym te klucze decydują, która działająca instancja procesu otrzyma nadchodzący komunikat. Tak więc diagram konwersacji, który wygląda na najbardziej abstrakcyjny ze wszystkich, jest też dobrym miejscem, by wcześnie uzgodnić, jak komunikaty będą korelowane.
+
+## Konwersacje i pozostałe diagramy
+
+Diagram konwersacji jest formalnie szczególnym rodzajem diagramu współpracy i można go doprecyzować w pozostałe widoki. Każdy węzeł konwersacji można rozwinąć w przepływy komunikatów między pulami, które reprezentuje, co daje diagram współpracy, albo w ciąg interakcji, co daje choreografię. W drugą stronę przepływy komunikatów dużego diagramu współpracy można pogrupować w konwersacje, żeby uzyskać przegląd.
+
+Daje to rozsądną kolejność pracy od ogółu do szczegółu w projektach z wieloma uczestnikami. Najpierw diagram konwersacji ustala, kto komunikuje się z kim i o czym. Potem dla każdej konwersacji choreografia albo diagram współpracy opisuje wymianę. Na koniec każdy uczestnik modeluje własny proces, który musi przestrzegać uzgodnionej wymiany.
+
+## Kiedy używać diagramu konwersacji
+
+Diagram konwersacji przydaje się na początku projektów integracyjnych, w dokumentacji architektury i wszędzie tam, gdzie połączonych jest wiele organizacji albo systemów: w łańcuchach dostaw, sieciach ochrony zdrowia, administracji publicznej, platformach z wieloma partnerami. Odpowiada na pytania, które w takich projektach zadaje się najpierw, jakie interfejsy istnieją, kogo dotyczy zmiana i którzy partnerzy biorą udział w którym temacie, i robi to na jednej stronie.
+
+Nie nadaje się do opisu zachowania. Diagram konwersacji, który zdaje się potrzebować strzałek, kolejności albo warunków, wyrósł ze swojego przeznaczenia i należy go doprecyzować w choreografię albo diagram współpracy.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Collaboration, sekcje o konwersacjach, podkonwersacjach, konwersacjach wywołania, łączach konwersacji i korelacjach

@@ -1,0 +1,44 @@
+---
+title: "Conversations"
+description: "The conversation diagram as a bird's-eye view of communication between participants: conversation nodes, sub-conversations, call conversations, conversation links and the role of correlation."
+sidebar:
+  order: 3
+---
+
+import NotationFigure from '../../../../../components/NotationFigure.astro';
+
+A collaboration diagram shows every message, and a choreography shows the order of every interaction. Both become hard to read when many participants are involved. Sometimes a much simpler question needs to be answered first: who talks to whom, and about what? The conversation diagram answers it. It shows the participants and the topics of their communication, and nothing else: no order, no content, no internal process. It is the bird's-eye view of a network of collaborations, and it often makes sense to draw it before any of the detailed diagrams.
+
+## The elements
+
+The participants are drawn as **pools**, usually as empty pools, since the internal processes are not the subject of the diagram. Between them are **conversation nodes**, drawn as hexagons. Each conversation node stands for a set of messages that belong together because they concern the same thing, for example all the messages about one order between a customer and a shop. The node is connected to every participant that takes part in that conversation by a **conversation link**, drawn as a double line.
+
+A conversation can involve two participants or more. A conversation with three participants, such as a payment involving the customer, the shop and the payment provider, has three conversation links.
+
+There are two variants of the conversation node. A **sub-conversation**, a hexagon with a plus marker, groups further conversations or message flows inside it, in the same way as a sub-process groups activities; opening it would show a more detailed conversation diagram or the message flows behind it. A **call conversation**, a hexagon with a thick border, refers to a conversation defined elsewhere, which allows a standard exchange to be defined once and reused.
+
+<NotationFigure src="/diagrams/bpmn/conversation.svg" title="Conversation diagram of an online order" />
+
+In the example, four participants are involved in an online order: the customer, the online shop, the payment provider and the carrier. The diagram shows three conversations. Order handling takes place between the customer and the shop. The payment involves the customer, the shop and the payment provider. The delivery involves the shop, the carrier and the customer, and it is a sub-conversation, because it consists of several smaller exchanges, such as booking the pickup and announcing the delivery, which could be shown on a more detailed diagram. Even this small diagram makes something visible that the individual processes would hide: the customer is involved in all three conversations, so the customer's experience depends on how well the shop coordinates all of them.
+
+## What a conversation means
+
+A conversation is not just a drawing convenience. In the BPMN model, it groups message flows that are correlated with each other, that is, messages that are recognised as belonging to the same exchange by a shared key, such as an order number. The order confirmation, the payment request and the delivery notice of one order all carry the same order number, and that is what makes them parts of the same conversation, or of related conversations, rather than unrelated messages.
+
+This links the conversation diagram to the most technical part of BPMN, correlation, which is described on the page about [message flow](/knowledge/bpmn/collaboration/message-flow/). A conversation node can name the correlation keys that hold its messages together. In an executable model, those keys decide which running process instance receives an incoming message. So a conversation diagram, which looks like the most abstract diagram of all, is also a good place to agree early on how messages will be correlated.
+
+## Conversations and the other diagrams
+
+A conversation diagram is formally a special kind of collaboration diagram, and it can be refined into the other views. Each conversation node can be expanded into the message flows between the pools that it stands for, which gives a collaboration diagram, or into the sequence of interactions, which gives a choreography. In the other direction, the message flows of a large collaboration diagram can be grouped into conversations to produce an overview.
+
+This makes a sensible top-down order of work in projects with many participants. First the conversation diagram establishes who communicates with whom about what. Then, for each conversation, a choreography or a collaboration diagram describes the exchange. Finally, each participant models its own process, which must respect the agreed exchange.
+
+## When to use a conversation diagram
+
+The conversation diagram is useful at the start of integration projects, in architecture documentation and wherever many organisations or systems are connected: supply chains, healthcare networks, public administration, platforms with many partners. It answers the questions that are asked first in such projects, which interfaces exist, who is affected by a change and which partners are involved in which topic, and it does so on one page.
+
+It is not useful for describing behaviour. A conversation diagram that seems to need arrows, order or conditions has outgrown its purpose and should be refined into a choreography or a collaboration diagram.
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Collaboration clause, sections on conversations, sub-conversations, call conversations, conversation links and correlations

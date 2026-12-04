@@ -1,0 +1,63 @@
+---
+/**
+ * Static figure for BPMN notation that bpmn-js cannot render (choreographies, conversations).
+ *
+ * Usage in .mdx:
+ *   import NotationFigure from '../../../components/NotationFigure.astro';
+ *   <NotationFigure src="/diagrams/bpmn/choreography.svg" title="..." />
+ *
+ * The SVG is drawn black-on-white, so the canvas stays light in both themes, like BpmnViewer.
+ */
+interface Props {
+	src: string;
+	title: string;
+}
+const { src, title } = Astro.props;
+---
+
+<figure class="notation-figure not-content">
+	<div class="notation-canvas">
+		<img src={src} alt={title} loading="lazy" />
+	</div>
+	<figcaption class="notation-caption">
+		<span>{title}</span>
+		<a href={src} download>.svg</a>
+	</figcaption>
+</figure>
+
+<style>
+	.notation-figure {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+	}
+	.notation-canvas {
+		background: #fff;
+		padding: 0.5rem;
+	}
+	.notation-canvas img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.notation-caption {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		font-size: var(--sl-text-sm);
+	}
+	.notation-caption a {
+		margin-inline-start: auto;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		text-decoration: none;
+	}
+</style>
