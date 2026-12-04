@@ -1,0 +1,56 @@
+---
+/**
+ * Numbered legend placed right under a diagram whose BpmnViewer has `markers`.
+ * Each item is one short point of the example, in full sentences.
+ *
+ *   <DiagramLegend items={[{ n: 1, title: 'Up to 1,000', text: 'The claim is paid out automatically.' }]} />
+ */
+interface Props {
+	items: { n: number | string; title: string; text: string }[];
+}
+const { items } = Astro.props;
+---
+
+<ol class="diagram-legend not-content">
+	{
+		items.map((i) => (
+			<li>
+				<span class="dl-n">{i.n}</span>
+				<strong>{i.title}</strong>
+				<span class="dl-text" set:html={i.text} />
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.diagram-legend {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		gap: 1rem 1.5rem;
+		margin: 1rem 0 2rem;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		font-size: var(--sl-text-sm);
+		line-height: 1.55;
+		color: var(--sl-color-gray-2);
+	}
+	.dl-n {
+		display: inline-grid;
+		place-items: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 50%;
+		background: var(--fj-p);
+		color: #fff;
+		font-size: 0.8rem;
+		font-weight: 600;
+	}
+	strong {
+		display: block;
+		margin: 0.35rem 0 0.15rem;
+		color: var(--sl-color-white);
+	}
+</style>

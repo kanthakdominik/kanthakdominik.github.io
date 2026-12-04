@@ -5,9 +5,20 @@ sidebar:
   order: 1
 ---
 
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
 
 The exclusive gateway is the gateway for alternatives. When a token arrives at it, exactly one of the outgoing paths is taken, never more and never fewer. It is drawn as a diamond with an X inside, or as an empty diamond; both forms mean the same thing. It is by far the most common gateway, and in many processes the only one. It is often called the XOR gateway, after the logical operation "exclusive or".
+
+<AtAGlance symbol="gateway-exclusive" facts={[
+  { term: 'As a split', value: 'Takes exactly one path: the first true condition, otherwise the default flow' },
+  { term: 'As a merge', value: 'Lets every arriving token through, without waiting' },
+  { term: 'When nothing matches', value: 'The default flow; without one, the instance stops' },
+  { term: 'In the model file', value: '<code>exclusiveGateway</code>, conditions on the outgoing flows' },
+]} />
 
 ## The empty diamond and the X
 
@@ -15,17 +26,58 @@ The specification allows the X to be left out. An empty diamond is an exclusive 
 
 ## Choosing one path
 
-A splitting exclusive gateway has conditions on its outgoing flows. When a token arrives, the conditions are evaluated one after another, and the token takes the first flow whose condition is true. The remaining conditions are not evaluated at all. If no condition is true, the token takes the default flow. If there is no default flow either, the process cannot continue; the specification treats this as an exception, and an engine typically stops the instance at this point and reports a problem that someone has to solve.
+A splitting exclusive gateway has conditions on its outgoing flows. What happens when a token arrives is easiest to follow step by step.
 
-<BpmnViewer src="/diagrams/bpmn/exclusive-gateway.bpmn" title="Insurance claim: exclusive split and merge" height="400px" />
+<Steps>
 
-In the example, an insurer assesses a claim and then routes it by amount. Small claims are paid out automatically, medium ones are reviewed by an adjuster, and everything else goes to an expert. The flow to the expert is the default flow, marked with a slash. Whatever the amount turns out to be, including a negative number entered by mistake or an amount nobody foresaw, the claim always has somewhere to go.
+1. **The token arrives at the gateway.** The gateway does no work and takes no time; it only looks at the data of the instance at this moment.
+
+2. **The conditions are evaluated one after another.** The order is that of the flows in the model file, which is why it matters whenever two conditions could be true at once.
+
+3. **The first true condition wins.** The token takes that flow, and the remaining conditions are not evaluated at all.
+
+4. **If no condition is true, the token takes the default flow.** The default flow exists exactly for the cases nobody foresaw.
+
+5. **If there is no default flow either, the process cannot continue.** The specification treats this as an exception, and an engine typically stops the instance at this point and reports a problem that someone has to solve.
+
+</Steps>
+
+<BpmnViewer src="/diagrams/bpmn/exclusive-gateway.bpmn" title="Insurance claim: exclusive split and merge" height="400px" markers={[{ element: 'PayOut', n: 1 }, { element: 'Adjuster', n: 2 }, { element: 'Expert', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Up to 1,000', text: 'Small claims are paid out automatically, without a person involved.' },
+  { n: 2, title: '1,000 to 10,000', text: 'Medium claims are reviewed by an adjuster before anything is paid.' },
+  { n: 3, title: 'Otherwise', text: 'Everything else goes to an expert. This is the default flow, marked with a slash, so even a negative amount entered by mistake has somewhere to go.' },
+]} />
 
 ## The order of evaluation
 
 Because the first true condition wins, the order in which conditions are evaluated matters whenever two of them could be true at the same time. The specification says that the conditions are evaluated in order, but that order does not come from the drawing. It comes from the order of the flows in the model file, which a reader of the diagram cannot see and which a modelling tool may change when flows are deleted and redrawn.
 
-For this reason it is good practice to write conditions that exclude each other, so that at most one of them can be true for any data. "Up to 1,000" and "1,000 to 10,000" overlap at exactly 1,000, and whether such a claim is paid out automatically then depends on an invisible order. Writing "up to 1,000" and "over 1,000 and up to 10,000" removes the question. A model in which the conditions are mutually exclusive behaves the same way regardless of the order of evaluation, and its behaviour can be read from the diagram.
+For this reason it is good practice to write conditions that exclude each other, so that at most one of them can be true for any data.
+
+<Compare wrong="The conditions overlap" right="The conditions exclude each other">
+<div slot="wrong">
+
+```text
+amount <= 1000
+amount >= 1000 and amount <= 10000
+```
+
+A claim of exactly 1,000 satisfies both, so whether it is paid out automatically depends on an order nobody can see in the diagram.
+
+</div>
+<div slot="right">
+
+```text
+amount <= 1000
+amount > 1000 and amount <= 10000
+```
+
+For any amount at most one condition is true. The model behaves the same regardless of the order of evaluation, and its behaviour can be read from the diagram.
+
+</div>
+</Compare>
 
 ## The default flow
 
@@ -53,13 +105,32 @@ The exclusive merge can often be left out, because an activity with several inco
 
 An exclusive gateway with many outgoing flows and long conditions is usually a sign that business logic has ended up in the wrong place. If the routing depends on a combination of amount, customer segment, product type and history, the conditions on the gateway become a decision table drawn as arrows, which is hard to read and hard to change. The better form is a business rule task before the gateway that evaluates the decision, for example in DMN, and returns a single result such as "automatic", "adjuster" or "expert". The gateway then only routes on that one value, and the rules can be changed without touching the process. The [business rule task](/knowledge/bpmn/activities/business-rule-task/) page describes this division of labour.
 
-:::note[How engines handle it]
-Camunda 7 and Camunda 8 both evaluate the conditions in the order of the flows in the model file and take the first flow whose condition is true. In both, a flow without a condition does not automatically become the default; the default flow has to be set on the gateway. If no condition is true and there is no default flow, Camunda 8 creates an incident on the instance, which an operator can resolve after correcting the data, and Camunda 7 raises an error from the engine call that reached the gateway.
-:::
+## How engines handle it
+
+Camunda 7 and Camunda 8 both evaluate the conditions in the order of the flows in the model file and take the first flow whose condition is true. In both, a flow without a condition does not automatically become the default; the default flow has to be set on the gateway. They differ in what happens when nothing matches.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+The conditions are FEEL expressions. If no condition is true and there is no default flow, Camunda 8 creates an incident on the instance. An operator can correct the data and resolve the incident, after which the token continues from the gateway.
+</TabItem>
+<TabItem label="Camunda 7">
+The conditions are usually JUEL expressions. If no condition is true and there is no default flow, Camunda 7 raises an error from the engine call that brought the token to the gateway, so the transaction of that call is rolled back.
+</TabItem>
+<TabItem label="Specification">
+The specification says only that the situation is an exception. How it is reported and how it can be resolved is left to the engine.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is overlapping conditions whose outcome depends on the invisible order of evaluation. The second is a gateway without a default flow whose conditions do not cover all possible data, so that an unexpected value stops the instance. The third is a gateway named as if it did work, such as "Check order", instead of an activity followed by a gateway with a question. The fourth is an exclusive merge used to join parallel paths, which makes the following steps run more than once.
+The four mistakes below cover most problems with exclusive gateways in real models. Each one is easy to spot when you know what to look for.
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Overlapping conditions | The outcome depends on the invisible order of evaluation | Write conditions that exclude each other |
+| No default flow, and the conditions do not cover all data | An unexpected value stops the instance | Add a default flow, or decide deliberately to fail loudly |
+| A gateway named as if it did work, such as "Check order" | Real work is hidden in an element that does none | An activity, followed by a gateway with a question |
+| An exclusive merge joining parallel paths | The steps after the merge run more than once | Use a parallel merge |
 
 ## Sources
 

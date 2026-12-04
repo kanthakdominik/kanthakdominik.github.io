@@ -45,6 +45,10 @@ export default defineConfig({
 				baseUrl: 'https://github.com/kanthakdominik/kanthakdominik.github.io/edit/main/',
 			},
 			lastUpdated: true,
+			customCss: ['./src/styles/theme.css'],
+			components: {
+				PageTitle: './src/components/overrides/PageTitle.astro',
+			},
 			sidebar: [
 				{
 					label: 'BPMN',

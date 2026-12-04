@@ -5,17 +5,37 @@ sidebar:
   order: 4
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
 
 All the other gateways choose a path according to data that already exists when the token arrives. The event-based gateway chooses according to something that has not happened yet. When the token reaches it, the process starts waiting for several events at once, and the first event that occurs decides which path is taken. The other events are then no longer awaited. The gateway is drawn as a diamond with a pentagon inside a double circle, a reminder that it is closely tied to intermediate events.
+
+<AtAGlance symbol="gateway-event-based" facts={[
+  { term: 'Chooses by', value: 'Which event happens first, not by data' },
+  { term: 'Followed by', value: 'Catching intermediate events or receive tasks only' },
+  { term: 'As a merge', value: 'Never; its paths are merged with an exclusive gateway' },
+  { term: 'In the model file', value: '<code>eventBasedGateway</code>' },
+]} />
 
 ## A race between events
 
 The event-based gateway expresses a race. Typical examples are "the customer accepts the quote, rejects it, or does not answer within thirty days", "the payment arrives or the reservation expires", and "the courier confirms pickup or reports a problem". In each case, the process cannot know in advance which of the events will happen, but it knows that exactly one of them will decide how to continue.
 
-<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Sales quote: event-based gateway" height="400px" />
+In the example, a quote is sent to the customer and the process then waits for three possible outcomes.
 
-In the example, a quote is sent to the customer and the process then waits. If the acceptance arrives first, a contract is prepared. If the rejection arrives first, the deal is recorded as lost. If neither arrives within thirty days, the timer wins, and the quote is closed. Whichever event happens first, the waiting for the other two ends at that moment. An acceptance that arrives on day thirty-one, after the timer has already fired, is no longer expected by this instance.
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Sales quote: event-based gateway" height="400px" markers={[{ element: 'Accepted', n: 1 }, { element: 'Rejected', n: 2 }, { element: 'Days30', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Quote accepted', text: 'If the acceptance arrives first, a contract is prepared.' },
+  { n: 2, title: 'Quote rejected', text: 'If the rejection arrives first, the deal is recorded as lost.' },
+  { n: 3, title: '30 days', text: 'If neither arrives within thirty days, the timer wins and the quote is closed.' },
+]} />
+
+Whichever event happens first, the waiting for the other two ends at that moment. An acceptance that arrives on day thirty-one, after the timer has already fired, is no longer expected by this instance.
 
 This is the key difference from an exclusive gateway. An exclusive gateway decides immediately, from data. The event-based gateway does not decide anything when the token arrives; the decision is made later, by the world outside the process, and the gateway only states that the possible outcomes exclude each other.
 
@@ -23,7 +43,19 @@ This is the key difference from an exclusive gateway. An exclusive gateway decid
 
 The outgoing flows of an event-based gateway may only lead to elements that wait for something: intermediate catching events and receive tasks. The specification allows message, timer, signal, conditional and multiple intermediate events, and receive tasks as an alternative to message events. It forbids mixing receive tasks with message events after the same gateway, because both would wait for messages in different ways. Each outgoing flow leads directly to one such element, and the flows have no conditions. A gateway with fewer than two outgoing flows makes no sense, because there would be no race.
 
-Throwing events, ordinary tasks or other gateways cannot follow an event-based gateway. The gateway itself does not wait; it lets the elements after it wait together, and those elements must be the kind that can wait.
+Throwing events, ordinary tasks or other gateways cannot follow an event-based gateway. The gateway itself does not wait; it lets the elements after it wait together, and those elements must be the kind that can wait. The table sums up what the specification allows directly after the gateway.
+
+| Element | Allowed after the gateway |
+| --- | --- |
+| <BpmnSymbol name="event-intermediate-message" size={28} /> Catching message event | Yes, but not together with receive tasks |
+| <BpmnSymbol name="event-intermediate-timer" size={28} /> Catching timer event | Yes, the usual way to limit the wait |
+| <BpmnSymbol name="event-intermediate-signal" size={28} /> Catching signal event | Yes |
+| <BpmnSymbol name="event-intermediate-conditional" size={28} /> Catching conditional event | Yes |
+| <BpmnSymbol name="event-intermediate-multiple" size={28} /> Catching multiple event | Yes |
+| <BpmnSymbol name="task-receive" size={28} /> Receive task | Yes, but not together with message events |
+| <BpmnSymbol name="event-intermediate-throw-message" size={28} /> Throwing event | No, it does not wait |
+| <BpmnSymbol name="task-user" size={28} /> Any other task | No |
+| <BpmnSymbol name="gateway-exclusive" size={28} /> Another gateway | No |
 
 It is worth noticing what the event-based gateway replaces. An intermediate catching event placed directly on a path cannot have boundary events, so it cannot be given a timeout on its own. The event-based gateway with a timer as one of its options is the standard way to say "wait for this message, but not for ever". The other way is a receive task with a timer boundary event, which expresses the same thing in the form of an activity. The page about [intermediate events](/knowledge/bpmn/events/intermediate-events/) compares both.
 
@@ -39,15 +71,28 @@ The paths after an event-based gateway are alternatives: exactly one of them is 
 
 The event-based gateway has two special variants that start a process instance. They are used where a process can begin in several different ways and it matters which way was first. An instantiating gateway has no incoming flows, and its attribute marks it as the start of the process.
 
-In the **exclusive** instantiating variant, drawn with a single circle around the pentagon, the first of the events after the gateway creates a new process instance, and the instance then continues along the path of that event. The other events are not awaited by that instance. This is useful when, for example, an insurance case can be opened by a phone call, a letter or a web form, and each of them should start a process with its own first steps.
-
-In the **parallel** instantiating variant, drawn with a plus sign inside a circle, the first event creates the instance, and the remaining events are awaited by the same instance. Each subsequent event is correlated to the existing instance rather than starting a new one. This expresses situations in which several messages belong together, for example the documents of one application that arrive separately and in any order. The parallel variant is the only form of the event-based gateway in which more than one of the following events takes effect.
+<ElementCards items={[
+  { symbol: 'gateway-event-based-start', title: 'Exclusive instantiating gateway', text: 'Drawn with a single circle around the pentagon. The first event creates a new instance, which continues along the path of that event; the other events are not awaited by it. Useful when, for example, an insurance case can be opened by a phone call, a letter or a web form, each with its own first steps.' },
+  { symbol: 'gateway-parallel-event-based', title: 'Parallel instantiating gateway', text: 'Drawn with a plus sign inside a circle. The first event creates the instance, and every later event is correlated to that same instance instead of starting a new one. It fits documents of one application that arrive separately and in any order, and it is the only form in which more than one of the following events takes effect.' },
+]} />
 
 Both instantiating variants are rarely used in practice, and engine support for them is limited. In many cases the same intent is expressed more simply by several start events, each with its own path, or by a single start event followed by receive tasks.
 
-:::note[How engines handle it]
-Camunda 7 and Camunda 8 both support the event-based gateway in its ordinary form inside a process. Camunda 8 documents that it must have at least two outgoing flows, each leading to an intermediate catch event of the message, timer or signal type; Camunda 7 requires intermediate catch events after the gateway and states that receive tasks are not supported there, so message events are the portable choice. The instantiating variants, exclusive and parallel, are not part of what either engine documents as executable; a process that can start in several ways is modelled with several start events instead.
-:::
+## How engines handle it
+
+Camunda 7 and Camunda 8 both support the event-based gateway in its ordinary form inside a process. Neither documents the instantiating variants as executable; a process that can start in several ways is modelled with several start events instead.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+The gateway must have at least two outgoing flows, each leading to an intermediate catch event of the message, timer or signal type.
+</TabItem>
+<TabItem label="Camunda 7">
+Intermediate catch events are required after the gateway, and receive tasks are not supported there, so message events are the portable choice.
+</TabItem>
+<TabItem label="Specification">
+Message, timer, signal, conditional and multiple catching events are allowed, as are receive tasks instead of message events. The two instantiating variants are part of the standard as well.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 

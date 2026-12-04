@@ -5,9 +5,20 @@ sidebar:
   order: 1
 ---
 
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
 
 Bramka wykluczająca to bramka dla alternatyw. Gdy dociera do niej token, wybierana jest dokładnie jedna ze ścieżek wyjściowych, nigdy więcej i nigdy mniej. Rysuje się ją jako romb z literą X w środku albo jako pusty romb; obie formy znaczą to samo. To zdecydowanie najczęściej używana bramka, a w wielu procesach jedyna. Często nazywa się ją bramką XOR, od operacji logicznej „albo, albo”.
+
+<AtAGlance symbol="gateway-exclusive" facts={[
+  { term: 'Jako rozgałęzienie', value: 'Wybiera dokładnie jedną ścieżkę: pierwszy prawdziwy warunek, a gdy go nie ma, przepływ domyślny' },
+  { term: 'Jako scalenie', value: 'Przepuszcza każdy token od razu, bez czekania' },
+  { term: 'Gdy nic nie pasuje', value: 'Przepływ domyślny; bez niego instancja staje' },
+  { term: 'W pliku modelu', value: '<code>exclusiveGateway</code>, warunki na przepływach wyjściowych' },
+]} />
 
 ## Pusty romb i X
 
@@ -15,17 +26,58 @@ Specyfikacja pozwala pominąć znak X. Pusty romb jest bramką wykluczającą, a
 
 ## Wybór jednej ścieżki
 
-Rozgałęziająca bramka wykluczająca ma warunki na przepływach wyjściowych. Gdy dociera do niej token, warunki są obliczane jeden po drugim, a token idzie pierwszym przepływem, którego warunek jest prawdziwy. Pozostałych warunków w ogóle się nie oblicza. Jeśli żaden warunek nie jest prawdziwy, token idzie przepływem domyślnym. Jeśli nie ma także przepływu domyślnego, proces nie może iść dalej; specyfikacja traktuje to jako wyjątek, a silnik zwykle zatrzymuje w tym miejscu instancję i zgłasza problem, który ktoś musi rozwiązać.
+Rozgałęziająca bramka wykluczająca ma warunki na przepływach wyjściowych. To, co dzieje się, gdy dociera do niej token, najłatwiej prześledzić krok po kroku.
 
-<BpmnViewer src="/diagrams/bpmn/exclusive-gateway-pl.bpmn" title="Szkoda ubezpieczeniowa: rozgałęzienie i scalenie wykluczające" height="400px" />
+<Steps>
 
-W przykładzie ubezpieczyciel ocenia szkodę, a potem kieruje ją dalej według kwoty. Małe szkody są wypłacane automatycznie, średnie weryfikuje likwidator, a wszystkie pozostałe trafiają do rzeczoznawcy. Przepływ do rzeczoznawcy jest przepływem domyślnym, oznaczonym kreską. Jakakolwiek okaże się kwota, łącznie z ujemną liczbą wpisaną przez pomyłkę albo kwotą, której nikt nie przewidział, szkoda zawsze ma dokąd pójść.
+1. **Token dociera do bramki.** Bramka nie wykonuje żadnej pracy i nie zajmuje czasu; patrzy tylko na dane instancji w tej chwili.
+
+2. **Warunki są obliczane jeden po drugim.** Kolejność to kolejność przepływów w pliku modelu, dlatego ma znaczenie zawsze, gdy dwa warunki mogą być prawdziwe jednocześnie.
+
+3. **Wygrywa pierwszy prawdziwy warunek.** Token idzie tym przepływem, a pozostałych warunków w ogóle się nie oblicza.
+
+4. **Jeśli żaden warunek nie jest prawdziwy, token idzie przepływem domyślnym.** Przepływ domyślny istnieje właśnie dla przypadków, których nikt nie przewidział.
+
+5. **Jeśli nie ma także przepływu domyślnego, proces nie może iść dalej.** Specyfikacja traktuje to jako wyjątek, a silnik zwykle zatrzymuje w tym miejscu instancję i zgłasza problem, który ktoś musi rozwiązać.
+
+</Steps>
+
+<BpmnViewer src="/diagrams/bpmn/exclusive-gateway-pl.bpmn" title="Szkoda ubezpieczeniowa: rozgałęzienie i scalenie wykluczające" height="400px" markers={[{ element: 'PayOut', n: 1 }, { element: 'Adjuster', n: 2 }, { element: 'Expert', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Do 1000', text: 'Małe szkody są wypłacane automatycznie, bez udziału człowieka.' },
+  { n: 2, title: 'Od 1000 do 10 000', text: 'Średnie szkody weryfikuje likwidator, zanim cokolwiek zostanie wypłacone.' },
+  { n: 3, title: 'W pozostałych przypadkach', text: 'Wszystko inne trafia do rzeczoznawcy. To przepływ domyślny, oznaczony kreską, więc nawet ujemna kwota wpisana przez pomyłkę ma dokąd pójść.' },
+]} />
 
 ## Kolejność obliczania
 
 Ponieważ wygrywa pierwszy prawdziwy warunek, kolejność obliczania ma znaczenie zawsze wtedy, gdy dwa warunki mogą być prawdziwe jednocześnie. Specyfikacja mówi, że warunki są obliczane po kolei, ale ta kolejność nie wynika z rysunku. Wynika z kolejności przepływów w pliku modelu, której czytelnik diagramu nie widzi i którą narzędzie do modelowania może zmienić, gdy przepływy są usuwane i rysowane od nowa.
 
-Dlatego dobrą praktyką jest pisanie warunków, które się wzajemnie wykluczają, tak żeby dla dowolnych danych prawdziwy był co najwyżej jeden z nich. „Do 1000” i „od 1000 do 10 000” nakładają się dokładnie w punkcie 1000, a to, czy taka szkoda zostanie wypłacona automatycznie, zależy wtedy od niewidocznej kolejności. Zapis „do 1000” i „powyżej 1000, ale nie więcej niż 10 000” usuwa ten problem. Model, w którym warunki się wykluczają, zachowuje się tak samo niezależnie od kolejności obliczania, a jego zachowanie da się odczytać z diagramu.
+Dlatego dobrą praktyką jest pisanie warunków, które się wzajemnie wykluczają, tak żeby dla dowolnych danych prawdziwy był co najwyżej jeden z nich.
+
+<Compare wrong="Warunki nakładają się" right="Warunki się wykluczają">
+<div slot="wrong">
+
+```text
+kwota <= 1000
+kwota >= 1000 and kwota <= 10000
+```
+
+Szkoda na dokładnie 1000 spełnia oba warunki, więc to, czy zostanie wypłacona automatycznie, zależy od kolejności, której na diagramie nie widać.
+
+</div>
+<div slot="right">
+
+```text
+kwota <= 1000
+kwota > 1000 and kwota <= 10000
+```
+
+Dla każdej kwoty prawdziwy jest co najwyżej jeden warunek. Model zachowuje się tak samo niezależnie od kolejności obliczania, a jego zachowanie da się odczytać z diagramu.
+
+</div>
+</Compare>
 
 ## Przepływ domyślny
 
@@ -53,13 +105,32 @@ Scalenie wykluczające często można pominąć, bo czynność z kilkoma przepł
 
 Bramka wykluczająca z wieloma przepływami wyjściowymi i długimi warunkami jest zwykle znakiem, że logika biznesowa trafiła w złe miejsce. Jeśli kierowanie zależy od kombinacji kwoty, segmentu klienta, rodzaju produktu i historii, warunki na bramce stają się tabelą decyzyjną narysowaną strzałkami, trudną w czytaniu i w zmianie. Lepsza forma to zadanie reguły biznesowej przed bramką, które oblicza decyzję, na przykład w DMN, i zwraca jeden wynik, taki jak „automatycznie”, „likwidator” albo „rzeczoznawca”. Bramka kieruje wtedy tylko według tej jednej wartości, a reguły można zmieniać bez dotykania procesu. Ten podział pracy opisuje strona o [zadaniu reguły biznesowej](/pl/knowledge/bpmn/activities/business-rule-task/).
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 obliczają warunki w kolejności przepływów w pliku modelu i wybierają pierwszy przepływ z prawdziwym warunkiem. W obu przepływ bez warunku nie staje się automatycznie domyślnym; przepływ domyślny trzeba ustawić na bramce. Jeśli żaden warunek nie jest prawdziwy i nie ma przepływu domyślnego, Camunda 8 tworzy incydent na instancji, który operator może rozwiązać po poprawieniu danych, a Camunda 7 zgłasza wyjątek w wywołaniu silnika, które doprowadziło token do bramki.
-:::
+## Jak to obsługują silniki
+
+Camunda 7 i Camunda 8 obliczają warunki w kolejności przepływów w pliku modelu i wybierają pierwszy przepływ z prawdziwym warunkiem. W obu przepływ bez warunku nie staje się automatycznie domyślnym; przepływ domyślny trzeba ustawić na bramce. Różnią się tym, co się dzieje, gdy nic nie pasuje.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Warunki są wyrażeniami FEEL. Jeśli żaden warunek nie jest prawdziwy i nie ma przepływu domyślnego, Camunda 8 tworzy incydent na instancji. Operator może poprawić dane i rozwiązać incydent, a wtedy token idzie dalej od bramki.
+</TabItem>
+<TabItem label="Camunda 7">
+Warunki to zwykle wyrażenia JUEL. Jeśli żaden warunek nie jest prawdziwy i nie ma przepływu domyślnego, Camunda 7 zgłasza wyjątek w wywołaniu silnika, które doprowadziło token do bramki, więc transakcja tego wywołania jest wycofywana.
+</TabItem>
+<TabItem label="Specyfikacja">
+Specyfikacja mówi tylko, że taka sytuacja jest wyjątkiem. To, jak zostanie zgłoszona i jak można ją rozwiązać, zostawia silnikowi.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to nakładające się warunki, których wynik zależy od niewidocznej kolejności obliczania. Drugi to bramka bez przepływu domyślnego, której warunki nie pokrywają wszystkich możliwych danych, przez co nieoczekiwana wartość zatrzymuje instancję. Trzeci to bramka nazwana tak, jakby wykonywała pracę, na przykład „Sprawdź zamówienie”, zamiast czynności, po której stoi bramka z pytaniem. Czwarty to scalenie wykluczające użyte do łączenia ścieżek równoległych, przez co następne kroki wykonują się więcej niż raz.
+Cztery błędy z tabeli odpowiadają za większość problemów z bramkami wykluczającymi w prawdziwych modelach. Każdy łatwo wychwycić, gdy wie się, czego szukać.
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Nakładające się warunki | Wynik zależy od niewidocznej kolejności obliczania | Pisać warunki, które się wykluczają |
+| Brak przepływu domyślnego, a warunki nie pokrywają wszystkich danych | Nieoczekiwana wartość zatrzymuje instancję | Dodać przepływ domyślny albo świadomie wybrać głośne zatrzymanie |
+| Bramka nazwana jak praca, na przykład „Sprawdź zamówienie” | Prawdziwa praca ukrywa się w elemencie, który żadnej nie wykonuje | Czynność, a po niej bramka z pytaniem |
+| Scalenie wykluczające łączące ścieżki równoległe | Kroki za scaleniem wykonują się więcej niż raz | Użyć scalenia równoległego |
 
 ## Źródła
 

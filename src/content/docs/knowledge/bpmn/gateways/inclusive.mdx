@@ -5,9 +5,20 @@ sidebar:
   order: 3
 ---
 
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The inclusive gateway combines the other two basic gateways. As a split, it starts every path whose condition is true: one, several or all of them. As a merge, it waits for exactly those paths that are still on their way, and no others. It is drawn as a diamond with a circle inside and is often called the OR gateway. The split is easy to understand. The merge is the most demanding element in the whole of BPMN, both for readers and for engines, and most of this page is about it.
+
+<AtAGlance symbol="gateway-inclusive" facts={[
+  { term: 'As a split', value: 'Starts every path whose condition is true: one, several or all' },
+  { term: 'As a merge', value: 'Waits only for tokens that can still arrive' },
+  { term: 'When nothing matches', value: 'The default flow; without one, the instance stops' },
+  { term: 'In the model file', value: '<code>inclusiveGateway</code>' },
+]} />
 
 ## Splitting: every path whose condition is true
 
@@ -25,7 +36,21 @@ The merging inclusive gateway has a hard job. It must wait for all paths that we
 
 The specification defines this precisely. The merge activates when at least one incoming flow has a token, and for every incoming flow that does not have a token, there is no token anywhere else in the process that could still reach that flow by following sequence flows. In other words, the gateway looks upstream: if some token could still arrive, it waits; if none can, it continues with the tokens it has.
 
-In the example, if the trip needs a flight and a car, two tokens leave the split. When the flight is booked first, its token arrives at the merge. The gateway looks at the empty incoming flows. The car path still has a token on it, in "Rent car", and that token can reach the merge, so the gateway waits. The hotel path has no token anywhere, and no token can reach it any more, because the split is already behind, so the gateway does not wait for it. When the car is booked, its token arrives, nothing else can arrive, and the gateway sends one token on to "Send itinerary".
+In the business trip example, the rule can be followed token by token for a trip that needs a flight and a car.
+
+<Steps>
+
+1. **Two tokens leave the split.** The conditions for the flight and the car are true, so both paths start; the hotel, as the default flow, is not taken.
+
+2. **The flight is booked first, and its token arrives at the merge.** The gateway now looks at its incoming flows that are still empty.
+
+3. **The car path still has a token, in "Rent car".** That token can reach the merge, so the gateway waits for it.
+
+4. **The hotel path has no token anywhere, and none can reach it any more.** The split is already behind, so the gateway does not wait for this path.
+
+5. **The car is booked and its token arrives.** Nothing else can arrive, so the gateway sends one token on to "Send itinerary".
+
+</Steps>
 
 This rule is elegant, but it has a consequence that is easy to overlook. The behaviour of the merge depends not on the split that belongs to it, but on the state of the whole process instance at the moment a token arrives. The gateway does not remember which paths the split started; it looks at where the tokens are now. As long as the split and merge form a clean pair with nothing else going on, the two views give the same result. When the model is more complicated, they may not.
 
@@ -39,7 +64,11 @@ The second is a loop that passes through the merge. When a token is sent back to
 
 The third is two inclusive merges that each wait for the other. If the paths into each merge pass through the other, each gateway sees that a token could still come from the other one, and neither moves. This situation, discussed in research literature under the name "vicious circle", is rare in practice, but it shows that the inclusive merge is not a purely local element.
 
-The practical advice is simple: use the inclusive merge only in block-structured form, as the closing partner of an inclusive split, with nothing jumping into or out of the section between them. Within such a pair, the merge behaves exactly as intuition suggests.
+The practical advice is simple, and within such a pair the merge behaves exactly as intuition suggests.
+
+<Rule>
+Use the inclusive merge only as the closing partner of an inclusive split, with nothing jumping into or out of the section between them.
+</Rule>
 
 ## Inclusive split without inclusive merge
 
@@ -49,11 +78,36 @@ An inclusive split does not have to be followed by an inclusive merge. If the st
 
 The inclusive gateway fits well where the real situation is "any combination of these": optional bookings, additional checks that depend on the characteristics of a case, notifications to several groups depending on the content. It is less suitable where the combinations are actually limited, for example where either A, or B and C together, is possible, but never B alone; then exclusive and parallel gateways describe the reality more precisely.
 
-Some teams avoid the inclusive merge entirely and replace the inclusive section with parallel paths, each of which starts with its own exclusive gateway that either does the work or skips it. Every path then always runs to the parallel merge, and the synchronisation is trivial. The diagram is a little larger, but the behaviour is obvious to anyone who reads it. This is a matter of taste and of the audience; for business readers, the inclusive gateway is often easier to grasp, while for technical teams the explicit form is easier to verify.
+Some teams avoid the inclusive merge entirely. Both forms below describe the same behaviour; which one to choose is a matter of taste and of the audience.
 
-:::note[How engines handle it]
-Camunda 7 supports both the splitting and the merging inclusive gateway. Its merge fires when it has received as many tokens as it has incoming flows, even if several of them came along the same flow, or when no further token can arrive; its documentation lists cases in which this counting differs from the specification, such as several tokens on one flow triggering the merge more than once. Camunda 8 also supports both roles. Its documentation describes the merge as completing when every incoming flow has been taken at least once, or when no path exists from any active element to the gateway, apart from paths through incoming flows already taken. Older Camunda 8 versions supported only the split, so check the documentation for the version you run. In both engines, a split with no true condition and no default flow stops with an incident or an error, as at the exclusive gateway.
-:::
+<Compare kind="options" wrong="An inclusive pair" right="Parallel paths with optional steps">
+<div slot="wrong">
+
+An inclusive split starts the paths that are needed and an inclusive merge waits for them. The diagram is compact, and business readers often grasp it more easily.
+
+</div>
+<div slot="right">
+
+A parallel split starts every path, and each path begins with its own exclusive gateway that either does the work or skips it. Every path always reaches the parallel merge, so the synchronisation is trivial and easy for technical teams to verify. The diagram is a little larger.
+
+</div>
+</Compare>
+
+## How engines handle it
+
+Both Camunda engines support the splitting and the merging inclusive gateway, but they decide when the merge fires in slightly different ways. In both, a split with no true condition and no default flow stops with an incident or an error, as at the exclusive gateway.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+The documentation describes the merge as completing when every incoming flow has been taken at least once, or when no path exists from any active element to the gateway, apart from paths through incoming flows already taken. Older Camunda 8 versions supported only the split, so check the documentation for the version you run.
+</TabItem>
+<TabItem label="Camunda 7">
+The merge fires when it has received as many tokens as it has incoming flows, even if several of them came along the same flow, or when no further token can arrive. The documentation lists cases in which this counting differs from the specification, such as several tokens on one flow triggering the merge more than once.
+</TabItem>
+<TabItem label="Specification">
+The merge activates when at least one incoming flow has a token and no token anywhere in the instance can still reach an incoming flow that has none. Its behaviour therefore depends on the state of the whole instance, not only on its own incoming flows.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 

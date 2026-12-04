@@ -1,0 +1,92 @@
+---
+/**
+ * Grid of cards with a notation symbol, linking to the pages of a chapter. Used on overview pages.
+ *
+ *   <ElementCards items={[
+ *     { href: '/knowledge/bpmn/gateways/exclusive/', symbol: 'gateway-exclusive',
+ *       title: 'Exclusive', text: 'Picks exactly one path.' },
+ *   ]} />
+ *
+ * An odd last card spans the full width. `symbol` is optional; without `href` a card is plain text.
+ */
+import BpmnSymbol from './BpmnSymbol.astro';
+
+interface Props {
+	items: { href?: string; symbol?: string; title: string; text: string }[];
+}
+const { items } = Astro.props;
+---
+
+<div class="element-cards not-content">
+	{
+		items.map((i, n) => {
+			const Tag = i.href ? 'a' : 'div';
+			return (
+			<Tag href={i.href} class:list={['card', { wide: n === items.length - 1 && items.length % 2 === 1, link: !!i.href }]}>
+				{i.symbol && (
+					<span class="ec-symbol">
+						<BpmnSymbol name={i.symbol} size={44} />
+					</span>
+				)}
+				<span>
+					<strong>{i.title}</strong>
+					<span class="ec-text" set:html={i.text} />
+				</span>
+			</Tag>
+			);
+		})
+	}
+</div>
+
+<style>
+	.element-cards {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 1rem;
+		margin: 1.5rem 0 2.25rem;
+	}
+	.card {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.9rem;
+		align-items: start;
+		padding: 1rem 1.1rem;
+		border: 1px solid var(--sl-color-gray-6);
+		border-radius: 0.6rem;
+		background: var(--fj-card);
+		color: inherit;
+		text-decoration: none;
+		transition:
+			border-color 0.15s,
+			box-shadow 0.15s;
+	}
+	.card:not(:has(.ec-symbol)) {
+		grid-template-columns: 1fr;
+	}
+	a.card:hover,
+	a.card:focus-visible {
+		border-color: var(--fj-p);
+		box-shadow: 0 0 0 3px var(--fj-p-low);
+	}
+	.card.wide {
+		grid-column: 1 / -1;
+	}
+	.ec-symbol {
+		color: var(--fj-p-text);
+	}
+	strong {
+		display: block;
+		margin-bottom: 0.2rem;
+		color: var(--sl-color-white);
+	}
+	.ec-text {
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+		color: var(--sl-color-gray-2);
+	}
+	@media (max-width: 40rem) {
+		.element-cards {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

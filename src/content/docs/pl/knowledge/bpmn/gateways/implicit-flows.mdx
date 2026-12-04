@@ -6,14 +6,29 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Proces może się rozgałęziać i scalać bez ani jednego rombu na diagramie. Wystarczy narysować kilka przepływów sekwencji wychodzących z czynności albo kilka wchodzących do jednej. BPMN nadaje takim konstrukcjom dokładne znaczenie i każda z nich zachowuje się jak jedna z bramek opisanych w tym rozdziale. Trudność polega na tym, że znaczenie nie jest zapisane na diagramie: czytelnik musi znać reguły. Ta strona je przedstawia i wyjaśnia, kiedy warto iść na skrót.
 
-Strona o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/) w rozdziale o podstawach krótko wprowadza te reguły. Tutaj są opisane w całości, w kontekście bramek, które zastępują.
+Strona o [przepływie sekwencji](/pl/knowledge/bpmn/fundamentals/sequence-flow/) w rozdziale o podstawach krótko wprowadza te reguły. Tutaj są opisane w całości, w kontekście bramek, które zastępują. W skrócie każda konstrukcja zachowuje się jak jedna bramka:
 
-<BpmnViewer src="/diagrams/bpmn/implicit-flows-pl.bpmn" title="Obsługa zamówienia: niejawne rozgałęzienie, przepływy warunkowe i niejawne scalenie" height="400px" />
+| Narysowane jako | Zachowuje się jak |
+| --- | --- |
+| Kilka zwykłych przepływów wychodzących z czynności | <BpmnSymbol name="gateway-parallel" size={26} /> rozgałęzienie równoległe |
+| Przepływy warunkowe (i domyślny) wychodzące z czynności | <BpmnSymbol name="gateway-inclusive" size={26} /> rozgałęzienie włączające, a nie wykluczające |
+| Kilka przepływów wchodzących do czynności | <BpmnSymbol name="gateway-exclusive" size={26} /> scalenie wykluczające, które nigdy nie czeka |
 
-Przykład pokazuje wszystkie trzy konstrukcje w jednym procesie. Po zarejestrowaniu zamówienia z czynności wychodzą dwa zwykłe przepływy: potwierdzenie i rezerwacja towaru ruszają równolegle. Po spakowaniu z czynności wychodzą jeden przepływ z warunkiem i jeden domyślny: kurier ekspresowy albo zwykły. Wreszcie dwa przepływy wchodzą bezpośrednio do „Przekaż paczkę”, bez scalającej bramki.
+Przykład pokazuje wszystkie trzy konstrukcje w jednym procesie.
+
+<BpmnViewer src="/diagrams/bpmn/implicit-flows-pl.bpmn" title="Obsługa zamówienia: niejawne rozgałęzienie, przepływy warunkowe i niejawne scalenie" height="400px" markers={[{ element: 'Register', n: 1 }, { element: 'Pack', n: 2 }, { element: 'Ship', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Niejawne rozgałęzienie równoległe', text: 'Z „Zarejestruj zamówienie” wychodzą dwa zwykłe przepływy, więc potwierdzenie i rezerwacja towaru ruszają równolegle.' },
+  { n: 2, title: 'Przepływy warunkowe', text: 'Ze spakowania wychodzą jeden przepływ z warunkiem i jeden domyślny: kurier ekspresowy albo zwykły.' },
+  { n: 3, title: 'Niejawne scalenie', text: 'Dwa przepływy wchodzą bezpośrednio do „Przekaż paczkę”, bez scalającej bramki.' },
+]} />
 
 ## Kilka przepływów wychodzących z czynności
 
@@ -45,7 +60,13 @@ Ta sama reguła dotyczy zdarzeń końcowych z kilkoma przepływami wejściowymi:
 
 Te trzy konstrukcje nie są jednakowo ryzykowne. Niejawne scalenie ścieżek alternatywnych to najszerzej akceptowany skrót; wielu doświadczonych modelujących używa go rutynowo, bo zmniejsza diagramy, nie ukrywając niczego istotnego. Niejawne rozgałęzienie równoległe jest poprawne, ale często źle odczytywane, więc lepiej pasuje do odbiorców technicznych niż biznesowych. Przepływy warunkowe na czynnościach najłatwiej źle zrozumieć, bo ich włączające zachowanie jest sprzeczne z intuicją, i najlepiej zostawić je dla wyraźnie pobocznych ścieżek.
 
-Wiele zespołów przyjmuje dla całej organizacji prostszą regułę: każde rozgałęzienie i każde scalenie rysuje się jawną bramką. Diagramy są nieco większe, ale każdy punkt rozgałęzienia jest widoczny, każdy rodzaj rozgałęzienia nazywa jego znacznik i żaden czytelnik nie musi pamiętać niejawnych reguł. Dla modeli, które będzie wykonywał silnik, a utrzymywać różni ludzie przez lata, to dobra reguła domyślna. Dla szybkich szkiców i dyskusji skróty są w pełni do przyjęcia.
+Wiele zespołów przyjmuje dla całej organizacji prostszą regułę.
+
+<Rule>
+Każde rozgałęzienie i każde scalenie rysuje się jawną bramką.
+</Rule>
+
+Diagramy są nieco większe, ale każdy punkt rozgałęzienia jest widoczny, każdy rodzaj rozgałęzienia nazywa jego znacznik i żaden czytelnik nie musi pamiętać niejawnych reguł. Dla modeli, które będzie wykonywał silnik, a utrzymywać różni ludzie przez lata, to dobra reguła domyślna. Dla szybkich szkiców i dyskusji skróty są w pełni do przyjęcia.
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 wykonują niejawne rozgałęzienia i scalenia zgodnie ze specyfikacją: kilka przepływów bez warunków wychodzących z czynności uruchamia ścieżki równoległe, przepływy warunkowe wychodzące z czynności są obliczane niezależnie, a czynność z kilkoma przepływami wejściowymi uruchamia się raz dla każdego docierającego tokenu. Wytyczne modelowania Camundy zalecają jawne bramki ze względu na czytelność.

@@ -5,9 +5,21 @@ sidebar:
   order: 2
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The parallel gateway is the gateway for work that happens at the same time. As a split, it starts all of its outgoing paths at once; as a merge, it waits until all of its incoming paths have arrived. It is drawn as a diamond with a plus sign inside and is often called the AND gateway. It makes no choice at all, which makes it the simplest gateway to describe and, as a merge, one of the easiest to misuse.
+
+<AtAGlance symbol="gateway-parallel" facts={[
+  { term: 'As a split', value: 'Starts all outgoing paths, without conditions' },
+  { term: 'As a merge', value: 'Waits for a token on every incoming flow, then continues once' },
+  { term: 'Typical mistake', value: 'Merging alternative paths, which waits for ever' },
+  { term: 'In the model file', value: '<code>parallelGateway</code>' },
+]} />
 
 ## Splitting: all paths, without conditions
 
@@ -19,9 +31,16 @@ When a token arrives at a splitting parallel gateway, the gateway places one tok
 
 A merging parallel gateway waits until a token has arrived on every one of its incoming flows. Tokens that arrive early wait at the gateway. When the last one arrives, the gateway consumes one token from each incoming flow and sends a single token along its outgoing flow. This is called synchronisation, and it is the reason the merge exists: the step after it may need the results of all paths, and it must run once, not once per path.
 
-<BpmnViewer src="/diagrams/bpmn/parallel-gateway.bpmn" title="Order fulfilment: parallel split and merge" height="400px" />
+In the example, when an order arrives, three things have to happen before the parcel can be handed over. None of them depends on the others, so they are modelled in parallel.
 
-In the example, when an order arrives, three things have to happen before the parcel can be handed over: the goods are picked, the invoice is issued and a courier is booked. None of them depends on the others, so they are modelled in parallel. The merge makes sure that the parcel is handed over only when all three are done, and only once.
+<BpmnViewer src="/diagrams/bpmn/parallel-gateway.bpmn" title="Order fulfilment: parallel split and merge" height="400px" markers={[{ element: 'Pick', n: 1 }, { element: 'Invoice', n: 2 }, { element: 'Courier', n: 3 }, { element: 'Join', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Pick goods', text: 'A warehouse worker collects the items of the order.' },
+  { n: 2, title: 'Issue invoice', text: 'The accounting system issues the invoice at the same time.' },
+  { n: 3, title: 'Book courier', text: 'A courier is booked, also independently of the other two.' },
+  { n: 4, title: 'Merge', text: 'The parcel is handed over only when all three are done, and only once.' },
+]} />
 
 ## What happens to extra tokens
 
@@ -33,11 +52,19 @@ In a well-built model, this never happens, because each path carries exactly one
 
 The most common mistake with the parallel gateway is using it to merge paths that are not parallel. If an exclusive gateway chooses one of two paths, and the two paths meet again at a parallel merge, the merge waits for a token on both incoming flows. Only one ever arrives, because the exclusive gateway sent the token along only one path. The merge waits for ever, and the process instance hangs.
 
-<BpmnViewer src="/diagrams/bpmn/parallel-deadlock.bpmn" title="A deadlock: alternative paths merged by a parallel gateway" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/parallel-deadlock.bpmn" title="A deadlock: alternative paths merged by a parallel gateway" height="380px" markers={[{ element: 'Warehouse', n: 1 }, { element: 'Supplier', n: 2 }, { element: 'Join', n: 3 }]} />
 
-In the example, an order is either shipped from the warehouse or ordered from a supplier, never both. The parallel merge before "Send invoice" therefore never receives its second token, and no invoice is ever sent. The diagram looks plausible at first glance, which is what makes this mistake dangerous. The fix is to merge alternative paths with an exclusive gateway, or to let them flow directly into the next activity.
+<DiagramLegend items={[
+  { n: 1, title: 'Ship from warehouse', text: 'Taken when the goods are in stock.' },
+  { n: 2, title: 'Order from supplier', text: 'Taken otherwise. Only one of the two paths ever runs in an instance.' },
+  { n: 3, title: 'Parallel merge', text: 'It waits for a second token that never comes, so no invoice is ever sent.' },
+]} />
 
-A deadlock of this kind is the BPMN version of a classic problem in concurrent programming. It is worth remembering the simple rule behind it: a merge must be of a type that matches the number of tokens that can actually arrive. A parallel merge expects all of them; an exclusive merge expects one.
+The diagram looks plausible at first glance, which is what makes this mistake dangerous. The fix is to merge alternative paths with an exclusive gateway, or to let them flow directly into the next activity. A deadlock of this kind is the BPMN version of a classic problem in concurrent programming, and the rule behind it is short enough to remember.
+
+<Rule>
+A merge must match the number of tokens that can actually arrive. A parallel merge expects all of them; an exclusive merge expects one.
+</Rule>
 
 ## The missing synchronisation
 
@@ -53,11 +80,38 @@ When paths do not merge, however, nothing waits for them. If the main path reach
 
 ## Parallel gateway or multi-instance
 
-A parallel split with identical branches, such as "Ask supplier A", "Ask supplier B" and "Ask supplier C", is usually better modelled as a single [multi-instance activity](/knowledge/bpmn/activities/multi-instance/). The parallel gateway fits when the branches do different kinds of work, as in the order example, or when the number of branches is fixed and each has its own meaning. The multi-instance activity fits when the same work is done for each element of a collection whose size is known only at run time.
+A parallel split with identical branches is usually better modelled as a single [multi-instance activity](/knowledge/bpmn/activities/multi-instance/).
 
-:::note[How engines handle it]
-Camunda 7 and Camunda 8 both implement the parallel gateway as the specification describes it: the split starts all outgoing flows, the merge waits for a token on each incoming flow. Neither engine can detect a deadlock caused by a wrong merge; the instance simply stays at the gateway, which is visible in the monitoring tools (Cockpit and Operate) as a token that does not move. In Camunda 7, it is also worth knowing that the paths after a split do not run in separate threads; they are executed one after another in the same transaction until each reaches a wait state, unless asynchronous continuations are configured.
-:::
+<Compare wrong="Three identical branches" right="One multi-instance activity">
+<div slot="wrong">
+
+A parallel split into "Ask supplier A", "Ask supplier B" and "Ask supplier C", followed by a parallel merge. A fourth supplier means changing the diagram, and the three branches say the same thing three times.
+
+</div>
+<div slot="right">
+
+One activity "Ask supplier", marked as parallel multi-instance over the list of suppliers. The same work is done for each element of a collection whose size is known only at run time.
+
+</div>
+</Compare>
+
+The parallel gateway remains the right choice when the branches do different kinds of work, as in the order example, or when the number of branches is fixed and each has its own meaning.
+
+## How engines handle it
+
+Camunda 7 and Camunda 8 both implement the parallel gateway as the specification describes it: the split starts all outgoing flows, the merge waits for a token on each incoming flow. Neither engine can detect a deadlock caused by a wrong merge.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+A deadlocked instance simply stays at the gateway. In Operate it is visible as a token that does not move; no incident is created, because from the engine's point of view nothing has failed.
+</TabItem>
+<TabItem label="Camunda 7">
+A deadlocked instance stays at the gateway and is visible in Cockpit as a token that does not move. It is also worth knowing that the paths after a split do not run in separate threads: they are executed one after another in the same transaction until each reaches a wait state, unless asynchronous continuations are configured.
+</TabItem>
+<TabItem label="Specification">
+The specification defines when the merge activates and which tokens it consumes, but not how a waiting merge should be detected or reported. That is left to the tools.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 

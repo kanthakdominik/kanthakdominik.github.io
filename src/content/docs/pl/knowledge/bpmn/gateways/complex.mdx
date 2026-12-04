@@ -6,8 +6,18 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
 
 Bramka złożona to bramka dla reguł, których nie potrafią wyrazić pozostałe bramki. Rysuje się ją jako romb z gwiazdką w środku. Typowe zastosowanie to scalenie, które idzie dalej, zanim dotrą wszystkie ścieżki wejściowe, na przykład po dwóch z trzech recenzji, po pierwszej pozytywnej odpowiedzi albo gdy tylko jedna z dwóch kontroli zakończy się niepowodzeniem. Należy do standardu dla kompletności, ale w rzeczywistych modelach pojawia się rzadko, a w wykonywalnych jeszcze rzadziej. Ta strona wyjaśnia, jak działa i dlaczego zwykle zastępuje się ją czymś innym.
+
+<AtAGlance symbol="gateway-complex" facts={[
+  { term: 'Typowe użycie', value: 'Scalenie, które idzie dalej, zanim dotrą wszystkie ścieżki, na przykład dwie z trzech' },
+  { term: 'Reguła', value: 'Warunek aktywacji, dla czytelnika zapisany w nazwie' },
+  { term: 'Pozostałe ścieżki', value: 'Trwają dalej; bramka tylko przestaje na nie czekać' },
+  { term: 'Obsługa w silnikach', value: 'Rzadka; Camunda jej nie wykonuje' },
+]} />
 
 ## Problem, który rozwiązuje
 
@@ -23,7 +33,13 @@ Scalająca bramka złożona ma **warunek aktywacji**, wyrażenie obliczane za ka
 
 Uruchomienie nie kończy pracy bramki. Ścieżki, które jeszcze nie dotarły, wciąż trwają, a ich tokeny w końcu dotrą do bramki. Specyfikacja opisuje więc drugą fazę, w której bramka czeka na pozostałe tokeny, żeby się **zresetować**. Te tokeny są zużywane, gdy dotrą, ale nie uruchamiają ponownie przepływów wyjściowych. Dopiero po resecie bramka może uruchomić się znowu, na przykład przy kolejnym przejściu przez pętlę.
 
-W przykładzie, gdy dotrze druga recenzja, warunek aktywacji „dotarły dwa tokeny” staje się prawdziwy i artykuł trafia do redaktora. Trzeci recenzent wciąż pracuje. Gdy skończy, jego token dociera do bramki, zostaje pochłonięty w ramach resetu, a decyzja nie zostaje uruchomiona drugi raz.
+W przykładzie z recenzją artykułu trzy recenzje kończą się jedna po drugiej, a bramka przechodzi przez obie fazy.
+
+| Chwila | Tokeny, które dotarły | Co robi bramka |
+| --- | --- | --- |
+| Pierwsza recenzja gotowa | 1 | Czeka, bo „dotarły dwa tokeny” jest jeszcze nieprawdą |
+| Druga recenzja gotowa | 2 | Uruchamia się: artykuł trafia do redaktora do decyzji |
+| Trzecia recenzja gotowa | 3 | Pochłania token w ramach resetu; decyzja nie zostaje uruchomiona drugi raz |
 
 Takie zachowanie ma konsekwencję, którą łatwo przeoczyć: trzecia recenzja i tak zostaje wykonana. Bramka złożona nie anuluje pozostałych ścieżek; przestaje tylko na nie czekać. Jeśli pozostała praca ma zostać zatrzymana, musi ją zatrzymać coś innego, na przykład [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/) z warunkiem zakończenia, która anuluje instancje wciąż trwające.
 
@@ -33,9 +49,21 @@ Bramki złożonej można też użyć jako rozgałęzienia. Ma wtedy warunki na p
 
 ## Dlaczego używa się jej rzadko
 
-Bramka złożona ma trzy słabości. Pierwsza to czytelność: gwiazdka nic nie mówi czytelnikowi o regule, więc wszystko zależy od nazwy i dokumentacji bramki. Czytelnik biznesowy, który napotka gwiazdkę, zwykle musi zapytać, co ona znaczy. Druga to przenośność: warunek aktywacji to wyrażenie w języku modelu, a niewiele narzędzi i silników go realizuje, więc modelu, który na nim polega, w większości środowisk nie da się wykonać. Trzecia to fakt, że pozostałe ścieżki dalej trwają, a często nie o to chodziło modelującemu.
+Bramka złożona ma trzy słabości.
 
-Z tych powodów reguły typu „dwa z trzech” zwykle wyraża się inaczej. Najczęstsza alternatywa to czynność wielu instancji z warunkiem zakończenia, która liczy zakończone instancje i anuluje resztę. Inna to scalenie równoległe, po którym decyzja analizuje wyniki, jeśli czekanie na wszystkie ścieżki jest do przyjęcia. Trzecia to podproces zdarzeniowy albo zdarzenie brzegowe, które reaguje na licznik osiągający próg. Każda z tych alternatyw jest bardziej rozwlekła, ale każdą rozumie więcej czytelników i więcej silników.
+<DiagramLegend items={[
+  { n: 1, title: 'Czytelność', text: 'Gwiazdka nic nie mówi czytelnikowi o regule, więc wszystko zależy od nazwy i dokumentacji bramki. Czytelnik biznesowy, który napotka gwiazdkę, zwykle musi zapytać, co ona znaczy.' },
+  { n: 2, title: 'Przenośność', text: 'Warunek aktywacji to wyrażenie w języku modelu, a niewiele narzędzi i silników go realizuje, więc modelu, który na nim polega, w większości środowisk nie da się wykonać.' },
+  { n: 3, title: 'Pozostała praca', text: 'Pozostałe ścieżki trwają dalej po uruchomieniu bramki, a często nie o to chodziło modelującemu.' },
+]} />
+
+Z tych powodów reguły typu „dwa z trzech” zwykle wyraża się inaczej. Każda z alternatyw poniżej jest bardziej rozwlekła, ale każdą rozumie więcej czytelników i więcej silników.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/activities/multi-instance/', symbol: 'task-mi-parallel', title: 'Wiele instancji z warunkiem zakończenia', text: 'Najczęstsza alternatywa. Liczy zakończone instancje i anuluje te, które jeszcze trwają.' },
+  { href: '/pl/knowledge/bpmn/gateways/parallel/', symbol: 'gateway-parallel', title: 'Scalenie równoległe, potem decyzja', text: 'Jeśli czekanie na wszystkie ścieżki jest do przyjęcia, scalenie równoległe, a po nim decyzja, która analizuje wyniki.' },
+  { href: '/pl/knowledge/bpmn/activities/event-subprocess/', symbol: 'event-subprocess', title: 'Podproces zdarzeniowy albo zdarzenie brzegowe', text: 'Reaguje, gdy licznik osiągnie próg, a reszta procesu toczy się dalej.' },
+]} />
 
 Bramka złożona pozostaje przydatna na diagramach opisowych, gdzie jej zadaniem jest powiedzieć czytelnikowi, że w tym miejscu obowiązuje szczególna reguła, zapisana w jej nazwie. Na diagramach wykonywalnych najlepiej jej unikać, chyba że silnik wprost ją obsługuje.
 

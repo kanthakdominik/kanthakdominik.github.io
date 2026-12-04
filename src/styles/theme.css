@@ -1,0 +1,189 @@
+/*
+ * "Fiord" colour scheme (analogous harmony): light sky blue as the primary colour,
+ * sea green and soft violet as the two accents. Chosen by Dominik on 2026-12-04.
+ *
+ * Roles:
+ *   primary (--fj-p)  header bar, current sidebar item, links, inline code, :::note
+ *   accent 1 (--fj-a) short rule under h2, :::tip, "right" side of comparisons
+ *   accent 2 (--fj-b) :::caution, "wrong" side of comparisons, last step that stops
+ * Each colour has a base (lines, markers), a low tone (backgrounds) and a text tone.
+ */
+
+/* Dark theme (Starlight's default :root) */
+:root {
+	--fj-p: #6db4ec;
+	--fj-p-low: #16324a;
+	--fj-p-text: #a9d4f6;
+	--fj-a: #6fcbb9;
+	--fj-a-low: #15302c;
+	--fj-a-text: #a6e3d7;
+	--fj-b: #a3a5ee;
+	--fj-b-low: #22243f;
+	--fj-b-text: #cbccf7;
+	--fj-nav: #141e29;
+	--fj-tint: #131b24;
+	--fj-card: #161d26;
+}
+
+:root[data-theme='light'] {
+	--fj-p: #5ba8e6;
+	--fj-p-low: #e4f1fc;
+	--fj-p-text: #1e6aa8;
+	--fj-a: #5ec2af;
+	--fj-a-low: #e2f5f1;
+	--fj-a-text: #1c7464;
+	--fj-b: #9c9eea;
+	--fj-b-low: #ededfc;
+	--fj-b-text: #4b4dae;
+	--fj-nav: #f5fafe;
+	--fj-tint: #fafcfe;
+	--fj-card: #ffffff;
+}
+
+:root,
+:root[data-theme='light'] {
+	--sl-color-accent-low: var(--fj-p-low);
+	--sl-color-accent: var(--fj-p);
+	--sl-color-accent-high: var(--fj-p-text);
+	--sl-color-text-accent: var(--fj-p-text);
+	--sl-color-blue-low: var(--fj-p-low);
+	--sl-color-blue: var(--fj-p);
+	--sl-color-blue-high: var(--fj-p-text);
+	--sl-color-purple-low: var(--fj-a-low);
+	--sl-color-purple: var(--fj-a);
+	--sl-color-purple-high: var(--fj-a-text);
+	--sl-color-orange-low: var(--fj-b-low);
+	--sl-color-orange: var(--fj-b);
+	--sl-color-orange-high: var(--fj-b-text);
+}
+
+/* Header: tinted bar with a thin primary line on top. */
+header.header {
+	background: var(--fj-nav);
+	border-bottom-color: var(--fj-p-low);
+	box-shadow: inset 0 3px 0 var(--fj-p);
+}
+.site-title {
+	color: var(--fj-p-text);
+}
+.site-title::before {
+	content: '';
+	flex: none;
+	width: 0.7rem;
+	height: 0.7rem;
+	border-radius: 2px;
+	background: var(--fj-p);
+	margin-inline-end: 0.6rem;
+	box-shadow: 0.45rem 0.45rem 0 -0.05rem var(--fj-a);
+	transform: translateY(-2px);
+}
+
+/* Sidebar */
+.sidebar-pane {
+	background: var(--fj-tint);
+}
+.sidebar-content a[aria-current='page'] {
+	background: var(--fj-p-low);
+	color: var(--fj-p-text);
+	box-shadow: inset 3px 0 0 var(--fj-p);
+	border-radius: 0 0.25rem 0.25rem 0;
+}
+
+/* Table of contents */
+starlight-toc a[aria-current='true'] {
+	color: var(--fj-p-text);
+}
+
+/* Content */
+.sl-markdown-content h2 {
+	padding-bottom: 0.35rem;
+	background: linear-gradient(var(--fj-a), var(--fj-a)) left bottom / 2.25rem 3px no-repeat;
+}
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--fj-p-text);
+	text-decoration-color: var(--fj-p);
+	text-underline-offset: 3px;
+}
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+	background: var(--fj-p-low);
+	color: var(--fj-p-text);
+	border: 0;
+}
+.starlight-aside {
+	border-radius: 0 0.4rem 0.4rem 0;
+}
+
+/* Tables: horizontal rules only, primary line under the header. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+	border-collapse: collapse;
+}
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	border: 0;
+	border-bottom: 1px solid var(--sl-color-gray-6);
+	background: none;
+	padding: 0.55rem 0.8rem;
+	vertical-align: top;
+}
+.sl-markdown-content th:not(:where(.not-content *)) {
+	border-bottom: 2px solid var(--fj-p-low);
+	color: var(--sl-color-white);
+}
+
+/* Steps (Starlight <Steps>): soft primary bullets and guide line. */
+.sl-markdown-content .sl-steps > li::before {
+	background: var(--fj-p-low);
+	color: var(--fj-p-text);
+	box-shadow: none;
+	font-weight: 600;
+}
+.sl-markdown-content .sl-steps > li::after {
+	background: var(--fj-p-low);
+}
+
+/* Tabs (Starlight <Tabs>) */
+starlight-tabs [role='tablist'] {
+	border-bottom-color: var(--sl-color-gray-6);
+}
+starlight-tabs [role='tab'][aria-selected='true'] {
+	color: var(--fj-p-text);
+	border-color: var(--fj-p);
+}
+
+/* Diagram frames */
+.bpmn-figure,
+.notation-figure {
+	border-color: var(--fj-p-low) !important;
+}
+.bpmn-toolbar,
+.notation-caption {
+	background: var(--fj-tint) !important;
+	border-top: 1px solid var(--fj-p-low);
+}
+.bpmn-title {
+	color: var(--fj-p-text);
+}
+
+/* Pagination */
+.pagination-links a {
+	border-color: var(--fj-p-low);
+}
+.pagination-links a:hover {
+	border-color: var(--fj-p);
+}
+
+/* Notation symbols inside running content (tables, paragraphs) */
+.sl-markdown-content svg.bpmn-symbol {
+	display: inline-block;
+	margin-inline-end: 0.45rem;
+	color: var(--fj-p-text);
+	vertical-align: -0.45em;
+}
+.sl-markdown-content td:has(> svg.bpmn-symbol:first-child) {
+	white-space: nowrap;
+	font-weight: 500;
+}
+
+/* A legend right under a diagram sits close to it. */
+bpmn-viewer + .diagram-legend {
+	margin-top: -0.5rem;
+}
