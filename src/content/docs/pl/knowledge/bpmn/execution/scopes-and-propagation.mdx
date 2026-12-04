@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Proces nie jest płaskim zbiorem elementów. Podprocesy, podprocesy zdarzeniowe, czynności wywołania i czynności wielu instancji tworzą zagnieżdżone konteksty, a każdy z nich ma własne tokeny, własne dane i własne zdarzenia. Specyfikacja nazywa taki kontekst **zakresem** (scope). Zakresy rozstrzygają, gdzie można przechwycić błąd, które tokeny usuwa zdarzenie końcowe zakończenia, jak długo żyją dane i która praca zostaje anulowana, gdy coś ją przerwie. Ta strona opisuje zakresy i sposób, w jaki zdarzenia wędrują między nimi.
 
@@ -19,11 +22,26 @@ Zakres zawiera tokeny, które się w nim poruszają, zdefiniowane w nim obiekty 
 
 Gdy zostaje osiągnięte zdarzenie końcowe błędu albo błąd zostaje rzucony w inny sposób, błąd jest rzucany w zakresie, w którym wystąpił. Poszukiwanie procedury obsługi postępuje potem na zewnątrz.
 
-Najpierw sprawdzany jest sam zakres: jeśli zawiera podproces zdarzeniowy błędu, który pasuje do błędu, ten podproces startuje. W przeciwnym razie sprawdzana jest czynność, która utworzyła zakres: jeśli ma pasujące zdarzenie brzegowe błędu, zdarzenie to odpala. Jeśli żadne z nich błędu nie przechwyci, zakres kończy się niepowodzeniem, a poszukiwanie przechodzi o poziom wyżej, do zakresu, który go zawierał, z tymi samymi dwoma pytaniami. Poszukiwanie trwa, aż znajdzie się procedura obsługi albo zostanie osiągnięty najwyższy poziom procesu. Czynność wywołania tworzy most: błąd nieprzechwycony w wywołanym procesie przechodzi dalej do czynności wywołania w procesie wywołującym.
+<Steps>
 
-<BpmnViewer src="/diagrams/bpmn/scopes-propagation-pl.bpmn" title="Błąd rzucony w wewnętrznym podprocesie i przechwycony na zewnętrznym" height="540px" />
+1. **Sprawdź wnętrze zakresu.** Jeśli zawiera podproces zdarzeniowy błędu, który pasuje do błędu, ten podproces się zaczyna.
 
-W przykładzie płatność za zamówienie obsługuje podproces „Obsłuż płatność”, który zawiera podproces „Obciąż kartę”. Jeśli operator płatności odrzuci kartę, wewnętrzny podproces kończy się błędem „Karta odrzucona”. Wewnętrzny podproces nie ma dla niego procedury obsługi, więc kończy się niepowodzeniem, a błąd wędruje dalej na zewnątrz. „Obsłuż płatność” ma pasujące zdarzenie brzegowe błędu, więc przechwytuje błąd: „Obsłuż płatność” zostaje przerwany, a proces prosi klienta o inną metodę płatności. Zamówienie nie zostaje wysłane.
+2. **Sprawdź czynność, która utworzyła zakres.** Jeśli ma pasujące zdarzenie brzegowe błędu, zdarzenie zachodzi.
+
+3. **W przeciwnym razie przejdź poziom wyżej.** Zakres kończy się jako nieudany, a te same dwa pytania padają w zakresie, który go zawierał.
+
+4. **Powtarzaj, aż znajdzie się obsługa albo osiągnięty zostanie najwyższy poziom.** Czynność wywołania tworzy most: błąd nieprzechwycony w wywołanym procesie idzie dalej do czynności wywołania w procesie wywołującym.
+
+</Steps>
+
+<BpmnViewer src="/diagrams/bpmn/scopes-propagation-pl.bpmn" title="Błąd rzucony w wewnętrznym podprocesie i przechwycony na zewnętrznym" height="540px" markers={[{ element: 'IErr', n: 1 }, { element: 'Charge', n: 2 }, { element: 'Declined', n: 3 }, { element: 'AskOther', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Błąd zostaje rzucony', text: 'Operator płatności odrzuca kartę, a wewnętrzny podproces „Obciąż kartę” kończy się błędem „Karta odrzucona”.' },
+  { n: 2, title: 'Brak obsługi na poziomie wewnętrznym', text: '„Obciąż kartę” nie ma dla niego obsługi, więc się nie udaje, a błąd wędruje dalej na zewnątrz.' },
+  { n: 3, title: 'Przechwycony poziom wyżej', text: '„Obsłuż płatność” ma pasujące zdarzenie brzegowe błędu, więc przechwytuje błąd, a „Obsłuż płatność” zostaje przerwane.' },
+  { n: 4, title: 'Proces idzie dalej', text: 'Klient zostaje poproszony o inną metodę płatności. Zamówienie nie zostaje wysłane.' },
+]} />
 
 Ten sam błąd można było przechwycić na wewnętrznym podprocesie, zdarzeniem brzegowym na „Obciąż kartę”. Wybór poziomu to decyzja projektowa: przechwycenie blisko źródła pozwala na lokalną reakcję, na przykład ponowienie próby u innego operatora, a przechwycenie dalej obsługuje naraz niepowodzenie większego fragmentu pracy.
 
@@ -33,7 +51,14 @@ Procedura obsługi przechwytuje błąd, jeśli jest zdefiniowana dla tego samego
 
 ## Jak wędruje eskalacja
 
-Eskalacja wędruje dokładnie tak samo, na zewnątrz przez zakresy, szukając pasującego podprocesu zdarzeniowego eskalacji albo zdarzenia brzegowego eskalacji. Jest jedna ważna różnica. Procedura obsługi eskalacji może być nieprzerywająca, więc zakres, w którym podniesiono eskalację, może działać dalej, gdy procedura się nią zajmuje. A jeśli żadna procedura obsługi się nie znajdzie, eskalacja nie jest traktowana jak porażka: specyfikacja mówi, że nieprzechwycona eskalacja nie ma wpływu na proces. Strona o [zdarzeniach eskalacji](/pl/knowledge/bpmn/events/escalation-events/) porównuje oba mechanizmy.
+Eskalacja wędruje dokładnie tak samo, na zewnątrz przez zakresy, szukając pasującego podprocesu zdarzeniowego eskalacji albo zdarzenia brzegowego. Liczą się dwie różnice.
+
+| | Błąd | Eskalacja |
+| --- | --- | --- |
+| Obsługa | Zawsze przerywająca | Może być nieprzerywająca, więc zakres, w którym ją zgłoszono, może działać dalej |
+| Gdy nic jej nie przechwyci | Niepowodzenie; silniki zgłaszają incydent albo wyjątek | Według specyfikacji brak wpływu na proces |
+
+Strona o [zdarzeniach eskalacji](/pl/knowledge/bpmn/events/escalation-events/) porównuje je dokładniej.
 
 ## Przerwanie zakresu
 
@@ -45,15 +70,34 @@ Sygnały i komunikaty nie wędrują przez zakresy w ten sposób. Sygnał jest ro
 
 ## Zakresy jako narzędzie projektowe
 
-Ponieważ tak wiele zależy od zakresów, są jednym z najużyteczniejszych narzędzi projektowych w BPMN. Narysowanie podprocesu wokół grupy czynności daje im naraz wspólny limit czasu, wspólną obsługę błędów, wspólne anulowanie i wspólny kontekst danych, bez powtarzania czegokolwiek. Dobra zasada to szukać miejsc, w których kilka czynności powinno reagować na to samo zdarzenie, i otaczać zakresem dokładnie te czynności. Strona o [podprocesie osadzonym](/pl/knowledge/bpmn/activities/embedded-subprocess/) pokazuje to w praktyce.
+Ponieważ tak wiele zależy od zakresów, są jednym z najużyteczniejszych narzędzi projektowych w BPMN. Podproces narysowany wokół grupy czynności daje im naraz wspólny limit czasu, wspólną obsługę błędów, wspólne anulowanie i wspólny kontekst danych.
 
-:::note[Jak to obsługują silniki]
-Camunda 7 i Camunda 8 propagują błędy i eskalacje na zewnątrz przez podprocesy i czynności wywołania w opisany tu sposób. Błąd, którego nic nie przechwyci, nie kończy instancji po cichu: Camunda 8 zgłasza incydent w miejscu, w którym błąd został rzucony, a Camunda 7 rzuca wyjątek albo tworzy incydent, gdy błąd pochodzi z zadania asynchronicznego. Nieprzechwycona eskalacja jest ignorowana i proces idzie dalej. Każdy zakres w obu silnikach ma też własny zakres zmiennych, więc zmienne utworzone wewnątrz podprocesu są w nim lokalne, chyba że zostaną jawnie przekazane na zewnątrz.
-:::
+<Rule>
+Szukaj miejsc, w których kilka czynności ma reagować na to samo zdarzenie, i obejmij zakresem dokładnie te czynności.
+</Rule>
+
+Strona o [podprocesie osadzonym](/pl/knowledge/bpmn/activities/embedded-subprocess/) pokazuje to w praktyce.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Błędy i eskalacje wędrują na zewnątrz przez podprocesy i czynności wywołania. Nieprzechwycony błąd zgłasza incydent w miejscu rzucenia; nieprzechwycona eskalacja jest pomijana. Zmienne utworzone w podprocesie są lokalne, chyba że jawnie się je przekaże.
+</TabItem>
+<TabItem label="Camunda 7">
+Taka sama propagacja. Nieprzechwycony błąd zgłasza wyjątek albo incydent, gdy pochodzi z zadania asynchronicznego; nieprzechwycona eskalacja jest pomijana. Każdy zakres ma własny zakres zmiennych.
+</TabItem>
+<TabItem label="Specyfikacja">
+Przez zagnieżdżenie zakresów wędrują tylko błędy, eskalacje, kompensacja i anulowanie. Sygnały są rozgłaszane wszędzie, gdzie się na nie czeka, a komunikaty trafiają do elementu, z którym się korelują.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to przyczepienie zdarzenia brzegowego błędu na niewłaściwym poziomie, przez co awaria, która miała być obsłużona lokalnie, kończy dużo większy fragment pracy. Drugi to oczekiwanie, że zdarzenie końcowe zakończenia wewnątrz podprocesu zakończy całą instancję. Trzeci to poleganie na tym, że nieprzechwycona eskalacja zatrzyma proces, choć nie ma ona żadnego skutku. Czwarty to powtarzanie tego samego zdarzenia brzegowego na wielu zadaniach zamiast otoczenia ich jednym zakresem.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Zdarzenie brzegowe błędu na złym poziomie | Awaria, którą miano obsłużyć lokalnie, kończy znacznie większą część pracy | Przechwytuj blisko źródła, gdy możliwa jest lokalna reakcja |
+| Oczekiwanie, że zakończenie w podprocesie zakończy instancję | Kończy się tylko podproces, a rodzic idzie dalej | Pamiętaj, że zakończenie działa na własny zakres |
+| Poleganie na nieprzechwyconej eskalacji, by zatrzymać proces | Nie ma żadnego skutku | Użyj błędu albo przechwyć eskalację |
+| To samo zdarzenie brzegowe na wielu zadaniach | Reakcja się powtarza i łatwo traci spójność | Obejmij zadania jednym zakresem |
 
 ## Źródła
 

@@ -6,12 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The specification describes the behaviour of a process with the help of an imaginary object, the token. A token is placed on the diagram when an instance starts, moves along sequence flows, is consumed and produced by the elements it passes, and disappears at end events. Following tokens by hand, element by element, is called playing the token game. It is the most reliable way to check what a diagram really says, as opposed to what its author meant, and it is how process engines think. The [tokens](/knowledge/bpmn/fundamentals/tokens/) page in the fundamentals introduced the idea; this page sets out the complete rules and applies them to an example.
 
 ## The general rule
 
 Every flow node, that is every event, activity and gateway, follows the same pattern. It waits until the tokens it needs have arrived on its incoming sequence flows. It then consumes them, does whatever it does, and produces tokens on some or all of its outgoing sequence flows. The type of element decides three things: how many incoming tokens it needs, what it does in between, and which outgoing flows receive tokens.
+
+<Rule>
+Every flow node waits for the tokens it needs, consumes them, does its work and produces tokens on some or all of its outgoing flows.
+</Rule>
 
 Sequence flows themselves do nothing but carry tokens. A token placed on a flow arrives at its target element. Conditions on flows are evaluated by the element that places the token, not by the flow.
 
@@ -39,35 +46,39 @@ An activity with a **loop** or **multi-instance** marker consumes one token but 
 
 ## Gateways
 
-An **exclusive gateway** used as a split consumes one token and produces one token on the first outgoing flow whose condition is true, or on the default flow. Used as a merge, it consumes every arriving token and immediately produces one on its outgoing flow.
-
-A **parallel gateway** used as a split consumes one token and produces one on every outgoing flow. Used as a merge, it waits until there is at least one token on every incoming flow, then consumes one token from each and produces one on its outgoing flow.
-
-An **inclusive gateway** used as a split consumes one token and produces one on every outgoing flow whose condition is true, or on the default flow if none is. Used as a merge, it waits until no further token can arrive on an empty incoming flow, then consumes the tokens present and produces one.
-
-An **event-based gateway** consumes one token and, in effect, passes it to all the catching events after it at once. The first event whose trigger occurs takes the token and produces a token on its outgoing flow; the others are withdrawn.
-
-A **complex gateway** used as a merge waits until its activation condition is true, then consumes the tokens present and produces one; tokens that arrive later are consumed without producing anything until the gateway resets.
+| Gateway | As a split | As a merge |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Exclusive | Consumes one token and produces one on the first flow whose condition is true, or on the default flow | Lets every arriving token through immediately |
+| <BpmnSymbol name="gateway-parallel" size={26} /> Parallel | Produces one token on every outgoing flow | Waits for a token on every incoming flow, consumes one from each and produces one |
+| <BpmnSymbol name="gateway-inclusive" size={26} /> Inclusive | Produces one token on every flow whose condition is true, or on the default flow if none is | Waits until no further token can arrive on an empty incoming flow, then consumes the tokens present and produces one |
+| <BpmnSymbol name="gateway-event-based" size={26} /> Event-based | Passes the token to all catching events after it at once; the first triggered takes it, the others are withdrawn | Not used as a merge |
+| <BpmnSymbol name="gateway-complex" size={26} /> Complex | Like inclusive, with conditions | Waits until its activation condition is true and produces one token; later tokens are consumed without effect until it resets |
 
 ## A game, step by step
 
-<BpmnViewer src="/diagrams/bpmn/token-game.bpmn" title="Business trip: parallel and alternative paths" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/token-game.bpmn" title="Business trip: parallel and alternative paths" height="460px" markers={[{ element: 'Approved', n: 1 }, { element: 'Split', n: 2 }, { element: 'Flight', n: 3 }, { element: 'Avail', n: 4 }, { element: 'Merge', n: 5 }, { element: 'Join', n: 6 }, { element: 'Sent', n: 7 }]} />
 
 The example books a business trip. The flight and the hotel are booked in parallel; if no room is available, an alternative is found. When both bookings are done, the itinerary is sent.
 
-**Step 1.** The trip is approved and the start event produces one token. It moves to the parallel split.
+<Steps>
 
-**Step 2.** The parallel split consumes the token and produces two: one on the flow to "Book flight", one on the flow to "Book hotel". From now on there are two tokens in the instance.
+1. **One token.** The trip is approved and the start event produces one token. It moves to the parallel split.
 
-**Step 3.** Both tasks are active at the same time. Suppose the flight is booked first. "Book flight" completes and produces a token that travels to the parallel merge. The merge now has a token on its upper incoming flow, but not on its lower one, so it waits. The instance still has two tokens: one at the merge and one in "Book hotel".
+2. **Two tokens.** The split consumes it and produces two: one towards "Book flight", one towards "Book hotel".
 
-**Step 4.** "Book hotel" completes and produces a token that reaches the exclusive gateway "Room available?". The gateway evaluates its conditions. Suppose no room is available: the token goes to "Find alternative".
+3. **One token waits at the merge.** Both tasks are active. Suppose the flight is booked first: its token reaches the parallel merge, which has a token on its upper incoming flow but not on the lower one, so it waits. There are still two tokens: one at the merge and one in "Book hotel".
 
-**Step 5.** When an alternative is found, the token reaches the exclusive merge, which lets it through immediately, and it arrives at the parallel merge on the lower flow.
+4. **A decision.** "Book hotel" completes and its token reaches "Room available?". Suppose no room is available: the token goes to "Find alternative".
 
-**Step 6.** The parallel merge now has a token on each incoming flow. It consumes both and produces one token, which goes to "Send itinerary". The instance is back to one token.
+5. **An exclusive merge lets it through.** When an alternative is found, the token passes the exclusive merge at once and arrives on the lower flow of the parallel merge.
 
-**Step 7.** The itinerary is sent, the token reaches the end event and is consumed. No token is left, so the instance is complete.
+6. **Back to one token.** The parallel merge now has a token on each incoming flow. It consumes both and produces one, which goes to "Send itinerary".
+
+7. **No token left.** The itinerary is sent, the token reaches the end event and is consumed, and the instance is complete.
+
+</Steps>
+
+The numbers on the diagram match the steps.
 
 Had a room been available in step 4, the token would have gone straight from "Room available?" to the exclusive merge, and the rest would have been the same. Either way, exactly one token reaches the lower incoming flow of the parallel merge, which is why the model works.
 

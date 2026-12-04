@@ -6,12 +6,25 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A process model describes many possible runs. A process instance is one of them: a specific order, application or claim being handled. This page describes the two moments that frame every instance, its creation and its end, and the rules that decide them. The difference between a process and its instances is introduced on the [process and instance](/knowledge/bpmn/fundamentals/process-and-instance/) page.
 
 ## How an instance is created
 
-An instance is created when one of the process's start events is triggered. A none start event is triggered explicitly, by a person or a system that starts the process. A message start event is triggered by the arrival of a message, a timer start event by the passing of a time, a signal start event by a signal, a conditional start event when its condition becomes true. Each trigger creates a new, independent instance; ten messages create ten instances.
+An instance is created when one of the process's start events is triggered. Each trigger creates a new, independent instance; ten messages create ten instances.
+
+| Start event | Triggered by |
+| --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> None | A person or a system that starts the process explicitly |
+| <BpmnSymbol name="event-start-message" size={26} /> Message | The arrival of a message |
+| <BpmnSymbol name="event-start-timer" size={26} /> Timer | The passing of a time |
+| <BpmnSymbol name="event-start-signal" size={26} /> Signal | A broadcast signal |
+| <BpmnSymbol name="event-start-conditional" size={26} /> Conditional | Its condition becoming true |
 
 The specification also allows two less common ways to create an instance. An **instantiating receive task**, a receive task with no incoming flow marked to instantiate, creates an instance when its message arrives. An **instantiating event-based gateway**, described on the page about the [event-based gateway](/knowledge/bpmn/gateways/event-based/), creates an instance when the first of its events occurs.
 
@@ -21,17 +34,25 @@ A process without any start event is allowed in some situations, for example a p
 
 A process can have several start events. Each describes a different way in which the process can begin, and each creates its own instance when triggered. They are alternatives, not a combination: an instance started by one start event does not wait for the others.
 
-<BpmnViewer src="/diagrams/bpmn/instance-lifecycle.bpmn" title="Order process with two start events and two end events" height="380px" />
+<BpmnViewer src="/diagrams/bpmn/instance-lifecycle.bpmn" title="Order process with two start events and two end events" height="380px" markers={[{ element: 'Web', n: 1 }, { element: 'Phone', n: 2 }, { element: 'Split', n: 3 }, { element: 'Shipped', n: 4 }, { element: 'Surveyed', n: 5 }]} />
 
-In the example, an order can arrive from the web shop or by phone. Each arrival creates a new instance through its own start event. Both paths lead to the same task, "Process order", which therefore handles orders from both channels. The diagram makes the two channels visible, which a single none start event would not.
+<DiagramLegend items={[
+  { n: 1, title: 'Web order', text: 'Each arrival creates a new instance through its own start event.' },
+  { n: 2, title: 'Phone order', text: 'A second, alternative way in. Both lead to "Process order", which handles orders from both channels; a single none start event would hide the two channels.' },
+  { n: 3, title: 'Parallel split', text: 'After processing, one token goes to shipping and another to the survey.' },
+  { n: 4, title: 'The first end event', text: 'When the order is shipped, this token is consumed, but the instance continues, because the survey token is still alive.' },
+  { n: 5, title: 'The last end event', text: 'Only when the survey has been sent and this token is consumed does the instance end.' },
+]} />
 
 If the process really needs several things to happen before it starts, for example two documents from two different senders, several start events are the wrong tool, because each document would create its own instance. The right tools are a single start event followed by a wait for the remaining events, or the parallel instantiating event-based gateway, or a parallel multiple start event, which requires all of its triggers.
 
 ## When an instance ends
 
-An instance ends when it contains no more tokens. This is the central rule, and it has several consequences.
+<Rule>
+An instance ends when it contains no more tokens. An end event only consumes the token that reached it.
+</Rule>
 
-An end event does not end the instance; it only consumes the token that reached it. In the example, after the parallel split, one token goes to "Ship order" and its end event, the other to "Send survey" and its end event. When the order is shipped, the first token is consumed, but the instance continues, because the survey token is still alive. Only when the survey has been sent and the second token is consumed does the instance end.
+The diagram above shows this with its two end events.
 
 The same applies to tokens waiting in catching events, in user tasks or inside sub-processes. As long as any token exists anywhere in the instance, including inside a sub-process or at a non-interrupting boundary path, the instance is running.
 
@@ -47,15 +68,41 @@ An **error** that is not caught anywhere also ends the instance, but as a failur
 
 ## Instances that end themselves and instances that are ended
 
-An instance ends **normally** when its last token is consumed by an end event, whether that took one path or many. It ends **abnormally** when it is terminated by a terminate end event, cancelled from outside by an administrator or a system, or stopped by an unhandled error. The distinction matters for history and reporting: a monitoring tool shows whether an instance completed or was cancelled, and the two mean very different things to the business.
+<Compare kind="options" wrong="Ends normally" right="Ends abnormally">
+<div slot="weaker">
 
-:::note[How engines handle it]
-Camunda 7 and Camunda 8 create instances through start events: a none start event through an API call, a message start event through message correlation, a timer start event on schedule, a signal start event through a broadcast signal. An instance ends when no tokens are left; until then it appears as active in Cockpit or Operate. Both engines also allow an operator to cancel an instance, and both keep history that distinguishes completed instances from cancelled ones. An error that no boundary event or event sub-process catches does not end the instance silently: Camunda 8 raises an incident, and Camunda 7 raises an exception to the caller or creates an incident in an asynchronous job.
-:::
+The last token is consumed by an end event, whether the instance took one path or many.
+
+</div>
+<div slot="better">
+
+A terminate end event ends it, an administrator or a system cancels it from outside, or an unhandled error stops it.
+
+</div>
+</Compare>
+
+The distinction matters for history and reporting: a monitoring tool shows whether an instance completed or was cancelled, and the two mean very different things to the business.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Instances are created through start events: a none start event by an API call, a message start event by publishing or correlating a message, a timer on schedule, a signal by broadcast. An instance is active in Operate until no tokens are left. An uncaught error raises an incident.
+</TabItem>
+<TabItem label="Camunda 7">
+The same triggers, with message correlation for messages. Instances appear as active in Cockpit until no tokens are left. An uncaught error raises an exception to the caller, or an incident in an asynchronous job.
+</TabItem>
+<TabItem label="Specification">
+An uncaught error is treated as an exception. Operators can cancel instances in both engines, and history distinguishes completed instances from cancelled ones.
+</TabItem>
+</Tabs>
 
 ## Common mistakes
 
-The first mistake is expecting an end event to end the whole instance while other paths are still running. The second is using several start events where the process needs several things to happen before it begins, which creates several instances instead of one. The third is a parallel path without a merge that keeps an instance alive long after the main work is done, without anyone noticing. The fourth is using a terminate end event to "clean up" parallel paths that should have been merged properly.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Expecting an end event to end the whole instance | Other paths keep running | Follow every token to its own end |
+| Several start events where several things must happen first | Each creates its own instance | Start with one event and wait for the rest, or use a parallel multiple start |
+| A parallel path without a merge | The instance stays alive long after the main work, unnoticed | Merge parallel paths, or make sure each ends quickly |
+| A terminate end event to clean up parallel paths | A structural problem is hidden | Merge the paths properly |
 
 ## Sources
 

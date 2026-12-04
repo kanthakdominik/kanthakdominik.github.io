@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Długotrwałych procesów biznesowych nie da się wycofać tak, jak wycofuje się transakcję w bazie danych. Lotu zarezerwowanego wczoraj nie „odrezerwuje” baza danych; trzeba go anulować nowym działaniem, które może kosztować opłatę i którego linia lotnicza może odmówić. BPMN modeluje tę rzeczywistość kompensacją: każda zakończona czynność może mieć towarzyszącą jej czynność, która cofa jej skutki w kategoriach biznesowych. Transakcje budują na kompensacji, żeby grupa czynności albo powiodła się w całości, albo została w całości cofnięta. Zdarzenia i czynności, które w tym uczestniczą, opisują osobne strony: [zdarzenia kompensacji](/pl/knowledge/bpmn/events/compensation-events/), [czynność kompensacyjna](/pl/knowledge/bpmn/activities/compensation-activity/), [zdarzenia anulowania](/pl/knowledge/bpmn/events/cancel-events/) i [podproces transakcyjny](/pl/knowledge/bpmn/activities/transaction-subprocess/). Ta strona składa mechanizm w całość.
 
@@ -13,23 +16,31 @@ Długotrwałych procesów biznesowych nie da się wycofać tak, jak wycofuje si�
 
 Kompensacja potrzebuje trzech rzeczy. Czynności, którą da się skompensować, z przyczepionym **zdarzeniem brzegowym kompensacji**. **Czynności kompensacyjnej**, oznaczonej symbolem przewijania i połączonej ze zdarzeniem brzegowym asocjacją; nie należy ona do normalnego przepływu. I **wyzwalacza**: rzucającego zdarzenia kompensacji, pośredniego albo końcowego, albo anulowania transakcji.
 
-<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja podróży z kompensacją" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Rezerwacja podróży z kompensacją" height="420px" markers={[{ element: 'FlightComp', n: 1 }, { element: 'CancelHotel', n: 2 }, { element: 'Paid', n: 3 }]} />
 
-W przykładzie podróż jest rezerwowana w kilku krokach, a każdy krok rezerwacji ma czynność kompensacyjną, która go anuluje. Jeśli późniejszy krok się nie powiedzie, rzucające zdarzenie kompensacji wyzwala kompensację i dokonane już rezerwacje zostają anulowane.
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie brzegowe kompensacji', text: 'Ma je każdy krok rezerwacji, połączone asocjacją z czynnością, która go cofa.' },
+  { n: 2, title: 'Czynność kompensacyjna', text: 'Oznaczona symbolem przewijania i poza zwykłym przepływem, anuluje rezerwację.' },
+  { n: 3, title: 'Wyzwalacz', text: 'Jeśli płatność się nie uda, rzucające zdarzenie kompensacji wyzwala kompensację, a dokonane rezerwacje zostają anulowane.' },
+]} />
 
 ## Co zostaje skompensowane
 
-Gdy kompensacja zostaje wyzwolona, specyfikacja ustala za pomocą trzech reguł, które czynności są kompensowane.
+Gdy kompensacja zostaje wyzwolona, trzy reguły ustalają, które czynności są kompensowane.
 
-Kompensowane są tylko czynności **zakończone**. Czynność, która wciąż trwa, nie jest kompensowana; zostaje przerwana, jeśli zdarzenie wyzwalające jest przerywające. Czynność nieudana albo przerwana również nie jest kompensowana, bo z punktu widzenia modelu nie doprowadziła swojego skutku do końca.
-
-Kompensowane są tylko czynności w **zakresie**, w którym wyzwolono kompensację, oraz w zakresach w nim zagnieżdżonych. Zdarzenie kompensacji rzucone wewnątrz podprocesu kompensuje czynności tego podprocesu. Zdarzenie kompensacji na najwyższym poziomie kompensuje czynności procesu, a zakończony podproces jest kompensowany przez skompensowanie czynności w jego wnętrzu, chyba że podproces ma własną procedurę kompensacji, która wtedy je zastępuje.
-
-Rzucające zdarzenie kompensacji może też wskazać **konkretną czynność**. Wtedy kompensowana jest tylko ta czynność, o ile się zakończyła. Bez wskazania kompensowane są wszystkie kwalifikujące się czynności w zakresie.
+| Reguła | Znaczenie |
+| --- | --- |
+| Tylko czynności **zakończone** | Czynność, która wciąż trwa, zostaje przerwana, jeśli wyzwalacz ją przerywa, ale nie kompensowana. Ta, która się nie powiodła albo została przerwana, nie dokończyła swojego skutku, więc też nie jest kompensowana. |
+| Tylko **zakres** wyzwalacza i zakresy w nim zagnieżdżone | Zdarzenie kompensacji w podprocesie kompensuje czynności tego podprocesu. Na najwyższym poziomie zakończony podproces jest kompensowany przez czynności w jego wnętrzu, chyba że ma własną procedurę kompensacji, która je wtedy zastępuje. |
+| **Konkretna czynność**, jeśli ją wskazano | Rzucające zdarzenie może wskazać jedną czynność; kompensowana jest tylko ona, jeśli się zakończyła. Bez wskazania kompensowane są wszystkie kwalifikujące się czynności w zakresie. |
 
 ## W jakiej kolejności
 
-Gdy kompensowanych jest kilka czynności, specyfikacja mówi, że są kompensowane w kolejności odwrotnej do kolejności ich zakończenia. Krok zakończony jako ostatni jest cofany jako pierwszy. Odpowiada to temu, jak ludzie cofają rzeczy w praktyce: hotel zarezerwowany na podstawie lotu anuluje się przed anulowaniem lotu.
+<Rule>
+Kompensacja biegnie w odwrotnej kolejności zakończenia: to, co zakończyło się ostatnie, jest cofane pierwsze.
+</Rule>
+
+Tak samo ludzie cofają rzeczy w praktyce: najpierw anuluje się hotel zarezerwowany na podstawie lotu, a dopiero potem lot.
 
 Między czynnościami zakończonymi równolegle nie ma ustalonej kolejności, a ich czynności kompensacyjne również mogą działać równolegle.
 
@@ -45,13 +56,13 @@ Rzucające zdarzenie kompensacji może czekać na zakończenie kompensacji albo 
 
 ## Transakcje
 
-Podproces transakcyjny, rysowany z podwójną ramką, grupuje czynności, które muszą albo wszystkie się powieść, albo zostać razem cofnięte. Ma trzy możliwe wyniki.
+Podproces transakcyjny, rysowany z podwójną ramką, grupuje czynności, które muszą albo wszystkie się udać, albo zostać razem cofnięte. Ma trzy możliwe wyniki.
 
-**Pomyślne zakończenie.** Wszystkie czynności w środku się kończą, a transakcja kończy się jak każdy podproces. Procedury kompensacji jej czynności pozostają dostępne, więc całą transakcję można później skompensować z zewnątrz.
-
-**Anulowanie.** W transakcji zostaje osiągnięte zdarzenie końcowe anulowania albo nadchodzi komunikat anulowania z zewnętrznego protokołu transakcyjnego. Cała aktywna praca w środku zostaje przerwana, wszystkie zakończone czynności w środku zostają skompensowane w odwrotnej kolejności, a potem proces idzie dalej przepływem brzegowego zdarzenia anulowania przyczepionego do transakcji.
-
-**Hazard.** Coś idzie źle w sposób, którego nie da się czysto cofnąć, na przykład zawodzi sama kompensacja. Transakcja kończy się błędem, bez automatycznej kompensacji, a sytuację obsługuje zdarzenie brzegowe błędu na transakcji, zwykle angażując człowieka.
+| Wynik | Co się dzieje |
+| --- | --- |
+| **Pomyślne zakończenie** | Wszystkie czynności w środku się kończą, a transakcja kończy się jak każdy podproces. Ich procedury kompensacji pozostają dostępne, więc całą transakcję można jeszcze później skompensować z zewnątrz. |
+| **Anulowanie** | W środku zostaje osiągnięte zdarzenie końcowe anulowania albo przychodzi komunikat anulowania z zewnętrznego protokołu transakcyjnego. Aktywna praca zostaje przerwana, zakończone czynności skompensowane w odwrotnej kolejności, a proces idzie od zdarzenia brzegowego anulowania. |
+| **Hazard** | Czegoś nie da się czysto cofnąć, na przykład zawodzi sama kompensacja. Błąd kończy transakcję bez automatycznej kompensacji, a obsługuje go zdarzenie brzegowe błędu, zwykle angażując człowieka. |
 
 <BpmnViewer src="/diagrams/bpmn/cancel-events-pl.bpmn" title="Transakcja z anulowaniem i kompensacją" height="420px" />
 
@@ -59,21 +70,33 @@ Podproces transakcyjny, rysowany z podwójną ramką, grupuje czynności, które
 
 Kompensacja to model cofania, a nie gwarancja. Warto pamiętać o czterech granicach.
 
-Czynność kompensacyjna może się nie powieść. Zwrot może zostać odrzucony, anulowanie może przyjść za późno. Model powinien mówić, co wtedy, zwykle przez ścieżkę hazardu transakcji albo zdarzenie brzegowe błędu na czynności kompensacyjnej.
+<DiagramLegend items={[
+  { n: 1, title: 'Czynność kompensacyjna może się nie powieść', text: 'Zwrot może zostać odrzucony, anulowanie może przyjść za późno. Model powinien mówić, co wtedy, przez ścieżkę hazardu transakcji albo zdarzenie brzegowe błędu na czynności kompensacyjnej.' },
+  { n: 2, title: 'Kompensacja nie izoluje', text: 'Dopóki rezerwacja istnieje, inne procesy mogą ją widzieć i z niej korzystać, zanim zostanie skompensowana. BPMN nie oferuje blokad; jeśli izolacja ma znaczenie, muszą jej dostarczyć zaangażowane systemy.' },
+  { n: 3, title: 'Niektórych skutków nie da się cofnąć', text: 'Wysłanego e-maila nie da się odwysłać. Jego kompensacją jest nowy e-mail, czyli coś innego, i tak należy to modelować.' },
+  { n: 4, title: 'Kompensację wyzwala model, a nie silnik', text: 'Jeśli krok się nie powiedzie, a model nie rzuci zdarzenia kompensacji ani nie anuluje transakcji, nic nie zostanie skompensowane. Każda ścieżka, która ma cofać pracę, musi to jawnie powiedzieć.' },
+]} />
 
-Kompensacja nie izoluje. Dopóki rezerwacja istnieje, inne procesy mogą ją widzieć i na nią reagować, zanim zostanie skompensowana. BPMN nie oferuje blokad; jeśli izolacja ma znaczenie, muszą ją zapewnić zaangażowane systemy.
-
-Niektórych skutków nie da się cofnąć wcale. Wysłanego e-maila nie da się odwysłać. Kompensacją dla niego jest nowy e-mail, a to inna rzecz i tak też należy ją modelować.
-
-Kompensację wyzwala model, a nie automatycznie silnik. Jeśli krok się nie powiedzie, a model nie rzuci zdarzenia kompensacji ani nie anuluje transakcji, nic nie zostanie skompensowane. Każda ścieżka, która ma cofać pracę, musi to wprost powiedzieć.
-
-:::note[Jak to obsługują silniki]
-Camunda 7 obsługuje zdarzenia brzegowe kompensacji, procedury kompensacji, rzucające zdarzenia kompensacji oraz podprocesy transakcyjne ze zdarzeniami anulowania. Camunda 8 obsługuje zdarzenia i procedury kompensacji od wersji 8.5; w sprawie podprocesów transakcyjnych i zdarzeń anulowania warto sprawdzić stronę BPMN coverage dla używanej wersji. W obu silnikach procedury kompensacji widzą zmienne instancji, więc dobrą praktyką jest zapisywanie tego, czego każdy krok potrzebuje do własnego cofnięcia, na przykład numeru rezerwacji, w zmiennej, która nie zostanie później nadpisana.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Zdarzenia i procedury kompensacji są obsługiwane od wersji 8.5. W sprawie podprocesów transakcyjnych i zdarzeń anulowania sprawdź stronę pokrycia BPMN dla używanej wersji. Procedury widzą zmienne instancji, więc to, czego każdy krok potrzebuje do własnego cofnięcia, na przykład numer rezerwacji, zapisuj w zmiennej, której nic później nie nadpisze.
+</TabItem>
+<TabItem label="Camunda 7">
+Obsługiwane są zdarzenia brzegowe kompensacji, procedury kompensacji, rzucające zdarzenia kompensacji i podprocesy transakcyjne ze zdarzeniami anulowania. Procedury widzą zmienne instancji.
+</TabItem>
+<TabItem label="Specyfikacja">
+Czynność kompensacyjna widzi dane takie, jakie były w chwili zakończenia kompensowanej czynności: migawkę tej chwili, osobną dla każdego wykonania w pętlach i czynnościach wielu instancji.
+</TabItem>
+</Tabs>
 
 ## Częste błędy
 
-Pierwszy błąd to oczekiwanie, że kompensacja wydarzy się automatycznie, gdy coś zawiedzie, bez zdarzenia kompensacji w modelu. Drugi to oczekiwanie, że trwająca czynność zostanie skompensowana, podczas gdy w rzeczywistości zostaje przerwana. Trzeci to zapominanie, że kompensacja biegnie w odwrotnej kolejności, i projektowanie czynności kompensacyjnych zależnych od innej kolejności. Czwarty to założenie, że kompensacja jest wycofaniem, które ukrywa pierwotne działanie przed wszystkimi innymi.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Oczekiwanie automatycznej kompensacji przy błędzie | Nic nie zostaje cofnięte | Na każdej ścieżce, która ma cofać pracę, rzuć zdarzenie kompensacji albo anuluj transakcję |
+| Oczekiwanie, że trwająca czynność zostanie skompensowana | Zamiast tego zostaje przerwana | Trwającą pracę obsłuż na ścieżce przerywającej |
+| Czynności kompensacyjne zależne od innej kolejności | Biegną w odwrotnej kolejności zakończenia i zawodzą | Projektuj każdą tak, by działała w tej kolejności |
+| Traktowanie kompensacji jak wycofania transakcji | Inni już widzieli i wykorzystali pierwotną akcję | Projektuj z myślą o widocznych wynikach pośrednich |
 
 ## Źródła
 

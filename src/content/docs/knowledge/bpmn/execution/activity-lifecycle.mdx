@@ -1,0 +1,76 @@
+---
+title: "The activity lifecycle"
+description: "The states every BPMN activity passes through, from inactive to completed, failed, terminated or compensated, the transitions between them, and what they explain about boundary events, loops and sub-processes."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../../components/Rule.astro';
+
+Every activity in a running process passes through a defined sequence of states. The specification describes them as a lifecycle, a small state machine with a handful of states and the transitions between them. The [activities overview](/knowledge/bpmn/activities/) introduced the lifecycle briefly. This page describes it in full, because it explains many rules that otherwise look arbitrary: when boundary events listen, why compensation applies only to some activities, what an engine's history records and what "cancelled" means for a task.
+
+## The main path: inactive to completed
+
+<Steps>
+
+1. **Inactive.** Nothing has happened to the activity yet; no token has reached it. Most activities in most instances stay inactive for ever, because the instance takes a different path.
+
+2. **Ready.** A token has arrived on an incoming sequence flow. The activity has been reached and may start, but may still be waiting for something it needs, typically its input data. In most practical cases the next transition is immediate.
+
+3. **Active.** The activity actually starts its work: a user task appears in someone's work list, a service task calls its service, a sub-process places a token at its inner start event. While the activity is active, its boundary events listen for their triggers.
+
+4. **Completing.** The work is done, but some work may still be running on behalf of the activity: a path started by a non-interrupting boundary event, or tokens still inside a sub-process. The activity stays here until all of it has finished.
+
+5. **Completed.** Output data is written, tokens are placed on the outgoing flows, and the instance moves on.
+
+</Steps>
+
+## The alternative paths
+
+The lifecycle has three ways out other than successful completion.
+
+| Route | When | What follows |
+| --- | --- | --- |
+| **Failing → failed** | Something goes wrong while the activity is active, such as an error thrown inside a sub-process or a business error reported by a service | An error boundary event can catch it and the process continues along its path, though the activity itself remains failed. Otherwise the error propagates to the enclosing scope, as described on the page about [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/). |
+| **Terminating → terminated** | The activity is stopped from outside: an interrupting boundary event, an interrupting event sub-process in the enclosing scope, a terminate end event in the same scope, or a lost race after an event-based gateway | Nothing; a terminated activity did not fail, it was cut short. |
+| **Withdrawn** | The activity was ready but never became active | Typical after an event-based gateway: the first event triggered becomes active, the others are withdrawn. |
+
+## Compensation
+
+A completed activity can later be compensated, if it has a compensation handler and compensation is triggered for it. It then moves to **compensating** while its compensation activity runs, and to **compensated** when that activity completes. If the compensation itself fails, the activity ends as failed.
+
+<Rule>
+Only completed activities can be compensated, and compensation is a further stage after completion, not a reversal of it.
+</Rule>
+
+An activity that failed, was terminated or never ran has nothing to undo, at least from the model's point of view. And the activity does not go back to inactive; it moves on to compensated. The page about [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/) describes the whole mechanism.
+
+## What the lifecycle explains
+
+| Rule | What it means in practice |
+| --- | --- |
+| **Boundary events listen only while their activity is active** | A timer starts counting when the task becomes active and stops when it completes, fails or is terminated, so it measures the duration of that task and nothing else. An error before the activity starts or after it completes cannot be caught by its boundary event. |
+| **Interrupting and non-interrupting events lead to different states** | An interrupting boundary event moves the activity to terminating. A non-interrupting one leaves it active, and the extra path must finish before the activity can leave completing. |
+| **Loops and multi-instance activities have a lifecycle per repetition** | The multi-instance activity is active while any instance runs. When a completion condition is met, the inner instances still active are terminated, and the activity completes. |
+| **Sub-processes nest lifecycles** | Each activity inside has its own lifecycle. When the sub-process is terminated, every active activity inside it is terminated too. |
+
+## The lifecycle in monitoring and history
+
+The lifecycle is what monitoring tools show. An activity marked as active in a running instance is in the active state; one shown as completed reached completed; one shown as cancelled or terminated was cut short. History tables in engines keep the start time, end time and final state of every activity instance. Knowing the lifecycle helps to read them correctly: a user task that ended as terminated after three days was not done badly, it was overtaken by a timer, a cancellation or a different event.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 use simplified versions of this lifecycle. Elements are activated, then completed or terminated; the ready and completing states are not visible as separate states. Technical failures that stop an activity, such as an exception in a delegate or a job that has run out of retries, are shown as incidents on the active element rather than as a failed state; the activity stays active until the incident is resolved. Compensation, where supported, appears as the execution of the compensation handler for each completed activity.
+:::
+
+## Common misunderstandings
+
+| Misunderstanding | What really happens | How to think about it |
+| --- | --- | --- |
+| A boundary timer covers the time before its task starts | The timer starts only when the token arrives and the task becomes active; time waiting for a person after that does count | Put the timer on the scope whose duration you want to measure |
+| A terminated activity will be compensated | Nothing is compensated, because nothing completed | Handle interrupted work on the interrupting path |
+| "Terminated" in a monitoring tool means a failure | Usually another event took precedence: a timer, a cancellation, a lost race | Look for incidents or failed states to find real failures |
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Execution Semantics clause, section on activities and the activity lifecycle diagram
