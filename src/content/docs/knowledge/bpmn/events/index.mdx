@@ -104,19 +104,19 @@ The specification defines exactly which triggers may occur in which position. Th
 
 | Trigger | Start | Event sub-process | Intermediate catching | Intermediate throwing | Boundary | End |
 | --- | --- | --- | --- | --- | --- | --- |
-| <BpmnSymbol name="event-intermediate" size={26} /> None | ✓ | — / — | — | ✓ | — / — | ✓ |
-| <BpmnSymbol name="event-intermediate-message" size={26} /> Message | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-timer" size={26} /> Timer | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| <BpmnSymbol name="event-intermediate-error" size={26} /> Error | — | ✓ / — | — | — | ✓ / — | ✓ |
-| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Escalation | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-cancel" size={26} /> Cancel | — | — / — | — | — | ✓ / — (transaction only) | ✓ (inside a transaction only) |
-| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Compensation | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
-| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Conditional | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| <BpmnSymbol name="event-intermediate-link" size={26} /> Link | — | — / — | ✓ | ✓ | — / — | — |
-| <BpmnSymbol name="event-intermediate-signal" size={26} /> Signal | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-end-terminate" size={26} /> Terminate | — | — / — | — | — | — / — | ✓ |
-| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Multiple | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Parallel multiple | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| None | ✓ | — / — | — | ✓ | — / — | ✓ |
+| Message | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Timer | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Error | — | ✓ / — | — | — | ✓ / — | ✓ |
+| Escalation | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| Cancel | — | — / — | — | — | ✓ / — (transaction only) | ✓ (inside a transaction only) |
+| Compensation | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| Conditional | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Link | — | — / — | ✓ | ✓ | — / — | — |
+| Signal | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Terminate | — | — / — | — | — | — / — | ✓ |
+| Multiple | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Parallel multiple | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
 
 A few general patterns can be read from the table. Triggers that a process can only receive and not cause itself, time and conditions, appear only in catching events. Triggers that describe the outcome of work, error and terminate, appear in end events, and error additionally wherever it can be caught. Message, signal and the multiple events are universal and can appear almost anywhere. Link works only as a pair of intermediate events: a throwing one in one place and a catching one in another.
 

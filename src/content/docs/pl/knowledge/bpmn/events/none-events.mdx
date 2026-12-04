@@ -5,11 +5,29 @@ sidebar:
   order: 10
 ---
 
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+
 Zdarzenie puste (none) to zdarzenie bez ikony wewnątrz kółka. Nie definiuje wyzwalacza i nie wytwarza żadnego rezultatu opisanego w modelu. To najprostsze zdarzenie w BPMN i zarazem najczęstsze: niemal każdy diagram zawiera przynajmniej jedno puste zdarzenie początkowe albo puste zdarzenie końcowe. W niektórych książkach i narzędziach nazywa się je zdarzeniem zwykłym albo nieokreślonym. Ta strona otwiera drugą część rozdziału, w której każdy typ wyzwalacza ma własną stronę, i zaczyna od przypadku, w którym wyzwalacza nie ma wcale.
+
+<AtAGlance symbol="event-intermediate" facts={[
+  { term: 'Ikona', value: 'Brak: pusty okrąg' },
+  { term: 'Położenia', value: 'Początkowe, pośrednie rzucające, końcowe' },
+  { term: 'Kierunek', value: 'Nigdy łapiące na ścieżce' },
+  { term: 'Typowe użycie', value: 'Zwykły start, kamień milowy, zwykły koniec' },
+]} />
 
 ## Gdzie może wystąpić zdarzenie puste
 
-Zdarzenie puste może stać w trzech miejscach: jako zdarzenie początkowe, jako pośrednie zdarzenie rzucające na ścieżce procesu i jako zdarzenie końcowe. Nie może być pośrednim zdarzeniem łapiącym ani zdarzeniem brzegowym i nie może uruchamiać podprocesu zdarzeniowego. Powód jest we wszystkich tych przypadkach ten sam. Zdarzenie łapiące na coś czeka, a zdarzenie bez wyzwalacza nie miałoby na co czekać, więc albo nie wystąpiłoby nigdy, albo natychmiast, i żadna z tych możliwości nie ma sensu.
+Zdarzenie puste może stać w trzech miejscach, a z pozostałych jest wykluczone z jednego wspólnego powodu.
+
+| Położenie | Wolno? | Rola |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> Początkowe | Tak | Proces się zaczyna, ale model nie mówi, co go uruchamia |
+| <BpmnSymbol name="event-intermediate-throw" size={26} /> Pośrednie rzucające | Tak | Kamień milowy oznaczający stan |
+| <BpmnSymbol name="event-end" size={26} /> Końcowe | Tak | Kończy ścieżkę i nic więcej nie robi |
+| <BpmnSymbol name="event-intermediate" size={26} /> Pośrednie łapiące, brzegowe, start podprocesu zdarzeniowego | Nie | Zdarzenie łapiące na coś czeka, a zdarzenie bez wyzwalacza nie miałoby na co: albo nie zaszłoby nigdy, albo od razu |
 
 ## Puste zdarzenie początkowe
 
@@ -23,7 +41,20 @@ W modelu opisowym puste zdarzenie początkowe bywa sygnałem, że autor jeszcze 
 
 Puste zdarzenie pośrednie jest zawsze zdarzeniem rzucającym. Token przechodzi przez nie natychmiast; nic nie jest wysyłane i na nic się nie czeka. Jego jedyną rolą jest zaznaczenie, że proces osiągnął pewien stan. Dlatego zwykle nazywa się je kamieniem milowym. Typowe nazwy to „Umowa podpisana”, „Towar spakowany” albo „Wniosek kompletny”.
 
-Choć nic nie robi, kamień milowy jest przydatny z dwóch powodów. Czytelnikowi dzieli długi proces na etapy i nazywa momenty, na których zależy biznesowi. Silnikowi daje punkt, którego przejście jest zapisywane w historii instancji, więc można na jego podstawie mierzyć, ile trwał każdy etap i ile instancji dotarło do danego miejsca. Dobry kamień milowy oznacza stan, który nie wynika oczywiście z otaczających go czynności. Kamień milowy, który tylko powtarza nazwę poprzedniego zadania („Faktura sprawdzona” zaraz po „Sprawdź fakturę”), niczego nie dodaje i wydłuża diagram.
+Choć nic nie robi, kamień milowy jest przydatny z dwóch powodów. Czytelnikowi dzieli długi proces na etapy i nazywa momenty, na których zależy biznesowi. Silnikowi daje punkt, którego przejście jest zapisywane w historii instancji, więc można na jego podstawie mierzyć, ile trwał każdy etap i ile instancji dotarło do danego miejsca.
+
+<Compare wrong="Powtarza poprzednie zadanie" right="Oznacza stan ważny dla biznesu">
+<div slot="weaker">
+
+Kamień milowy „Faktura sprawdzona” zaraz po zadaniu „Sprawdź fakturę” niczego nie dodaje; zakończenie zadania i tak jest zapisywane, a diagram tylko się wydłuża.
+
+</div>
+<div slot="better">
+
+Kamień milowy w rodzaju „Wniosek kompletny” nazywa stan, którego nie widać z otaczających czynności, i daje czytelnikowi oraz raportom sensowny punkt.
+
+</div>
+</Compare>
 
 ## Puste zdarzenie końcowe
 
@@ -33,7 +64,11 @@ Czego puste zdarzenie końcowe nie ma w zachowaniu, musi nadrobić nazwą. „Wn
 
 ## Częste błędy
 
-Najczęstszym błędem jest puste zdarzenie początkowe tam, gdzie wyzwalacz jest dobrze znany i ważny dla zrozumienia procesu, zwłaszcza gdy proces uruchamia komunikat od klienta. Drugim jest kamień milowy po każdej czynności, który wydłuża diagram, nie dodając informacji. Trzecim jest próba narysowania pustego pośredniego zdarzenia łapiącego w przekonaniu, że „poczeka na coś nieokreślonego”. Takie zdarzenie nie istnieje; jeśli proces ma czekać, model musi powiedzieć, na co.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Puste zdarzenie początkowe tam, gdzie wyzwalacz jest dobrze znany, zwłaszcza komunikat od klienta | Czytelnik nie dowiaduje się, że proces zaczyna się od komunikacji z zewnątrz | Użyj pasującego wyzwalacza, na przykład zdarzenia początkowego komunikatu |
+| Kamień milowy po każdej czynności | Diagram się wydłuża bez nowej informacji | Zostaw kamienie milowe dla stanów ważnych dla biznesu |
+| Puste zdarzenie pośrednie łapiące, które ma „czekać na coś nieokreślonego” | Takie zdarzenie w BPMN nie istnieje | Powiedz, na co proces czeka: komunikat, czas, warunek |
 
 ## Źródła
 

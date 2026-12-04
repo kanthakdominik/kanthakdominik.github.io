@@ -5,11 +5,29 @@ sidebar:
   order: 10
 ---
 
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+
 A none event is an event with no icon inside the circle. It defines no trigger and produces no result that the model describes. It is the simplest event in BPMN and also the most common one: almost every diagram contains at least one none start event or none end event. Some books and tools call it a blank or untyped event. This page opens the second part of the chapter, in which each trigger type has its own page, and it starts with the case where there is no trigger at all.
+
+<AtAGlance symbol="event-intermediate" facts={[
+  { term: 'Icon', value: 'None: an empty circle' },
+  { term: 'Positions', value: 'Start, intermediate throwing, end' },
+  { term: 'Direction', value: 'Never catching on the path' },
+  { term: 'Typical use', value: 'A plain start, a milestone, a plain end' },
+]} />
 
 ## Where a none event can appear
 
-A none event can stand in three positions: as a start event, as an intermediate throwing event on the path of the process, and as an end event. It cannot be an intermediate catching event or a boundary event, and it cannot start an event sub-process. The reason is the same in all these cases. A catching event waits for something, and an event without a trigger would have nothing to wait for, so it would either never occur or occur immediately, and neither makes sense.
+A none event can stand in three positions and is excluded from the others for one shared reason.
+
+| Position | Allowed? | Role |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> Start | Yes | The process starts, but the model does not say what starts it |
+| <BpmnSymbol name="event-intermediate-throw" size={26} /> Intermediate throwing | Yes | A milestone that marks a state |
+| <BpmnSymbol name="event-end" size={26} /> End | Yes | Ends the path and does nothing else |
+| <BpmnSymbol name="event-intermediate" size={26} /> Intermediate catching, boundary, event sub-process start | No | A catching event waits for something, and an event without a trigger would have nothing to wait for: it would either never occur or occur immediately |
 
 ## The none start event
 
@@ -23,7 +41,20 @@ In a descriptive model, the none start event is often a sign that the author has
 
 A none intermediate event is always a throwing event. The token passes through it instantly; nothing is sent, nothing is waited for. Its only role is to mark that the process has reached a certain state. This is why it is usually called a milestone. "Contract signed", "Goods packed" or "Application complete" are typical names.
 
-Although it does nothing, a milestone is useful for two reasons. For the reader, it divides a long process into stages and names the moments that the business cares about. For an engine, the passage through the event is recorded in the history of the instance, so it can be used to measure how long each stage took and how many instances reached a given point. A good milestone marks a state that is not obvious from the activities around it. A milestone that only repeats the name of the preceding task ("Invoice checked" right after "Check invoice") adds nothing and makes the diagram longer.
+Although it does nothing, a milestone is useful for two reasons. For the reader, it divides a long process into stages and names the moments that the business cares about. For an engine, the passage through the event is recorded in the history of the instance, so it can be used to measure how long each stage took and how many instances reached a given point.
+
+<Compare wrong="Repeats the previous task" right="Marks a state the business cares about">
+<div slot="weaker">
+
+An "Invoice checked" milestone right after the "Check invoice" task adds nothing; the completion of the task is recorded anyway, and the diagram only gets longer.
+
+</div>
+<div slot="better">
+
+A milestone such as "Application complete" names a state that is not obvious from the activities around it, and gives the reader and the reports a meaningful point.
+
+</div>
+</Compare>
 
 ## The none end event
 
@@ -33,7 +64,11 @@ What a none end event lacks in behaviour, its name must make up for. "Applicatio
 
 ## Common mistakes
 
-The most common mistake is the none start event used where the trigger is well known and important for understanding the process, especially when the process is started by a message from a customer. The second is a milestone after every activity, which makes the diagram longer without adding information. The third is an attempt to draw a none intermediate catching event in the belief that it will "wait for something unspecified". Such an event does not exist; if the process has to wait, the model must say what for.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A none start event where the trigger is well known, especially a message from a customer | The reader does not learn that the process starts with communication from outside | Use the matching trigger, such as a message start event |
+| A milestone after every activity | The diagram gets longer without new information | Keep milestones for states the business cares about |
+| A none intermediate catching event that should "wait for something unspecified" | Such an event does not exist in BPMN | Say what the process waits for: a message, a timer, a condition |
 
 ## Sources
 

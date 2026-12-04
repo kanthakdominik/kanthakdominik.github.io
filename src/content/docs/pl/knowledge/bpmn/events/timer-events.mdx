@@ -6,20 +6,30 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
 
 Zdarzenie czasowe (timer) oznacza się zegarem. Reprezentuje upływ czasu: nadejście określonej chwili, upłynięcie określonego okresu albo powtarzający się punkt w harmonogramie. Czasu proces nie może wywołać, może na niego tylko czekać, więc zdarzenie czasowe jest zawsze zdarzeniem łapiącym. Rzucające zdarzenie czasowe nie istnieje.
+
+<AtAGlance symbol="event-intermediate-timer" facts={[
+  { term: 'Ikona', value: 'Zegar' },
+  { term: 'Kierunek', value: 'Zawsze łapiące; nie ma rzucającego czasomierza' },
+  { term: 'Definicje', value: 'Data, czas trwania albo cykl' },
+  { term: 'Położenia', value: 'Początkowe, pośrednie łapiące, brzegowe, podproces zdarzeniowy' },
+]} />
 
 ## Trzy sposoby określenia czasu
 
 Specyfikacja definiuje trzy rodzaje definicji czasu, a każde zdarzenie czasowe używa dokładnie jednego z nich.
 
-**Data** to pojedynczy punkt w czasie, na przykład 24 grudnia o dziewiątej rano. Zdarzenie występuje, gdy ta chwila nadejdzie.
+| Definicja | Znaczenie | ISO 8601 | Typowe użycie |
+| --- | --- | --- | --- |
+| **Data** | Pojedynczy punkt w czasie; zdarzenie zachodzi, gdy nadejdzie | `2026-12-24T09:00:00+01:00` | Czekanie do ustalonej chwili |
+| **Czas trwania** | Okres liczony od chwili, w której zdarzenie staje się aktywne | `PT2H`, `P5D` | Czasomierze pośrednie i brzegowe: poczekaj trzy dni, daj zadaniu dwie godziny |
+| **Cykl** | Powtarzający się punkt w czasie, czasem z ograniczoną liczbą powtórzeń | `R3/PT10M` | Zdarzenie początkowe, które tworzy instancję według harmonogramu |
 
-**Czas trwania** to okres liczony od chwili, w której zdarzenie staje się aktywne, na przykład dwie godziny albo pięć dni roboczych. To najczęstsza definicja dla zdarzeń pośrednich i brzegowych: czekaj trzy dni, daj zadaniu dwie godziny.
-
-**Cykl** to powtarzający się punkt w czasie, na przykład codziennie o szóstej albo co dziesięć minut, ewentualnie z ograniczoną liczbą powtórzeń. To naturalna definicja dla zdarzenia początkowego, które ma tworzyć instancje według harmonogramu.
-
-Specyfikacja nie narzuca formatu tych wyrażeń. W praktyce niemal każde narzędzie i każdy silnik używa normy ISO 8601: `2026-12-24T09:00:00+01:00` dla daty, `PT2H` dla dwóch godzin, `P5D` dla pięciu dni i `R3/PT10M` dla cyklu trzech powtórzeń co dziesięć minut. Wiele silników przyjmuje też dla cykli wyrażenia cron, bo w ISO 8601 trudno zapisać „w każdy dzień roboczy o szóstej”. Warto pamiętać, że zdarzenie czasowe zawsze działa w jakiejś strefie czasowej i że „pięć dni” to nie to samo co „pięć dni roboczych”. Kalendarze biznesowe, które pomijają weekendy i święta, nie są częścią BPMN; jeśli mają znaczenie, musi je obsłużyć silnik albo trzeba wyliczyć datę w danych procesu.
+Specyfikacja nie narzuca formatu tych wyrażeń. W praktyce niemal każde narzędzie i silnik używa standardu ISO 8601 pokazanego w tabeli; `R3/PT10M` oznacza trzy powtórzenia co dziesięć minut. Wiele silników przyjmuje też dla cykli wyrażenia cron, bo w ISO 8601 trudno zapisać „w każdy dzień roboczy o szóstej”. Warto pamiętać, że zdarzenie czasowe zawsze działa w jakiejś strefie czasowej i że „pięć dni” to nie to samo co „pięć dni roboczych”. Kalendarze biznesowe, które pomijają weekendy i święta, nie są częścią BPMN; jeśli mają znaczenie, musi je obsłużyć silnik albo trzeba wyliczyć datę w danych procesu.
 
 ## Gdzie może wystąpić zdarzenie czasowe
 
@@ -29,15 +39,30 @@ Specyfikacja nie narzuca formatu tych wyrażeń. W praktyce niemal każde narzę
 
 Poniższy diagram pokazuje codzienny proces w dziale zamówień.
 
-<BpmnViewer src="/diagrams/bpmn/timer-events-pl.bpmn" title="Codzienny import zamówień: zdarzenia czasowe" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/timer-events-pl.bpmn" title="Codzienny import zamówień: zdarzenia czasowe" height="420px" markers={[{ element: 'EveryDay', n: 1 }, { element: 'TwoHours', n: 2 }, { element: 'SixPm', n: 3 }]} />
 
-W każdy dzień roboczy o szóstej czasowe zdarzenie początkowe tworzy nową instancję, która importuje zamówienia ze sklepu. Import ma nieprzerywające czasowe zdarzenie brzegowe na dwie godziny: jeśli po tym czasie wciąż trwa, operator dostaje powiadomienie, ale import biegnie dalej. Po imporcie instancja czeka na pośrednim zdarzeniu czasowym do osiemnastej, a potem wysyła podsumowanie dnia. Trzy zdarzenia czasowe, trzy definicje: cykl na starcie, czas trwania na krawędzi i data, a dokładniej godzina, na ścieżce.
+<DiagramLegend items={[
+  { n: 1, title: 'Cykl na zdarzeniu początkowym', text: 'W każdy dzień roboczy o szóstej powstaje nowa instancja, która importuje zamówienia ze sklepu.' },
+  { n: 2, title: 'Czas trwania na krawędzi', text: 'Import ma nieprzerywający czasomierz dwóch godzin: jeśli po tym czasie nadal trwa, operator dostaje powiadomienie, a import toczy się dalej.' },
+  { n: 3, title: 'Pora dnia na ścieżce', text: 'Po imporcie instancja czeka do osiemnastej, a potem wysyła podsumowanie dnia.' },
+]} />
 
 ## Zdarzenie brzegowe liczy od startu czynności
 
 Czasowe zdarzenie brzegowe staje się aktywne, gdy czynność się zaczyna, i przestaje działać, gdy czynność się kończy. Czas trwania jest więc liczony od rozpoczęcia czynności, a nie od startu procesu i nie od chwili, w której ktoś faktycznie zaczął pracować nad zadaniem użytkownika. Jeśli proces potrzebuje limitu liczonego od wcześniejszego punktu, zdarzenie trzeba przypiąć do podprocesu, który zaczyna się w tym punkcie, albo użyć daty wyliczonej wcześniej i zapisanej w danych procesu.
 
-Przerywające zdarzenie czasowe na krawędzi to termin ostateczny: gdy wystąpi, praca jest anulowana, a proces idzie ścieżką zdarzenia. Nieprzerywające to przypomnienie: praca trwa dalej, a obok niej biegnie dodatkowa ścieżka. Nieprzerywające zdarzenie czasowe może mieć definicję cyklu i wtedy występuje wielokrotnie, na przykład codziennie, dopóki zadanie nie zostanie wykonane. To częsty wzorzec przypomnień. Przerywające zdarzenie z cyklem nie ma większego sensu, bo po pierwszym wystąpieniu czynność już nie istnieje.
+<Compare kind="options" wrong="Przerywające: termin" right="Nieprzerywające: przypomnienie">
+<div slot="weaker">
+
+Gdy zajdzie, praca zostaje anulowana, a proces idzie ścieżką czasomierza. Cykl ma tu mało sensu, bo po pierwszym zajściu czynność już nie istnieje.
+
+</div>
+<div slot="better">
+
+Praca trwa dalej, a obok biegnie dodatkowa ścieżka. Z cyklem zachodzi wielokrotnie, na przykład codziennie aż do wykonania zadania; to typowy wzorzec przypomnień.
+
+</div>
+</Compare>
 
 ## Czasowe zdarzenie początkowe i nakładające się instancje
 
@@ -49,7 +74,11 @@ Silniki obsługują zdarzenia czasowe we wszystkich miejscach dozwolonych przez 
 
 ## Częste błędy
 
-Pierwszym błędem jest czas trwania tam, gdzie chodziło o datę, albo odwrotnie: „30 dni” na zdarzeniu brzegowym liczy się od startu czynności, a nie od daty faktury. Drugim jest czasowe zdarzenie brzegowe, które miało być nieprzerywające, a ma ciągłą krawędź, przez co praca zostaje komuś odebrana w chwili, gdy potrzebował tylko przypomnienia. Trzecim jest pośrednie zdarzenie czasowe użyte do czekania na coś innego niż czas: „poczekaj godzinę i sprawdź, czy przyszła płatność” lepiej zamodelować bramką opartą na zdarzeniach, która czeka jednocześnie na komunikat płatności i na upływ czasu.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Czas trwania tam, gdzie chodziło o datę, albo odwrotnie | „30 dni” na zdarzeniu brzegowym liczy się od startu czynności, a nie od daty faktury | Gdy limit liczy się od wcześniejszej chwili, wylicz datę w danych procesu |
+| Ciągła krawędź na czasomierzu, który miał tylko przypominać | Praca zostaje odebrana komuś, kto potrzebował tylko przypomnienia | Do przypomnień używaj przerywanej, nieprzerywającej krawędzi |
+| Czasomierz pośredni użyty do czekania na coś innego niż czas, na przykład „poczekaj godzinę i sprawdź płatność” | Proces odpytuje zamiast reagować i może przegapić właściwą chwilę | Użyj bramki opartej na zdarzeniach, która czeka jednocześnie na komunikat płatności i na czas |
 
 ## Źródła
 

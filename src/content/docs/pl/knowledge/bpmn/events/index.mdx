@@ -104,19 +104,19 @@ Specyfikacja dokładnie określa, które wyzwalacze mogą wystąpić w którym p
 
 | Wyzwalacz | Początkowe | Podproces zdarzeniowy | Pośrednie łapiące | Pośrednie rzucające | Brzegowe | Końcowe |
 | --- | --- | --- | --- | --- | --- | --- |
-| <BpmnSymbol name="event-intermediate" size={26} /> Brak (none) | ✓ | — / — | — | ✓ | — / — | ✓ |
-| <BpmnSymbol name="event-intermediate-message" size={26} /> Komunikat | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-timer" size={26} /> Czasomierz | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| <BpmnSymbol name="event-intermediate-error" size={26} /> Błąd | — | ✓ / — | — | — | ✓ / — | ✓ |
-| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Eskalacja | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-cancel" size={26} /> Anulowanie | — | — / — | — | — | ✓ / — (tylko transakcja) | ✓ (tylko w transakcji) |
-| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Kompensacja | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
-| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Warunek | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| <BpmnSymbol name="event-intermediate-link" size={26} /> Łącznik (link) | — | — / — | ✓ | ✓ | — / — | — |
-| <BpmnSymbol name="event-intermediate-signal" size={26} /> Sygnał | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-end-terminate" size={26} /> Zakończenie (terminate) | — | — / — | — | — | — / — | ✓ |
-| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Wielokrotne | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Równoległe wielokrotne | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Brak (none) | ✓ | — / — | — | ✓ | — / — | ✓ |
+| Komunikat | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Czasomierz | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Błąd | — | ✓ / — | — | — | ✓ / — | ✓ |
+| Eskalacja | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| Anulowanie | — | — / — | — | — | ✓ / — (tylko transakcja) | ✓ (tylko w transakcji) |
+| Kompensacja | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| Warunek | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| Łącznik (link) | — | — / — | ✓ | ✓ | — / — | — |
+| Sygnał | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Zakończenie (terminate) | — | — / — | — | — | — / — | ✓ |
+| Wielokrotne | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| Równoległe wielokrotne | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
 
 Z tabeli da się wyczytać kilka ogólnych prawidłowości. Wyzwalacze, które proces może tylko otrzymać, a nie wywołać sam, czyli czas i warunek, występują wyłącznie w zdarzeniach łapiących. Wyzwalacze, które opisują wynik pracy, czyli błąd i zakończenie, występują w zdarzeniach końcowych, a błąd dodatkowo tam, gdzie można go złapać. Komunikat, sygnał i zdarzenia wielokrotne są uniwersalne i mogą wystąpić niemal wszędzie. Łącznik działa tylko jako para zdarzeń pośrednich: rzucające w jednym miejscu, łapiące w drugim.
 
