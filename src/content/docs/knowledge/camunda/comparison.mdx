@@ -1,0 +1,153 @@
+---
+title: "Camunda 7 vs Camunda 8"
+description: "How Camunda 7 and Camunda 8 differ in architecture, programming model, consistency, expressions, scaling, tooling and licensing, and which habits from Camunda 7 cause trouble in Camunda 8."
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Camunda 7 and Camunda 8 execute the same BPMN diagrams, and a process model drawn for one usually opens in the other's modeler without complaint. That similarity is misleading. Underneath, the two products make opposite architectural choices, and almost every practical difference between them, from how you write a service task to how you recover from an outage, follows from those choices. This page compares them topic by topic, as of Camunda 7.24 and Camunda 8.10, and ends with the habits that teams bring from Camunda 7 and that hurt them in Camunda 8.
+
+## The comparison in one table
+
+The table is a map of the page. Each row is explained in one of the sections below.
+
+| Topic | Camunda 7 | Camunda 8 |
+| --- | --- | --- |
+| Architecture | A Java library embedded in your application, or a standalone engine with a REST API | A separate cluster (the orchestration cluster), reached over REST or gRPC |
+| Where state lives | A relational database, shared with your application if you want | An append-only log on the brokers, replicated with Raft; a secondary store for queries |
+| Executing a service task | A Java delegate called by the engine, in the engine's transaction | A job worker that fetches jobs from the cluster and reports the result |
+| Consistency | ACID transactions that can include your own database changes | Eventual consistency; workers are called at least once and must be idempotent |
+| Expressions and data | JUEL expressions; variables are typed, often serialised Java objects | FEEL expressions; variables are JSON values |
+| Scaling | Add engine nodes; the shared database becomes the limit | Add brokers and partitions; throughput grows with the cluster |
+| Tools | Cockpit, Tasklist, Admin, Optimize, Desktop Modeler | Hub, Operate, Tasklist, Optimize, Identity, Desktop Modeler |
+| Languages | Java first; other languages through REST and external tasks | Any language: official SDKs for Java, TypeScript, Python, C# and more |
+| Status | Last minor version 7.24; maintenance only | Two minor versions a year |
+
+## Architecture: library or cluster
+
+In Camunda 7, the engine is a piece of your application. You add a dependency, point the engine at a database and start it together with your Spring Boot application, so the process engine, your business code and your data live in the same JVM and often in the same database. A standalone Camunda 7 server with a REST API also exists, but the embedded setup is the one most projects chose, and it shaped how people think about Camunda 7.
+
+In Camunda 8, there is nothing to embed. The engine runs as its own cluster of brokers, and your application is a client that talks to it over the network. The brokers keep the state of every process instance in an append-only log, replicate it between nodes with the Raft protocol, and export the records to a secondary store, such as Elasticsearch, OpenSearch or a relational database, where Operate, Tasklist and the search API read them. Since 8.8 these parts are packaged together as the orchestration cluster.
+
+<Compare wrong="Engine inside the application" right="Engine as a service" kind="options">
+  <div slot="weaker">
+    <p>Camunda 7. Short paths, no network between your code and the engine, one database to back up. The price is that the engine scales and fails together with your application and its database.</p>
+  </div>
+  <div slot="better">
+    <p>Camunda 8. The engine is shared by many applications and scales on its own. The price is a network hop for every interaction and a distributed system that has to be operated, or bought as SaaS.</p>
+  </div>
+</Compare>
+
+## Programming model: delegates and job workers
+
+The difference that developers feel first is how a service task gets its work done. In Camunda 7, the engine calls your code: when a token reaches the task, the engine invokes a Java delegate, waits for it to return and continues in the same thread and transaction. In Camunda 8, the engine never calls your code. It creates a job, and a job worker, a piece of your application that polls or streams jobs of a given type, picks it up, does the work and tells the cluster that the job is complete. The two snippets below implement the same task.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```java
+@Component
+public class ChargeCardWorker {
+
+  private final PaymentService paymentService;
+
+  public ChargeCardWorker(PaymentService paymentService) {
+    this.paymentService = paymentService;
+  }
+
+  // The task in the model has the job type "charge-card".
+  @JobWorker(type = "charge-card")
+  public Map<String, Object> chargeCard(@Variable String orderId) {
+    paymentService.charge(orderId);
+    return Map.of("paid", true); // completes the job and sets a variable
+  }
+}
+```
+
+The worker runs in your application, not in the engine. If it crashes after charging the card but before the job is completed, the job times out and is handed out again, so the charge must be safe to repeat.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+  private final PaymentService paymentService;
+
+  public ChargeCardDelegate(PaymentService paymentService) {
+    this.paymentService = paymentService;
+  }
+
+  // The task in the model uses the expression ${chargeCard}.
+  @Override
+  public void execute(DelegateExecution execution) {
+    String orderId = (String) execution.getVariable("orderId");
+    paymentService.charge(orderId);
+    execution.setVariable("paid", true);
+  }
+}
+```
+
+The delegate runs inside the engine's transaction. If anything fails before the next wait state, the whole transaction is rolled back, including the engine's own changes.
+
+</TabItem>
+</Tabs>
+
+Camunda 7 also has external tasks, which work much like Camunda 8 job workers, and teams that used them heavily find the move to Camunda 8 considerably easier. A Camunda 7 code base built on Java delegates, listeners and direct calls to the engine API is the hardest case for a migration.
+
+## Consistency and transactions
+
+In Camunda 7, the engine works in transactions that end at wait states. Everything between two wait states, including the code of your delegates and, if you share the data source, the changes they make to your own tables, either commits together or rolls back together. This is comfortable and easy to reason about, and it is also why Camunda 7 projects tend to rely on it without noticing.
+
+Camunda 8 cannot offer this, because the engine and your code are separate systems connected by a network. Completing a job is a message to the cluster, and the cluster guarantees that a job is worked on at least once, not exactly once. A worker can do its work and then fail to report it, and the job will be handed out again. Consistency in Camunda 8 is therefore something you design: workers must be idempotent, external calls should carry a business key that the called system can use to detect repetitions, and long chains of changes that must be undone together are modelled explicitly, for example with compensation.
+
+<Rule>
+In Camunda 8 every job worker must be safe to run twice. Design for it from the first worker, not after the first duplicate payment.
+</Rule>
+
+## Expressions and data
+
+Camunda 7 evaluates expressions in JUEL, the Java Unified Expression Language, which can call methods on Spring beans and on variables. Process variables are typed and can hold serialised Java objects, which makes it easy to put a whole domain object into a process and hard to read it from anything but Java, or after the class has changed.
+
+Camunda 8 evaluates expressions in FEEL, the expression language defined together with DMN, and stores variables as JSON. FEEL cannot call your code, so logic that used to hide in expressions moves into workers or decision tables, and data in the process becomes plain, language-neutral values. Both changes are a gain in the long run and a real cost during a migration, because every expression and every serialised variable has to be looked at. The [FEEL chapter](/knowledge/camunda/feel/) covers the language in detail.
+
+## Scaling and operations
+
+A Camunda 7 cluster is a set of engine nodes that share one relational database. Adding nodes helps until the database becomes the bottleneck, and in large installations it always does: the runtime tables, the job table and above all the history tables need careful indexing, cleanup and tuning.
+
+Camunda 8 was built to avoid that limit. Process instances are distributed across partitions, each partition is processed by one broker and replicated to others, and throughput grows by adding brokers and partitions. The cost is that Camunda 8 is a distributed system with several moving parts: the brokers, the gateway, the secondary store, the exporters and the web applications. Operating it well requires knowledge that a Camunda 7 team did not need, which is one of the reasons many teams start with SaaS. Another difference to plan for is that data in Operate and in the search API comes from the secondary store and lags slightly behind the engine, so a query made right after an action may not see its result yet.
+
+## Tools, languages and licensing
+
+Both products are modelled in the same tools: Desktop Modeler for both versions, and in Camunda 8 also Camunda Hub, which replaced Web Modeler and Console in 8.10. For operations, Camunda 7 has Cockpit, and Camunda 8 has Operate, which covers the same ground with a different user interface and some additional capabilities, such as suspending instances in 8.10. Both have a Tasklist and Optimize.
+
+On licensing, the two products also went different ways. Camunda 7 Community Edition was open source under the Apache 2.0 licence and could be run in production for free; its last release was 7.24. Camunda 8 Self-Managed has, since version 8.6, required an Enterprise licence for production use, while its source code is available under the Camunda License 1.0 and development and testing remain free. The [versions page](/knowledge/camunda/versions/) has the timeline of these changes.
+
+## Habits from Camunda 7 that hurt in Camunda 8
+
+Most problems I see in teams that move from Camunda 7 to Camunda 8 are not missing features. They are habits that were good practice in Camunda 7 and quietly become mistakes in Camunda 8.
+
+| Habit from Camunda 7 | What happens in Camunda 8 | What to do instead |
+| --- | --- | --- |
+| Relying on the transaction to roll back a failed step | The step may already have changed external systems; nothing is rolled back | Make workers idempotent and model compensation where several steps belong together |
+| Putting Java objects into process variables | Variables are JSON; large objects slow the cluster and are hard to read | Keep variables small and use IDs that point to data in your own systems |
+| Calling services from expressions or listeners | FEEL cannot call code; listener logic needs a different place | Move logic into workers, execution listeners in Camunda 8 or DMN tables |
+| Querying the engine right after an action | The search data is eventually consistent and may not show the change yet | Use the response of the command itself, or design the UI to tolerate a short delay |
+| Treating message correlation as a synchronous call that fails if nobody waits | Messages are buffered for their time to live and correlated when a subscription appears | Set a deliberate time to live and use the correlation key carefully |
+| Running the engine inside each application | Several applications share one cluster | Plan the cluster as a platform, with job types, tenants and permissions designed up front |
+
+## When each one still makes sense
+
+Camunda 8 is where new projects should start, and Camunda itself develops only Camunda 8. Camunda 7 still makes sense where a system runs on it today, works well and has a supported path until the migration is done, and, for some teams, where strong transactional coupling with an existing relational database is a hard requirement that they are not ready to redesign. The [decision guide](/knowledge/camunda/decision-guide/) walks through that choice, and the [migration guide](/knowledge/camunda/migration/) shows how to get from one to the other.
+
+## Sources
+
+- [Camunda 8 documentation](https://docs.camunda.io/) and [Camunda 7 documentation](https://docs.camunda.org/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/)

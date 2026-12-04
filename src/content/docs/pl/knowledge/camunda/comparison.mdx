@@ -1,0 +1,153 @@
+---
+title: "Camunda 7 a Camunda 8"
+description: "Czym różnią się Camunda 7 i Camunda 8: architektura, model programowania, spójność, wyrażenia, skalowanie, narzędzia i licencje, oraz które nawyki z Camundy 7 szkodzą w Camundzie 8."
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Camunda 7 i Camunda 8 wykonują te same diagramy BPMN, a model narysowany dla jednej zwykle bez problemu otwiera się w modelerze drugiej. To podobieństwo jest mylące. Pod spodem oba produkty podejmują przeciwne decyzje architektoniczne, a niemal każda praktyczna różnica między nimi, od sposobu pisania service taska po sposób wychodzenia z awarii, wynika z tych decyzji. Ta strona porównuje je temat po temacie, według Camundy 7.24 i Camundy 8.10, i kończy się nawykami, które zespoły przynoszą z Camundy 7, a które szkodzą im w Camundzie 8.
+
+## Porównanie w jednej tabeli
+
+Tabela jest mapą tej strony. Każdy wiersz jest wyjaśniony w jednej z sekcji poniżej.
+
+| Temat | Camunda 7 | Camunda 8 |
+| --- | --- | --- |
+| Architektura | Biblioteka Javy osadzona w aplikacji albo samodzielny silnik z REST API | Osobny klaster (klaster orkiestracji), dostępny przez REST albo gRPC |
+| Gdzie jest stan | Relacyjna baza danych, jeśli chcesz, wspólna z aplikacją | Log tylko do dopisywania na brokerach, replikowany przez Raft; osobny magazyn do zapytań |
+| Wykonanie service taska | Delegat Javy wywoływany przez silnik w jego transakcji | Job worker, który pobiera zadania z klastra i zgłasza wynik |
+| Spójność | Transakcje ACID, które mogą obejmować zmiany w Twojej bazie | Spójność ostateczna; workery są wywoływane co najmniej raz i muszą być idempotentne |
+| Wyrażenia i dane | Wyrażenia JUEL; zmienne typowane, często zserializowane obiekty Javy | Wyrażenia FEEL; zmienne to wartości JSON |
+| Skalowanie | Kolejne węzły silnika; granicą staje się wspólna baza | Kolejne brokery i partycje; przepustowość rośnie z klastrem |
+| Narzędzia | Cockpit, Tasklist, Admin, Optimize, Desktop Modeler | Hub, Operate, Tasklist, Optimize, Identity, Desktop Modeler |
+| Języki | Przede wszystkim Java; inne języki przez REST i external tasks | Dowolny język: oficjalne SDK dla Javy, TypeScriptu, Pythona, C# i innych |
+| Status | Ostatnia wersja minor 7.24; tylko utrzymanie | Dwie wersje minor w roku |
+
+## Architektura: biblioteka czy klaster
+
+W Camundzie 7 silnik jest częścią Twojej aplikacji. Dodajesz zależność, wskazujesz silnikowi bazę danych i uruchamiasz go razem z aplikacją Spring Boot, więc silnik procesów, kod biznesowy i dane żyją w tej samej JVM, a często w tej samej bazie. Istnieje też samodzielny serwer Camundy 7 z REST API, ale to wariant osadzony wybierała większość projektów i to on ukształtował sposób myślenia o Camundzie 7.
+
+W Camundzie 8 nie ma czego osadzać. Silnik działa jako własny klaster brokerów, a Twoja aplikacja jest klientem, który rozmawia z nim przez sieć. Brokery trzymają stan każdej instancji procesu w logu tylko do dopisywania, replikują go między węzłami protokołem Raft i eksportują rekordy do drugiego magazynu, takiego jak Elasticsearch, OpenSearch albo relacyjna baza danych, z którego czytają Operate, Tasklist i API wyszukiwania. Od wersji 8.8 te części są dostarczane razem jako klaster orkiestracji.
+
+<Compare wrong="Silnik wewnątrz aplikacji" right="Silnik jako usługa" kind="options">
+  <div slot="weaker">
+    <p>Camunda 7. Krótkie ścieżki, brak sieci między kodem a silnikiem, jedna baza do backupu. Ceną jest to, że silnik skaluje się i pada razem z aplikacją i jej bazą.</p>
+  </div>
+  <div slot="better">
+    <p>Camunda 8. Z silnika korzysta wiele aplikacji, a on skaluje się niezależnie. Ceną jest przejście przez sieć przy każdej interakcji i system rozproszony, który trzeba utrzymywać albo kupić jako SaaS.</p>
+  </div>
+</Compare>
+
+## Model programowania: delegaty i job workery
+
+Różnica, którą programiści czują najpierw, dotyczy tego, jak service task wykonuje swoją pracę. W Camundzie 7 silnik wywołuje Twój kod: kiedy token dociera do zadania, silnik uruchamia delegata Javy, czeka, aż ten skończy, i idzie dalej w tym samym wątku i tej samej transakcji. W Camundzie 8 silnik nigdy nie wywołuje Twojego kodu. Tworzy zadanie (job), a job worker, czyli fragment Twojej aplikacji, który odpytuje albo strumieniuje zadania danego typu, pobiera je, wykonuje pracę i informuje klaster, że zadanie jest zakończone. Dwa fragmenty kodu poniżej implementują to samo zadanie.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```java
+@Component
+public class ChargeCardWorker {
+
+  private final PaymentService paymentService;
+
+  public ChargeCardWorker(PaymentService paymentService) {
+    this.paymentService = paymentService;
+  }
+
+  // Zadanie w modelu ma typ joba "charge-card".
+  @JobWorker(type = "charge-card")
+  public Map<String, Object> chargeCard(@Variable String orderId) {
+    paymentService.charge(orderId);
+    return Map.of("paid", true); // kończy joba i ustawia zmienną
+  }
+}
+```
+
+Worker działa w Twojej aplikacji, a nie w silniku. Jeśli padnie po obciążeniu karty, ale przed zakończeniem joba, job po upływie timeoutu zostanie wydany ponownie, więc obciążenie musi być bezpieczne do powtórzenia.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+  private final PaymentService paymentService;
+
+  public ChargeCardDelegate(PaymentService paymentService) {
+    this.paymentService = paymentService;
+  }
+
+  // Zadanie w modelu używa wyrażenia ${chargeCard}.
+  @Override
+  public void execute(DelegateExecution execution) {
+    String orderId = (String) execution.getVariable("orderId");
+    paymentService.charge(orderId);
+    execution.setVariable("paid", true);
+  }
+}
+```
+
+Delegat działa wewnątrz transakcji silnika. Jeśli cokolwiek zawiedzie przed następnym stanem oczekiwania, cała transakcja jest wycofywana, łącznie ze zmianami samego silnika.
+
+</TabItem>
+</Tabs>
+
+Camunda 7 ma też external tasks, które działają bardzo podobnie do job workerów Camundy 8, i zespoły, które intensywnie z nich korzystały, przechodzą na Camundę 8 znacznie łatwiej. Kod Camundy 7 oparty na delegatach Javy, listenerach i bezpośrednich wywołaniach API silnika to najtrudniejszy przypadek dla migracji.
+
+## Spójność i transakcje
+
+W Camundzie 7 silnik pracuje w transakcjach, które kończą się na stanach oczekiwania. Wszystko między dwoma stanami oczekiwania, łącznie z kodem delegatów, a przy wspólnym źródle danych także ze zmianami, które robią one w Twoich tabelach, albo zatwierdza się razem, albo razem się wycofuje. To wygodne i łatwe do zrozumienia, i właśnie dlatego projekty na Camundzie 7 zwykle polegają na tym, nawet o tym nie wiedząc.
+
+Camunda 8 nie może tego zaoferować, bo silnik i Twój kod to osobne systemy połączone siecią. Zakończenie joba to komunikat do klastra, a klaster gwarantuje, że job zostanie wykonany co najmniej raz, a nie dokładnie raz. Worker może wykonać pracę i nie zdążyć tego zgłosić, a wtedy job zostanie wydany ponownie. Spójność w Camundzie 8 trzeba więc zaprojektować: workery muszą być idempotentne, wywołania zewnętrzne powinny nieść klucz biznesowy, po którym wywoływany system rozpozna powtórzenie, a długie łańcuchy zmian, które trzeba cofnąć razem, modeluje się jawnie, na przykład kompensacją.
+
+<Rule>
+W Camundzie 8 każdy job worker musi być bezpieczny przy dwukrotnym uruchomieniu. Projektuj go tak od pierwszego workera, a nie od pierwszej podwójnej płatności.
+</Rule>
+
+## Wyrażenia i dane
+
+Camunda 7 oblicza wyrażenia w JUEL, czyli Java Unified Expression Language, który potrafi wywoływać metody na beanach Springa i na zmiennych. Zmienne procesu są typowane i mogą zawierać zserializowane obiekty Javy, co ułatwia wrzucenie całego obiektu domenowego do procesu i utrudnia odczytanie go z czegokolwiek poza Javą albo po zmianie klasy.
+
+Camunda 8 oblicza wyrażenia w FEEL, języku zdefiniowanym razem z DMN, a zmienne przechowuje jako JSON. FEEL nie może wywołać Twojego kodu, więc logika, która chowała się w wyrażeniach, przechodzi do workerów albo tabel decyzyjnych, a dane w procesie stają się zwykłymi wartościami niezależnymi od języka. Na dłuższą metę obie zmiany to zysk, a w trakcie migracji realny koszt, bo każde wyrażenie i każdą zserializowaną zmienną trzeba przejrzeć. Rozdział [FEEL](/pl/knowledge/camunda/feel/) omawia ten język szczegółowo.
+
+## Skalowanie i utrzymanie
+
+Klaster Camundy 7 to zestaw węzłów silnika, które dzielą jedną relacyjną bazę danych. Dokładanie węzłów pomaga, dopóki wąskim gardłem nie stanie się baza, a w dużych instalacjach zawsze się nim staje: tabele runtime, tabela jobów, a przede wszystkim tabele historii wymagają starannego indeksowania, czyszczenia i strojenia.
+
+Camunda 8 została zbudowana tak, żeby tej granicy uniknąć. Instancje procesów są rozkładane na partycje, każdą partycję przetwarza jeden broker i replikuje ją na inne, a przepustowość rośnie przez dokładanie brokerów i partycji. Ceną jest to, że Camunda 8 to system rozproszony z wieloma ruchomymi częściami: brokerami, gatewayem, drugim magazynem danych, eksporterami i aplikacjami webowymi. Dobre utrzymanie wymaga wiedzy, której zespół Camundy 7 nie potrzebował, i to jeden z powodów, dla których wiele zespołów zaczyna od SaaS. Trzeba też pamiętać, że dane w Operate i w API wyszukiwania pochodzą z drugiego magazynu i lekko spóźniają się za silnikiem, więc zapytanie wykonane tuż po akcji może jeszcze nie zobaczyć jej wyniku.
+
+## Narzędzia, języki i licencje
+
+Oba produkty modeluje się w tych samych narzędziach: Desktop Modeler obsługuje obie wersje, a w Camundzie 8 jest też Camunda Hub, który w wersji 8.10 zastąpił Web Modeler i Console. Do utrzymania Camunda 7 ma Cockpit, a Camunda 8 Operate, który obejmuje ten sam zakres w innym interfejsie i z kilkoma dodatkowymi możliwościami, na przykład zawieszaniem instancji w 8.10. Obie mają Tasklist i Optimize.
+
+Także w licencjach oba produkty poszły w różne strony. Camunda 7 Community Edition była open source na licencji Apache 2.0 i można ją było bezpłatnie uruchamiać na produkcji; jej ostatnie wydanie to 7.24. Camunda 8 Self-Managed od wersji 8.6 wymaga licencji Enterprise do użycia produkcyjnego, a jej kod źródłowy jest dostępny na licencji Camunda License 1.0, przy czym rozwój i testy pozostają bezpłatne. Strona [o wersjach](/pl/knowledge/camunda/versions/) pokazuje oś czasu tych zmian.
+
+## Nawyki z Camundy 7, które szkodzą w Camundzie 8
+
+Większość problemów, które widzę w zespołach przechodzących z Camundy 7 na Camundę 8, to nie brakujące funkcje. To nawyki, które w Camundzie 7 były dobrą praktyką, a w Camundzie 8 po cichu stają się błędem.
+
+| Nawyk z Camundy 7 | Co dzieje się w Camundzie 8 | Co robić zamiast tego |
+| --- | --- | --- |
+| Poleganie na transakcji, która wycofa nieudany krok | Krok mógł już zmienić systemy zewnętrzne; nic się nie wycofuje | Pisać idempotentne workery i modelować kompensację tam, gdzie kilka kroków stanowi całość |
+| Wkładanie obiektów Javy do zmiennych procesu | Zmienne to JSON; duże obiekty spowalniają klaster i są trudne do odczytania | Trzymać zmienne małe i używać identyfikatorów wskazujących dane w Twoich systemach |
+| Wywoływanie usług z wyrażeń albo listenerów | FEEL nie wywoła kodu; logika z listenerów potrzebuje innego miejsca | Przenieść logikę do workerów, execution listenerów Camundy 8 albo tabel DMN |
+| Odpytywanie silnika tuż po akcji | Dane wyszukiwania są ostatecznie spójne i mogą jeszcze nie pokazywać zmiany | Korzystać z odpowiedzi na samą komendę albo projektować UI odporne na krótkie opóźnienie |
+| Traktowanie korelacji wiadomości jak wywołania synchronicznego, które się nie uda, gdy nikt nie czeka | Wiadomości są buforowane przez czas życia i korelowane, gdy pojawi się subskrypcja | Świadomie ustawiać czas życia i ostrożnie dobierać klucz korelacji |
+| Uruchamianie silnika w każdej aplikacji osobno | Kilka aplikacji dzieli jeden klaster | Planować klaster jako platformę, z typami jobów, tenantami i uprawnieniami zaprojektowanymi z góry |
+
+## Kiedy każda z nich wciąż ma sens
+
+Nowe projekty powinny zaczynać się na Camundzie 8, a sama Camunda rozwija już tylko Camundę 8. Camunda 7 wciąż ma sens tam, gdzie system dziś na niej działa, działa dobrze i ma wspieraną ścieżkę aż do zakończenia migracji, a dla części zespołów także tam, gdzie ścisłe powiązanie transakcyjne z istniejącą relacyjną bazą danych jest twardym wymaganiem, którego nie są jeszcze gotowi przeprojektować. [Przewodnik decyzyjny](/pl/knowledge/camunda/decision-guide/) przeprowadza przez ten wybór, a [przewodnik migracji](/pl/knowledge/camunda/migration/) pokazuje, jak przejść z jednej na drugą.
+
+## Źródła
+
+- [Dokumentacja Camundy 8](https://docs.camunda.io/) i [dokumentacja Camundy 7](https://docs.camunda.org/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/)

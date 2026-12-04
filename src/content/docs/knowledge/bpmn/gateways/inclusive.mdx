@@ -81,12 +81,12 @@ The inclusive gateway fits well where the real situation is "any combination of 
 Some teams avoid the inclusive merge entirely. Both forms below describe the same behaviour; which one to choose is a matter of taste and of the audience.
 
 <Compare kind="options" wrong="An inclusive pair" right="Parallel paths with optional steps">
-<div slot="wrong">
+<div slot="weaker">
 
 An inclusive split starts the paths that are needed and an inclusive merge waits for them. The diagram is compact, and business readers often grasp it more easily.
 
 </div>
-<div slot="right">
+<div slot="better">
 
 A parallel split starts every path, and each path begins with its own exclusive gateway that either does the work or skips it. Every path always reaches the parallel merge, so the synchronisation is trivial and easy for technical teams to verify. The diagram is a little larger.
 

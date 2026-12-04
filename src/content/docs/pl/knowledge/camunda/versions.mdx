@@ -1,0 +1,103 @@
+---
+title: "Wersje i oś czasu"
+description: "Jak Camunda przeszła drogę od firmy doradczej BPM do Camundy 8.10: najważniejsze kamienie milowe, cykl wydań i wsparcia Camundy 8 oraz co w praktyce oznacza koniec Camundy 7."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Timeline from '../../../../../components/Timeline.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Pytanie o to, na jakiej wersji jest projekt i jak długo będzie wspierana, zadaję jako jedno z pierwszych w każdym projekcie z Camundą, do którego dołączam. Od odpowiedzi zależy, czy zespół może planować nowe funkcje, czy najpierw musi zaplanować aktualizację, a w przypadku Camundy 7 dziś także to, czy musi zaplanować migrację. Ta strona układa historię obu produktów na jednej osi, wyjaśnia rytm, w jakim wychodzi Camunda 8, i opisuje, gdzie jest Camunda 7 po swoim ostatnim wydaniu.
+
+<AtAGlance facts={[
+  { term: 'Aktualna wersja', value: 'Camunda 8.10, wydana w październiku 2026' },
+  { term: 'Rytm wydań', value: 'Nowa wersja minor Camundy 8 co kwiecień i październik' },
+  { term: 'Okres wsparcia', value: '18 miesięcy dla każdej wersji minor, więc wspierane są naraz mniej więcej trzy' },
+  { term: 'Camunda 7', value: 'Ostatnia wersja minor 7.24 (październik 2025); wsparcie Enterprise do kwietnia 2030' },
+]} />
+
+## Od firmy doradczej do platformy
+
+Camunda nie zaczynała jako firma produktowa. Założyli ją w Berlinie w 2008 roku Jakob Freund i Bernd Rücker jako firmę doradczą w obszarze zarządzania procesami biznesowymi i przez pierwsze lata pomagała klientom wdrażać narzędzia BPM innych producentów, między innymi otwarty silnik Activiti. W marcu 2013 roku zespół zrobił fork Activiti i uruchomił własny projekt open source, Camunda BPM, na licencji Apache 2.0. Pierwsze wydanie dostało numer 7.0 i dlatego nigdy nie było Camundy od 1 do 6. Oś czasu poniżej pokazuje kamienie milowe, które mają znaczenie dla osób budujących dziś na Camundzie.
+
+<Timeline items={[
+  { date: '2008', track: 'general', title: 'Powstaje Camunda', text: 'Berlińska firma doradcza BPM założona przez Jakoba Freunda i Bernda Rückera.' },
+  { date: 'Marzec 2013', track: 'c7', title: 'Fork Activiti: Camunda BPM', text: 'Camunda wypuszcza własny otwarty silnik na licencji Apache 2.0. Wersja 7.0 pojawia się w sierpniu 2013 roku.' },
+  { date: '2013–2025', track: 'c7', title: 'Dwa wydania minor w roku', text: 'Camunda 7 rośnie od 7.0 do 7.24: Cockpit, DMN, external tasks, integracja ze Spring Bootem, Camunda Run i wiele mniejszych usprawnień.' },
+  { date: '2021', track: 'c8', title: 'Zeebe staje się produktem', text: 'Silnik Zeebe, rozwijany od projektu badawczego rozpoczętego w 2012 roku, trafia do oferty jako usługa zarządzana pod nazwą Camunda Cloud.' },
+  { date: 'Kwiecień 2022', track: 'c8', title: 'Camunda Platform 8', text: 'Nowa generacja wychodzi jednocześnie jako SaaS i Self-Managed. Starszy produkt staje się Camunda Platform 7.' },
+  { date: 'Październik 2024', track: 'c8', title: 'Camunda 8.6 i nowa licencja', text: 'Od 8.6 produkcyjne użycie Camundy 8 Self-Managed wymaga licencji Enterprise; kod źródłowy pozostaje dostępny na licencji Camunda License 1.0.' },
+  { date: 'Październik 2025', track: 'c7', title: 'Camunda 7.24, ostatnie wydanie minor', text: 'Koniec nowych funkcji. Community Edition nie dostanie już żadnych wydań, także poprawek bezpieczeństwa.' },
+  { date: 'Październik 2025', track: 'c8', title: 'Camunda 8.8', text: 'Klaster orkiestracji łączy Zeebe, Operate, Tasklist i Identity za jednym REST API; starsze API poszczególnych komponentów zostają oznaczone jako przestarzałe.' },
+  { date: 'Kwiecień 2026', track: 'c8', title: 'Camunda 8.9', text: 'Regularne wydanie wiosenne.' },
+  { date: 'Październik 2026', track: 'c8', title: 'Camunda 8.10', text: 'Camunda Hub zastępuje Web Modeler i Console, pojawiają się tenanci fizyczni, a Zeebe Process Test i stare API komponentów zostają usunięte.' },
+  { date: 'Kwiecień 2030', track: 'c7', title: 'Koniec wsparcia Camundy 7 Enterprise', text: 'Kończy się standardowe wsparcie Camundy 7 Enterprise. Wsparcie rozszerzone można wykupić do kwietnia 2032.' },
+]} />
+
+Szczegóły każdej wersji Camundy 8, łącznie ze zmianami łamiącymi zgodność, trafią do rozdziału [Co nowego](/pl/knowledge/camunda/camunda-8/whats-new/) w bazie wiedzy Camundy 8. Ta strona trzyma tylko linię, która je łączy.
+
+## Jak wychodzi Camunda 8
+
+Camunda 8 trzyma się stałego kalendarza i kiedy się go zna, aktualizacje da się planować z rocznym wyprzedzeniem. Ten sam rytm dotyczy dystrybucji Self-Managed; klastry SaaS są oferowane w tych samych wersjach i aktualizuje je Camunda.
+
+<Steps>
+
+1. **Między wersjami minor pojawiają się wydania alpha.** Mniej więcej raz w miesiącu Camunda publikuje wersję alpha następnej wersji minor, na przykład 8.10.0-alpha2. Wersje alpha służą do wypróbowania nowych funkcji i nie są wspierane na produkcji.
+
+2. **Nowa wersja minor wychodzi co kwiecień i październik.** Docelowy termin to drugi wtorek miesiąca, dlatego 8.9 ukazała się 14 kwietnia 2026, a 8.10 13 października 2026. To w wersjach minor pojawiają się nowe funkcje i zapowiedziane zmiany łamiące zgodność.
+
+3. **Co miesiąc wychodzą poprawki.** Każda wspierana wersja minor dostaje comiesięczne wydania patch z poprawkami, także bezpieczeństwa, więc trzymanie się najnowszego patcha swojej wersji to minimum, które zespół powinien robić.
+
+4. **Wsparcie kończy się 18 miesięcy po wydaniu wersji minor.** Przy nowej wersji co pół roku oznacza to, że w każdej chwili wspierane są trzy ostatnie wersje minor. Zespół, który aktualizuje się raz w roku, zawsze mieści się we wsparciu, z pewnym zapasem na opóźnienia.
+
+</Steps>
+
+<Rule>
+Planuj aktualizację Camundy 8 co najmniej raz w roku i czytaj zapowiedzi każdej wersji po drodze, nie tylko wersji docelowej.
+</Rule>
+
+Druga połowa tej zasady jest ważniejsza, niż wygląda. Zmiany łamiące zgodność w Camundzie 8 są zapowiadane jedną lub dwie wersje wcześniej, a potem wprowadzane, więc zespół, który przeskakuje z 8.7 na 8.10, musi przeczytać, co oznaczono jako przestarzałe w 8.8 i usunięto w 8.10, nawet jeśli sam nigdy nie uruchomił 8.8.
+
+## Camunda 7: produkt zamknięty
+
+Wraz z wersją 7.24, wydaną 14 października 2025 roku, Camunda 7 przestała dostawać nowe funkcje. Co dzieje się dalej, zależy od używanej edycji, a obie sytuacje bardzo się różnią.
+
+<Compare wrong="Community Edition" right="Enterprise Edition" kind="options">
+  <div slot="weaker">
+    <p>Darmowa edycja na licencji Apache dostała ostatnie wydanie razem z 7.24. Nie będzie już żadnych kolejnych wydań, a więc także poprawek bezpieczeństwa. Kod pozostaje dostępny i każdy może go zbudować i łatać, co robią społecznościowe forki Camundy 7.</p>
+  </div>
+  <div slot="better">
+    <p>Płacący klienci zachowują standardowe wsparcie z wydaniami patch do kwietnia 2030. Potem można wykupić wsparcie rozszerzone do kwietnia 2032. To daje zespołom czas na migrację, ale to utrzymanie, a nie rozwój: nic nowego już nie dojdzie.</p>
+  </div>
+</Compare>
+
+Dla zespołu na Camundzie 7 Community Edition praktyczna konsekwencja jest taka, że każda podatność znaleziona od teraz w silniku albo w jednej z jego zależności pozostanie otwarta, chyba że zespół załata ją sam albo przejdzie na fork, który to robi. Dla zespołu na wersji Enterprise datą, pod którą trzeba planować, jest kwiecień 2030, a migracja prawdziwego systemu trwa na tyle długo, że planowanie powinno zacząć się teraz, a nie w 2029 roku. Rozdział [o końcu wsparcia Camundy 7](/pl/knowledge/camunda/camunda-7/after-eol/) i [przewodnik migracji](/pl/knowledge/camunda/migration/) omawiają te możliwości szczegółowo.
+
+## Nazwy na przestrzeni lat
+
+Camunda kilka razy zmieniała nazwy produktów, a starsze artykuły, posty na forum i artefakty Mavena wciąż używają dawnych nazw. Tabela przypisuje je do dzisiejszych.
+
+| Nazwa, którą możesz spotkać | Co oznacza dziś |
+| --- | --- |
+| Camunda BPM, Camunda BPM Platform | Camunda 7 (pierwotna nazwa projektu, od 2013 roku) |
+| Camunda Platform, Camunda Platform 7 | Camunda 7 |
+| Camunda Cloud | Camunda 8 SaaS (nazwa usługi opartej na Zeebe przed 2022 rokiem) |
+| Camunda Platform 8 | Camunda 8 |
+| Zeebe | Silnik workflow w Camundzie 8, dziś część klastra orkiestracji |
+| Web Modeler, Console | Camunda Hub, od wersji 8.10 |
+| Zeebe Process Test | Zastąpiony przez Camunda Process Test; usunięty w 8.10 |
+| ZeebeClient | Zastąpiony przez CamundaClient; usunięty w 8.10 |
+
+## Źródła
+
+- [Polityka wydań Camundy](https://camunda.com/release-policy/) i [polityka wydań w dokumentacji Camundy 8](https://docs.camunda.io/docs/reference/release-policy/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [Camunda forks Activiti and launches Camunda BPM](https://camunda.com/blog/2013/03/camunda-forks-activiti-and-launches/) (marzec 2013)
+- [Camunda Platform 8: a 10-year journey](https://camunda.com/blog/2022/04/camunda-platform-8-a-10-year-journey/) (kwiecień 2022)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/) (październik 2024)
+- [Ogłoszenia o wsparciu Camundy 7](https://docs.camunda.org/enterprise/announcement) i [przedłużenie końca wsparcia Camundy 7 Enterprise](https://camunda.com/blog/2025/02/camunda-7-enterprise-end-of-life-extension/)

@@ -1,0 +1,72 @@
+---
+title: "Camunda"
+description: "Przewodnik po Camundzie 7 i Camundzie 8 w praktyce: czym różnią się oba produkty, jak ułożona jest ta sekcja i od czego zacząć w zależności od roli."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Camunda to platforma, z którą pracuję na co dzień, a ta sekcja zbiera to, czego nauczyłem się o niej w projektach: jak silniki działają w środku, jak budować na nich aplikacje, jak utrzymywać je na produkcji i jak przejść z jednej generacji na drugą. Sekcja BPMN opisuje notację jako standard i celowo pomija silnik. Ta sekcja robi odwrotnie: zakłada, że umiesz czytać diagram BPMN, i wyjaśnia, co się dzieje, gdy Camunda go wykonuje.
+
+## Jedna nazwa, dwa produkty
+
+Słowo „Camunda” obejmuje dwa produkty, które łączy firma, narzędzie do modelowania i notacja, ale bardzo mało kodu. **Camunda 7** to biblioteka Javy: silnik procesów działający wewnątrz Twojej aplikacji, który trzyma stan w relacyjnej bazie danych i uczestniczy w tych samych transakcjach bazodanowych co Twój kod. Pojawiła się w 2013 roku, ostatnią wersję minor, 7.24, otrzymała w październiku 2025 roku i jest dziś utrzymywana już tylko dla klientów Enterprise. **Camunda 8** to rozproszona platforma zbudowana wokół silnika Zeebe. Działa jako osobny klaster, Twoja aplikacja rozmawia z nią przez sieć, a pracę opisaną zadaniami BPMN wykonują job workery, które pobierają zadania z klastra. Wydano ją w kwietniu 2022 roku i co kwiecień i październik dostaje nową wersję minor; ta sekcja opisuje ją według wersji 8.10 z października 2026 roku.
+
+<Compare wrong="Camunda 7" right="Camunda 8" kind="options">
+  <div slot="weaker">
+    <p>Silnik osadzony w aplikacji Javy, współdzielący z nią bazę danych i transakcje. Łatwy start, silna spójność, skalowanie ograniczone przez relacyjną bazę. Kompletna funkcjonalnie i w fazie utrzymania od wersji 7.24.</p>
+  </div>
+  <div slot="better">
+    <p>Osobny klaster orkiestracji z własnym magazynem danych, dostępny przez API z dowolnego języka. Zbudowana do skalowania poziomego i do chmury, ze spójnością, którą projektujesz w swoich workerach. Aktywnie rozwijana, dwa wydania w roku.</p>
+  </div>
+</Compare>
+
+Ponieważ oba produkty tak bardzo się różnią, sekcja traktuje je jak dwie osobne bazy wiedzy z własnymi rozdziałami, a to, co mają wspólnego, czyli historię, porównanie, DMN, FEEL i przewodnik migracji, umieszcza na najwyższym poziomie. Tam, gdzie temat działa w każdej wersji inaczej, strony mówią to wprost, zamiast mieszać obie.
+
+<Rule>
+Camunda 7 i Camunda 8 łączy notacja, a nie architektura. Wiedza o jednej przenosi się na drugą na poziomie BPMN, ale nie na poziomie kodu, transakcji ani utrzymania.
+</Rule>
+
+## Jak ułożona jest ta sekcja
+
+Karty poniżej prowadzą do części sekcji. Niektóre są jeszcze w przygotowaniu i pokazują planowany zakres; będą wypełniane rozdział po rozdziale.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/camunda/versions/', title: 'Wersje i oś czasu', text: 'Od forka Activiti w 2013 roku do Camundy 8.10: cykl wydań, okresy wsparcia i koniec Camundy 7.' },
+  { href: '/pl/knowledge/camunda/comparison/', title: 'Camunda 7 a Camunda 8', text: 'Architektura, model programowania, transakcje, wyrażenia, skalowanie i licencje porównane obok siebie.' },
+  { href: '/pl/knowledge/camunda/decision-guide/', title: 'Przewodnik decyzyjny', text: 'Czy Camunda w ogóle pasuje do problemu i jak wybrać wersję oraz SaaS albo Self-Managed.' },
+  { href: '/pl/knowledge/camunda/platform/', title: 'Firma i produkty', text: 'Mapa produktów, edycje i licencje oraz ekosystem narzędzi wokół silników.' },
+  { href: '/pl/knowledge/camunda/adoption/', title: 'Wdrażanie Camundy w organizacji', text: 'Jak firma wprowadza orkiestrację procesów: wizja, ludzie, platforma, dostarczanie i mierzenie.' },
+  { href: '/pl/knowledge/camunda/camunda-7/', title: 'Camunda 7', text: 'Silnik osadzony w szczegółach, od transakcji i Job Executora po utrzymanie, oraz kurs Camundy 7.' },
+  { href: '/pl/knowledge/camunda/camunda-8/', title: 'Camunda 8', text: 'Największa część sekcji: architektura, programowanie, konektory, agenci AI, utrzymanie i wdrożenie, według wersji 8.10.' },
+  { href: '/pl/knowledge/camunda/migration/', title: 'Migracja 7 → 8', text: 'Praktyczny przewodnik z samooceną gotowości, narzędziami migracji i planem krok po kroku.' },
+  { href: '/pl/knowledge/camunda/dmn/', title: 'DMN', text: 'Tabele decyzyjne, hit policies i diagramy wymagań decyzyjnych w takim kształcie, w jakim używa się ich w Camundzie.' },
+  { href: '/pl/knowledge/camunda/feel/', title: 'FEEL', text: 'Język wyrażeń Camundy 8 i DMN: konteksty, listy, daty i błędy, które każdy popełnia raz.' },
+  { href: '/pl/knowledge/camunda/cheat-sheets/', title: 'Ściągawki', text: 'Zwięzłe karty do codziennej pracy, z linkami do działających przykładów.' },
+  { href: '/pl/knowledge/camunda/glossary/', title: 'Słownik', text: 'Pojęcia obu wersji, także te, które po drodze zmieniły nazwę albo znaczenie.' },
+]} />
+
+## Od czego zacząć
+
+Sekcja jest duża i nie każda jej część jest jednakowo przydatna dla każdego. Tabela podpowiada ścieżkę zależnie od tego, po co tu jesteś.
+
+| Jesteś… | Zacznij od | Potem przejdź do |
+| --- | --- | --- |
+| Programistą, który dopiero poznaje Camundę | [Przeglądu Camundy 8](/pl/knowledge/camunda/camunda-8/) i rozdziału o architekturze | Modelowania pod Zeebe, programowania i testowania w Camundzie 8 |
+| W zespole, który dziś utrzymuje Camundę 7 | [Wersji i osi czasu](/pl/knowledge/camunda/versions/), zwłaszcza końca Camundy 7 | [Porównania Camundy 7 i 8](/pl/knowledge/camunda/comparison/), a potem przewodnika migracji |
+| Architektem, który wybiera platformę | [Przewodnika decyzyjnego](/pl/knowledge/camunda/decision-guide/) | Porównania, a potem architektury i wdrożenia Camundy 8 |
+| Odpowiedzialny za utrzymanie klastra | Architektury Camundy 8 | Wdrożenia i utrzymania, bezpieczeństwa, Operate |
+| Analitykiem biznesowym albo właścicielem procesu | DMN i FEEL | Optimize w Camundzie 8, a potem wdrażania Camundy w organizacji |
+| Menedżerem albo sponsorem programu automatyzacji | Wdrażania Camundy w organizacji | Przewodnika decyzyjnego i Optimize |
+
+## Dwa kursy
+
+Obok baz wiedzy sekcja ma dwa kursy do samodzielnej nauki, każdy w postaci jednej interaktywnej strony z lekcjami, quizami i postępem zapisywanym w przeglądarce. [Kurs Camundy 7](/knowledge/camunda/camunda-7/course/) jest gotowy: napisany po polsku, ma 20 modułów, które prowadzą od architektury silnika do doświadczeń produkcyjnych i porównania z Camundą 8. Planowana jest też wersja angielska. Kurs Camundy 8 jest w przygotowaniu. Będzie większy, będzie opisywał najnowszą wersję i będzie aktualizowany z każdym wydaniem, najpierw po polsku, a potem po angielsku.
+
+## Jak powstaje ta treść
+
+Wszystko tutaj jest pisane od zera, na podstawie mojego doświadczenia z projektów, a każda strona zależna od wersji mówi, którą wersję opisuje. Sekcja nie powtarza oficjalnej dokumentacji; wyjaśnia, dlaczego coś działa tak, a nie inaczej, które opcje warto wybrać i jakie błędy zdarzają się najczęściej. Tam, gdzie liczy się dokładna referencja, strony linkują do [dokumentacji Camundy 8](https://docs.camunda.io/) i [dokumentacji Camundy 7](https://docs.camunda.org/). Działający kod jest w osobnym repozytorium z przykładami, linkowanym ze stron, które z niego korzystają.

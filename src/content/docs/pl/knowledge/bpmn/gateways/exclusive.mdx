@@ -57,7 +57,7 @@ Ponieważ wygrywa pierwszy prawdziwy warunek, kolejność obliczania ma znaczeni
 Dlatego dobrą praktyką jest pisanie warunków, które się wzajemnie wykluczają, tak żeby dla dowolnych danych prawdziwy był co najwyżej jeden z nich.
 
 <Compare wrong="Warunki nakładają się" right="Warunki się wykluczają">
-<div slot="wrong">
+<div slot="weaker">
 
 ```text
 kwota <= 1000
@@ -67,7 +67,7 @@ kwota >= 1000 and kwota <= 10000
 Szkoda na dokładnie 1000 spełnia oba warunki, więc to, czy zostanie wypłacona automatycznie, zależy od kolejności, której na diagramie nie widać.
 
 </div>
-<div slot="right">
+<div slot="better">
 
 ```text
 kwota <= 1000

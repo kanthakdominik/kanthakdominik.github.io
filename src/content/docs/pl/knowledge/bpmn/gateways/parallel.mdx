@@ -83,12 +83,12 @@ Gdy ścieżki się nie scalają, nic jednak na nie nie czeka. Jeśli główna ś
 Rozgałęzienie równoległe z identycznymi gałęziami zwykle lepiej zamodelować jako jedną [czynność wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/).
 
 <Compare wrong="Trzy identyczne gałęzie" right="Jedna czynność wielu instancji">
-<div slot="wrong">
+<div slot="weaker">
 
 Rozgałęzienie równoległe na „Zapytaj dostawcę A”, „Zapytaj dostawcę B” i „Zapytaj dostawcę C”, a po nim scalenie równoległe. Czwarty dostawca oznacza zmianę diagramu, a trzy gałęzie mówią trzy razy to samo.
 
 </div>
-<div slot="right">
+<div slot="better">
 
 Jedna czynność „Zapytaj dostawcę”, oznaczona jako równoległa czynność wielu instancji na liście dostawców. Ta sama praca jest wykonywana dla każdego elementu kolekcji, której rozmiar znany jest dopiero w trakcie wykonania.
 

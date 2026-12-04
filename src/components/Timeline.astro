@@ -1,0 +1,129 @@
+---
+/**
+ * Vertical timeline of dated milestones. Each item belongs to a track, shown by the colour of its
+ * dot: `general` (primary), `c8` (accent 1), `c7` (accent 2). A legend for the tracks used is
+ * printed above the list.
+ *
+ *   <Timeline items={[
+ *     { date: 'April 2022', track: 'c8', title: 'Camunda 8', text: 'Released as SaaS and Self-Managed.' },
+ *   ]} />
+ *
+ * `text` may contain inline HTML (links, <code>).
+ */
+interface Item {
+	date: string;
+	title: string;
+	text: string;
+	track?: 'general' | 'c7' | 'c8';
+}
+interface Props {
+	items: Item[];
+}
+const { items } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const names = {
+	general: lang === 'pl' ? 'Firma i platforma' : 'Company and platform',
+	c7: 'Camunda 7',
+	c8: 'Camunda 8',
+};
+const used = (['general', 'c7', 'c8'] as const).filter((t) => items.some((i) => (i.track ?? 'general') === t));
+---
+
+<div class="timeline not-content">
+	<p class="tl-legend">
+		{
+			used.map((t) => (
+				<span>
+					<i data-track={t} aria-hidden="true" />
+					{names[t]}
+				</span>
+			))
+		}
+	</p>
+	<ol>
+		{
+			items.map((i) => (
+				<li data-track={i.track ?? 'general'}>
+					<span class="tl-date">{i.date}</span>
+					<strong>{i.title}</strong>
+					<span class="tl-text" set:html={i.text} />
+				</li>
+			))
+		}
+	</ol>
+</div>
+
+<style>
+	.timeline {
+		margin: 1.5rem 0 2rem;
+	}
+	.tl-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.4rem;
+		margin: 0 0 1rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+	}
+	.tl-legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	.tl-legend i,
+	li::before {
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 50%;
+		background: var(--fj-p);
+		box-shadow: 0 0 0 3px var(--fj-p-low);
+	}
+	.tl-legend i {
+		display: inline-block;
+	}
+	[data-track='c8'] i,
+	li[data-track='c8']::before,
+	.tl-legend i[data-track='c8'] {
+		background: var(--fj-a);
+		box-shadow: 0 0 0 3px var(--fj-a-low);
+	}
+	li[data-track='c7']::before,
+	.tl-legend i[data-track='c7'] {
+		background: var(--fj-b);
+		box-shadow: 0 0 0 3px var(--fj-b-low);
+	}
+	ol {
+		position: relative;
+		margin: 0;
+		padding: 0 0 0 1.6rem;
+		list-style: none;
+		border-inline-start: 2px solid var(--sl-color-gray-5);
+	}
+	li {
+		position: relative;
+		display: grid;
+		gap: 0.15rem;
+		padding: 0 0 1.25rem;
+		line-height: 1.55;
+	}
+	li::before {
+		content: '';
+		position: absolute;
+		inset-inline-start: calc(-1.6rem - 1px - 0.35rem);
+		top: 0.35rem;
+	}
+	.tl-date {
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+		color: var(--sl-color-gray-3);
+	}
+	strong {
+		color: var(--sl-color-white);
+	}
+	.tl-text {
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+</style>

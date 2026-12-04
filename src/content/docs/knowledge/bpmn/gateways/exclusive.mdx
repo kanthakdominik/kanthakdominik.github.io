@@ -57,7 +57,7 @@ Because the first true condition wins, the order in which conditions are evaluat
 For this reason it is good practice to write conditions that exclude each other, so that at most one of them can be true for any data.
 
 <Compare wrong="The conditions overlap" right="The conditions exclude each other">
-<div slot="wrong">
+<div slot="weaker">
 
 ```text
 amount <= 1000
@@ -67,7 +67,7 @@ amount >= 1000 and amount <= 10000
 A claim of exactly 1,000 satisfies both, so whether it is paid out automatically depends on an order nobody can see in the diagram.
 
 </div>
-<div slot="right">
+<div slot="better">
 
 ```text
 amount <= 1000

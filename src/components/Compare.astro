@@ -1,12 +1,14 @@
 ---
 /**
  * Two cards side by side: a weaker way and a better way of doing the same thing.
- * Use it where a page shows a typical mistake. Content of each side goes in a named slot.
+ * Use it where a page shows a typical mistake. Content of each side goes in a named slot
+ * ("weaker", "better"). Slot names must differ from the prop names: Astro drops props that
+ * share a name with a slot used by the caller.
  * With kind="options" the two sides are two valid alternatives instead (no verdict).
  *
  *   <Compare wrong="Conditions overlap" right="Conditions exclude each other">
- *     <div slot="wrong">...</div>
- *     <div slot="right">...</div>
+ *     <div slot="weaker">...</div>
+ *     <div slot="better">...</div>
  *   </Compare>
  */
 interface Props {
@@ -27,12 +29,12 @@ const badge = badges[kind];
 	<section class="wrong">
 		<p class="cmp-badge">{badge.wrong}</p>
 		<p class="cmp-title">{wrong}</p>
-		<slot name="wrong" />
+		<slot name="weaker" />
 	</section>
 	<section class="right">
 		<p class="cmp-badge">{badge.right}</p>
 		<p class="cmp-title">{right}</p>
-		<slot name="right" />
+		<slot name="better" />
 	</section>
 </div>
 
