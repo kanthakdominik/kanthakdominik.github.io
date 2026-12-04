@@ -6,26 +6,55 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A conditional event is marked with a small sheet of lined paper. It reacts not to something arriving from outside, like a message, and not to the passing of time, but to a state of the world described by data: stock falls below a minimum, a balance becomes negative, a temperature exceeds a limit. Each conditional event has a condition, an expression that evaluates to true or false, and the event occurs when that condition becomes true.
+
+<AtAGlance symbol="event-intermediate-conditional" facts={[
+  { term: 'Icon', value: 'A sheet of lined paper' },
+  { term: 'Direction', value: 'Always catching; there is no throwing condition' },
+  { term: 'Fires on', value: 'The condition changing from false to true' },
+  { term: 'Hard part', value: 'Something has to evaluate the condition when data changes' },
+]} />
 
 ## A condition becoming true, not being true
 
 The precise wording matters. A conditional event is triggered by a change, the moment when the condition goes from false to true, not by the condition simply being true. If stock is below the minimum and stays there, the event "Stock below minimum" does not fire again and again. It fires when the stock drops below the minimum. For it to fire again, the condition first has to become false, when the stock is replenished, and then true again.
 
+<Rule>
+A conditional event fires when its condition becomes true, not while it is true.
+</Rule>
+
 This distinction is easy to overlook but has real consequences. A non-interrupting conditional boundary event, for example, will not start a new path every time some unrelated piece of data changes while the condition remains true. It starts one path per transition from false to true.
 
 ## Where a conditional event can appear
 
-A conditional event is a catching event in every position. A **conditional start event** creates a new instance when its condition becomes true. A **conditional intermediate catching event** holds the token until the condition becomes true. A **conditional boundary event**, interrupting or non-interrupting, reacts to the condition becoming true while an activity runs. A conditional start event can also start an event sub-process, in both variants. There is no throwing conditional event, because a process cannot "produce" a condition; it can only change data, and the condition follows from that.
+A conditional event is a catching event in every position.
+
+| Position | What it does |
+| --- | --- |
+| <BpmnSymbol name="event-start-conditional" size={26} /> Start | Creates a new instance when the condition becomes true |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Intermediate catching | Holds the token until the condition becomes true |
+| <BpmnSymbol name="event-boundary-conditional" size={26} /> Boundary | Reacts to the condition becoming true while an activity runs, interrupting or not |
+| <BpmnSymbol name="event-subprocess" size={26} /> Event sub-process start | Starts the event sub-process, interrupting or not |
+
+There is no throwing conditional event, because a process cannot "produce" a condition; it can only change data, and the condition follows from that.
 
 ## Example
 
 The diagram below shows a purchasing process started by the state of the warehouse.
 
-<BpmnViewer src="/diagrams/bpmn/conditional-events.bpmn" title="Replenishment: conditional events" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/conditional-events.bpmn" title="Replenishment: conditional events" height="420px" markers={[{ element: 'StockLow', n: 1 }, { element: 'DemandDoubled', n: 2 }]} />
 
-The process starts when the stock of an item falls below its minimum. A buyer prepares a purchase order. While the buyer is working, a non-interrupting conditional boundary event watches the demand: if it doubles before the order is ready, an additional path asks for the quantity to be increased, and the buyer's work continues. When the order is sent, the process waits for the delivery and ends when the stock is replenished.
+<DiagramLegend items={[
+  { n: 1, title: 'Conditional start event', text: 'The process starts when the stock of an item falls below its minimum. A buyer then prepares a purchase order.' },
+  { n: 2, title: 'Non-interrupting conditional boundary event', text: 'While the buyer works, it watches the demand. If the demand doubles before the order is ready, an additional path asks for a larger quantity, and the buyer\'s work continues. After the order is sent, the process waits for the delivery and ends when the stock is replenished.' },
+]} />
 
 ## How an engine notices a change
 
@@ -35,17 +64,42 @@ Inside a running instance, the engine can do this itself. A condition on a bound
 
 A conditional start event is harder, because there is no instance yet whose variables could change. The data lives somewhere else: in a warehouse system, in a database. The engine cannot watch every system in the company. In practice, a conditional start event is triggered from outside: an application tells the engine that some data has changed and asks it to evaluate the conditions of start events. At that point, the difference from a message start event becomes small, and it is worth asking which of the two describes the situation more honestly.
 
-:::note[How engines handle it]
-Camunda 7 supports conditional events in all catching positions; start events are evaluated when an application calls the engine with new variables. In Camunda 8, conditional events are documented in recent versions for start, intermediate catch, boundary and event sub-process start positions, and a boundary condition that is already true when the activity starts triggers immediately. Before using them, check the version you run, because support arrived later than for other triggers.
-:::
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Conditional events are documented in recent versions for start, intermediate catch, boundary and event sub-process start positions. A boundary condition that is already true when the activity starts triggers immediately. Check the version you run, because support arrived later than for other triggers.
+</TabItem>
+<TabItem label="Camunda 7">
+Conditional events are supported in all catching positions. Start events are evaluated when an application calls the engine with new variables.
+</TabItem>
+<TabItem label="Specification">
+The specification says when the event occurs, not how an engine notices that data has changed. That is left to the implementation.
+</TabItem>
+</Tabs>
 
 ## Conditional events, gateways and conditional flows
 
-A conditional event should not be confused with a condition on a sequence flow or on a gateway. A gateway evaluates its conditions once, when a token reaches it, and chooses a path at that moment. A conditional event waits for a condition to become true at some point in the future. If the question is "which way now?", use a gateway. If the question is "wait until this becomes true" or "react when this becomes true", use a conditional event.
+A conditional event should not be confused with a condition on a sequence flow or on a gateway.
+
+<Compare kind="options" wrong="Gateway or conditional flow" right="Conditional event">
+<div slot="weaker">
+
+Evaluates its conditions once, when a token reaches it, and chooses a path at that moment. Use it for the question "which way now?".
+
+</div>
+<div slot="better">
+
+Waits for a condition to become true at some point in the future. Use it for "wait until this becomes true" or "react when this becomes true".
+
+</div>
+</Compare>
 
 ## Common mistakes
 
-The first mistake is a condition that refers to data the engine cannot see, such as the stock level in an external system, in the hope that the engine will notice the change by itself. It will not. The second is expecting the event to fire repeatedly while the condition stays true. The third is using a conditional intermediate event as a polling loop to wait for a reply from another participant. If the reply is a message, model it as a message.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A condition on data the engine cannot see, such as stock in an external system | The engine never notices the change by itself | Have the application notify the engine, or use a message |
+| Expecting the event to fire repeatedly while the condition stays true | It fires once per change from false to true | Let the condition become false before expecting another occurrence |
+| A conditional intermediate event as a polling loop for another participant's reply | The model hides communication behind data | If the reply is a message, model it as a message |
 
 ## Sources
 
