@@ -5,6 +5,9 @@ sidebar:
   order: 4
 ---
 
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 Choreographies and conversations have been part of BPMN since version 2.0, and they solve a real problem: describing how independent parties work together without describing their insides. Yet in most projects they never appear. This page explains why, what is used in their place, and in which situations they are still the best tool.
 
 ## Why tools rarely support them
@@ -17,7 +20,11 @@ The bpmn-js library, which this site uses to display diagrams and on which Camun
 
 A process engine executes a process for one participant: it is the conductor of an orchestration. A choreography has, by definition, no conductor, so there is nothing for an engine to execute. What can be done is to use the choreography as a specification and derive from it the processes of the individual participants, or to monitor whether the messages actually exchanged follow the agreed choreography. Both are research topics with working prototypes, including approaches that check choreographies against blockchain-based records, but neither is a standard feature of commercial engines.
 
-In practice, this means that a choreography is a document, not a program. Its value lies in the agreement it records and in the checks it allows before anything is built.
+<Rule>
+In practice, a choreography is a document, not a program.
+</Rule>
+
+Its value lies in the agreement it records and in the checks it allows before anything is built.
 
 ## What is used instead
 
@@ -25,13 +32,34 @@ When a team needs to describe an exchange between parties, it most often draws a
 
 Outside BPMN, exchanges between systems are often described with **UML sequence diagrams**, which show messages between participants in the order they occur and are well known to developers. For technical interfaces, contract-oriented formats are used: OpenAPI for synchronous APIs and AsyncAPI for event-driven ones. They describe the individual messages precisely, but say little about the order of a multi-step exchange, which is exactly the part a choreography covers.
 
+| Alternative | What it shows well | What it leaves out |
+| --- | --- | --- |
+| **Collaboration diagram** with black-box pools for the partners | The own process in detail and every message to and from the partners; supported by every BPMN tool | The order of the exchange as a whole, which is spread across processes or not shown at all |
+| **UML sequence diagram** | Messages between participants in the order they occur; familiar to developers | Decisions and alternatives beyond simple fragments, and the link to the BPMN processes |
+| **OpenAPI, AsyncAPI** | Each message and interface precisely, ready for code generation | The order of a multi-step exchange |
+| **Choreography** | The order of the exchange, its decisions and who must know what | Each participant's internal work, and support in most tools |
+
 ## When it is worth drawing a choreography
 
-Despite the weak tool support, a choreography is sometimes the best way to reach an agreement. It is worth drawing when several independent organisations must agree on a multi-step exchange and none of them should impose its internal process on the others; when the order of the exchange and the decisions within it are the subject of the discussion, not the processing on either side; and when the exchange must be checked for gaps before implementation, because the sequencing rule exposes missing notifications that are easy to overlook in separate processes.
+Despite the weak tool support, a choreography is sometimes the best way to reach an agreement. Three situations call for it.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Independent parties, shared exchange', text: 'Several independent organisations must agree on a multi-step exchange, and none of them should impose its internal process on the others.' },
+  { n: 2, title: 'The order is the topic', text: 'The order of the exchange and the decisions within it are the subject of the discussion, not the processing on either side.' },
+  { n: 3, title: 'Gaps must be found early', text: 'The exchange must be checked before implementation, because the sequencing rule exposes missing notifications that are easy to overlook in separate processes.' },
+]} />
 
 A conversation diagram is worth drawing even more often, because it is simple enough to be sketched by hand on a whiteboard and still useful. At the start of any project that connects many parties, a page showing who communicates with whom about what saves many meetings.
 
-If the tool at hand cannot draw choreographies, the ideas still apply. A collaboration diagram can be checked with the same questions: does each party learn everything it needs before it acts, does each decision rest on data its owner has, and does every party know which alternative was taken? These questions are the real contribution of choreographies, and they can be asked about any model of an exchange.
+If the tool at hand cannot draw choreographies, the ideas still apply. A collaboration diagram can be checked with the same three questions.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Does each party learn everything it needs before it acts?', text: 'Follow each message flow back and check that the sender knew it was its turn.' },
+  { n: 2, title: 'Does each decision rest on data its owner has?', text: 'For every gateway, find the message or the own source that delivered the data in its condition.' },
+  { n: 3, title: 'Does every party know which alternative was taken?', text: 'After each decision, check that the first message of every branch reaches everyone who acts on it.' },
+]} />
+
+These questions are the real contribution of choreographies, and they can be asked about any model of an exchange.
 
 :::note[How engines handle it]
 Neither Camunda 7 nor Camunda 8 executes choreographies or conversation diagrams, and Camunda Modeler does not provide shapes for them. In Camunda projects, exchanges with partners are modelled as collaboration diagrams with an executable pool for the own process and empty pools for the partners, and messages are correlated through message names and correlation keys.

@@ -6,20 +6,44 @@ sidebar:
 ---
 
 import NotationFigure from '../../../../../../components/NotationFigure.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Diagram współpracy pokazuje procesy kilku uczestników i komunikaty, które sobie wysyłają. To właściwy widok, gdy odpowiadamy za jeden z tych procesów. Gdy pytanie brzmi raczej „co uzgodniliśmy z partnerami”, procesy wewnętrzne są w większości szumem: klienta nie obchodzi, jak dostawca przygotowuje ofertę, tylko to, że po zapytaniu przyjdzie oferta. Choreografia odpowiada dokładnie na to pytanie. Modeluje samą wymianę, ciąg interakcji między uczestnikami, i pomija to, co każdy z nich robi u siebie. Strona o [rodzajach diagramów](/pl/knowledge/bpmn/introduction/diagram-types/) wprowadziła tę ideę; ta strona szczegółowo opisuje notację i jej reguły.
+
+<AtAGlance symbol="choreography-task" facts={[
+  { term: 'Pokazuje', value: 'Wymianę między uczestnikami, a nie to, co każdy z nich robi u siebie' },
+  { term: 'Główny element', value: 'Zadanie choreografii: jedna interakcja między dwoma pasmami uczestników' },
+  { term: 'Kluczowa zasada', value: 'Kto zaczyna interakcję, musiał brać udział w poprzedniej' },
+  { term: 'Wykonywalna', value: 'Nie. To umowa, której musi przestrzegać proces każdego uczestnika' },
+]} />
 
 ## Orkiestracja i choreografia
 
 Proces w BPMN jest orkiestracją: jest jedna strona, która ma kontrolę, właściciel procesu, i ona decyduje, co dzieje się dalej. Choreografia takiej strony nie ma. Każdy uczestnik prowadzi własny proces i podejmuje własne decyzje, a choreografia opisuje tylko umowę między nimi: kto wysyła co do kogo, w jakiej kolejności i pod jakimi warunkami. To biznesowy odpowiednik specyfikacji interfejsu między systemami, ale wyrażony przepływem, bramkami i zdarzeniami, więc potrafi opisać wymianę, która trwa kilka rund.
 
+|  | Orkiestracja (proces) | Choreografia |
+| --- | --- | --- |
+| **Kto ma kontrolę** | Jeden właściciel, który decyduje, co dzieje się dalej | Nikt; każdy uczestnik decyduje we własnym procesie |
+| **Co opisuje** | Pracę jednego uczestnika, krok po kroku | Uzgodnioną wymianę: kto wysyła co do kogo, kiedy i pod jakimi warunkami |
+| **Kto przesuwa przepływ** | Silnik, który przesuwa token | Sami uczestnicy, z których każdy reaguje na komunikaty, które widział |
+| **Czy silnik może ją wykonać** | Tak, jeśli zamodelowano ją jako wykonywalną | Nie; to specyfikacja, z którą porównuje się procesy |
+
 Ponieważ nikt choreografią nie steruje, nie da się jej wykonać w zwykłym sensie. Jest opisem oczekiwanego zachowania, którego musi przestrzegać proces każdego uczestnika. Zmienia to sposób czytania znanych elementów przepływu i jest źródłem większości opisanych niżej reguł.
 
 ## Zadanie choreografii
 
-Centralnym elementem jest **zadanie choreografii** (choreography task), zaokrąglony prostokąt jak zwykłe zadanie, ale podzielony na pasma. Pasmo górne i dolne zawierają nazwy dwóch uczestników interakcji; nazwa interakcji jest zapisana pośrodku. Jeden z dwóch uczestników jest **uczestnikiem inicjującym**, tym, który wysyła pierwszy komunikat. Jego pasmo pozostaje niewypełnione, a pasmo drugiego uczestnika jest zacienione.
+Centralnym elementem jest **zadanie choreografii** (choreography task), zaokrąglony prostokąt jak zwykłe zadanie, ale podzielony na pasma. Znaczenie mają cztery jego części.
 
-Komunikaty interakcji można pokazać jako koperty dołączone do pasm kropkowanymi liniami. Koperta komunikatu inicjującego, tego, który rozpoczyna interakcję, jest niewypełniona. Zadanie choreografii może też obejmować odpowiedź, komunikat zwrotny wysłany przez drugiego uczestnika; jego koperta jest zacieniona. Zadanie choreografii z komunikatem inicjującym i odpowiedzią opisuje żądanie i odpowiedź jako jedną całość, i często właśnie tak myślą o tym uczestnicy.
+<DiagramLegend items={[
+  { n: 1, title: 'Pasma uczestników', text: 'Pasmo górne i dolne zawierają nazwy dwóch uczestników interakcji; nazwa interakcji jest zapisana pośrodku.' },
+  { n: 2, title: 'Uczestnik inicjujący', text: 'Jeden z dwóch uczestników wysyła pierwszy komunikat. Jego pasmo pozostaje niewypełnione, a pasmo drugiego uczestnika jest zacienione.' },
+  { n: 3, title: 'Komunikat inicjujący', text: 'Komunikaty można pokazać jako koperty dołączone do pasm kropkowanymi liniami. Koperta komunikatu, który rozpoczyna interakcję, jest niewypełniona.' },
+  { n: 4, title: 'Odpowiedź', text: 'Zadanie choreografii może też obejmować komunikat zwrotny wysłany przez drugiego uczestnika, z zacienioną kopertą. Żądanie i odpowiedź tworzą wtedy jedną całość, i często właśnie tak myślą o nich uczestnicy.' },
+]} />
 
 Położenie pasm, u góry albo u dołu, nie ma znaczenia. Uczestnik inicjujący może być u góry albo u dołu, a różne zadania choreografii na tym samym diagramie mogą układać tych samych uczestników inaczej. Liczy się cieniowanie, a nie położenie.
 
@@ -33,7 +57,13 @@ Przykład pokazuje umowę między klientem a dostawcą. Klient prosi o ofertę i
 
 Zadania choreografii łączą zwykłe przepływy sekwencji, a przepływ ma znane znaczenie: jedna interakcja następuje po drugiej. Ale kto pilnuje, żeby tak było? W procesie token przesuwa silnik. W choreografii silnika nie ma, więc następna interakcja może się zacząć tylko wtedy, gdy uczestnik, który ją inicjuje, wie, że poprzednia już się odbyła.
 
-Prowadzi to do najważniejszej reguły choreografii. **Inicjator zadania choreografii musi brać udział w zadaniu poprzedzającym**, jako nadawca albo odbiorca komunikatu. W przykładzie dostawca inicjuje „Potwierdź termin dostawy”; brał udział w „Złóż zamówienie”, bo otrzymał zamówienie, więc wie, kiedy działać. Gdyby na diagramie trzeci uczestnik, na przykład przewoźnik, inicjował interakcję zaraz po „Złóż zamówienie”, nie miałby jak się dowiedzieć, że zamówienie zostało złożone. Takiej choreografii uczestnicy nie są w stanie zrealizować sami, a specyfikacja traktuje ją jako nieprawidłową.
+Prowadzi to do najważniejszej reguły choreografii.
+
+<Rule>
+Inicjator zadania choreografii musi brać udział w zadaniu poprzedzającym, jako nadawca albo odbiorca komunikatu.
+</Rule>
+
+W przykładzie dostawca inicjuje „Potwierdź termin dostawy”; brał udział w „Złóż zamówienie”, bo otrzymał zamówienie, więc wie, kiedy działać. Gdyby na diagramie trzeci uczestnik, na przykład przewoźnik, inicjował interakcję zaraz po „Złóż zamówienie”, nie miałby jak się dowiedzieć, że zamówienie zostało złożone. Takiej choreografii uczestnicy nie są w stanie zrealizować sami, a specyfikacja traktuje ją jako nieprawidłową.
 
 Regułę łatwo sprawdzić wzrokiem: przejdź diagram i przy każdym zadaniu choreografii zapytaj, czy pasmo inicjatora pojawia się też w zadaniu poprzedzającym. Jeśli nie, brakuje jakiejś interakcji, zwykle powiadomienia, o którego zamodelowaniu ktoś zapomniał.
 
@@ -41,21 +71,57 @@ Regułę łatwo sprawdzić wzrokiem: przejdź diagram i przy każdym zadaniu cho
 
 Bramka wykluczająca w choreografii wygląda tak samo jak w procesie, ale znaczy co innego. Nie ma silnika, który oceni warunek, więc decyzję podejmuje jeden z uczestników, we własnym procesie, a pozostali mogą poznać jej wynik dopiero z następnego komunikatu. Wynikają z tego dwa warunki. Dane, na których opiera się decyzja, musi znać uczestnik, który decyduje, czyli w praktyce muszą one pochodzić z wcześniejszego komunikatu albo i tak należeć do tego uczestnika. A uczestnicy, którzy mają działać za bramką, muszą móc ustalić, która gałąź została wybrana, czyli w praktyce decyzję podejmuje uczestnik, który na każdej gałęzi inicjuje następną interakcję.
 
-W przykładzie oba warunki są spełnione. Klient decyduje, czy oferta jest do przyjęcia, korzystając z oferty, którą właśnie otrzymał, i to klient inicjuje zarówno „Złóż zamówienie”, jak i „Odrzuć ofertę”. Dostawca poznaje decyzję z komunikatu, który przyjdzie. Gdyby na jednej gałęzi diagram kazał inicjować następny krok dostawcy, dostawca musiałby zgadywać, co postanowił klient.
+W przykładzie oba warunki są spełnione. Klient decyduje, czy oferta jest do przyjęcia, korzystając z oferty, którą właśnie otrzymał.
+
+<Compare wrong="Jedną gałąź zaczyna inny uczestnik" right="Decydujący zaczyna każdą gałąź">
+<div slot="weaker">
+
+Załóżmy, że za bramką na gałęzi „nie” dostawca wysyła przypomnienie, a na gałęzi „tak” klient składa zamówienie. Decyzja zapada w procesie klienta, ale dostawca musi działać na jednej z gałęzi, choć nikt mu nie powiedział, która została wybrana. Musiałby zgadywać.
+
+</div>
+<div slot="better">
+
+Klient inicjuje zarówno „Złóż zamówienie”, jak i „Odrzuć ofertę”. Decyzja i pierwszy komunikat każdej gałęzi należą do tego samego uczestnika, więc dostawca poznaje wynik z komunikatu, który przyjdzie, i nikt nie musi zgadywać.
+
+</div>
+</Compare>
 
 Bramka oparta na zdarzeniach działa według tej samej logiki: gałąź wybiera ta interakcja, która nastąpi pierwsza. Żeby wynik był obserwowalny, alternatywne interakcje za bramką powinny albo być wysyłane przez tego samego uczestnika, albo trafiać do tego samego uczestnika, tak by przynajmniej jedna strona widziała wszystkie alternatywy i wiedziała, która z nich zaszła. Najmniej kłopotliwa jest bramka równoległa: mówi tylko, że kilka interakcji może odbyć się niezależnie od siebie.
 
 ## Zdarzenia w choreografii
 
-Zdarzenia w choreografii również tracą część znaczenia, bo nikt nie jest ich właścicielem. Zdarzenie startowe oznacza początek wymiany, a zdarzenie końcowe jej koniec, ale nie uruchamiają ani nie zatrzymują żadnego procesu; są granicami opisu. Dlatego specyfikacja ogranicza typy zdarzeń dopuszczalne w choreografii do tych, które mają sens bez centralnego właściciela. Komunikatów na przykład nie modeluje się jako osobnych zdarzeń, bo należą do zadań choreografii, a zdarzenia końcowe, które coś rzucają, na przykład błąd, nie mają do kogo tego rzucić. Timer w choreografii ma sens tylko wtedy, gdy wszyscy zaangażowani uczestnicy zgadzają się co do tego, kiedy odpala, typowo jako termin będący częścią umowy, na przykład „jeśli w ciągu 30 dni nie przyjdzie zamówienie, oferta wygasa”.
+Zdarzenia w choreografii również tracą część znaczenia, bo nikt nie jest ich właścicielem. Zdarzenie startowe oznacza początek wymiany, a zdarzenie końcowe jej koniec, ale nie uruchamiają ani nie zatrzymują żadnego procesu; są granicami opisu. Dlatego specyfikacja ogranicza typy zdarzeń do tych, które mają sens bez centralnego właściciela.
+
+| | Zdarzenie | W choreografii | Dlaczego |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> | Zwykłe zdarzenie startowe | Używane | Oznacza początek wymiany, nie uruchamiając niczyjego procesu. |
+| <BpmnSymbol name="event-end" size={26} /> | Zwykłe zdarzenie końcowe | Używane | Oznacza koniec wymiany, nie zatrzymując niczyjego procesu. |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> | Zdarzenie komunikatu | Nie jako osobne zdarzenie | Komunikaty należą do zadań choreografii, które już pokazują, kto je wysyła i kto odbiera. |
+| <BpmnSymbol name="event-end-error" size={26} /> | Rzucające zdarzenie końcowe, na przykład błąd | Nieużywane | Nie ma właściciela, do którego można je rzucić, ani zakresu, który by je przechwycił. |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> | Timer | Używany ostrożnie | Ma sens tylko wtedy, gdy wszyscy uczestnicy zgadzają się, kiedy odpala, typowo jako termin z umowy, na przykład „jeśli w ciągu 30 dni nie przyjdzie zamówienie, oferta wygasa”. |
 
 ## Znaczniki na zadaniach choreografii
 
-Zadanie choreografii może mieć znane znaczniki u dołu swojej środkowej części. Znacznik pętli oznacza, że interakcja się powtarza; znacznik wielu instancji, że odbywa się kilka razy, równolegle albo po kolei, na przykład zapytanie ofertowe wysłane do kilku dostawców. Pasmo uczestnika może też mieć własny znacznik wielu instancji, trzy pionowe kreski, co oznacza, że interakcja odbywa się z kilkoma uczestnikami tego samego rodzaju, na przykład ze wszystkimi dostawcami z krótkiej listy.
+Zadanie choreografii może mieć znane znaczniki u dołu swojej środkowej części, a pasmo uczestnika może mieć własny.
+
+| | Znacznik | Gdzie | Znaczenie |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="task-loop" size={26} /> | Pętla | Środek zadania | Interakcja się powtarza, na przykład dopóki nie zostanie dostarczony poprawny dokument. |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Wiele instancji | Środek zadania | Interakcja odbywa się kilka razy, równolegle albo po kolei, na przykład zapytanie ofertowe wysłane do kilku dostawców. |
+| | Wiele instancji, trzy pionowe kreski | Pasmo uczestnika | Interakcja odbywa się z kilkoma uczestnikami tego samego rodzaju, na przykład ze wszystkimi dostawcami z krótkiej listy. |
 
 ## Kiedy używać choreografii
 
 Choreografia jest najbardziej użyteczna, gdy kilka organizacji albo kilka niezależnych zespołów musi uzgodnić, jak ze sobą współpracują, i gdy ta umowa jest ważniejsza niż wewnętrzny proces którejkolwiek ze stron. Typowe przypadki to łańcuchy dostaw, szkody obsługiwane przez kilka firm, procedury administracji publicznej z udziałem kilku urzędów i kontrakty integracyjne między systemami należącymi do różnych zespołów. Strona o [choreografiach w praktyce](/pl/knowledge/bpmn/choreography/in-practice/) omawia granice wsparcia narzędzi i alternatywy stosowane wtedy, gdy choreografie nie wchodzą w grę.
+
+## Częste błędy
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Uczestnik inicjuje interakcję, choć nie brał udziału w poprzedniej | Nie może wiedzieć, kiedy działać; choreografii nie da się zrealizować | Dodaj brakujące powiadomienie albo niech następną interakcję zacznie uczestnik poprzedniego zadania |
+| Warunek bramki korzysta z danych, których decydujący uczestnik nie ma | Nikt nie potrafi ocenić warunku | Upewnij się, że dane przyszły we wcześniejszym komunikacie, albo przenieś decyzję do ich właściciela |
+| Gałęzie za decyzją zaczynają różni uczestnicy | Ktoś musi działać, nie wiedząc, która gałąź została wybrana | Niech decydujący inicjuje pierwszą interakcję na każdej gałęzi |
+| Timer znany tylko jednej stronie | Jeden uczestnik rezygnuje, gdy drugi wciąż działa | Wpisz termin do umowy, żeby znały go obie strony |
 
 ## Źródła
 

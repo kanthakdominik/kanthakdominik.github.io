@@ -6,20 +6,44 @@ sidebar:
 ---
 
 import NotationFigure from '../../../../../components/NotationFigure.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A collaboration diagram shows the processes of several participants and the messages they send each other. That is the right view when you are responsible for one of the processes. When the question is instead "what have we agreed with our partners", the internal processes are mostly noise: the customer does not care how the supplier prepares a quote, only that a quote arrives after a request. A choreography answers exactly that question. It models the exchange itself, the sequence of interactions between participants, and leaves out what each participant does inside. The page about [diagram types](/knowledge/bpmn/introduction/diagram-types/) introduced the idea; this page describes the notation and its rules in detail.
+
+<AtAGlance symbol="choreography-task" facts={[
+  { term: 'Shows', value: 'The exchange between participants, not what each of them does inside' },
+  { term: 'Main element', value: 'The choreography task: one interaction between two participant bands' },
+  { term: 'Key rule', value: 'Whoever starts an interaction must have taken part in the one before it' },
+  { term: 'Executable', value: 'No. It is a contract that each participant\'s own process must respect' },
+]} />
 
 ## Orchestration and choreography
 
 A process in BPMN is an orchestration: there is one party in control, the owner of the process, who decides what happens next. A choreography has no such party. Every participant runs its own process and makes its own decisions, and the choreography describes only the contract between them: who sends what to whom, in which order, and under which conditions. It is the business equivalent of an interface specification between systems, but expressed with flow, gateways and events, so it can describe conversations that take several rounds.
 
+|  | Orchestration (process) | Choreography |
+| --- | --- | --- |
+| **Who is in control** | One owner, who decides what happens next | Nobody; every participant decides inside its own process |
+| **What it describes** | The work of one participant, step by step | The agreed exchange: who sends what to whom, when and under which conditions |
+| **Who moves the flow** | The engine, which moves the token | The participants themselves, each reacting to the messages it has seen |
+| **Can an engine run it** | Yes, if it is modelled as executable | No; it is a specification to check processes against |
+
 Because nobody controls a choreography, it cannot be executed in the usual sense. It is a description of expected behaviour that each participant's own process must respect. This changes how the familiar flow elements are read, and it is the source of most of the rules described below.
 
 ## The choreography task
 
-The central element is the **choreography task**, a rounded rectangle like an ordinary task, but divided into bands. The top and bottom bands carry the names of the two participants involved in the interaction; the name of the interaction is written in the middle. One of the two participants is the **initiating participant**, the one who sends the first message. Its band is left unfilled, while the band of the other participant is shaded.
+The central element is the **choreography task**, a rounded rectangle like an ordinary task, but divided into bands. Four parts of it carry meaning.
 
-The messages of the interaction can be shown as envelopes attached to the bands with dotted lines. The envelope of the initiating message, the one that starts the interaction, is unfilled. A choreography task can also include a reply, a return message sent back by the other participant; its envelope is shaded. A choreography task with an initiating message and a reply describes a request and its response as one unit, which is often how the participants think about it.
+<DiagramLegend items={[
+  { n: 1, title: 'Participant bands', text: 'The top and bottom bands carry the names of the two participants involved in the interaction; the name of the interaction is written in the middle.' },
+  { n: 2, title: 'Initiating participant', text: 'One of the two participants sends the first message. Its band is left unfilled, while the band of the other participant is shaded.' },
+  { n: 3, title: 'Initiating message', text: 'The messages can be shown as envelopes attached to the bands with dotted lines. The envelope of the message that starts the interaction is unfilled.' },
+  { n: 4, title: 'Reply', text: 'A choreography task can also include a return message sent back by the other participant, with a shaded envelope. A request and its response then form one unit, which is often how the participants think about them.' },
+]} />
 
 The position of the bands, top or bottom, carries no meaning. The initiating participant can be at the top or at the bottom, and different choreography tasks in the same diagram can arrange the same participants differently. What matters is the shading, not the position.
 
@@ -33,7 +57,13 @@ The example shows the agreement between a customer and a supplier. The customer 
 
 Choreography tasks are connected by ordinary sequence flows, and the flow has the familiar meaning: one interaction follows another. But who makes sure that it does? In a process, the engine moves the token. In a choreography, there is no engine, so the next interaction can only start if the participant who initiates it knows that the previous one has happened.
 
-That leads to the most important rule of choreographies. **The initiator of a choreography task must have been involved in the task before it**, as the sender or the receiver of a message. In the example, the supplier initiates "Confirm delivery date"; it was involved in "Place order", because it received the order, so it knows when to act. If the diagram had a third participant, say a carrier, initiate an interaction straight after "Place order", the carrier would have no way of knowing that the order had been placed. Such a choreography cannot be enacted by the participants alone, and the specification treats it as invalid.
+That leads to the most important rule of choreographies.
+
+<Rule>
+The initiator of a choreography task must have taken part in the task before it, as the sender or the receiver of a message.
+</Rule>
+
+In the example, the supplier initiates "Confirm delivery date"; it was involved in "Place order", because it received the order, so it knows when to act. If the diagram had a third participant, say a carrier, initiate an interaction straight after "Place order", the carrier would have no way of knowing that the order had been placed. Such a choreography cannot be enacted by the participants alone, and the specification treats it as invalid.
 
 The rule is easy to check by eye: walk the diagram and, at each choreography task, ask whether the band of the initiator also appears in the task before it. When it does not, an interaction is missing, usually a notification that someone forgot to model.
 
@@ -41,21 +71,57 @@ The rule is easy to check by eye: walk the diagram and, at each choreography tas
 
 An exclusive gateway in a choreography looks the same as in a process, but it means something different. There is no engine to evaluate the condition, so the decision is taken by one of the participants, inside its own process, and the others can only learn its outcome from the next message. Two conditions follow. The data on which the decision is based must be known to the participant that decides, which in practice means it was part of an earlier message or belongs to that participant anyway. And the participants who must act after the gateway must be able to tell which branch was taken, which in practice means the decision is made by the participant who initiates the next interaction on every branch.
 
-In the example both conditions hold. The customer decides whether the quote is acceptable, using the quote it has just received, and the customer initiates both "Place order" and "Decline quote". The supplier learns the decision from whichever message arrives. Had the diagram let the supplier initiate the next step on one branch, the supplier would have had to guess what the customer decided.
+In the example both conditions hold. The customer decides whether the quote is acceptable, using the quote it has just received.
+
+<Compare wrong="Another participant starts one branch" right="The decider starts every branch">
+<div slot="weaker">
+
+Suppose that after the gateway the supplier sends a reminder on the "no" branch, while the customer places the order on the "yes" branch. The decision is taken in the customer's process, but the supplier has to act on one of the branches without having been told which one was taken. It would have to guess.
+
+</div>
+<div slot="better">
+
+The customer initiates both "Place order" and "Decline quote". The decision and the first message of each branch belong to the same participant, so the supplier learns the outcome from whichever message arrives, and nobody has to guess.
+
+</div>
+</Compare>
 
 The event-based gateway follows the same logic: the branch is chosen by whichever interaction happens first. For the outcome to be observable, the alternative interactions after the gateway should either be sent by the same participant or be received by the same participant, so that at least one party sees all the alternatives and knows which one occurred. The parallel gateway is the least problematic: it only states that several interactions can happen independently of each other.
 
 ## Events in a choreography
 
-Events in a choreography also lose some of their meaning, because nobody owns them. A start event marks the beginning of the exchange and an end event its end, but they do not trigger or stop any process; they are boundaries of the description. The specification therefore restricts which event types may be used in a choreography to those that make sense without a central owner. Messages, for example, are not modelled as separate events, because they belong in choreography tasks, and end events that throw something, such as an error, have no one to throw it to. A timer in a choreography is only meaningful if all the participants involved agree on when it fires, typically a deadline that is part of the contract, such as "if no order arrives within 30 days, the quote expires".
+Events in a choreography also lose some of their meaning, because nobody owns them. A start event marks the beginning of the exchange and an end event its end, but they do not trigger or stop any process; they are boundaries of the description. The specification therefore restricts the event types to those that make sense without a central owner.
+
+| | Event | In a choreography | Why |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="event-start" size={26} /> | None start event | Used | It marks where the exchange begins, without triggering anyone's process. |
+| <BpmnSymbol name="event-end" size={26} /> | None end event | Used | It marks where the exchange ends, without stopping anyone's process. |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> | Message event | Not used as a separate event | Messages belong in choreography tasks, which already show who sends them and who receives them. |
+| <BpmnSymbol name="event-end-error" size={26} /> | Throwing end event, such as error | Not used | There is no owner to throw it to and no scope that could catch it. |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> | Timer | Used, with care | Only meaningful if all the participants agree when it fires, typically a deadline in the contract, such as "if no order arrives within 30 days, the quote expires". |
 
 ## Markers on choreography tasks
 
-A choreography task can carry the familiar markers at the bottom of its middle area. A loop marker means that the interaction is repeated; a multi-instance marker means that it happens several times, in parallel or in sequence, for example a request for quotes sent to several suppliers. A participant band can also carry its own multi-instance marker, three vertical lines, which means that the interaction takes place with several participants of the same kind, such as all the suppliers on a shortlist.
+A choreography task can carry the familiar markers at the bottom of its middle area, and a participant band can carry one of its own.
+
+| | Marker | Where | Meaning |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="task-loop" size={26} /> | Loop | Middle of the task | The interaction is repeated, for example until a valid document is delivered. |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Multi-instance | Middle of the task | The interaction happens several times, in parallel or in sequence, for example a request for quotes sent to several suppliers. |
+| | Multi-instance, three vertical lines | Participant band | The interaction takes place with several participants of the same kind, such as all the suppliers on a shortlist. |
 
 ## When to use a choreography
 
 A choreography is most useful when several organisations, or several independent teams, must agree on how they work together, and when that agreement matters more than any one party's internal process. Supply chains, insurance claims handled by several companies, public-sector procedures involving several agencies, and integration contracts between systems owned by different teams are typical cases. The page about [choreographies in practice](/knowledge/bpmn/choreography/in-practice/) discusses the limits of tool support and the alternatives that are used when choreographies are not an option.
+
+## Common mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A participant initiates an interaction it took no part in before | It cannot know when to act; the choreography cannot be enacted | Add the missing notification, or let a participant of the previous task start the next one |
+| A gateway condition uses data the deciding participant does not have | Nobody can evaluate the condition | Make sure the data arrived in an earlier message, or move the decision to its owner |
+| Branches after a decision are started by different participants | Someone has to act without knowing which branch was taken | Let the decider initiate the first interaction on every branch |
+| A timer known only to one side | One participant gives up while the other is still acting | Write the deadline into the agreement, so that both sides know it |
 
 ## Sources
 
