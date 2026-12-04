@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zatwierdzanie to chyba najczęstszy temat modeli procesów biznesowych. Wnioski urlopowe, zamówienia zakupu, faktury, umowy, płatności powyżej limitu: w każdym z nich ktoś coś przygotowuje, a ktoś inny decyduje, czy może to pójść dalej. Podstawowy kształt jest prosty, ale to szczegóły, czyli co dzieje się po odrzuceniu, ile osób musi się zgodzić i kto może co zatwierdzać, decydują o powodzeniu procesów zatwierdzania. Ta strona opisuje wzorce, które je obejmują.
 
@@ -15,13 +18,30 @@ Zatwierdzanie to chyba najczęstszy temat modeli procesów biznesowych. Wnioski 
 
 **Rozwiązanie.** Zadanie użytkownika na decyzję, a za nim bramka wykluczająca na jego wyniku. Sama decyzja to dane, zwykle zmienna ustawiana przy zakończeniu zadania, a bramka kieruje przepływ na jej podstawie. Zadanie i bramka są rozdzielone celowo: zadanie to praca podejmowania decyzji, bramka to jej konsekwencja. Nazwanie bramki pytaniem, na przykład „Zaakceptowano?”, a jej przepływów odpowiedziami sprawia, że diagram jest czytelny bez dalszych wyjaśnień.
 
-Odrzucenie powinno prowadzić w jawne miejsce: do zdarzenia końcowego nazywającego wynik, na przykład „Wniosek odrzucony”, i zwykle do powiadomienia wnioskodawcy. Ścieżka odrzucenia, która po prostu się urywa, zostawia wnioskodawcę w oczekiwaniu.
+Odrzucenie wymaga tyle samo uwagi co akceptacja.
+
+<Compare wrong="Ścieżka odrzucenia, która się urywa" right="Odrzucenie prowadzące w jawne miejsce">
+<div slot="weaker">
+
+Przepływ z „Nie” kończy się nienazwanym zdarzeniem końcowym. Proces się kończy, ale wnioskodawca nigdy się o tym nie dowiaduje i nadal czeka.
+
+</div>
+<div slot="better">
+
+Przepływ prowadzi do powiadomienia wnioskodawcy i do zdarzenia końcowego nazywającego wynik, na przykład „Wniosek odrzucony”, więc wynik widać na diagramie i w monitoringu.
+
+</div>
+</Compare>
 
 ## Pętla poprawek
 
 **Problem.** Odrzucony wniosek nie zawsze powinien być końcem; często wnioskodawca może go poprawić i złożyć ponownie.
 
 **Rozwiązanie.** Pętla od odrzucenia z powrotem do zadania poprawy, a potem znowu do akceptacji. Pętla to naturalny kształt, ale niesie ryzyko opisane na stronie o [poprawności](/pl/knowledge/bpmn/execution/soundness/): może nigdy się nie skończyć. Dobra pętla poprawek ma więc limit, albo licznik, „po trzecim odrzuceniu wniosek zostaje zamknięty”, albo limit czasu na zadaniu poprawy, „jeśli wnioskodawca nie poprawi wniosku w ciągu dziesięciu dni, wniosek wygasa”. Strona o [pętlach](/pl/knowledge/bpmn/activities/loops/) pokazuje tę konstrukcję.
+
+<Rule>
+Każda pętla poprawek potrzebuje limitu: licznika odrzuceń albo limitu czasu na poprawę.
+</Rule>
 
 Warto też zdecydować, czy poprawiony wniosek przechodzi ponownie całą ścieżkę akceptacji, czy tylko krok, który go odrzucił. Oba warianty są uprawnione, ale prowadzą do różnych modeli, a wybór jest regułą biznesową, nie szczegółem modelowania.
 
@@ -33,17 +53,43 @@ Warto też zdecydować, czy poprawiony wniosek przechodzi ponownie całą ście�
 
 **Rozwiązanie równoległe.** Równoległe zadanie akceptacji wielu instancji, jedna instancja na akceptującego, z warunkiem zakończenia. „Wszyscy muszą zaakceptować” czeka na każdą instancję; „większość” albo „dowolne dwie osoby” kończą się, gdy tylko zostanie osiągnięty próg; „każde odrzucenie odrzuca” kończy się przy pierwszym „nie”. Mechanizm opisuje strona o [wzorcach wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/). Akceptacja równoległa jest szybsza, ale każe kilku osobom poświęcać czas na wnioski, które i tak może odrzucić jedna z nich.
 
+| Reguła biznesowa | Warunek zakończenia | Kończy się, gdy |
+| --- | --- | --- |
+| Wszyscy muszą zatwierdzić | Wszystkie instancje się zakończyły | Zdecyduje ostatni akceptujący |
+| Większość | Akceptacji jest więcej niż połowa instancji | Większość zostanie osiągnięta albo nie da się jej już osiągnąć |
+| Dowolnych dwóch | Są dwie akceptacje | Przyjdzie druga akceptacja |
+| Każde odrzucenie odrzuca | Padło odrzucenie | Przyjdzie pierwsze „nie” |
+
 ## Zasada czterech oczu
 
 **Problem.** Wrażliwe działanie, na przykład płatność, musi zostać zatwierdzone przez dwie różne osoby, tak by nikt nie mógł go przeprowadzić sam. Nazywa się to też podwójną kontrolą albo zasadą czterech oczu, a w audycie jest to jedna z form rozdzielenia obowiązków.
 
 **Rozwiązanie.** Dwa zadania akceptacji z regułą, że drugie musi wykonać ktoś inny niż pierwsze, a oba osoby inne niż wnioskodawca.
 
-<BpmnViewer src="/diagrams/bpmn/four-eyes-pl.bpmn" title="Akceptacja płatności według zasady czterech oczu, z pętlą poprawek" height="480px" />
+<BpmnViewer src="/diagrams/bpmn/four-eyes-pl.bpmn" title="Akceptacja płatności według zasady czterech oczu, z pętlą poprawek" height="480px" markers={[{ element: 'First', n: 1 }, { element: 'Second', n: 2 }, { element: 'Revise', n: 3 }]} />
 
 W przykładzie zlecenie płatności jest akceptowane dwa razy. Odrzucenie na którymkolwiek kroku odsyła je do zlecającego do poprawy, po czym przechodzi ono ponownie przez obie akceptacje.
 
+<DiagramLegend items={[
+  { n: 1, title: 'Pierwsza akceptacja', text: 'Wykonuje ją ktoś inny niż zlecający.' },
+  { n: 2, title: 'Druga akceptacja', text: 'Wykonuje ją ktoś inny niż zlecający i pierwszy akceptujący; diagram nie potrafi pokazać tej reguły, więc trzeba ją zapisać.' },
+  { n: 3, title: 'Poprawka', text: 'Odrzucenie na którymkolwiek kroku zwraca zlecenie zlecającemu, a obie akceptacje zaczynają się od nowa.' },
+]} />
+
 Diagram nie pokazuje jednak najważniejszej części wzorca: tego, że obie akceptujące osoby są różne. BPMN opisuje wykonawcę zadania przez tory i przypisanie zasobów zadania, ale nie ma notacji na „nie ta sama osoba co w poprzednim zadaniu”. Regułę trzeba więc zapisać, w adnotacji tekstowej na diagramie albo w dokumentacji zadania, i wymusić w logice przydziału systemu, który wykonuje proces. Wzorce zasobów inicjatywy Workflow Patterns nazywają ten wzorzec **rozdzieleniem obowiązków** (separation of duties); jego przeciwieństwo, **zachowanie znajomego wykonawcy** (retain familiar), wysyła zadanie do osoby, która wykonała poprzednie, na przykład po to, by ten sam urzędnik prowadził wszystkie kroki sprawy.
+
+<Compare kind="options" wrong="Rozdział obowiązków" right="Zachowanie znajomego wykonawcy">
+<div slot="weaker">
+
+Zadanie musi trafić do innej osoby niż wcześniejsze. Chroni przed nadużyciami i pomyłkami, jak w zasadzie czterech oczu.
+
+</div>
+<div slot="better">
+
+Zadanie trafia do tej samej osoby, która wykonała wcześniejsze. Oszczędza czas potrzebny na ponowne poznanie sprawy, tak by jeden urzędnik prowadził wszystkie jej kroki.
+
+</div>
+</Compare>
 
 ## Delegowanie i zastępstwa
 

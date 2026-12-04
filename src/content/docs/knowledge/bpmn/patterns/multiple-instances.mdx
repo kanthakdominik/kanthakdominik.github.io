@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Many processes contain work that must be done several times within one case: each item of an order is checked, each member of a committee votes, each supplier on a list is asked for a quote. The catalogue describes a family of patterns for this, distinguished by one question above all: when is it known how many times the work will be done? BPMN answers most of them with the [multi-instance activity](/knowledge/bpmn/activities/multi-instance/), but the details differ.
+
+| How many times is known | Example | BPMN construct |
+| --- | --- | --- |
+| **At design time** | Three checks by three departments | <BpmnSymbol name="gateway-parallel" size={26} /> one branch each, or <BpmnSymbol name="task-mi-parallel" size={26} /> a fixed number of instances |
+| **At runtime, before the work starts** | One quote per supplier on the list | <BpmnSymbol name="task-mi-parallel" size={26} /> multi-instance over a collection |
+| **Not even when the work starts** | Each expert may name another expert | <BpmnSymbol name="task-loop" size={26} /> a loop, an event sub-process, or a process per instance |
+| **Does not matter: no synchronisation** | Start a follow-up for each item and move on | <BpmnSymbol name="event-intermediate-throw-signal" size={26} /> a throw event that starts separate processes |
 
 ## Known at design time
 
@@ -15,15 +26,34 @@ Many processes contain work that must be done several times within one case: eac
 
 **Solution.** When the instances are really different, with different people, inputs or rules, a parallel gateway with one branch per instance is the clearest model. When they are the same work repeated, a multi-instance activity with a fixed number of instances, the loop cardinality, is shorter and says that the instances are equivalent. The choice is mostly about readability: three named tasks show more, one multi-instance task says more concisely that the work is the same.
 
+<Compare kind="options" wrong="Parallel gateway, one branch each" right="Multi-instance, fixed number">
+<div slot="weaker">
+
+Three named tasks, each with its own performer, inputs and rules. The reader sees at once who does what, and each branch can differ, for example with its own boundary event.
+
+</div>
+<div slot="better">
+
+One task with a loop cardinality of three. It says concisely that the work is the same three times, and a fourth instance is a change of one number rather than of the diagram.
+
+</div>
+</Compare>
+
 ## Known at runtime, before the work starts
 
 **Problem.** The number of instances varies from case to case, but it is known when the activity starts, for example the number of items in an order or the suppliers selected in an earlier step.
 
 **Solution.** A multi-instance activity driven by a collection: one instance is created for each element. This is the most common multiple-instance pattern in practice, and the one for which multi-instance activities are mainly used.
 
-<BpmnViewer src="/diagrams/bpmn/multi-instance.bpmn" title="One quote per supplier, with a time limit" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/multi-instance.bpmn" title="One quote per supplier, with a time limit" height="400px" markers={[{ element: 'Obtain', n: 1 }, { element: 'SevenDays', n: 2 }, { element: 'Compare', n: 3 }]} />
 
 In the example, a quote is obtained from every supplier on the list, in parallel. The number of suppliers is only known when the list exists, so the activity creates as many instances as there are suppliers.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Multi-instance sub-process', text: 'One instance per supplier on the list, all running in parallel.' },
+  { n: 2, title: 'Time limit', text: 'An interrupting timer ends the collection after seven days, whatever has arrived by then.' },
+  { n: 3, title: 'Continue with what exists', text: 'The quotes are compared, whether all of them arrived or only some.' },
+]} />
 
 The instances can run in parallel or in sequence, shown by three vertical or three horizontal lines. Parallel instances finish sooner; sequential ones are needed when each instance depends on the previous one, or when the same person does them all and it is clearer to give them one at a time.
 
@@ -31,7 +61,15 @@ The instances can run in parallel or in sequence, shown by three vertical or thr
 
 **Problem.** The number of instances is not known even when the work starts, because new instances may be needed while the others are running. A typical case is gathering opinions, where each expert may suggest another expert who should also be asked.
 
-**Solution.** BPMN has no direct construct for adding instances to a running multi-instance activity. The usual approaches are a loop that starts one instance at a time and checks after each one whether another is needed; an event sub-process inside a sub-process that starts a new piece of work whenever a message requests it; or a separate process started for each new instance, with the main process waiting until a condition says that all are done. Each is a compromise, and the choice depends on whether the instances must run in parallel and how the end of the work is detected.
+**Solution.** BPMN has no direct construct for adding instances to a running multi-instance activity. There are three usual approaches.
+
+<DiagramLegend items={[
+  { n: 1, title: 'A loop', text: 'It starts one instance at a time and checks after each one whether another is needed. Simple, but the instances run one after the other.' },
+  { n: 2, title: 'An event sub-process inside a sub-process', text: 'It starts a new piece of work whenever a message requests it, so instances can be added while others run.' },
+  { n: 3, title: 'A separate process per instance', text: 'The main process waits until a condition says that all are done. The most flexible, and the hardest to follow in one diagram.' },
+]} />
+
+Each is a compromise, and the choice depends on whether the instances must run in parallel and how the end of the work is detected.
 
 ## With and without synchronisation
 
@@ -43,7 +81,13 @@ By default, a multi-instance activity completes when all its instances have comp
 
 **Solution.** A completion condition on the multi-instance activity, evaluated each time an instance completes. When it becomes true, the remaining instances are cancelled and the activity completes. Typical conditions are "three quotes received", "two approvals given" or "a rejection was given". The example adds a different form of partial completion: a timer boundary event that ends the collection of quotes after seven days, whatever has arrived by then. If the timer is interrupting, the unfinished instances are cancelled and the process continues with the quotes that exist.
 
-Partial completion has a consequence worth designing for: the work done by the cancelled instances may need to be undone or at least communicated, for example by telling the remaining suppliers that the request has been withdrawn.
+Partial completion has a consequence worth designing for.
+
+<Rule>
+When instances can be cancelled, decide what happens to the work they have already done: undo it, or at least tell the people involved.
+</Rule>
+
+In the example, the remaining suppliers should be told that the request has been withdrawn.
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 support parallel and sequential multi-instance activities over a collection, with a completion condition. Both provide variables for the number of instances and the number of completed instances, which completion conditions typically use; the names differ between the two engines. Camunda 7 also accepts a fixed loop cardinality, while Camunda 8 always works from an input collection, so a fixed number of instances there is a collection of that size. In Camunda 8, an output collection can gather the result of every instance into one list. Very large collections create many instances at once, which affects performance, so for thousands of items a separate process per item or batching is usually better.

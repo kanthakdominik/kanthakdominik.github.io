@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
 
 A business transaction often spans several systems that each keep their own data: a trip booking touches an airline, a hotel and a payment provider; an order touches a warehouse, an invoicing system and a carrier. If one step fails, the steps already done must be undone, but there is no single database whose transaction could be rolled back. The **saga** is the pattern for this situation, and BPMN, with its compensation mechanism, is one of the clearest ways to express it.
 
@@ -17,27 +20,54 @@ The term comes from a 1987 paper by Hector Garcia-Molina and Kenneth Salem, who 
 
 The parts of a saga map directly to BPMN. Each step is an activity. Each activity that changes something in another system has a compensation boundary event and a compensation activity that undoes the change in business terms: cancel the booking, refund the payment, release the reserved stock. When a step fails, the process throws a compensation event, and the engine runs the compensation activities of the completed steps in reverse order. The page about [compensation and transactions](/knowledge/bpmn/execution/compensation-and-transactions/) describes the mechanism in detail.
 
-<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="A saga: trip booking with compensation" height="420px" />
+| | Part of the saga | BPMN element |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> | A local transaction, one step | An activity, usually a service task |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> | The link to its undo | A compensation boundary event on the activity |
+| <BpmnSymbol name="task" size={26} /> | The compensating transaction | A compensation activity, outside the normal flow |
+| <BpmnSymbol name="event-end-compensation" size={26} /> | The decision to roll back | A compensation throw event, often an end event |
+| | Running compensations in reverse order | Done by the engine |
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events.bpmn" title="A saga: trip booking with compensation" height="420px" markers={[{ element: 'FlightComp', n: 1 }, { element: 'CancelHotel', n: 2 }, { element: 'Paid', n: 3 }]} />
 
 In the example, a flight and a hotel are booked, and then the customer is charged. If the payment fails, the compensation end event triggers compensation: the hotel and the flight are cancelled. The happy path stays readable, because the compensation activities sit beside the steps they undo and are not part of the normal flow.
 
+<DiagramLegend items={[
+  { n: 1, title: 'Compensation boundary event', text: 'Each booking step is linked to the activity that undoes it.' },
+  { n: 2, title: 'Compensation activity', text: 'It cancels the booking in business terms, beside the step, not in the normal flow.' },
+  { n: 3, title: 'The trigger', text: 'If the payment fails, the compensation end event starts the rollback.' },
+]} />
+
 ## Orchestration and choreography
 
-The microservices literature distinguishes two ways of implementing a saga. In an **orchestrated** saga, one coordinator, the orchestrator, tells each service what to do and, on failure, tells each one to compensate. In a **choreographed** saga, there is no coordinator: each service reacts to events published by the others, and compensation is triggered by failure events travelling back through the chain.
+The microservices literature distinguishes two ways of implementing a saga.
+
+<Compare kind="options" wrong="Orchestrated saga" right="Choreographed saga">
+<div slot="weaker">
+
+One coordinator, the orchestrator, tells each service what to do and, on failure, tells each one to compensate.
+
+</div>
+<div slot="better">
+
+There is no coordinator: each service reacts to events published by the others, and compensation is triggered by failure events travelling back through the chain.
+
+</div>
+</Compare>
 
 A BPMN process executed by an engine is an orchestrated saga, with the engine as the orchestrator. Its advantage is visibility: the whole transaction, including its compensations, is one diagram, and the state of each running saga can be seen in the engine's monitoring. A choreographed saga avoids a central component, but its flow exists only in the sum of the services' behaviour, which makes it harder to understand and to change. A [choreography diagram](/knowledge/bpmn/choreography/choreography-diagrams/) can document such a saga, but no engine executes it.
 
 ## Design rules for a reliable saga
 
-**Every compensation must be possible.** A step whose effect cannot be undone, such as sending an email or shipping goods, should come as late as possible in the saga, ideally after every step that can still fail. This ordering, sometimes called putting the pivot step last, reduces the number of things that ever need compensation.
+Five rules make the difference between a saga that works in a demo and one that works in production.
 
-**Compensations must be idempotent and retryable.** A compensation may be triggered twice, or may fail and need a retry. Cancelling an already cancelled booking should succeed without effect, not fail.
-
-**Compensations must be able to find what they undo.** The data each compensation needs, a booking number or a payment reference, must be stored when the step completes, in a variable that later steps do not overwrite. In loops and multi-instance steps, each execution needs its own record.
-
-**Compensations can fail too.** A refund can be rejected. The model must say what happens then, usually by handing the case to a person, because an automatic process has run out of options. A transaction sub-process with a hazard path, or an error boundary event on the compensation, expresses this.
-
-**A saga is not isolated.** Between a step and its compensation, other processes can see the intermediate state: a seat appears booked, stock appears reserved. If this matters, the systems involved must offer reservations or pending states, such as a provisional booking that is only confirmed at the end.
+<DiagramLegend items={[
+  { n: 1, title: 'Every compensation must be possible', text: 'A step whose effect cannot be undone, such as sending an email or shipping goods, should come as late as possible in the saga, ideally after every step that can still fail. This ordering, sometimes called putting the pivot step last, reduces the number of things that ever need compensation.' },
+  { n: 2, title: 'Compensations must be idempotent and retryable', text: 'A compensation may be triggered twice, or may fail and need a retry. Cancelling an already cancelled booking should succeed without effect, not fail.' },
+  { n: 3, title: 'Compensations must be able to find what they undo', text: 'The data each compensation needs, a booking number or a payment reference, must be stored when the step completes, in a variable that later steps do not overwrite. In loops and multi-instance steps, each execution needs its own record.' },
+  { n: 4, title: 'Compensations can fail too', text: 'A refund can be rejected. The model must say what happens then, usually by handing the case to a person, because an automatic process has run out of options. A transaction sub-process with a hazard path, or an error boundary event on the compensation, expresses this.' },
+  { n: 5, title: 'A saga is not isolated', text: 'Between a step and its compensation, other processes can see the intermediate state: a seat appears booked, stock appears reserved. If this matters, the systems involved must offer reservations or pending states, such as a provisional booking that is only confirmed at the end.' },
+]} />
 
 :::note[How engines handle it]
 Camunda 7 supports compensation boundary events, compensation activities, compensation throw events and transaction sub-processes. Camunda 8 supports compensation events and handlers since version 8.5. In both engines, the saga's state survives restarts, because each step is persisted, and failed steps become incidents that an operator can resolve and retry, which makes the engine a practical saga orchestrator.

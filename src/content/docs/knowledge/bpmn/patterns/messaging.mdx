@@ -6,12 +6,26 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 As soon as a process talks to other parties, a customer, a partner, another system or another process, it has to deal with messages: sending them, waiting for them, and making sure each one reaches the right process instance. The notation for this is described on the pages about [message events](/knowledge/bpmn/events/message-events/), [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/) and [message flow](/knowledge/bpmn/collaboration/message-flow/). This page describes the patterns built from them.
 
 ## Correlation: the basis of every pattern
 
-Before the patterns, one concept. When a message arrives, the receiving side must find the process instance that is waiting for it. There may be thousands of instances waiting for a "Payment confirmed" message; the right one is identified by a **correlation key**, a value that the message and the instance share, such as an order number. Every messaging pattern relies on correlation, and most messaging problems in practice are correlation problems: a key that is missing from the message, a key that is not unique, or a key that changes during the process. A good rule is to choose the correlation key at the start of the design, make it a stable business identifier, and include it in every message.
+Before the patterns, one concept. When a message arrives, the receiving side must find the process instance that is waiting for it. There may be thousands of instances waiting for a "Payment confirmed" message; the right one is identified by a **correlation key**, a value that the message and the instance share, such as an order number. Every messaging pattern relies on correlation, and most messaging problems in practice are correlation problems: a key that is missing from the message, a key that is not unique, or a key that changes during the process.
+
+| Correlation problem | What happens | How to avoid it |
+| --- | --- | --- |
+| The key is missing from the message | The message cannot be matched to any instance | Make the key a required field of every message |
+| The key is not unique | The message reaches the wrong instance, or several | Use a business identifier that is unique for the case, such as an order number |
+| The key changes during the process | Later messages no longer find the instance | Choose a key that is stable for the whole life of the case |
+
+<Rule>
+Choose the correlation key at the start of the design, make it a stable business identifier, and include it in every message.
+</Rule>
 
 ## Request and reply
 
@@ -21,9 +35,16 @@ Before the patterns, one concept. When a message arrives, the receiving side mus
 
 **With a timeout.** A reply that takes time may never come. The reliable form of the pattern therefore waits with an [event-based gateway](/knowledge/bpmn/gateways/event-based/): the reply on one side, a timer on the other.
 
-<BpmnViewer src="/diagrams/bpmn/request-reply.bpmn" title="Request and reply with a timeout: credit report for a loan application" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/request-reply.bpmn" title="Request and reply with a timeout: credit report for a loan application" height="420px" markers={[{ element: 'Request', n: 1 }, { element: 'Wait', n: 2 }, { element: 'Report', n: 3 }, { element: 'Timeout', n: 4 }]} />
 
 In the example, the process requests a credit report and waits. If the report arrives within an hour, the application goes straight to the decision. If not, a person checks the applicant's credit manually, and the decision is taken with that result. Without the timer, a lost report would leave the application waiting for ever.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Request', text: 'A send task asks for the credit report.' },
+  { n: 2, title: 'Wait', text: 'The event-based gateway lets whichever event comes first decide.' },
+  { n: 3, title: 'Reply', text: 'If the report arrives within an hour, the application goes straight to the decision.' },
+  { n: 4, title: 'Timeout', text: 'If not, a person checks the credit manually.' },
+]} />
 
 ## Waiting for several messages
 
@@ -49,7 +70,15 @@ If only the first of the messages matters, the pattern becomes the [deferred cho
 
 **Problem.** A message can arrive before the process has reached the point where it waits for it. A payment confirmation may arrive while the order is still being checked.
 
-This is one of the most frequent problems in executable processes, and the standard does not say what happens. There are three ways to deal with it. The engine may buffer messages for a while, so that a message that arrives early is kept until a matching wait appears. The process may be restructured so that it waits for the message from the beginning, for example in a parallel branch or in a non-interrupting event sub-process that stores the message as soon as it arrives. Or the sender may be required to retry until the message is accepted. Which one to choose depends on the engine and on how far apart the message and the wait can be.
+This is one of the most frequent problems in executable processes, and the standard does not say what happens. There are three ways to deal with it.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Buffer in the engine', text: 'The engine keeps a message that arrives early for a while, until a matching wait appears.' },
+  { n: 2, title: 'Wait from the beginning', text: 'The process is restructured so that it listens for the message early, for example in a parallel branch or in a non-interrupting event sub-process that stores the message as soon as it arrives.' },
+  { n: 3, title: 'Retry by the sender', text: 'The sender repeats the message until it is accepted.' },
+]} />
+
+Which one to choose depends on the engine and on how far apart the message and the wait can be.
 
 ## Starting a process with a message
 
@@ -57,9 +86,27 @@ This is one of the most frequent problems in executable processes, and the stand
 
 **Solution.** A message start event creates a new instance for each message. To avoid duplicates, the engine or the sending side must check for an existing instance with the same business key. Some engines can enforce that only one instance per correlation key is active at a time; otherwise the check is part of the integration logic.
 
-:::note[How engines handle it]
-Camunda 8 correlates messages by message name and correlation key, and a published message can be given a time to live, during which it is buffered and correlated with a subscription that opens later; this solves the early-message problem within that time. Camunda 8 also ensures that a message start event creates at most one active instance per correlation key. Camunda 7 correlates messages through its API by message name and business key or process variables, and does not buffer: correlating a message that no instance is waiting for fails, so the caller must handle the error and retry, or the model must wait early.
-:::
+| | Pattern | BPMN construct |
+| --- | --- | --- |
+| <BpmnSymbol name="gateway-event-based" size={26} /> | Request and reply | Send, then wait for the reply or a timer behind an event-based gateway |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Waiting for several messages | Parallel block with one catch event per message |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Aggregation | Multi-instance send and receive, or a loop around a receive task |
+| <BpmnSymbol name="task-send" size={26} /> | Fire and forget | Send task, message throw event or message end event |
+| <BpmnSymbol name="event-start-message" size={26} /> | Starting with a message | Message start event, with a check for an existing instance |
+
+The engines differ noticeably here.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Camunda 8 correlates messages by message name and correlation key, and a published message can be given a time to live, during which it is buffered and correlated with a subscription that opens later; this solves the early-message problem within that time. Camunda 8 also ensures that a message start event creates at most one active instance per correlation key.
+</TabItem>
+<TabItem label="Camunda 7">
+Camunda 7 correlates messages through its API by message name and business key or process variables, and does not buffer: correlating a message that no instance is waiting for fails, so the caller must handle the error and retry, or the model must wait early.
+</TabItem>
+<TabItem label="Specification">
+The standard does not say what happens to a message that arrives before anyone waits for it, nor how duplicate instances started by the same message are prevented. Both are left to the engine and the integration around it.
+</TabItem>
+</Tabs>
 
 ## Sources
 

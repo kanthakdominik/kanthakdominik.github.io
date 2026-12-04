@@ -6,12 +6,23 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The first five patterns of the catalogue are so basic that it is easy to overlook them as patterns at all. Yet nearly every process is built from them, and nearly every modelling mistake with gateways is a mistake in one of them. This page describes each and shows them working together.
 
-<BpmnViewer src="/diagrams/bpmn/basic-patterns.bpmn" title="Order handling built from the five basic patterns" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/basic-patterns.bpmn" title="Order handling built from the five basic patterns" height="400px" markers={[{ element: 'Shipped', n: 1 }, { element: 'Split', n: 2 }, { element: 'Join', n: 3 }, { element: 'Express', n: 4 }, { element: 'Merge', n: 5 }]} />
 
 The example handles an order. When it arrives, the goods are picked and the invoice is created at the same time. When both are done, the order is shipped either by courier, for express delivery, or by post, which is the default. Every one of the five basic patterns appears in this small diagram.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Sequence', text: 'Each flow from one step to the next, such as the end of shipping leading to the end event.' },
+  { n: 2, title: 'Parallel split', text: 'Picking the goods and creating the invoice start together.' },
+  { n: 3, title: 'Synchronisation', text: 'Shipping waits until both are done.' },
+  { n: 4, title: 'Exclusive choice', text: 'Courier for express delivery, post by default.' },
+  { n: 5, title: 'Simple merge', text: 'Whichever shipping method was used, one token continues.' },
+]} />
 
 ## Sequence
 
@@ -51,11 +62,25 @@ Two rules keep the pattern safe. The conditions should be mutually exclusive, so
 
 **Solution.** An exclusive gateway used as a merge. It passes on every token that arrives, without waiting. In the example, whichever shipping method was used, the token continues to the end.
 
-The simple merge is correct only when the paths it merges are truly alternative. If two of them can be active at the same time, the merge passes both tokens on, and everything after it runs twice. This defect, the missing synchronisation, is also described on the page about soundness. A useful habit is to close every split with a merge of the same type: parallel with parallel, exclusive with exclusive. Such block-structured models make both the deadlock and the missing synchronisation impossible by construction.
+The simple merge is correct only when the paths it merges are truly alternative. If two of them can be active at the same time, the merge passes both tokens on, and everything after it runs twice. This defect, the missing synchronisation, is also described on the page about soundness. The way to avoid both defects is a habit.
+
+<Rule>
+Close every split with a merge of the same type: parallel with parallel, exclusive with exclusive.
+</Rule>
+
+Such block-structured models make both the deadlock and the missing synchronisation impossible by construction.
 
 ## Combining the patterns
 
 The five patterns combine freely, and almost every process is a nesting of them: a parallel block containing a choice, a choice leading to a sequence, a sequence ending in a parallel block. The example shows a parallel block followed by a choice block. The patterns themselves are simple; the care lies in matching each split with the right merge and in making each choice complete. The next page, [advanced branching and synchronisation](/knowledge/bpmn/patterns/advanced-branching/), deals with the cases where the simple pairs are not enough.
+
+| | Pattern | BPMN construct | What to watch |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Sequence | Sequence flow | Draw it only for a real dependency; otherwise the steps may run in parallel |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Parallel split | Parallel gateway | Prefer the explicit gateway to several unconditional flows from an activity |
+| <BpmnSymbol name="gateway-parallel" size={26} /> | Synchronisation | Parallel gateway as a merge | Every incoming path must be certain to deliver a token, or it waits for ever |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Exclusive choice | Exclusive gateway with conditions | Conditions that do not overlap, and a default flow |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Simple merge | Exclusive gateway as a merge | Only for paths that are truly alternative, or the rest runs twice |
 
 :::note[How engines handle it]
 Camunda 7 and Camunda 8 support all five basic patterns with parallel and exclusive gateways. Both evaluate the conditions of an exclusive gateway in a defined order and take the first true one, and both raise an error, an incident in Camunda 8, if no condition is true and there is no default flow.

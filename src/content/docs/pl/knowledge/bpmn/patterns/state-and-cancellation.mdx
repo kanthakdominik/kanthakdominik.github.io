@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
 
 Wzorce z poprzednich stron rozstrzygają przepływ na podstawie danych: warunek jest oceniany i wybierana jest ścieżka. Niektórych sytuacji nie da się rozstrzygnąć w ten sposób, bo czynnikiem decydującym jest coś, co jeszcze się nie wydarzyło, albo dlatego, że proces musi zareagować na zdarzenie z zewnątrz w trakcie pracy. Ta strona opisuje wzorce zależne od stanu procesu i od zdarzeń zewnętrznych oraz wzorce anulowania pracy.
 
@@ -15,15 +18,48 @@ Wzorce z poprzednich stron rozstrzygają przepływ na podstawie danych: warunek 
 
 **Rozwiązanie.** [Bramka oparta na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/), a za nią zdarzenia przechwytujące albo zadania odbioru reprezentujące alternatywy. Wygrywa pierwsze zdarzenie, które nastąpi, a pozostałe zostają wycofane.
 
-<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Odroczony wybór: przyjęta, odrzucona albo wygasła" height="420px" />
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Odroczony wybór: przyjęta, odrzucona albo wygasła" height="420px" markers={[{ element: 'Wait', n: 1 }, { element: 'Accepted', n: 2 }, { element: 'Rejected', n: 3 }, { element: 'Days30', n: 4 }]} />
 
-W przykładzie po wysłaniu oferty proces czeka na przyjęcie, odrzucenie albo upływ trzydziestu dni, w zależności od tego, co nastąpi pierwsze. Różnica wobec wyboru wykluczającego jest subtelna, ale ważna. Bramka wykluczająca decyduje w jednej chwili na podstawie tego, co wtedy wiadomo; odroczony wybór utrzymuje wszystkie opcje otwarte, dopóki nie rozstrzygnie świat. Zamodelowanie takiej sytuacji bramką wykluczającą, przez sprawdzanie pola statusu, oznacza odpytywanie i to, że proces musi zostać obudzony we właściwej chwili przez coś innego.
+W przykładzie po wysłaniu oferty proces czeka na przyjęcie, odrzucenie albo upływ trzydziestu dni, w zależności od tego, co nastąpi pierwsze. Różnica wobec wyboru wykluczającego jest subtelna, ale ważna. Bramka wykluczająca decyduje w jednej chwili na podstawie tego, co wtedy wiadomo; odroczony wybór utrzymuje wszystkie opcje otwarte, dopóki nie rozstrzygnie świat.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Bramka oparta na zdarzeniach', text: 'Token zatrzymuje się tu, a trzy alternatywy zaczynają nasłuchiwać.' },
+  { n: 2, title: 'Przyjęcie', text: 'Jeśli nadejdzie pierwsze, przygotowywana jest umowa, a pozostałe alternatywy zostają wycofane.' },
+  { n: 3, title: 'Odrzucenie', text: 'Jeśli nadejdzie pierwsze, transakcja jest przegrana.' },
+  { n: 4, title: 'Trzydzieści dni', text: 'Jeśli żaden komunikat nie nadejdzie na czas, oferta wygasa.' },
+]} />
+
+<Compare wrong="Bramka wykluczająca na statusie" right="Bramka oparta na zdarzeniach">
+<div slot="weaker">
+
+Proces sprawdza pole statusu w jednej chwili. Coś innego musi go obudzić we właściwym momencie, a jeśli jeszcze nic się nie stało, musi odpytywać raz za razem.
+
+</div>
+<div slot="better">
+
+Proces czeka na to zdarzenie, które nastąpi pierwsze. Nic nie odpytuje, a diagram pokazuje każdy sposób, w jaki czekanie może się skończyć.
+
+</div>
+</Compare>
 
 ## Kamień milowy
 
 **Problem.** Czynność wolno wykonać tylko wtedy, gdy proces jest w określonym stanie. Na przykład klient może zmienić adres dostawy tylko do chwili przekazania paczki przewoźnikowi.
 
-**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji dla kamienia milowego. Najczęstsze rozwiązanie to zamknięcie okna czasowego w zakresie: czynności, w trakcie których zmiana jest dozwolona, biegną wewnątrz podprocesu, a podproces zdarzeniowy w jego wnętrzu, nieprzerywający i uruchamiany komunikatem, obsługuje żądanie zmiany. Gdy podproces się zakończy, podproces zdarzeniowy przestaje nasłuchiwać, więc późniejsze żądanie zmiany nie znajdzie nikogo, kto na nie czeka. Alternatywą jest sprawdzenie warunku w chwili zgłoszenia zmiany, co upraszcza model, ale przenosi regułę do danych.
+**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji dla kamienia milowego. Najczęstsze rozwiązanie to zamknięcie okna czasowego w zakresie: czynności, w trakcie których zmiana jest dozwolona, biegną wewnątrz podprocesu, a podproces zdarzeniowy w jego wnętrzu, nieprzerywający i uruchamiany komunikatem, obsługuje żądanie zmiany. Gdy podproces się zakończy, podproces zdarzeniowy przestaje nasłuchiwać, więc późniejsze żądanie zmiany nie znajdzie nikogo, kto na nie czeka. 
+
+<Compare kind="options" wrong="Zakres z podprocesem zdarzeniowym" right="Warunek w chwili zgłoszenia">
+<div slot="weaker">
+
+Okno czasowe widać na diagramie: zmiana jest możliwa dokładnie wtedy, gdy trwa podproces. Reguła nie potrzebuje dodatkowych danych.
+
+</div>
+<div slot="better">
+
+Model pozostaje prostszy: żądanie zmiany jest przyjmowane albo odrzucane po sprawdzeniu statusu. Reguła przenosi się do danych, gdzie czytelnik diagramu jej nie widzi.
+
+</div>
+</Compare>
 
 ## Przeplatane wykonanie
 
@@ -43,15 +79,36 @@ W przykładzie po wysłaniu oferty proces czeka na przyjęcie, odrzucenie albo u
 
 **Rozwiązanie.** Umieścić grupę w podprocesie i przyczepić do niego przerywające zdarzenie brzegowe. Gdy zdarzenie odpali, wszystko wewnątrz podprocesu zostaje naraz przerwane, jak opisuje strona o [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/).
 
-<BpmnViewer src="/diagrams/bpmn/cancel-region-pl.bpmn" title="Anulowanie obszaru: zamówienie anulowane w trakcie realizacji" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/cancel-region-pl.bpmn" title="Anulowanie obszaru: zamówienie anulowane w trakcie realizacji" height="460px" markers={[{ element: 'Fulfil', n: 1 }, { element: 'Cancelled', n: 2 }, { element: 'Ship', n: 3 }]} />
 
 W przykładzie komunikat anulowania może nadejść w dowolnej chwili realizacji zamówienia. Zdarzenie brzegowe na „Zrealizuj zamówienie” zatrzymuje to, co akurat trwa, i prowadzi do zwrotu płatności. Gdy paczka zostanie przekazana przewoźnikowi, podproces jest już zakończony i anulowanie nie jest tu przechwytywane, co jest zarazem prostym kamieniem milowym: obszar określa, kiedy anulowanie jest możliwe.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Obszar', text: 'Kompletowanie i pakowanie biegną wewnątrz podprocesu.' },
+  { n: 2, title: 'Anulowanie', text: 'Przerywające brzegowe zdarzenie komunikatu zatrzymuje to, co akurat trwa w środku, i prowadzi do zwrotu płatności.' },
+  { n: 3, title: 'Za obszarem', text: 'Gdy paczka zostanie przekazana, anulowanie nie jest już tu przechwytywane: obszar jest też kamieniem milowym.' },
+]} />
 
 ## Anulowanie przypadku
 
 **Problem.** Całą instancję procesu trzeba zatrzymać, gdziekolwiek jest, na przykład gdy klient wycofuje wniosek.
 
-**Rozwiązanie.** Są dwie dobre opcje. Przerywający **podproces zdarzeniowy** na najwyższym poziomie procesu, uruchamiany komunikatem albo sygnałem anulującym przypadek, przerywa wszystko inne, a potem wykonuje własne sprzątanie, na przykład powiadamia zaangażowane osoby. Albo **zdarzenie końcowe zakończenia (terminate)** na ścieżce, do której proces dochodzi, gdy sam decyduje się zatrzymać. Podproces zdarzeniowy jest lepszym wyborem, gdy anulowanie przychodzi z zewnątrz i może nadejść w każdej chwili; zdarzenie zakończenia, gdy proces sam dochodzi do punktu, w którym cała pozostała praca straciła sens.
+**Rozwiązanie.** Są dwie dobre opcje. Przerywający **podproces zdarzeniowy** na najwyższym poziomie procesu, uruchamiany komunikatem albo sygnałem anulującym przypadek, przerywa wszystko inne, a potem wykonuje własne sprzątanie, na przykład powiadamia zaangażowane osoby. Albo **zdarzenie końcowe zakończenia (terminate)** na ścieżce, do której proces dochodzi, gdy sam decyduje się zatrzymać. 
+
+Każda z nich pasuje do innej sytuacji.
+
+<Compare kind="options" wrong="Przerywający podproces zdarzeniowy" right="Zdarzenie końcowe zakończenia">
+<div slot="weaker">
+
+Anulowanie przychodzi z zewnątrz i może nadejść w każdej chwili. Podproces zdarzeniowy zatrzymuje wszystko, a potem wykonuje własne sprzątanie.
+
+</div>
+<div slot="better">
+
+Proces sam dochodzi do punktu, w którym cała pozostała praca straciła sens, i stamtąd kończy wszystko.
+
+</div>
+</Compare>
 
 Anulowanie instancji z zewnątrz, przez narzędzie administracyjne albo API, również ją kończy, ale nie zostawia w modelu śladu powodu i nie wykonuje sprzątania. Służy do utrzymania, a nie do biznesowych anulowań.
 
@@ -60,6 +117,15 @@ Anulowanie instancji z zewnątrz, przez narzędzie administracyjne albo API, ró
 **Problem.** Czynność wielu instancji trzeba zatrzymać, w całości albo gdy zakończy się wystarczająco wiele instancji.
 
 **Rozwiązanie.** Przerywające zdarzenie brzegowe na czynności wielu instancji anuluje wszystkie jej instancje; warunek zakończenia anuluje pozostałe, gdy stanie się prawdziwy. Oba mechanizmy opisuje strona o [wzorcach wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/).
+
+Wzorce anulowania różnią się tym, ile zatrzymują.
+
+| | Anuluje | Konstrukcja BPMN |
+| --- | --- | --- |
+| <BpmnSymbol name="event-boundary-timer" size={26} /> | Jedną czynność | Przerywające zdarzenie brzegowe na czynności |
+| <BpmnSymbol name="subprocess" size={26} /> | Obszar pracy | Podproces z przerywającym zdarzeniem brzegowym |
+| <BpmnSymbol name="event-subprocess" size={26} /> | Cały przypadek | Przerywający podproces zdarzeniowy na najwyższym poziomie albo zdarzenie końcowe zakończenia |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> | Wiele instancji | Zdarzenie brzegowe na czynności wielu instancji albo warunek zakończenia |
 
 :::note[Jak to obsługują silniki]
 Camunda 7 i Camunda 8 obsługują bramkę opartą na zdarzeniach, przerywające i nieprzerywające zdarzenia brzegowe na zadaniach i podprocesach, podprocesy zdarzeniowe i zdarzenie końcowe zakończenia, więc wszystkie wzorce z tej strony poza przeplatanym wykonaniem można zbudować bezpośrednio. Podprocesy ad hoc są obsługiwane w nowszych wersjach Camundy 8; Camunda 7 ich nie wykonuje, więc przed oparciem się na nich warto sprawdzić zakres obsługi używanej wersji.

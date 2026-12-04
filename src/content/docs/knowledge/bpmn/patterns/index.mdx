@@ -1,0 +1,84 @@
+---
+title: "Patterns: overview"
+description: "Where process patterns come from, the Workflow Patterns initiative and its catalogue, how the patterns map to BPMN, and how to read the pattern pages in this chapter."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Timeline from '../../../../../components/Timeline.astro';
+
+Most process models, however different their subject, are built from a small number of recurring shapes. An order is checked by two departments at once and then continues; a request is approved or rejected; a reminder goes out if nobody reacts within two days; a payment is refunded if the order is cancelled. These shapes are **patterns**: proven solutions to problems that come up again and again. Knowing them saves time, because a modeller who recognises a pattern does not have to invent a solution, and it improves quality, because the known solution has already been examined for the mistakes that a new one would probably repeat.
+
+## Where the patterns come from
+
+The best-known catalogue of process patterns is the work of the **Workflow Patterns initiative**, started around the year 2000 by Wil van der Aalst, Arthur ter Hofstede and their colleagues at Eindhoven University of Technology and Queensland University of Technology. Their goal was not to promote a notation but to compare the workflow systems of the time. They collected the situations that occur in real processes, described each one independently of any tool, and then checked which systems could express it.
+
+The first catalogue, published in 2003, described twenty control-flow patterns. A revised version from 2006 extended it to more than forty and sharpened the definitions. Alongside the control-flow patterns, the initiative published catalogues of data patterns, about how data is passed and visible; resource patterns, about how work is assigned to people; and exception handling patterns. The catalogues were used to evaluate many languages and products, BPMN among them, and they influenced the design of BPMN 2.0 itself: several constructs, such as the event-based gateway and the complex gateway, exist mainly because a pattern needed them.
+
+<Timeline items={[
+  { date: 'Around 2000', track: 'general', title: 'Workflow Patterns initiative', text: 'Researchers in Eindhoven and Brisbane start collecting the situations that occur in real processes, to compare workflow systems.' },
+  { date: '2003', track: 'general', title: 'First catalogue', text: 'Twenty control-flow patterns, each described independently of any tool.' },
+  { date: '2006', track: 'general', title: 'Revised catalogue', text: 'More than forty control-flow patterns with sharper definitions, next to catalogues of data, resource and exception handling patterns.' },
+  { date: '2011', track: 'general', title: 'BPMN 2.0', text: 'The new version of the standard includes constructs, such as the event-based and the complex gateway, that exist mainly because a pattern needed them.' },
+]} />
+
+## How the patterns map to BPMN
+
+Some patterns map one to one to a BPMN element. The parallel split is the parallel gateway; the deferred choice is the event-based gateway. Others need a combination of elements, such as a sub-process with a boundary event to cancel a region of work. A few have no direct equivalent and must be approximated, usually with conditions on data. The pages in this chapter show for each pattern the BPMN construct that expresses it best, explain the alternatives, and say where the construct is weak.
+
+| Mapping | Example | BPMN construct |
+| --- | --- | --- |
+| **One to one** | Parallel split, deferred choice | <BpmnSymbol name="gateway-parallel" size={26} /> parallel gateway, <BpmnSymbol name="gateway-event-based" size={26} /> event-based gateway |
+| **Combination** | Cancel region | <BpmnSymbol name="subprocess" size={26} /> sub-process with an interrupting <BpmnSymbol name="event-boundary-message" size={26} /> boundary event |
+| **Approximation** | Milestone | <BpmnSymbol name="event-intermediate-conditional" size={26} /> conditions on data |
+
+The original catalogue describes patterns abstractly, with names such as "Structured Synchronizing Merge" or "Cancelling Partial Join". These names are precise but not always intuitive. The pages use them where it helps to find the pattern in the literature, but they focus on what the pattern does and when it is needed.
+
+## The pages of this chapter
+
+The chapter starts with the control-flow patterns from the catalogue, in order of difficulty.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/patterns/basic-control-flow/', symbol: 'gateway-parallel', title: 'Basic control flow', text: 'Sequence, parallel paths and choices, and how to pair splits with merges.' },
+  { href: '/knowledge/bpmn/patterns/advanced-branching/', symbol: 'gateway-inclusive', title: 'Advanced branching', text: 'Multiple choices, discriminators and partial joins.' },
+  { href: '/knowledge/bpmn/patterns/multiple-instances/', symbol: 'task-mi-parallel', title: 'Multiple instances', text: 'The same work done many times, with and without synchronisation.' },
+  { href: '/knowledge/bpmn/patterns/state-and-cancellation/', symbol: 'gateway-event-based', title: 'State and cancellation', text: 'Deferred choice, milestones, and cancelling activities, regions and cases.' },
+]} />
+
+It then turns to practical patterns that every process designer meets, regardless of the catalogue.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/patterns/time/', symbol: 'event-boundary-timer', title: 'Time', text: 'Deadlines, reminders and timeouts.' },
+  { href: '/knowledge/bpmn/patterns/approvals/', symbol: 'task-user', title: 'Approvals', text: 'Single and multiple approvers, revision loops and the four-eyes principle.' },
+  { href: '/knowledge/bpmn/patterns/messaging/', symbol: 'event-intermediate-message', title: 'Messaging', text: 'Correlation, request and reply, aggregation and messages that arrive early.' },
+  { href: '/knowledge/bpmn/patterns/saga/', symbol: 'event-boundary-compensation', title: 'Compensation and the saga', text: 'Long-running distributed transactions that are undone step by step.' },
+  { href: '/knowledge/bpmn/patterns/exceptions/', symbol: 'event-boundary-error', title: 'Exception handling', text: 'Business errors in the model, technical failures in the engine.' },
+]} />
+
+## How to read a pattern page
+
+Each pattern is described in the same order.
+
+<Steps>
+
+1. **The problem.** The situation in the process that the pattern solves, in one or two sentences.
+
+2. **The solution.** The BPMN construct that expresses the pattern best, and the alternatives.
+
+3. **A diagram,** where it helps, with numbered markers explained below it.
+
+4. **Variants and pitfalls.** What changes in the related cases and where the construct is weak. Where engines behave in a way that matters, a short note says how Camunda 7 and Camunda 8 handle it.
+
+</Steps>
+
+A pattern is a starting point, not a template to copy blindly: a real process often combines several, and the art is in recognising which ones and fitting them together without breaking the rules described in the chapter on [execution semantics](/knowledge/bpmn/execution/token-game/).
+
+## Sources
+
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/), with the control-flow, data, resource and exception handling catalogues
+- [Workflow Patterns: control-flow patterns](http://www.workflowpatterns.com/patterns/control/)
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN)
