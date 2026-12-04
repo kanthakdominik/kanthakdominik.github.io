@@ -34,7 +34,9 @@ The **Execution semantics** chapter brings the rules of the earlier chapters tog
 
 The **Choreographies and conversations** chapter turns to the views that describe how independent parties work together without showing their internal processes: [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/), [sub-choreographies and gateways in choreographies](/knowledge/bpmn/choreography/sub-choreography/), [conversations](/knowledge/bpmn/choreography/conversation-diagrams/) and, because tools hardly support them, [choreographies in practice](/knowledge/bpmn/choreography/in-practice/).
 
-The following chapters are being written and will appear one at a time: **Patterns**, **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
+The **Patterns** chapter collects proven solutions to recurring problems. After an [overview](/knowledge/bpmn/patterns/) of the Workflow Patterns catalogue, it covers [basic control flow](/knowledge/bpmn/patterns/basic-control-flow/), [advanced branching and synchronisation](/knowledge/bpmn/patterns/advanced-branching/), [multiple instances](/knowledge/bpmn/patterns/multiple-instances/) and [state and cancellation](/knowledge/bpmn/patterns/state-and-cancellation/), and then the practical patterns for [time](/knowledge/bpmn/patterns/time/), [approvals](/knowledge/bpmn/patterns/approvals/), [messaging](/knowledge/bpmn/patterns/messaging/), [the saga](/knowledge/bpmn/patterns/saga/) and [exception handling](/knowledge/bpmn/patterns/exceptions/).
+
+The following chapters are being written and will appear one at a time: **Good practices** and **Bad practices and anti-patterns**, where every problem is shown as a pair of diagrams: wrong and right.
 
 At the end of the section there is a [glossary](/knowledge/bpmn/glossary/) that pairs the English terms from the specification with the Polish terms used in the Polish version of this site. It grows with each chapter.
 

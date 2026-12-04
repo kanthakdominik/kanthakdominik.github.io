@@ -1,0 +1,68 @@
+---
+title: "Messaging and correlation"
+description: "Patterns for communication between processes and systems: request and reply with a timeout, waiting for several messages, aggregation, fire and forget, and the problem of a message that arrives before the process waits for it."
+sidebar:
+  order: 7
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+As soon as a process talks to other parties, a customer, a partner, another system or another process, it has to deal with messages: sending them, waiting for them, and making sure each one reaches the right process instance. The notation for this is described on the pages about [message events](/knowledge/bpmn/events/message-events/), [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/) and [message flow](/knowledge/bpmn/collaboration/message-flow/). This page describes the patterns built from them.
+
+## Correlation: the basis of every pattern
+
+Before the patterns, one concept. When a message arrives, the receiving side must find the process instance that is waiting for it. There may be thousands of instances waiting for a "Payment confirmed" message; the right one is identified by a **correlation key**, a value that the message and the instance share, such as an order number. Every messaging pattern relies on correlation, and most messaging problems in practice are correlation problems: a key that is missing from the message, a key that is not unique, or a key that changes during the process. A good rule is to choose the correlation key at the start of the design, make it a stable business identifier, and include it in every message.
+
+## Request and reply
+
+**Problem.** The process asks another party for something and needs the answer to continue.
+
+**Solution.** A send task or intermediate message throw event for the request, followed by a receive task or intermediate message catch event for the reply. If the other party is a system that answers immediately, a single service task that calls it and waits for the response is simpler; the separate send and receive steps are for replies that take time, such as minutes, hours or days.
+
+**With a timeout.** A reply that takes time may never come. The reliable form of the pattern therefore waits with an [event-based gateway](/knowledge/bpmn/gateways/event-based/): the reply on one side, a timer on the other.
+
+<BpmnViewer src="/diagrams/bpmn/request-reply.bpmn" title="Request and reply with a timeout: credit report for a loan application" height="420px" />
+
+In the example, the process requests a credit report and waits. If the report arrives within an hour, the application goes straight to the decision. If not, a person checks the applicant's credit manually, and the decision is taken with that result. Without the timer, a lost report would leave the application waiting for ever.
+
+## Waiting for several messages
+
+**Problem.** The process needs several messages, from different parties or about different things, before it can continue, and they may arrive in any order.
+
+**Solution.** A parallel gateway with one catch event or receive task on each branch, and a parallel merge after them. Each branch waits for its own message, in whatever order they come. If waiting for all of them could take too long, the whole block belongs in a sub-process with a timer boundary event.
+
+If only the first of the messages matters, the pattern becomes the [deferred choice](/knowledge/bpmn/patterns/state-and-cancellation/) and the event-based gateway is the right construct instead.
+
+## Aggregation
+
+**Problem.** An unknown or variable number of messages of the same kind must be collected, for example replies from all the suppliers that were asked for a quote.
+
+**Solution.** When the requests are sent by the process itself, a multi-instance sub-process containing a send and a receive per recipient keeps each request together with its reply, and its completion condition or a boundary timer decides when enough replies have arrived. When the messages arrive without a request, a loop around a receive task, with a condition or a timer that ends the collection, is the usual approximation. In both cases each message must carry the key of the instance that collects them.
+
+## Fire and forget
+
+**Problem.** The process informs another party but does not need an answer.
+
+**Solution.** A send task, an intermediate message throw event or a message end event. The process continues immediately. This is the simplest pattern, but it hides one decision: whether the message must be delivered reliably. BPMN assumes that a sent message arrives; in a real system, delivery is the responsibility of the infrastructure, and a process that must be sure the message arrived needs an acknowledgement, which turns the pattern back into request and reply.
+
+## A message that arrives too early
+
+**Problem.** A message can arrive before the process has reached the point where it waits for it. A payment confirmation may arrive while the order is still being checked.
+
+This is one of the most frequent problems in executable processes, and the standard does not say what happens. There are three ways to deal with it. The engine may buffer messages for a while, so that a message that arrives early is kept until a matching wait appears. The process may be restructured so that it waits for the message from the beginning, for example in a parallel branch or in a non-interrupting event sub-process that stores the message as soon as it arrives. Or the sender may be required to retry until the message is accepted. Which one to choose depends on the engine and on how far apart the message and the wait can be.
+
+## Starting a process with a message
+
+**Problem.** An incoming message should start a new process instance, but only if no instance for the same business case exists yet; otherwise, it should be delivered to the existing instance.
+
+**Solution.** A message start event creates a new instance for each message. To avoid duplicates, the engine or the sending side must check for an existing instance with the same business key. Some engines can enforce that only one instance per correlation key is active at a time; otherwise the check is part of the integration logic.
+
+:::note[How engines handle it]
+Camunda 8 correlates messages by message name and correlation key, and a published message can be given a time to live, during which it is buffered and correlated with a subscription that opens later; this solves the early-message problem within that time. Camunda 8 also ensures that a message start event creates at most one active instance per correlation key. Camunda 7 correlates messages through its API by message name and business key or process variables, and does not buffer: correlating a message that no instance is waiting for fails, so the caller must handle the error and retry, or the model must wait early.
+:::
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sections on messages, message events and correlation
+- [Camunda 8 documentation: messages](https://docs.camunda.io/docs/components/concepts/messages/)
+- [Gregor Hohpe and Bobby Woolf: Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/), the classic catalogue of messaging patterns, including request-reply and aggregator

@@ -1,0 +1,71 @@
+---
+title: "State-based and cancellation patterns"
+description: "The deferred choice, the milestone and interleaved routing, and the cancellation of an activity, a region and a whole case, with the BPMN constructs that express each pattern."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The patterns on the previous pages decide the flow with data: a condition is evaluated, and a path is chosen. Some situations cannot be decided that way, because the deciding factor is something that has not happened yet, or because the process must react to an event that arrives from outside while the work is in progress. This page describes the patterns that depend on the state of the process and on outside events, and the patterns for cancelling work.
+
+## Deferred choice
+
+**Problem.** The process must choose between alternatives, but the choice is not made by evaluating data; it is made by whichever of several events happens first. The customer may accept the quote, reject it, or not answer at all.
+
+**Solution.** The [event-based gateway](/knowledge/bpmn/gateways/event-based/), followed by the catching events or receive tasks that represent the alternatives. The first event to occur wins, and the others are withdrawn.
+
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway.bpmn" title="Deferred choice: accepted, rejected or expired" height="420px" />
+
+In the example, after sending the quote the process waits for an acceptance, a rejection or thirty days, whichever comes first. The difference from the exclusive choice is subtle but important. An exclusive gateway decides at one moment based on what is known then; the deferred choice keeps every option open until the world decides. Modelling such a situation with an exclusive gateway, by checking a status field, means polling, and it means the process must be woken up at the right moment by something else.
+
+## Milestone
+
+**Problem.** An activity may only be done while the process is in a certain state. For example, a customer may change the delivery address only until the parcel has been handed to the carrier.
+
+**Solution.** BPMN has no direct construct for a milestone. The most common solution is to put the window of time into a scope: the activities during which the change is allowed run inside a sub-process, and an event sub-process inside it, non-interrupting and started by a message, handles the change request. Once the sub-process has completed, the event sub-process no longer listens, so a later change request finds no one waiting. The alternative is to check a condition at the moment the change is requested, which keeps the model simpler but moves the rule into data.
+
+## Interleaved routing
+
+**Problem.** Several activities must all be done, in any order, but never two at the same time, for example several checks performed by the same person on the same physical file.
+
+**Solution.** An [ad-hoc sub-process](/knowledge/bpmn/activities/ad-hoc-subprocess/) with sequential ordering, which lets the performer choose the order while ensuring that only one activity runs at a time. In executable models, where ad-hoc sub-processes are not always supported, a sequential order chosen at design time is the pragmatic approximation.
+
+## Cancel activity
+
+**Problem.** An activity that is running must be stopped when something happens, for example a review that takes too long.
+
+**Solution.** An interrupting [boundary event](/knowledge/bpmn/events/boundary-events/) on the activity: a timer, a message, a signal or a condition. When it fires, the activity is terminated and the process continues along the boundary path. The page about [time patterns](/knowledge/bpmn/patterns/time/) shows the common case of a timeout.
+
+## Cancel region
+
+**Problem.** A group of activities must be stopped together when something happens, wherever the work inside the group currently is. A cancellation of an order should stop the picking and the packing, whichever of them is in progress.
+
+**Solution.** Put the group into a sub-process and attach an interrupting boundary event to it. When the event fires, everything inside the sub-process is terminated at once, as described on the page about [scopes and propagation](/knowledge/bpmn/execution/scopes-and-propagation/).
+
+<BpmnViewer src="/diagrams/bpmn/cancel-region.bpmn" title="Cancel region: an order cancelled during fulfilment" height="460px" />
+
+In the example, a cancellation message can arrive at any time while the order is being fulfilled. The boundary event on "Fulfil order" stops whatever is in progress and leads to a refund. Once the parcel has been handed over to the carrier, the sub-process has completed, and a cancellation is no longer caught here, which is also a simple milestone: the region defines when the cancellation is possible.
+
+## Cancel case
+
+**Problem.** The whole process instance must be stopped, wherever it is, for example when a customer withdraws an application.
+
+**Solution.** There are two good options. An interrupting **event sub-process** at the top level of the process, started by the message or signal that cancels the case, terminates everything else and then runs its own cleanup, such as notifying the people involved. Alternatively, a **terminate end event** on a path that the process reaches when it decides to stop. The event sub-process is the better choice when the cancellation comes from outside and can arrive at any time; the terminate end event when the process itself reaches a point where all other work has become pointless.
+
+Cancelling an instance from outside, through an administrative tool or an API, also ends it, but leaves no trace of the reason in the model and runs no cleanup. It is meant for operations, not for business cancellations.
+
+## Cancelling multiple instances
+
+**Problem.** A multi-instance activity must be stopped, either entirely or once enough instances have completed.
+
+**Solution.** An interrupting boundary event on the multi-instance activity cancels all its instances; a completion condition cancels the remaining ones once it becomes true. Both are described on the page about [multiple-instance patterns](/knowledge/bpmn/patterns/multiple-instances/).
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 support the event-based gateway, interrupting and non-interrupting boundary events on tasks and sub-processes, event sub-processes and the terminate end event, so all the patterns on this page except interleaved routing can be built directly. Ad-hoc sub-processes are supported in Camunda 8 in recent versions; in Camunda 7 they are not supported for execution, so check the coverage of the version you use before relying on them.
+:::
+
+## Sources
+
+- [Workflow Patterns: control-flow patterns](http://www.workflowpatterns.com/patterns/control/), the state-based and cancellation patterns
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sections on the event-based gateway, boundary events and event sub-processes

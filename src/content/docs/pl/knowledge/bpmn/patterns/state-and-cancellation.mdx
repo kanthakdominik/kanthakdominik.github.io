@@ -1,0 +1,71 @@
+---
+title: "Wzorce stanu i anulowania"
+description: "Odroczony wybór, kamień milowy i przeplatane wykonanie oraz anulowanie czynności, obszaru i całego przypadku, z konstrukcjami BPMN, które wyrażają każdy z tych wzorców."
+sidebar:
+  order: 4
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Wzorce z poprzednich stron rozstrzygają przepływ na podstawie danych: warunek jest oceniany i wybierana jest ścieżka. Niektórych sytuacji nie da się rozstrzygnąć w ten sposób, bo czynnikiem decydującym jest coś, co jeszcze się nie wydarzyło, albo dlatego, że proces musi zareagować na zdarzenie z zewnątrz w trakcie pracy. Ta strona opisuje wzorce zależne od stanu procesu i od zdarzeń zewnętrznych oraz wzorce anulowania pracy.
+
+## Odroczony wybór
+
+**Problem.** Proces musi wybrać między alternatywami, ale wybór nie wynika z oceny danych; wynika z tego, które z kilku zdarzeń nastąpi pierwsze. Klient może przyjąć ofertę, odrzucić ją albo w ogóle nie odpowiedzieć.
+
+**Rozwiązanie.** [Bramka oparta na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/), a za nią zdarzenia przechwytujące albo zadania odbioru reprezentujące alternatywy. Wygrywa pierwsze zdarzenie, które nastąpi, a pozostałe zostają wycofane.
+
+<BpmnViewer src="/diagrams/bpmn/event-based-gateway-pl.bpmn" title="Odroczony wybór: przyjęta, odrzucona albo wygasła" height="420px" />
+
+W przykładzie po wysłaniu oferty proces czeka na przyjęcie, odrzucenie albo upływ trzydziestu dni, w zależności od tego, co nastąpi pierwsze. Różnica wobec wyboru wykluczającego jest subtelna, ale ważna. Bramka wykluczająca decyduje w jednej chwili na podstawie tego, co wtedy wiadomo; odroczony wybór utrzymuje wszystkie opcje otwarte, dopóki nie rozstrzygnie świat. Zamodelowanie takiej sytuacji bramką wykluczającą, przez sprawdzanie pola statusu, oznacza odpytywanie i to, że proces musi zostać obudzony we właściwej chwili przez coś innego.
+
+## Kamień milowy
+
+**Problem.** Czynność wolno wykonać tylko wtedy, gdy proces jest w określonym stanie. Na przykład klient może zmienić adres dostawy tylko do chwili przekazania paczki przewoźnikowi.
+
+**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji dla kamienia milowego. Najczęstsze rozwiązanie to zamknięcie okna czasowego w zakresie: czynności, w trakcie których zmiana jest dozwolona, biegną wewnątrz podprocesu, a podproces zdarzeniowy w jego wnętrzu, nieprzerywający i uruchamiany komunikatem, obsługuje żądanie zmiany. Gdy podproces się zakończy, podproces zdarzeniowy przestaje nasłuchiwać, więc późniejsze żądanie zmiany nie znajdzie nikogo, kto na nie czeka. Alternatywą jest sprawdzenie warunku w chwili zgłoszenia zmiany, co upraszcza model, ale przenosi regułę do danych.
+
+## Przeplatane wykonanie
+
+**Problem.** Kilka czynności musi zostać wykonanych, w dowolnej kolejności, ale nigdy dwie naraz, na przykład kilka sprawdzeń wykonywanych przez tę samą osobę na tej samej papierowej teczce.
+
+**Rozwiązanie.** [Podproces ad hoc](/pl/knowledge/bpmn/activities/ad-hoc-subprocess/) z kolejnością sekwencyjną, który pozwala wykonującemu wybrać kolejność, a jednocześnie zapewnia, że naraz biegnie tylko jedna czynność. W modelach wykonywalnych, gdzie podprocesy ad hoc nie zawsze są obsługiwane, pragmatycznym przybliżeniem jest kolejność ustalona w czasie projektowania.
+
+## Anulowanie czynności
+
+**Problem.** Trwającą czynność trzeba zatrzymać, gdy coś się wydarzy, na przykład recenzję, która trwa za długo.
+
+**Rozwiązanie.** Przerywające [zdarzenie brzegowe](/pl/knowledge/bpmn/events/boundary-events/) na czynności: czasowe, komunikatu, sygnału albo warunkowe. Gdy odpali, czynność zostaje przerwana, a proces idzie dalej ścieżką zdarzenia brzegowego. Strona o [wzorcach czasu](/pl/knowledge/bpmn/patterns/time/) pokazuje typowy przypadek limitu czasu.
+
+## Anulowanie obszaru
+
+**Problem.** Grupę czynności trzeba zatrzymać razem, gdy coś się wydarzy, niezależnie od tego, w którym miejscu grupy akurat jest praca. Anulowanie zamówienia powinno zatrzymać kompletowanie i pakowanie, którekolwiek z nich właśnie trwa.
+
+**Rozwiązanie.** Umieścić grupę w podprocesie i przyczepić do niego przerywające zdarzenie brzegowe. Gdy zdarzenie odpali, wszystko wewnątrz podprocesu zostaje naraz przerwane, jak opisuje strona o [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/).
+
+<BpmnViewer src="/diagrams/bpmn/cancel-region-pl.bpmn" title="Anulowanie obszaru: zamówienie anulowane w trakcie realizacji" height="460px" />
+
+W przykładzie komunikat anulowania może nadejść w dowolnej chwili realizacji zamówienia. Zdarzenie brzegowe na „Zrealizuj zamówienie” zatrzymuje to, co akurat trwa, i prowadzi do zwrotu płatności. Gdy paczka zostanie przekazana przewoźnikowi, podproces jest już zakończony i anulowanie nie jest tu przechwytywane, co jest zarazem prostym kamieniem milowym: obszar określa, kiedy anulowanie jest możliwe.
+
+## Anulowanie przypadku
+
+**Problem.** Całą instancję procesu trzeba zatrzymać, gdziekolwiek jest, na przykład gdy klient wycofuje wniosek.
+
+**Rozwiązanie.** Są dwie dobre opcje. Przerywający **podproces zdarzeniowy** na najwyższym poziomie procesu, uruchamiany komunikatem albo sygnałem anulującym przypadek, przerywa wszystko inne, a potem wykonuje własne sprzątanie, na przykład powiadamia zaangażowane osoby. Albo **zdarzenie końcowe zakończenia (terminate)** na ścieżce, do której proces dochodzi, gdy sam decyduje się zatrzymać. Podproces zdarzeniowy jest lepszym wyborem, gdy anulowanie przychodzi z zewnątrz i może nadejść w każdej chwili; zdarzenie zakończenia, gdy proces sam dochodzi do punktu, w którym cała pozostała praca straciła sens.
+
+Anulowanie instancji z zewnątrz, przez narzędzie administracyjne albo API, również ją kończy, ale nie zostawia w modelu śladu powodu i nie wykonuje sprzątania. Służy do utrzymania, a nie do biznesowych anulowań.
+
+## Anulowanie wielu instancji
+
+**Problem.** Czynność wielu instancji trzeba zatrzymać, w całości albo gdy zakończy się wystarczająco wiele instancji.
+
+**Rozwiązanie.** Przerywające zdarzenie brzegowe na czynności wielu instancji anuluje wszystkie jej instancje; warunek zakończenia anuluje pozostałe, gdy stanie się prawdziwy. Oba mechanizmy opisuje strona o [wzorcach wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/).
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obsługują bramkę opartą na zdarzeniach, przerywające i nieprzerywające zdarzenia brzegowe na zadaniach i podprocesach, podprocesy zdarzeniowe i zdarzenie końcowe zakończenia, więc wszystkie wzorce z tej strony poza przeplatanym wykonaniem można zbudować bezpośrednio. Podprocesy ad hoc są obsługiwane w nowszych wersjach Camundy 8; Camunda 7 ich nie wykonuje, więc przed oparciem się na nich warto sprawdzić zakres obsługi używanej wersji.
+:::
+
+## Źródła
+
+- [Workflow Patterns: wzorce przepływu sterowania](http://www.workflowpatterns.com/patterns/control/), wzorce oparte na stanie i wzorce anulowania
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcje o bramce opartej na zdarzeniach, zdarzeniach brzegowych i podprocesach zdarzeniowych

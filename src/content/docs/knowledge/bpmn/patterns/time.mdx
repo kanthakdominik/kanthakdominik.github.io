@@ -1,0 +1,65 @@
+---
+title: "Time: deadlines, reminders and timeouts"
+description: "Patterns for time in BPMN processes: hard and soft deadlines, reminders that do not interrupt, escalation after a time limit, timeouts on waiting, and scheduled and recurring work."
+sidebar:
+  order: 5
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Almost every business process has rules about time: an application must be decided within thirty days, a reviewer who has not reacted in two days gets a reminder, an offer expires after two weeks. Time rules are where process models most often stay vague, with a note in the description instead of an element in the diagram. BPMN expresses them precisely with [timer events](/knowledge/bpmn/events/timer-events/). This page describes the common patterns.
+
+## Soft deadline: a reminder that does not interrupt
+
+**Problem.** If an activity takes longer than expected, someone should be reminded, but the work should carry on.
+
+**Solution.** A non-interrupting timer boundary event on the activity, drawn with a dashed border. When the time is up, a new path starts, for example sending a reminder, while the activity remains active. If the timer has a cycle instead of a single duration, such as "every day", the reminder is sent repeatedly until the activity completes.
+
+<BpmnViewer src="/diagrams/bpmn/deadlines.bpmn" title="Soft and hard deadline on a review" height="500px" />
+
+In the example, the reviewer receives a reminder after two days, and keeps working on the review.
+
+## Hard deadline: escalation after a time limit
+
+**Problem.** If an activity takes too long, it must be stopped and handled differently.
+
+**Solution.** An interrupting timer boundary event. When it fires, the activity is terminated and the process continues along the boundary path. In the example, after five days the review is taken away from the reviewer and reassigned to the team lead. The two timers combine naturally: a reminder first, a reassignment later. Since the activity is interrupted by the second timer, the reminder path, if it is still running, continues on its own.
+
+When the hard deadline applies to several activities together, such as "the whole assessment must be done in ten days", the timer belongs on a sub-process around those activities, not on each one. That is a [cancel region](/knowledge/bpmn/patterns/state-and-cancellation/) driven by time.
+
+## Escalation without interruption
+
+**Problem.** After a time limit, someone higher up should be informed, but the original performer keeps the work.
+
+**Solution.** A non-interrupting timer that starts a notification or a separate task for a manager. If the escalation needs to travel outwards to the enclosing process, for example to inform the process owner, the timer path can throw an [escalation](/knowledge/bpmn/events/escalation-events/) that a non-interrupting handler further out catches.
+
+## Timeout on waiting
+
+**Problem.** The process waits for something from outside, a message, a reply or a document, and must not wait for ever.
+
+**Solution.** Either an [event-based gateway](/knowledge/bpmn/gateways/event-based/) with the expected event and a timer as alternatives, or a timer boundary event on a receive task. Both say the same thing: whichever comes first, the message or the time limit, decides the path. The page about [messaging patterns](/knowledge/bpmn/patterns/messaging/) shows the event-based variant. Every wait for an outside party deserves a timeout; a process that waits without one turns any lost message into an instance that never ends.
+
+## Waiting for a point in time
+
+**Problem.** The process must pause until a certain date or for a certain duration, for example until the start of the contract or for a cooling-off period of fourteen days.
+
+**Solution.** An intermediate timer catching event in the normal flow. The timer can be a date, a duration or a date calculated from process data. A common mistake is to model such a wait as a user task "Wait 14 days", which puts a meaningless item on someone's task list.
+
+## Scheduled and recurring work
+
+**Problem.** A process must start at a fixed time or regularly, for example a monthly report or a nightly reconciliation.
+
+**Solution.** A timer start event with a date or a cycle. Each time the timer fires, a new instance is created. If one run must not overlap with the next, the design must say so, for example by checking at the start whether the previous run is still active, because the timer creates instances on schedule regardless of what earlier instances are doing.
+
+## Business time and calendars
+
+Timer durations in BPMN are calendar time: "2 days" means 48 hours, including weekends and holidays. Many business rules mean working days. The standard has no notion of a business calendar, so this must be handled by calculating the due date in data, for example by a service that knows the holidays, and using a date timer with the result.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 support timer start events, intermediate timer events and interrupting and non-interrupting timer boundary events. Timers are defined with ISO 8601 dates, durations and repeating cycles, and Camunda 8 also accepts cron expressions for cycles. Timer values can be expressions, so a due date computed from business calendars can be supplied by a variable. Neither engine has a built-in business calendar for BPMN timers.
+:::
+
+## Sources
+
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the section on timer event definitions
+- [Camunda 8 documentation: timer events](https://docs.camunda.io/docs/components/modeler/bpmn/timer-events/)

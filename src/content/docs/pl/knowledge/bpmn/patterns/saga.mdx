@@ -1,0 +1,50 @@
+---
+title: "Kompensacja i saga"
+description: "Wzorzec sagi dla długotrwałych transakcji rozproszonych wyrażony w BPMN za pomocą kompensacji: dlaczego wycofanie (rollback) jest niemożliwe, jak modeluje się kroki i ich kompensacje oraz zasady projektowe, które czynią sagę niezawodną."
+sidebar:
+  order: 8
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Transakcja biznesowa często obejmuje kilka systemów, z których każdy przechowuje własne dane: rezerwacja podróży dotyczy linii lotniczej, hotelu i operatora płatności; zamówienie dotyczy magazynu, systemu fakturowania i przewoźnika. Jeśli jeden krok się nie powiedzie, kroki już wykonane trzeba cofnąć, ale nie ma jednej bazy danych, której transakcję dałoby się wycofać. **Saga** to wzorzec na tę sytuację, a BPMN, ze swoim mechanizmem kompensacji, jest jednym z najczytelniejszych sposobów jej wyrażenia.
+
+## Skąd pochodzi saga
+
+Pojęcie pochodzi z artykułu Hectora Garcii-Moliny i Kennetha Salema z 1987 roku, którzy zaproponowali podzielenie długotrwałej transakcji bazodanowej na ciąg krótszych transakcji, z których każda ma parę w postaci transakcji kompensującej, semantycznie ją cofającej. Jeśli ciągu nie da się dokończyć, kompensujące transakcje zakończonych kroków są wykonywane w odwrotnej kolejności. Idea została odkryta na nowo dekady później w świecie mikrousług, gdzie każda usługa jest właścicielem swoich danych, a transakcje rozproszone między usługami są niepraktyczne. Dziś saga jest standardową odpowiedzią na pytanie „jak utrzymać spójność danych między usługami”.
+
+## Saga w BPMN
+
+Części sagi odpowiadają bezpośrednio elementom BPMN. Każdy krok to czynność. Każda czynność, która coś zmienia w innym systemie, ma brzegowe zdarzenie kompensacji i czynność kompensacyjną, która cofa zmianę w kategoriach biznesowych: anuluje rezerwację, zwraca płatność, zwalnia zarezerwowany towar. Gdy krok się nie powiedzie, proces rzuca zdarzenie kompensacji, a silnik wykonuje czynności kompensacyjne zakończonych kroków w odwrotnej kolejności. Mechanizm szczegółowo opisuje strona o [kompensacji i transakcjach](/pl/knowledge/bpmn/execution/compensation-and-transactions/).
+
+<BpmnViewer src="/diagrams/bpmn/compensation-events-pl.bpmn" title="Saga: rezerwacja wycieczki z kompensacją" height="420px" />
+
+W przykładzie rezerwowany jest lot i hotel, a potem obciążany klient. Jeśli płatność się nie powiedzie, zdarzenie końcowe kompensacji wyzwala kompensację: hotel i lot zostają anulowane. Ścieżka szczęśliwa pozostaje czytelna, bo czynności kompensacyjne stoją obok kroków, które cofają, i nie należą do normalnego przepływu.
+
+## Orkiestracja i choreografia
+
+Literatura o mikrousługach rozróżnia dwa sposoby implementacji sagi. W sadze **orkiestrowanej** jeden koordynator, orkiestrator, mówi każdej usłudze, co ma zrobić, a w razie niepowodzenia każdej każe się skompensować. W sadze **choreografowanej** koordynatora nie ma: każda usługa reaguje na zdarzenia publikowane przez pozostałe, a kompensację wyzwalają zdarzenia o niepowodzeniu wędrujące z powrotem przez łańcuch.
+
+Proces BPMN wykonywany przez silnik to saga orkiestrowana, z silnikiem w roli orkiestratora. Jej zaletą jest widoczność: cała transakcja, łącznie z kompensacjami, to jeden diagram, a stan każdej działającej sagi widać w monitoringu silnika. Saga choreografowana unika centralnego komponentu, ale jej przebieg istnieje tylko jako suma zachowań usług, co utrudnia jej zrozumienie i zmienianie. [Diagram choreografii](/pl/knowledge/bpmn/choreography/choreography-diagrams/) może taką sagę udokumentować, ale żaden silnik jej nie wykona.
+
+## Zasady projektowe niezawodnej sagi
+
+**Każda kompensacja musi być możliwa.** Krok, którego skutku nie da się cofnąć, na przykład wysłanie e-maila albo wysyłka towaru, powinien stać w sadze możliwie późno, najlepiej po każdym kroku, który jeszcze może się nie powieść. Taka kolejność, nazywana czasem umieszczeniem kroku rozstrzygającego na końcu, zmniejsza liczbę rzeczy, które w ogóle wymagają kompensacji.
+
+**Kompensacje muszą być idempotentne i dawać się ponawiać.** Kompensacja może zostać wyzwolona dwa razy albo nie powieść się i wymagać ponowienia. Anulowanie już anulowanej rezerwacji powinno zakończyć się sukcesem bez skutku, a nie błędem.
+
+**Kompensacje muszą móc znaleźć to, co cofają.** Dane potrzebne każdej kompensacji, numer rezerwacji albo identyfikator płatności, trzeba zapisać w chwili zakończenia kroku, w zmiennej, której późniejsze kroki nie nadpiszą. W pętlach i krokach wielu instancji każde wykonanie potrzebuje własnego zapisu.
+
+**Kompensacje też mogą się nie powieść.** Zwrot może zostać odrzucony. Model musi mówić, co wtedy, zwykle przekazując sprawę człowiekowi, bo automatycznemu procesowi skończyły się możliwości. Wyraża to podproces transakcyjny ze ścieżką hazardu albo zdarzenie brzegowe błędu na kompensacji.
+
+**Saga nie jest izolowana.** Między krokiem a jego kompensacją inne procesy mogą widzieć stan pośredni: miejsce wygląda na zarezerwowane, towar na odłożony. Jeśli ma to znaczenie, zaangażowane systemy muszą oferować rezerwacje albo stany oczekujące, na przykład rezerwację wstępną potwierdzaną dopiero na końcu.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 obsługuje brzegowe zdarzenia kompensacji, czynności kompensacyjne, rzucające zdarzenia kompensacji i podprocesy transakcyjne. Camunda 8 obsługuje zdarzenia i procedury kompensacji od wersji 8.5. W obu silnikach stan sagi przetrwa restarty, bo każdy krok jest utrwalany, a nieudane kroki stają się incydentami, które operator może rozwiązać i ponowić, co czyni silnik praktycznym orkiestratorem sagi.
+:::
+
+## Źródła
+
+- [Hector Garcia-Molina i Kenneth Salem: Sagas](https://doi.org/10.1145/38713.38742), Proceedings of ACM SIGMOD, 1987
+- [microservices.io: wzorzec Saga](https://microservices.io/patterns/data/saga.html)
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), podrozdział Compensation

@@ -83,6 +83,11 @@ export default defineConfig({
 							translations: { pl: 'Choreografie i konwersacje' },
 							items: [{ autogenerate: { directory: 'knowledge/bpmn/choreography' } }],
 						},
+						{
+							label: 'Patterns',
+							translations: { pl: 'Wzorce' },
+							items: [{ autogenerate: { directory: 'knowledge/bpmn/patterns' } }],
+						},
 						'knowledge/bpmn/glossary',
 						'knowledge/bpmn/dmn-feel',
 					],

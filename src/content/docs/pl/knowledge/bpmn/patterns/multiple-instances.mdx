@@ -1,0 +1,55 @@
+---
+title: "Wzorce wielu instancji"
+description: "Wzorce wykonywania tej samej pracy wiele razy w jednej instancji procesu: liczba instancji znana w czasie projektowania, znana w czasie wykonania i nieznana z góry, z synchronizacją i bez niej, oraz częściowe zakończenie."
+sidebar:
+  order: 3
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Wiele procesów zawiera pracę, którą trzeba wykonać kilka razy w ramach jednego przypadku: sprawdza się każdą pozycję zamówienia, głosuje każdy członek komisji, każdego dostawcę z listy prosi się o wycenę. Katalog opisuje dla tego rodzinę wzorców, rozróżnianych przede wszystkim jednym pytaniem: kiedy wiadomo, ile razy praca zostanie wykonana? BPMN odpowiada na większość z nich [czynnością wielu instancji](/pl/knowledge/bpmn/activities/multi-instance/), ale szczegóły się różnią.
+
+## Liczba znana w czasie projektowania
+
+**Problem.** Pracę trzeba wykonać stałą liczbę razy, a liczba ta jest znana w chwili rysowania modelu, na przykład trzy niezależne sprawdzenia przez trzy działy.
+
+**Rozwiązanie.** Gdy instancje są naprawdę różne, z innymi ludźmi, danymi wejściowymi albo regułami, najczytelniejszym modelem jest bramka równoległa z jedną gałęzią na instancję. Gdy to ta sama praca powtarzana kilka razy, czynność wielu instancji ze stałą liczbą instancji, liczebnością pętli (loop cardinality), jest krótsza i mówi, że instancje są równoważne. Wybór dotyczy głównie czytelności: trzy nazwane zadania pokazują więcej, jedno zadanie wielu instancji zwięźlej mówi, że praca jest ta sama.
+
+## Liczba znana w czasie wykonania, przed rozpoczęciem pracy
+
+**Problem.** Liczba instancji różni się między przypadkami, ale jest znana w chwili startu czynności, na przykład liczba pozycji zamówienia albo dostawcy wybrani we wcześniejszym kroku.
+
+**Rozwiązanie.** Czynność wielu instancji sterowana kolekcją: dla każdego elementu tworzona jest jedna instancja. To w praktyce najczęstszy wzorzec wielu instancji i ten, do którego czynności wielu instancji służą przede wszystkim.
+
+<BpmnViewer src="/diagrams/bpmn/multi-instance-pl.bpmn" title="Jedna wycena na dostawcę, z limitem czasu" height="400px" />
+
+W przykładzie wycena jest pozyskiwana od każdego dostawcy z listy, równolegle. Liczba dostawców jest znana dopiero wtedy, gdy lista istnieje, więc czynność tworzy tyle instancji, ilu jest dostawców.
+
+Instancje mogą biec równolegle albo po kolei, co oznaczają trzy pionowe albo trzy poziome kreski. Instancje równoległe kończą się szybciej; sekwencyjne są potrzebne, gdy każda instancja zależy od poprzedniej albo gdy wszystkie wykonuje ta sama osoba i czytelniej jest dawać jej je po jednej.
+
+## Liczba nieznana z góry
+
+**Problem.** Liczba instancji nie jest znana nawet w chwili rozpoczęcia pracy, bo w trakcie działania pozostałych mogą być potrzebne nowe instancje. Typowy przypadek to zbieranie opinii, gdzie każdy ekspert może wskazać kolejnego eksperta, którego też warto zapytać.
+
+**Rozwiązanie.** BPMN nie ma bezpośredniej konstrukcji do dodawania instancji do działającej czynności wielu instancji. Zwykłe podejścia to pętla, która uruchamia po jednej instancji i po każdej sprawdza, czy potrzebna jest następna; podproces zdarzeniowy wewnątrz podprocesu, który uruchamia nową porcję pracy za każdym razem, gdy zażąda tego komunikat; albo osobny proces uruchamiany dla każdej nowej instancji, przy czym proces główny czeka, aż warunek stwierdzi, że wszystkie są gotowe. Każde z nich jest kompromisem, a wybór zależy od tego, czy instancje muszą biec równolegle i jak wykrywa się koniec pracy.
+
+## Z synchronizacją i bez niej
+
+Domyślnie czynność wielu instancji kończy się, gdy zakończą się wszystkie jej instancje, i dopiero wtedy proces idzie dalej. To postać z synchronizacją. Katalog opisuje też wiele instancji bez synchronizacji, kiedy proces idzie dalej zaraz po ich uruchomieniu, a instancje biegną niezależnie. W BPMN jest to bliższe wysłaniu komunikatu albo sygnału, który uruchamia osobny proces dla każdego elementu, bo praca nie należy już do głównego przepływu. Nieprzerywający podproces zdarzeniowy albo zdarzenie rzucające, które uruchamia inne procesy, wyraża to uczciwiej niż czynność wielu instancji.
+
+## Częściowe zakończenie
+
+**Problem.** Praca powinna się zakończyć, gdy wystarczająco wiele instancji się skończy albo gdy jedna z nich da rozstrzygający wynik, bez czekania na resztę.
+
+**Rozwiązanie.** Warunek zakończenia na czynności wielu instancji, oceniany za każdym razem, gdy kończy się instancja. Gdy stanie się prawdziwy, pozostałe instancje są anulowane, a czynność się kończy. Typowe warunki to „otrzymano trzy wyceny”, „udzielono dwóch akceptacji” albo „ktoś odmówił”. Przykład dodaje inną postać częściowego zakończenia: brzegowe zdarzenie czasowe, które kończy zbieranie wycen po siedmiu dniach, niezależnie od tego, co do tego czasu dotarło. Jeśli timer jest przerywający, niedokończone instancje są anulowane, a proces idzie dalej z wycenami, które są.
+
+Częściowe zakończenie ma konsekwencję, którą warto uwzględnić w projekcie: praca wykonana przez anulowane instancje może wymagać cofnięcia albo przynajmniej zakomunikowania, na przykład poinformowania pozostałych dostawców, że zapytanie zostało wycofane.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obsługują równoległe i sekwencyjne czynności wielu instancji nad kolekcją, z warunkiem zakończenia. Oba silniki udostępniają zmienne z liczbą instancji i liczbą zakończonych instancji, których zwykle używają warunki zakończenia; ich nazwy różnią się między silnikami. Camunda 7 przyjmuje też stałą liczebność pętli, a Camunda 8 zawsze pracuje na kolekcji wejściowej, więc stała liczba instancji to tam kolekcja o danym rozmiarze. W Camundzie 8 kolekcja wyjściowa może zebrać wynik każdej instancji w jedną listę. Bardzo duże kolekcje tworzą naraz wiele instancji, co wpływa na wydajność, więc przy tysiącach elementów lepszy jest zwykle osobny proces na element albo przetwarzanie partiami.
+:::
+
+## Źródła
+
+- [Workflow Patterns: wzorce przepływu sterowania](http://www.workflowpatterns.com/patterns/control/), wzorce wielu instancji
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcja o multi-instance loop characteristics

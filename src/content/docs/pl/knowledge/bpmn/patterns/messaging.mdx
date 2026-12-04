@@ -1,0 +1,68 @@
+---
+title: "Komunikacja i korelacja"
+description: "Wzorce komunikacji między procesami i systemami: żądanie i odpowiedź z limitem czasu, czekanie na kilka komunikatów, agregacja, wyślij i zapomnij oraz problem komunikatu, który przychodzi, zanim proces zacznie na niego czekać."
+sidebar:
+  order: 7
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Gdy tylko proces rozmawia z innymi stronami, klientem, partnerem, innym systemem albo innym procesem, musi radzić sobie z komunikatami: wysyłać je, czekać na nie i dbać o to, by każdy trafił do właściwej instancji procesu. Notację opisują strony o [zdarzeniach komunikatu](/pl/knowledge/bpmn/events/message-events/), [zadaniach wysyłania i odbioru](/pl/knowledge/bpmn/activities/send-and-receive-task/) oraz [przepływie komunikatów](/pl/knowledge/bpmn/collaboration/message-flow/). Ta strona opisuje wzorce z nich zbudowane.
+
+## Korelacja: podstawa każdego wzorca
+
+Przed wzorcami jedno pojęcie. Gdy przychodzi komunikat, strona odbierająca musi znaleźć instancję procesu, która na niego czeka. Na komunikat „Płatność potwierdzona” mogą czekać tysiące instancji; właściwą identyfikuje **klucz korelacji**, wartość wspólna dla komunikatu i instancji, na przykład numer zamówienia. Każdy wzorzec komunikacji opiera się na korelacji, a większość problemów z komunikacją w praktyce to problemy z korelacją: klucz, którego brakuje w komunikacie, klucz, który nie jest unikalny, albo klucz, który zmienia się w trakcie procesu. Dobra zasada to wybrać klucz korelacji na początku projektu, uczynić go stabilnym identyfikatorem biznesowym i umieszczać go w każdym komunikacie.
+
+## Żądanie i odpowiedź
+
+**Problem.** Proces prosi inną stronę o coś i potrzebuje odpowiedzi, żeby iść dalej.
+
+**Rozwiązanie.** Zadanie wysyłania albo pośrednie zdarzenie rzucające komunikatu dla żądania, a za nim zadanie odbioru albo pośrednie zdarzenie przechwytujące komunikatu dla odpowiedzi. Jeśli drugą stroną jest system, który odpowiada natychmiast, prostsze jest jedno zadanie usługi, które go wywołuje i czeka na odpowiedź; osobne kroki wysyłania i odbioru są dla odpowiedzi, które wymagają czasu, minut, godzin albo dni.
+
+**Z limitem czasu.** Odpowiedź, która wymaga czasu, może nigdy nie przyjść. Niezawodna postać wzorca czeka więc za pomocą [bramki opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/): z jednej strony odpowiedź, z drugiej timer.
+
+<BpmnViewer src="/diagrams/bpmn/request-reply-pl.bpmn" title="Żądanie i odpowiedź z limitem czasu: raport kredytowy do wniosku" height="420px" />
+
+W przykładzie proces zamawia raport kredytowy i czeka. Jeśli raport przyjdzie w ciągu godziny, wniosek trafia prosto do decyzji. Jeśli nie, osoba sprawdza zdolność kredytową wnioskodawcy ręcznie, a decyzja zapada na podstawie tego wyniku. Bez timera zgubiony raport zostawiłby wniosek w oczekiwaniu na zawsze.
+
+## Czekanie na kilka komunikatów
+
+**Problem.** Proces potrzebuje kilku komunikatów, od różnych stron albo w różnych sprawach, zanim pójdzie dalej, a mogą one przyjść w dowolnej kolejności.
+
+**Rozwiązanie.** Bramka równoległa z jednym zdarzeniem przechwytującym albo zadaniem odbioru na każdej gałęzi i równoległe scalenie za nimi. Każda gałąź czeka na swój komunikat, w jakiejkolwiek kolejności przyjdą. Jeśli czekanie na wszystkie mogłoby trwać za długo, cały blok należy umieścić w podprocesie z brzegowym zdarzeniem czasowym.
+
+Jeśli liczy się tylko pierwszy z komunikatów, wzorzec staje się [odroczonym wyborem](/pl/knowledge/bpmn/patterns/state-and-cancellation/) i właściwą konstrukcją jest wtedy bramka oparta na zdarzeniach.
+
+## Agregacja
+
+**Problem.** Trzeba zebrać nieznaną albo zmienną liczbę komunikatów tego samego rodzaju, na przykład odpowiedzi od wszystkich dostawców, których poproszono o wycenę.
+
+**Rozwiązanie.** Gdy żądania wysyła sam proces, podproces wielu instancji zawierający wysłanie i odbiór dla każdego adresata trzyma każde żądanie razem z jego odpowiedzią, a jego warunek zakończenia albo brzegowy timer decyduje, kiedy dotarło wystarczająco wiele odpowiedzi. Gdy komunikaty przychodzą bez żądania, zwykłym przybliżeniem jest pętla wokół zadania odbioru, z warunkiem albo timerem kończącym zbieranie. W obu przypadkach każdy komunikat musi nieść klucz instancji, która je zbiera.
+
+## Wyślij i zapomnij
+
+**Problem.** Proces informuje inną stronę, ale nie potrzebuje odpowiedzi.
+
+**Rozwiązanie.** Zadanie wysyłania, pośrednie zdarzenie rzucające komunikatu albo zdarzenie końcowe komunikatu. Proces idzie dalej natychmiast. To najprostszy wzorzec, ale ukrywa jedną decyzję: czy komunikat musi zostać niezawodnie dostarczony. BPMN zakłada, że wysłany komunikat dociera; w prawdziwym systemie za dostarczenie odpowiada infrastruktura, a proces, który musi mieć pewność, że komunikat dotarł, potrzebuje potwierdzenia, co zamienia wzorzec z powrotem w żądanie i odpowiedź.
+
+## Komunikat, który przychodzi za wcześnie
+
+**Problem.** Komunikat może przyjść, zanim proces dojdzie do miejsca, w którym na niego czeka. Potwierdzenie płatności może nadejść, gdy zamówienie jest jeszcze sprawdzane.
+
+To jeden z najczęstszych problemów w procesach wykonywalnych, a standard nie mówi, co się wtedy dzieje. Są trzy sposoby poradzenia sobie z nim. Silnik może przez pewien czas buforować komunikaty, tak by komunikat, który przyszedł za wcześnie, został zachowany, aż pojawi się pasujące czekanie. Proces można przebudować tak, by czekał na komunikat od samego początku, na przykład w gałęzi równoległej albo w nieprzerywającym podprocesie zdarzeniowym, który zapisuje komunikat, gdy tylko nadejdzie. Albo od nadawcy można wymagać ponawiania, aż komunikat zostanie przyjęty. Wybór zależy od silnika i od tego, jak daleko od siebie mogą być komunikat i czekanie.
+
+## Uruchomienie procesu komunikatem
+
+**Problem.** Nadchodzący komunikat powinien uruchomić nową instancję procesu, ale tylko wtedy, gdy nie istnieje jeszcze instancja dla tej samej sprawy biznesowej; w przeciwnym razie powinien trafić do istniejącej instancji.
+
+**Rozwiązanie.** Zdarzenie startowe komunikatu tworzy nową instancję dla każdego komunikatu. Żeby uniknąć duplikatów, silnik albo strona wysyłająca musi sprawdzić, czy istnieje instancja z tym samym kluczem biznesowym. Niektóre silniki potrafią wymusić, by na jeden klucz korelacji przypadała naraz tylko jedna aktywna instancja; w pozostałych to sprawdzenie jest częścią logiki integracji.
+
+:::note[Jak to obsługują silniki]
+Camunda 8 koreluje komunikaty po nazwie komunikatu i kluczu korelacji, a opublikowany komunikat może dostać czas życia (time to live), w trakcie którego jest buforowany i skorelowany z subskrypcją otwartą później; rozwiązuje to problem wczesnego komunikatu w tym oknie czasowym. Camunda 8 zapewnia też, że zdarzenie startowe komunikatu tworzy najwyżej jedną aktywną instancję na klucz korelacji. Camunda 7 koreluje komunikaty przez swoje API po nazwie komunikatu i kluczu biznesowym albo zmiennych procesu i nie buforuje: skorelowanie komunikatu, na który nie czeka żadna instancja, kończy się błędem, więc wywołujący musi obsłużyć błąd i ponowić próbę albo model musi zacząć czekać wcześniej.
+:::
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcje o komunikatach, zdarzeniach komunikatu i korelacji
+- [Dokumentacja Camunda 8: komunikaty](https://docs.camunda.io/docs/components/concepts/messages/)
+- [Gregor Hohpe i Bobby Woolf: Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/), klasyczny katalog wzorców komunikacji, w tym request-reply i aggregator

@@ -1,0 +1,67 @@
+---
+title: "Basic control-flow patterns"
+description: "The five basic control-flow patterns, sequence, parallel split, synchronisation, exclusive choice and simple merge, and how each is expressed in BPMN, with the common variants and mistakes."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+The first five patterns of the catalogue are so basic that it is easy to overlook them as patterns at all. Yet nearly every process is built from them, and nearly every modelling mistake with gateways is a mistake in one of them. This page describes each and shows them working together.
+
+<BpmnViewer src="/diagrams/bpmn/basic-patterns.bpmn" title="Order handling built from the five basic patterns" height="400px" />
+
+The example handles an order. When it arrives, the goods are picked and the invoice is created at the same time. When both are done, the order is shipped either by courier, for express delivery, or by post, which is the default. Every one of the five basic patterns appears in this small diagram.
+
+## Sequence
+
+**Problem.** One activity must start only after another has completed.
+
+**Solution.** A sequence flow from the first activity to the second. This is the most basic pattern of all, and BPMN expresses it with the most basic element. In the example, the end of the shipping step leads to the end event in sequence.
+
+The pattern looks trivial, but the decision behind it is not. Every sequence flow states that the second activity depends on the first. Sequences that are drawn out of habit, rather than because of a real dependency, make processes longer than they need to be. A good question to ask of each sequence is whether the second activity really needs the result of the first; if not, the two may be able to run in parallel.
+
+## Parallel split
+
+**Problem.** Several activities must all be done, and they do not depend on each other, so they can run at the same time.
+
+**Solution.** A [parallel gateway](/knowledge/bpmn/gateways/parallel/) with one outgoing flow to each activity. In the example, picking the goods and creating the invoice start together. "At the same time" does not mean that they must literally happen at the same moment; it means that neither waits for the other. A person may still do them one after the other.
+
+An activity with several outgoing flows without conditions also splits the flow in parallel, as described on the page about [implicit flows](/knowledge/bpmn/gateways/implicit-flows/). The explicit gateway is clearer, and most style guides recommend it.
+
+## Synchronisation
+
+**Problem.** An activity must wait until several parallel activities have all completed.
+
+**Solution.** A parallel gateway used as a merge. It waits for a token on every incoming flow, then lets one token continue. In the example, shipping starts only when the goods are picked and the invoice exists.
+
+The synchronisation is the closing bracket of a parallel split. The pattern assumes that every incoming path is certain to deliver a token; if one of them may not, because of a choice upstream, the parallel merge waits for ever. That situation, a deadlock, is described on the page about [soundness](/knowledge/bpmn/execution/soundness/), and it is why a parallel merge should close a parallel split and nothing else.
+
+## Exclusive choice
+
+**Problem.** Exactly one of several paths must be taken, depending on a condition.
+
+**Solution.** An [exclusive gateway](/knowledge/bpmn/gateways/exclusive/) with a condition on each outgoing flow and, ideally, a default flow. In the example, the gateway "Express delivery?" sends the order to the courier if the customer chose express delivery, and otherwise along the default flow to the post.
+
+Two rules keep the pattern safe. The conditions should be mutually exclusive, so that it is obvious which path will be taken; BPMN resolves overlaps by taking the first true condition, but the order of evaluation is not visible in the diagram. And there should be a default flow, or conditions that together cover every case, because an exclusive gateway with no true condition and no default is an error at runtime.
+
+## Simple merge
+
+**Problem.** Several alternative paths, of which only one is ever taken, must continue into a common path.
+
+**Solution.** An exclusive gateway used as a merge. It passes on every token that arrives, without waiting. In the example, whichever shipping method was used, the token continues to the end.
+
+The simple merge is correct only when the paths it merges are truly alternative. If two of them can be active at the same time, the merge passes both tokens on, and everything after it runs twice. This defect, the missing synchronisation, is also described on the page about soundness. A useful habit is to close every split with a merge of the same type: parallel with parallel, exclusive with exclusive. Such block-structured models make both the deadlock and the missing synchronisation impossible by construction.
+
+## Combining the patterns
+
+The five patterns combine freely, and almost every process is a nesting of them: a parallel block containing a choice, a choice leading to a sequence, a sequence ending in a parallel block. The example shows a parallel block followed by a choice block. The patterns themselves are simple; the care lies in matching each split with the right merge and in making each choice complete. The next page, [advanced branching and synchronisation](/knowledge/bpmn/patterns/advanced-branching/), deals with the cases where the simple pairs are not enough.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 support all five basic patterns with parallel and exclusive gateways. Both evaluate the conditions of an exclusive gateway in a defined order and take the first true one, and both raise an error, an incident in Camunda 8, if no condition is true and there is no default flow.
+:::
+
+## Sources
+
+- [Workflow Patterns: control-flow patterns](http://www.workflowpatterns.com/patterns/control/), the basic control-flow patterns
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the Gateways clause

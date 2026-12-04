@@ -182,3 +182,20 @@ Słownik zestawia angielskie terminy ze specyfikacji BPMN z polskimi odpowiednik
 | conversation node | węzeł konwersacji | Sześciokąt oznaczający grupę powiązanych, skorelowanych komunikatów między uczestnikami. Zob. [konwersacje](/pl/knowledge/bpmn/choreography/conversation-diagrams/). |
 | sub-conversation / call conversation | podkonwersacja / konwersacja wywołania | Węzeł konwersacji, który zawiera dalsze konwersacje (znacznik plusa) albo odwołuje się do zdefiniowanej gdzie indziej (gruba ramka). |
 | conversation link | łącze konwersacji | Podwójna linia łącząca węzeł konwersacji z uczestnikiem. |
+
+## Wzorce
+
+| Termin angielski | Termin polski | Znaczenie |
+| --- | --- | --- |
+| workflow pattern | wzorzec przepływu pracy | Powtarzająca się sytuacja w procesach, opisana niezależnie od notacji, z katalogu inicjatywy Workflow Patterns. Zob. [wzorce](/pl/knowledge/bpmn/patterns/). |
+| multi-choice | wybór wielokrotny | Wybór jednej, kilku albo wszystkich ścieżek z pewnego zbioru, zależnie od niezależnych warunków; rozgałęzienie włączające. |
+| synchronising merge | scalenie synchronizujące | Scalenie, które czeka dokładnie na wybrane ścieżki; scalenie włączające. Zob. [zaawansowane rozgałęzienia](/pl/knowledge/bpmn/patterns/advanced-branching/). |
+| discriminator / partial join | dyskryminator / częściowe scalenie | Scalenie, które idzie dalej po zakończeniu pierwszej albo N z kilku ścieżek równoległych. |
+| deferred choice | odroczony wybór | Wybór rozstrzygany przez to zdarzenie, które nastąpi pierwsze; bramka oparta na zdarzeniach. Zob. [stan i anulowanie](/pl/knowledge/bpmn/patterns/state-and-cancellation/). |
+| milestone | kamień milowy | Reguła, że czynność jest możliwa tylko wtedy, gdy proces jest w określonym stanie. |
+| cancel region | anulowanie obszaru | Zatrzymanie grupy czynności razem, zwykle zdarzeniem brzegowym na podprocesie. |
+| four-eyes principle / separation of duties | zasada czterech oczu / rozdzielenie obowiązków | Reguła, że wrażliwe działanie muszą zatwierdzić dwie różne osoby. Zob. [zatwierdzanie](/pl/knowledge/bpmn/patterns/approvals/). |
+| correlation key | klucz korelacji | Wartość wspólna dla komunikatu i instancji procesu, która wskazuje, do której instancji trafia komunikat. Zob. [komunikacja](/pl/knowledge/bpmn/patterns/messaging/). |
+| saga | saga | Długotrwała transakcja podzielona na kroki, z których każdy ma krok kompensujący, który go cofa. Zob. [saga](/pl/knowledge/bpmn/patterns/saga/). |
+| business error / technical failure | błąd biznesowy / awaria techniczna | Oczekiwany niekorzystny wynik obsługiwany w modelu, w odróżnieniu od awarii infrastruktury, która jest ponawiana i zamieniana w incydent. Zob. [obsługa wyjątków](/pl/knowledge/bpmn/patterns/exceptions/). |
+| incident | incydent | Krok, który nie powiódł się z przyczyn technicznych i czeka na operatora, w silnikach takich jak Camunda. |

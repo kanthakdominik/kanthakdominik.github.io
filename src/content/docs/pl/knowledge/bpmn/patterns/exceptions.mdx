@@ -1,0 +1,58 @@
+---
+title: "Obsługa wyjątków"
+description: "Jak obsługiwać to, co idzie źle w procesie BPMN: błąd biznesowy a awaria techniczna, ponowienia, obsługa ręczna, eskalacja do człowieka i miejsce każdego rodzaju wyjątku w modelu."
+sidebar:
+  order: 9
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Każdy proces spotyka sytuacje, których nie obejmuje jego ścieżka szczęśliwa. Karta zostaje odrzucona, brakuje dokumentu, usługa nie odpowiada, człowiek nie reaguje. Sposób obsługi tych wyjątków decyduje o tym, czy proces jest odporny, czy kruchy, i czy jego model jest czytelny, czy pogrzebany pod przypadkami szczególnymi. Najważniejszym krokiem jest rozróżnienie dwóch rodzajów wyjątków, które wyglądają podobnie, ale wymagają zupełnie innego traktowania.
+
+## Błędy biznesowe i awarie techniczne
+
+**Błąd biznesowy** to sytuacja, którą biznes zna i dla której ma regułę. Odrzucona karta, wnioskodawca niespełniający kryteriów, brak towaru na stanie: każda z nich to prawomocny wynik czynności, tylko nie ten, na który liczono. Błędy biznesowe należą do modelu, bo biznes musi zdecydować, co dzieje się w każdym przypadku, a czytelnik diagramu musi to zobaczyć.
+
+**Awaria techniczna** to sytuacja, w której pracy w ogóle nie dało się wykonać: usługa jest nieosiągalna, baza danych przekracza limit czasu, błąd w kodzie rzuca wyjątek. Awarie techniczne nic nie mówią o sprawie biznesowej; ten sam krok ponowiony minutę później może się udać. Nie należą do modelu jako ścieżki, bo mogą wystąpić przy każdym zadaniu usługi, a rysowanie ich wszędzie ukryłoby proces pod instalacją techniczną. Obsługuje je infrastruktura: ponowienia, monitoring i operatorzy.
+
+To rozróżnienie jest kluczową decyzją projektową obsługi wyjątków. Odrzucona karta zamodelowana jako awaria techniczna zostawia zamówienie z incydentem, którego operator nie naprawi, bo nic nie jest zepsute. Przekroczenie czasu zamodelowane jako błąd biznesowy wysyła klientowi przeprosiny za problem, który rozwiązałoby ponowienie.
+
+<BpmnViewer src="/diagrams/bpmn/payment-exceptions-pl.bpmn" title="Błąd biznesowy ze ścieżką w modelu, awarie techniczne pozostawione silnikowi" height="560px" />
+
+W przykładzie obciążenie karty może zakończyć się błędem biznesowym „Karta odrzucona”, który model przechwytuje brzegowym zdarzeniem błędu i obsługuje, prosząc klienta o inną kartę. Jeśli klient nie zareaguje w ciągu trzech dni, zamówienie zostaje anulowane. Adnotacja odnotowuje, że awarie techniczne tego samego kroku, na przykład niedostępność operatora płatności, nie są modelowane: są ponawiane, a gdy ponowienia się wyczerpią, stają się incydentami dla operatora.
+
+## Błędy biznesowe: rzucanie i przechwytywanie
+
+Błąd biznesowy rzuca albo zdarzenie końcowe błędu wewnątrz podprocesu, albo implementacja zadania, która zgłasza, że czynność zakończyła się nazwanym błędem. Przechwytuje go zdarzenie brzegowe błędu na czynności albo na otaczającym podprocesie, albo podproces zdarzeniowy błędu, jak opisują strony o [zdarzeniach błędu](/pl/knowledge/bpmn/events/error-events/) oraz [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/).
+
+Pomagają dwie praktyczne zasady. Każdemu błędowi biznesowemu należy nadać stały kod błędu, wspólny dla implementacji i modelu, i przechwytywać błędy po kodzie, a nie wszystkie naraz. A błąd należy przechwytywać na tym poziomie, na którym biznes może na niego zareagować: blisko źródła dla lokalnej reakcji, dalej na zewnątrz, gdy niepowodzenie kończy większy fragment pracy.
+
+Nie każdy nieoczekiwany wynik wymaga błędu. Gdy wynik jest częsty i równorzędny z pozostałymi, jak zaakceptowano albo odrzucono, bramka wykluczająca na wyniku jest czytelniejsza niż błąd. Błędy są dla wyników, które kończą czynność w sposób nienormalny.
+
+## Awarie techniczne: ponowienia i incydenty
+
+Standardową odpowiedzią na awarię techniczną jest ponowna próba. Polityka ponowień, na przykład trzy próby z rosnącymi przerwami, pochłania większość przejściowych problemów, zanim ktokolwiek je zauważy. Gdy ponowienia się wyczerpią, awaria musi stać się widoczna: silnik oznacza krok jako nieudany, operator dostaje alert, a po usunięciu przyczyny krok jest ponawiany i proces idzie dalej od miejsca, w którym stanął.
+
+Żeby to działało, kroki muszą być bezpieczne do powtórzenia. Zadanie usługi, które obciąża kartę, nie może obciążyć jej dwa razy tylko dlatego, że pierwsza próba się udała, ale zgubiła się jej odpowiedź. Niezawodnym rozwiązaniem są usługi idempotentne, które rozpoznają powtórzone żądanie po identyfikatorze i zwracają wcześniejszy wynik.
+
+## Obsługa ręczna
+
+Niektóre wyjątki są zbyt rzadkie albo zbyt różnorodne, by zasługiwały na własną ścieżkę, ale zbyt ważne, by zostawiać je operatorowi. Typowym wzorcem jest ogólne zadanie **wyjaśnienia**: gdy dzieje się coś nieoczekiwanego, sprawa trafia do osoby, która może się jej przyjrzeć, poprawić dane i zdecydować, jak proces ma iść dalej. Decyzja jest zwykle jedną z kilku opcji, ponów, pomiń albo przerwij, a model kieruje przepływ na jej podstawie. Dzięki temu model pozostaje mały, a każdy wyjątek ma określonego właściciela.
+
+## Eskalacja do człowieka
+
+Gdy wyjątek nie jest błędem, tylko opóźnieniem albo potrzebą uwagi, wzorcem jest eskalacja. Timer na zadaniu użytkownika, który po upływie limitu przekazuje je dalej, nieprzerywające zdarzenie eskalacji, które informuje przełożonego, podczas gdy praca trwa, zadanie wyjaśnienia przypisane kierownikowi: każde z nich wprowadza do sprawy człowieka bez jej zatrzymywania. Szczegóły opisują strony o [wzorcach czasu](/pl/knowledge/bpmn/patterns/time/) i [zdarzeniach eskalacji](/pl/knowledge/bpmn/events/escalation-events/).
+
+## Wyjątki, które wymagają cofnięcia
+
+Gdy wyjątek występuje po tym, jak inne kroki już coś zmieniły w innych systemach, przechwycenie błędu nie wystarcza; zakończone kroki trzeba cofnąć. Tym zajmuje się [wzorzec sagi](/pl/knowledge/bpmn/patterns/saga/), który łączy obsługę błędów z kompensacją.
+
+:::note[Jak to obsługują silniki]
+W Camundzie 8 job worker zgłasza błąd biznesowy, rzucając błąd BPMN z kodem błędu, który model przechwytuje; awarię techniczną zgłasza, oznaczając zadanie jako nieudane (fail job), co zmniejsza liczbę pozostałych ponowień, a gdy spadnie ona do zera, tworzy incydent widoczny w Operate. W Camundzie 7 delegat Java rzuca BpmnError dla błędu biznesowego; inne wyjątki wycofują transakcję, a dla kroków asynchronicznych zadanie jest ponawiane, domyślnie trzy razy, zanim w Cockpicie powstanie incydent. W obu silnikach rozwiązanie incydentu ponawia krok od miejsca, w którym się nie powiódł.
+:::
+
+## Źródła
+
+- [Inicjatywa Workflow Patterns](http://www.workflowpatterns.com/), wzorce obsługi wyjątków
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcje o zdarzeniach błędu i eskalacji
+- [Dokumentacja Camunda 8: zdarzenia błędu](https://docs.camunda.io/docs/components/modeler/bpmn/error-events/)

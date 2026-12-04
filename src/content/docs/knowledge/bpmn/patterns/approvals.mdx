@@ -1,0 +1,59 @@
+---
+title: "Approvals and the four-eyes principle"
+description: "Approval patterns in BPMN: single approval, the revision loop with a limit, approval by several people in sequence or in parallel, and the four-eyes principle with separation of duties."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+
+Approvals are probably the most common subject of business process models. Holiday requests, purchase orders, invoices, contracts, payments above a limit: in each, someone prepares something and someone else decides whether it may go ahead. The basic shape is simple, but the details, what happens after a rejection, how many people must agree, who may approve what, are where approval processes succeed or fail. This page describes the patterns that cover them.
+
+## Single approval
+
+**Problem.** A request must be approved or rejected by one person before the process continues.
+
+**Solution.** A user task for the decision, followed by an exclusive gateway on its outcome. The decision itself is data, typically a variable set when the task is completed, and the gateway routes on it. The task and the gateway are separate on purpose: the task is the work of deciding, the gateway the consequence. Naming the gateway as a question, such as "Approved?", and its flows as the answers makes the diagram readable without any further explanation.
+
+A rejection should lead somewhere explicit: to an end event that names the outcome, such as "Request rejected", and usually to a notification of the requester. A rejection path that simply stops leaves the requester waiting.
+
+## The revision loop
+
+**Problem.** A rejected request should not always be the end; often the requester can correct it and submit it again.
+
+**Solution.** A loop from the rejection back to a revision task and then to the approval again. The loop is the natural shape, but it carries the risk described on the page about [soundness](/knowledge/bpmn/execution/soundness/): it may never end. A good revision loop therefore has a limit, either a counter, "after the third rejection the request is closed", or a time limit on the revision task, "if the requester does not revise within ten days, the request lapses". The page about [loops](/knowledge/bpmn/activities/loops/) shows the construction.
+
+It is also worth deciding whether a revised request goes through the whole approval again or only through the step that rejected it. Both are legitimate, but they lead to different models, and the choice is a business rule, not a modelling detail.
+
+## Several approvers
+
+**Problem.** A request must be approved by more than one person.
+
+**Solution in sequence.** Two or more approval tasks one after the other, each followed by its own gateway. This fits a hierarchy, such as team lead then department head, where the second approver should only see requests the first has accepted.
+
+**Solution in parallel.** A parallel multi-instance approval task, one instance per approver, with a completion condition. "All must approve" waits for every instance; "the majority" or "any two" stop as soon as the threshold is reached; "any rejection rejects" stops at the first no. The page about [multiple-instance patterns](/knowledge/bpmn/patterns/multiple-instances/) describes the mechanism. Parallel approval is faster, but it asks several people to spend time on requests that one of them may reject anyway.
+
+## The four-eyes principle
+
+**Problem.** A sensitive action, such as a payment, must be approved by two different people, so that no single person can carry it out alone. This is also called dual control or the four-eyes principle, and in auditing it is one form of separation of duties.
+
+**Solution.** Two approval tasks, with the rule that the second must be performed by someone other than the first, and both by people other than the requester.
+
+<BpmnViewer src="/diagrams/bpmn/four-eyes.bpmn" title="Four-eyes approval of a payment with a revision loop" height="480px" />
+
+In the example, a payment request is approved twice. A rejection at either step sends it back to the requester for revision, after which it goes through both approvals again.
+
+The diagram, however, does not show the most important part of the pattern: that the two approvers are different people. BPMN describes who performs a task through lanes and through the resource assignment of the task, but it has no notation for "not the same person as in the previous task". The rule must therefore be written down, in a text annotation on the diagram or in the task's documentation, and enforced in the assignment logic of the system that runs the process. The resource patterns of the Workflow Patterns initiative call this pattern **separation of duties**; its opposite, **retain familiar**, sends a task to the person who did the previous one, for example so that the same clerk handles all the steps of a case.
+
+## Delegation and substitution
+
+Real approval processes also need rules for absence: an approver on holiday, an approver who leaves the company. These are usually not modelled as flow, because they apply to every task, but as rules of the task management system: delegation, substitution, reassignment by a manager. A hard deadline on the approval task, as described on the page about [time patterns](/knowledge/bpmn/patterns/time/), is the modelled safety net: if nobody approves within the limit, the task goes to someone who can.
+
+:::note[How engines handle it]
+Camunda 7 and Camunda 8 assign user tasks through assignees, candidate users and candidate groups, which can be computed by expressions. Neither engine has a built-in rule that a task must not go to the person who completed an earlier task, so the four-eyes principle is enforced by the assignment logic, for example by storing the first approver in a variable and excluding them from the candidates of the second task, and by checking it again in the application that completes the task.
+:::
+
+## Sources
+
+- [Workflow Patterns initiative](http://www.workflowpatterns.com/), the resource patterns, including separation of duties and retain familiar
+- [OMG: BPMN 2.0.2 specification](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), the sections on user tasks and resource assignment

@@ -1,0 +1,59 @@
+---
+title: "Zatwierdzanie i zasada czterech oczu"
+description: "Wzorce zatwierdzania w BPMN: pojedyncza akceptacja, pętla poprawek z limitem, akceptacja przez kilka osób po kolei albo równolegle oraz zasada czterech oczu z rozdzieleniem obowiązków."
+sidebar:
+  order: 6
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Zatwierdzanie to chyba najczęstszy temat modeli procesów biznesowych. Wnioski urlopowe, zamówienia zakupu, faktury, umowy, płatności powyżej limitu: w każdym z nich ktoś coś przygotowuje, a ktoś inny decyduje, czy może to pójść dalej. Podstawowy kształt jest prosty, ale to szczegóły, czyli co dzieje się po odrzuceniu, ile osób musi się zgodzić i kto może co zatwierdzać, decydują o powodzeniu procesów zatwierdzania. Ta strona opisuje wzorce, które je obejmują.
+
+## Pojedyncza akceptacja
+
+**Problem.** Wniosek musi zostać zatwierdzony albo odrzucony przez jedną osobę, zanim proces pójdzie dalej.
+
+**Rozwiązanie.** Zadanie użytkownika na decyzję, a za nim bramka wykluczająca na jego wyniku. Sama decyzja to dane, zwykle zmienna ustawiana przy zakończeniu zadania, a bramka kieruje przepływ na jej podstawie. Zadanie i bramka są rozdzielone celowo: zadanie to praca podejmowania decyzji, bramka to jej konsekwencja. Nazwanie bramki pytaniem, na przykład „Zaakceptowano?”, a jej przepływów odpowiedziami sprawia, że diagram jest czytelny bez dalszych wyjaśnień.
+
+Odrzucenie powinno prowadzić w jawne miejsce: do zdarzenia końcowego nazywającego wynik, na przykład „Wniosek odrzucony”, i zwykle do powiadomienia wnioskodawcy. Ścieżka odrzucenia, która po prostu się urywa, zostawia wnioskodawcę w oczekiwaniu.
+
+## Pętla poprawek
+
+**Problem.** Odrzucony wniosek nie zawsze powinien być końcem; często wnioskodawca może go poprawić i złożyć ponownie.
+
+**Rozwiązanie.** Pętla od odrzucenia z powrotem do zadania poprawy, a potem znowu do akceptacji. Pętla to naturalny kształt, ale niesie ryzyko opisane na stronie o [poprawności](/pl/knowledge/bpmn/execution/soundness/): może nigdy się nie skończyć. Dobra pętla poprawek ma więc limit, albo licznik, „po trzecim odrzuceniu wniosek zostaje zamknięty”, albo limit czasu na zadaniu poprawy, „jeśli wnioskodawca nie poprawi wniosku w ciągu dziesięciu dni, wniosek wygasa”. Strona o [pętlach](/pl/knowledge/bpmn/activities/loops/) pokazuje tę konstrukcję.
+
+Warto też zdecydować, czy poprawiony wniosek przechodzi ponownie całą ścieżkę akceptacji, czy tylko krok, który go odrzucił. Oba warianty są uprawnione, ale prowadzą do różnych modeli, a wybór jest regułą biznesową, nie szczegółem modelowania.
+
+## Kilku akceptujących
+
+**Problem.** Wniosek musi zatwierdzić więcej niż jedna osoba.
+
+**Rozwiązanie sekwencyjne.** Dwa albo więcej zadań akceptacji jedno po drugim, każde z własną bramką. Pasuje to do hierarchii, na przykład kierownik zespołu, potem dyrektor działu, gdzie druga osoba powinna widzieć tylko wnioski zaakceptowane przez pierwszą.
+
+**Rozwiązanie równoległe.** Równoległe zadanie akceptacji wielu instancji, jedna instancja na akceptującego, z warunkiem zakończenia. „Wszyscy muszą zaakceptować” czeka na każdą instancję; „większość” albo „dowolne dwie osoby” kończą się, gdy tylko zostanie osiągnięty próg; „każde odrzucenie odrzuca” kończy się przy pierwszym „nie”. Mechanizm opisuje strona o [wzorcach wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/). Akceptacja równoległa jest szybsza, ale każe kilku osobom poświęcać czas na wnioski, które i tak może odrzucić jedna z nich.
+
+## Zasada czterech oczu
+
+**Problem.** Wrażliwe działanie, na przykład płatność, musi zostać zatwierdzone przez dwie różne osoby, tak by nikt nie mógł go przeprowadzić sam. Nazywa się to też podwójną kontrolą albo zasadą czterech oczu, a w audycie jest to jedna z form rozdzielenia obowiązków.
+
+**Rozwiązanie.** Dwa zadania akceptacji z regułą, że drugie musi wykonać ktoś inny niż pierwsze, a oba osoby inne niż wnioskodawca.
+
+<BpmnViewer src="/diagrams/bpmn/four-eyes-pl.bpmn" title="Akceptacja płatności według zasady czterech oczu, z pętlą poprawek" height="480px" />
+
+W przykładzie zlecenie płatności jest akceptowane dwa razy. Odrzucenie na którymkolwiek kroku odsyła je do zlecającego do poprawy, po czym przechodzi ono ponownie przez obie akceptacje.
+
+Diagram nie pokazuje jednak najważniejszej części wzorca: tego, że obie akceptujące osoby są różne. BPMN opisuje wykonawcę zadania przez tory i przypisanie zasobów zadania, ale nie ma notacji na „nie ta sama osoba co w poprzednim zadaniu”. Regułę trzeba więc zapisać, w adnotacji tekstowej na diagramie albo w dokumentacji zadania, i wymusić w logice przydziału systemu, który wykonuje proces. Wzorce zasobów inicjatywy Workflow Patterns nazywają ten wzorzec **rozdzieleniem obowiązków** (separation of duties); jego przeciwieństwo, **zachowanie znajomego wykonawcy** (retain familiar), wysyła zadanie do osoby, która wykonała poprzednie, na przykład po to, by ten sam urzędnik prowadził wszystkie kroki sprawy.
+
+## Delegowanie i zastępstwa
+
+Prawdziwe procesy zatwierdzania potrzebują też reguł na nieobecność: akceptujący na urlopie, akceptujący, który odchodzi z firmy. Zwykle nie modeluje się ich jako przepływu, bo dotyczą każdego zadania, tylko jako reguły systemu zarządzania zadaniami: delegowanie, zastępstwa, przekazanie przez przełożonego. Modelowaną siatką bezpieczeństwa jest twardy termin na zadaniu akceptacji, opisany na stronie o [wzorcach czasu](/pl/knowledge/bpmn/patterns/time/): jeśli nikt nie zaakceptuje w wyznaczonym czasie, zadanie trafia do kogoś, kto może to zrobić.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 przydzielają zadania użytkownika przez osobę przypisaną (assignee), kandydujących użytkowników i kandydujące grupy, które mogą być wyliczane wyrażeniami. Żaden z silników nie ma wbudowanej reguły, że zadanie nie może trafić do osoby, która zakończyła wcześniejsze zadanie, więc zasadę czterech oczu wymusza logika przydziału, na przykład przez zapisanie pierwszego akceptującego w zmiennej i wykluczenie go z kandydatów drugiego zadania, oraz ponowne sprawdzenie w aplikacji, która kończy zadanie.
+:::
+
+## Źródła
+
+- [Inicjatywa Workflow Patterns](http://www.workflowpatterns.com/), wzorce zasobów, w tym separation of duties i retain familiar
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), sekcje o zadaniach użytkownika i przypisaniu zasobów

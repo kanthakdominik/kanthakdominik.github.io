@@ -182,3 +182,20 @@ The glossary pairs the English terms from the BPMN specification with the Polish
 | conversation node | węzeł konwersacji | A hexagon standing for a group of related, correlated messages between participants. See [conversations](/knowledge/bpmn/choreography/conversation-diagrams/). |
 | sub-conversation / call conversation | podkonwersacja / konwersacja wywołania | A conversation node that contains further conversations (plus marker), or refers to one defined elsewhere (thick border). |
 | conversation link | łącze konwersacji | The double line connecting a conversation node to a participant. |
+
+## Patterns
+
+| English term | Polish term | Meaning |
+| --- | --- | --- |
+| workflow pattern | wzorzec przepływu pracy | A recurring situation in processes, described independently of any notation, from the catalogue of the Workflow Patterns initiative. See [patterns](/knowledge/bpmn/patterns/). |
+| multi-choice | wybór wielokrotny | Taking one, several or all of a set of paths, depending on independent conditions; an inclusive split. |
+| synchronising merge | scalenie synchronizujące | A merge that waits for exactly the paths that were taken; an inclusive merge. See [advanced branching](/knowledge/bpmn/patterns/advanced-branching/). |
+| discriminator / partial join | dyskryminator / częściowe scalenie | A merge that continues after the first, or after N, of several parallel paths have completed. |
+| deferred choice | odroczony wybór | A choice made by whichever event occurs first; an event-based gateway. See [state and cancellation](/knowledge/bpmn/patterns/state-and-cancellation/). |
+| milestone | kamień milowy | A rule that an activity is only possible while the process is in a certain state. |
+| cancel region | anulowanie obszaru | Stopping a group of activities together, usually with a boundary event on a sub-process. |
+| four-eyes principle / separation of duties | zasada czterech oczu / rozdzielenie obowiązków | The rule that two different people must approve a sensitive action. See [approvals](/knowledge/bpmn/patterns/approvals/). |
+| correlation key | klucz korelacji | The value shared by a message and a process instance that identifies which instance receives the message. See [messaging](/knowledge/bpmn/patterns/messaging/). |
+| saga | saga | A long-running transaction split into steps, each with a compensating step that undoes it. See [the saga](/knowledge/bpmn/patterns/saga/). |
+| business error / technical failure | błąd biznesowy / awaria techniczna | An expected adverse outcome that the model handles, versus a failure of the infrastructure that is retried and turned into an incident. See [exception handling](/knowledge/bpmn/patterns/exceptions/). |
+| incident | incydent | A step that has failed technically and waits for an operator, in engines such as Camunda. |

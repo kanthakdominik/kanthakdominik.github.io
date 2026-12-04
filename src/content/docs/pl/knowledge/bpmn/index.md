@@ -34,7 +34,9 @@ Rozdział **Semantyka wykonania** zbiera reguły z wcześniejszych rozdziałów 
 
 Rozdział **Choreografie i konwersacje** przechodzi do widoków, które opisują współpracę niezależnych stron bez pokazywania ich procesów wewnętrznych: [choreografii](/pl/knowledge/bpmn/choreography/choreography-diagrams/), [podchoreografii i bramek w choreografii](/pl/knowledge/bpmn/choreography/sub-choreography/), [konwersacji](/pl/knowledge/bpmn/choreography/conversation-diagrams/) oraz, ponieważ narzędzia prawie ich nie wspierają, [choreografii w praktyce](/pl/knowledge/bpmn/choreography/in-practice/).
 
-Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym: **Wzorce**, **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
+Rozdział **Wzorce** zbiera sprawdzone rozwiązania powtarzających się problemów. Po [przeglądzie](/pl/knowledge/bpmn/patterns/) katalogu Workflow Patterns omawia [podstawowe wzorce przepływu](/pl/knowledge/bpmn/patterns/basic-control-flow/), [zaawansowane rozgałęzienia i synchronizację](/pl/knowledge/bpmn/patterns/advanced-branching/), [wzorce wielu instancji](/pl/knowledge/bpmn/patterns/multiple-instances/) oraz [wzorce stanu i anulowania](/pl/knowledge/bpmn/patterns/state-and-cancellation/), a potem wzorce praktyczne dotyczące [czasu](/pl/knowledge/bpmn/patterns/time/), [zatwierdzania](/pl/knowledge/bpmn/patterns/approvals/), [komunikacji](/pl/knowledge/bpmn/patterns/messaging/), [sagi](/pl/knowledge/bpmn/patterns/saga/) i [obsługi wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
+
+Kolejne rozdziały są w przygotowaniu i będą pojawiać się po jednym: **Dobre praktyki** oraz **Złe praktyki i antywzorce**, w których każdy problem jest pokazany na parze diagramów: źle i dobrze.
 
 Na końcu sekcji jest [słownik](/pl/knowledge/bpmn/glossary/), który zestawia angielskie terminy ze specyfikacji z polskimi odpowiednikami używanymi na tej stronie. Słownik rośnie razem z kolejnymi rozdziałami.
 

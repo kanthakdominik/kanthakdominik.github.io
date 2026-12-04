@@ -1,0 +1,67 @@
+---
+title: "Podstawowe wzorce przepływu"
+description: "Pięć podstawowych wzorców przepływu sterowania, czyli sekwencja, rozgałęzienie równoległe, synchronizacja, wybór wykluczający i proste scalenie, oraz sposób wyrażenia każdego z nich w BPMN, z typowymi wariantami i błędami."
+sidebar:
+  order: 1
+---
+
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+
+Pierwsze pięć wzorców katalogu jest tak podstawowych, że łatwo w ogóle nie zauważyć w nich wzorców. A jednak prawie każdy proces jest z nich zbudowany i prawie każdy błąd modelowania z bramkami jest błędem w którymś z nich. Ta strona opisuje każdy z nich i pokazuje je we wspólnym działaniu.
+
+<BpmnViewer src="/diagrams/bpmn/basic-patterns-pl.bpmn" title="Obsługa zamówienia zbudowana z pięciu podstawowych wzorców" height="400px" />
+
+Przykład obsługuje zamówienie. Gdy przychodzi, towar jest kompletowany, a faktura wystawiana w tym samym czasie. Gdy oba kroki są gotowe, zamówienie zostaje wysłane kurierem, przy dostawie ekspresowej, albo pocztą, co jest wariantem domyślnym. Każdy z pięciu podstawowych wzorców pojawia się na tym małym diagramie.
+
+## Sekwencja
+
+**Problem.** Jedna czynność może się zacząć dopiero po zakończeniu innej.
+
+**Rozwiązanie.** Przepływ sekwencji od pierwszej czynności do drugiej. To najbardziej podstawowy wzorzec ze wszystkich i BPMN wyraża go najbardziej podstawowym elementem. W przykładzie koniec wysyłki prowadzi sekwencyjnie do zdarzenia końcowego.
+
+Wzorzec wygląda banalnie, ale decyzja za nim stojąca już nie. Każdy przepływ sekwencji stwierdza, że druga czynność zależy od pierwszej. Sekwencje rysowane z przyzwyczajenia, a nie z powodu rzeczywistej zależności, wydłużają procesy ponad potrzebę. Dobrze jest zadać przy każdej sekwencji pytanie, czy druga czynność naprawdę potrzebuje wyniku pierwszej; jeśli nie, być może obie mogą biec równolegle.
+
+## Rozgałęzienie równoległe
+
+**Problem.** Kilka czynności musi zostać wykonanych, nie zależą one od siebie, więc mogą biec w tym samym czasie.
+
+**Rozwiązanie.** [Bramka równoległa](/pl/knowledge/bpmn/gateways/parallel/) z jednym przepływem wyjściowym do każdej czynności. W przykładzie kompletowanie towaru i wystawianie faktury zaczynają się razem. „W tym samym czasie” nie oznacza, że muszą dziać się dosłownie w tej samej chwili; oznacza, że żadna nie czeka na drugą. Człowiek może je nadal wykonać jedną po drugiej.
+
+Czynność z kilkoma przepływami wyjściowymi bez warunków również rozgałęzia przepływ równolegle, jak opisuje strona o [niejawnych przepływach](/pl/knowledge/bpmn/gateways/implicit-flows/). Jawna bramka jest czytelniejsza i większość wytycznych modelowania ją zaleca.
+
+## Synchronizacja
+
+**Problem.** Czynność musi poczekać, aż zakończą się wszystkie z kilku czynności równoległych.
+
+**Rozwiązanie.** Bramka równoległa użyta jako scalenie. Czeka na token na każdym przepływie wejściowym, a potem przepuszcza jeden token dalej. W przykładzie wysyłka zaczyna się dopiero wtedy, gdy towar jest skompletowany, a faktura istnieje.
+
+Synchronizacja jest nawiasem zamykającym rozgałęzienie równoległe. Wzorzec zakłada, że każda ścieżka wejściowa na pewno dostarczy token; jeśli któraś może tego nie zrobić, z powodu wcześniejszego wyboru, równoległe scalenie czeka w nieskończoność. Tę sytuację, zakleszczenie, opisuje strona o [poprawności](/pl/knowledge/bpmn/execution/soundness/), i to dlatego scalenie równoległe powinno zamykać rozgałęzienie równoległe i nic innego.
+
+## Wybór wykluczający
+
+**Problem.** Trzeba wybrać dokładnie jedną z kilku ścieżek, zależnie od warunku.
+
+**Rozwiązanie.** [Bramka wykluczająca](/pl/knowledge/bpmn/gateways/exclusive/) z warunkiem na każdym przepływie wyjściowym i, najlepiej, przepływem domyślnym. W przykładzie bramka „Dostawa ekspresowa?” kieruje zamówienie do kuriera, jeśli klient wybrał dostawę ekspresową, a w przeciwnym razie przepływem domyślnym na pocztę.
+
+Dwie reguły czynią wzorzec bezpiecznym. Warunki powinny się wzajemnie wykluczać, żeby było oczywiste, która ścieżka zostanie wybrana; BPMN rozstrzyga nakładanie się warunków, wybierając pierwszy prawdziwy, ale kolejność oceniania nie jest widoczna na diagramie. I powinien istnieć przepływ domyślny albo warunki, które razem obejmują każdy przypadek, bo bramka wykluczająca bez prawdziwego warunku i bez przepływu domyślnego to błąd w czasie wykonania.
+
+## Proste scalenie
+
+**Problem.** Kilka alternatywnych ścieżek, z których zawsze wybierana jest tylko jedna, musi przejść we wspólną ścieżkę.
+
+**Rozwiązanie.** Bramka wykluczająca użyta jako scalenie. Przepuszcza każdy nadchodzący token bez czekania. W przykładzie, niezależnie od sposobu wysyłki, token idzie dalej do końca.
+
+Proste scalenie jest poprawne tylko wtedy, gdy scalane ścieżki są naprawdę alternatywne. Jeśli dwie z nich mogą być aktywne jednocześnie, scalenie przepuszcza oba tokeny i wszystko za nim wykonuje się dwa razy. Tę wadę, brak synchronizacji, również opisuje strona o poprawności. Pożyteczny nawyk to zamykanie każdego rozgałęzienia scaleniem tego samego typu: równoległego równoległym, wykluczającego wykluczającym. Takie modele o strukturze blokowej z założenia wykluczają zarówno zakleszczenie, jak i brak synchronizacji.
+
+## Łączenie wzorców
+
+Pięć wzorców łączy się dowolnie i prawie każdy proces jest ich zagnieżdżeniem: blok równoległy zawierający wybór, wybór prowadzący do sekwencji, sekwencja kończąca się blokiem równoległym. Przykład pokazuje blok równoległy, po którym następuje blok wyboru. Same wzorce są proste; staranność polega na dopasowaniu do każdego rozgałęzienia właściwego scalenia i na tym, by każdy wybór był kompletny. Następna strona, [zaawansowane rozgałęzienia i synchronizacja](/pl/knowledge/bpmn/patterns/advanced-branching/), dotyczy przypadków, w których proste pary nie wystarczają.
+
+:::note[Jak to obsługują silniki]
+Camunda 7 i Camunda 8 obsługują wszystkie pięć podstawowych wzorców za pomocą bramek równoległych i wykluczających. Oba silniki oceniają warunki bramki wykluczającej w określonej kolejności i wybierają pierwszy prawdziwy, i oba zgłaszają błąd, w Camundzie 8 incydent, jeśli żaden warunek nie jest prawdziwy, a przepływu domyślnego brak.
+:::
+
+## Źródła
+
+- [Workflow Patterns: wzorce przepływu sterowania](http://www.workflowpatterns.com/patterns/control/), podstawowe wzorce przepływu sterowania
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), rozdział Gateways
