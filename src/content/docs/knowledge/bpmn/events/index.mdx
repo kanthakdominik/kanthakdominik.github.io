@@ -7,6 +7,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
 
 Events are the richest family of BPMN elements. At first glance they are just circles, but their border, their icon and their place on the diagram carry very precise information about what happens, when and with what effect. This chapter has two parts. The first, which this page belongs to, describes events by their position in the process: start, intermediate, boundary and end. The second describes each trigger type in turn, from message to the multiple events.
 
@@ -18,49 +22,79 @@ An event differs from an activity in that it takes no time. An activity is work 
 
 ## How to read a circle
 
-Every circle on a BPMN diagram carries three pieces of information that can be read from its appearance alone.
+Every circle on a BPMN diagram carries three pieces of information that can be read from its appearance alone, plus a fourth one in the icon.
 
-**The border says where in the process the event is.** A thin single line means a start event. A thin double line means an intermediate event, one that occurs during the process, including a boundary event attached to an activity. A thick single line means an end event.
-
-**The fill of the icon says which way the event works.** An empty icon, drawn as an outline, means a catching event: the process waits for something or reacts to something that has arrived. A filled, black icon means a throwing event: the process itself sends or announces something. Start events always catch, because they react to the trigger that starts the process. End events always throw, because they announce a result. Intermediate events can be either.
-
-**A dashed border says the event does not interrupt work.** This applies in only two places: boundary events and the start events of event sub-processes. A solid border means an interrupting event, which interrupts the work in progress. A dashed one means a non-interrupting event, which starts an additional path while the work in progress carries on.
-
-On top of this comes a fourth piece of information, the icon itself, which says what kind of trigger or result it is: an envelope is a message, a clock is time, a lightning bolt is an error, and so on.
+| What you see | Example | What it tells you |
+| --- | --- | --- |
+| Thin single border | <BpmnSymbol name="event-start" size={28} /> | **A start event.** The border says where in the process the event is. |
+| Thin double border | <BpmnSymbol name="event-intermediate" size={28} /> | **An intermediate event**, one that occurs during the process, including a boundary event attached to an activity. |
+| Thick single border | <BpmnSymbol name="event-end" size={28} /> | **An end event.** |
+| Empty icon, drawn as an outline | <BpmnSymbol name="event-intermediate-message" size={28} /> | **A catching event**: the process waits for something or reacts to something that has arrived. Start events always catch. |
+| Filled, black icon | <BpmnSymbol name="event-intermediate-throw-message" size={28} /> | **A throwing event**: the process itself sends or announces something. End events always throw; intermediate events can do either. |
+| Dashed border | | **A non-interrupting event**, which starts an additional path while the work in progress carries on. This occurs only on boundary events and on the start events of event sub-processes; a solid border there means the event interrupts the work. |
+| The icon itself | <BpmnSymbol name="event-intermediate-timer" size={28} /> | **The kind of trigger or result**: an envelope is a message, a clock is time, a lightning bolt is an error, and so on. |
 
 ## Everything together on one diagram
 
 The order-handling diagram below contains events in every position. I encourage you to try to read each of them yourself before reading the description.
 
-<BpmnViewer src="/diagrams/bpmn/events-overview.bpmn" title="Order handling: events in different positions" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/events-overview.bpmn" title="Order handling: events in different positions" height="400px" markers={[{ element: 'OrderPlaced', n: 1 }, { element: 'PaymentReceived', n: 2 }, { element: 'AddressChanged', n: 3 }, { element: 'OutOfStock', n: 4 }, { element: 'ShippingNotice', n: 5 }, { element: 'OrderCompleted', n: 6 }]} />
 
-The process starts with the message start event "Order placed": thin border, empty envelope. After sending a payment request, the process waits at the intermediate catching event "Payment received": double border, empty envelope. When the payment arrives, the order is shipped. The shipping task has two boundary events. The upper one, "Address changed", has a dashed border, so it is non-interrupting: if the customer changes the address during shipping, the address is updated and shipping carries on. The lower one, "Out of stock", is an error event with a solid border, so it interrupts shipping and routes the process to informing the customer. After successful shipping, the process passes through the intermediate throwing event "Shipping notice sent": double border, filled envelope. At the end there are three end events with thick borders, each describing a different outcome.
+<DiagramLegend items={[
+  { n: 1, title: 'Message start event', text: '"Order placed": thin border, empty envelope. The order arriving creates the instance.' },
+  { n: 2, title: 'Intermediate catching event', text: '"Payment received": double border, empty envelope. After the payment request is sent, the process waits here until the payment arrives.' },
+  { n: 3, title: 'Non-interrupting boundary event', text: '"Address changed" has a dashed border. If the customer changes the address during shipping, the address is updated and shipping carries on.' },
+  { n: 4, title: 'Interrupting error boundary event', text: '"Out of stock" has a solid border. It interrupts shipping and routes the process to informing the customer.' },
+  { n: 5, title: 'Intermediate throwing event', text: '"Shipping notice sent": double border, filled envelope. The process sends the notice and moves straight on.' },
+  { n: 6, title: 'End events', text: 'The three circles with thick borders each describe a different outcome: completed, cancelled, address updated.' },
+]} />
 
 ## Events by position
 
 An event's position in the process determines its basic role. Each position has its own page.
 
-[Start events](/knowledge/bpmn/events/start-events/) start a process or a sub-process. They say what creates a new instance. They have only outgoing flows.
-
-[Intermediate events](/knowledge/bpmn/events/intermediate-events/) sit on the path of the process, between other elements. Catching ones hold the token until the event occurs. Throwing ones perform their action immediately and let the token through.
-
-[Boundary events](/knowledge/bpmn/events/boundary-events/) are attached to the border of an activity. They are active only while the activity runs, and let you react to something that happens during it: time passing, a message, an error. They always catch.
-
-[End events](/knowledge/bpmn/events/end-events/) end a path of the process and say with what result. They have only incoming flows.
+<ElementCards items={[
+  { href: '/knowledge/bpmn/events/start-events/', symbol: 'event-start', title: 'Start events', text: 'Start a process or a sub-process and say what creates a new instance. They have only outgoing flows.' },
+  { href: '/knowledge/bpmn/events/intermediate-events/', symbol: 'event-intermediate', title: 'Intermediate events', text: 'Sit on the path between other elements. Catching ones hold the token until the event occurs; throwing ones act immediately and let it through.' },
+  { href: '/knowledge/bpmn/events/boundary-events/', symbol: 'event-boundary-timer', title: 'Boundary events', text: 'Attached to an activity and active only while it runs, to react to time passing, a message or an error. They always catch.' },
+  { href: '/knowledge/bpmn/events/end-events/', symbol: 'event-end', title: 'End events', text: 'End a path of the process and say with what result. They have only incoming flows.' },
+]} />
 
 ## Events by trigger
 
 The second part of the chapter describes each trigger on its own page: what it means, in which positions it may appear, how it behaves when a process runs, and what to watch out for. The order runs from the simplest to the most specialised.
 
-The [none event](/knowledge/bpmn/events/none-events/) has no trigger at all and serves as a plain start, a milestone or a plain end. The [message event](/knowledge/bpmn/events/message-events/) sends and receives communication between participants, and the [timer event](/knowledge/bpmn/events/timer-events/) waits for a date, a duration or a cycle. The [error event](/knowledge/bpmn/events/error-events/) reports a business failure from a scope to the level above, and the [escalation event](/knowledge/bpmn/events/escalation-events/) notifies that level without necessarily stopping the work. The [cancel event](/knowledge/bpmn/events/cancel-events/) cancels a transaction sub-process, and the [compensation event](/knowledge/bpmn/events/compensation-events/) undoes work already completed. The [conditional event](/knowledge/bpmn/events/conditional-events/) reacts to a condition on data becoming true, and the [link event](/knowledge/bpmn/events/link-events/) connects two points of the same diagram like an off-page connector. The [signal event](/knowledge/bpmn/events/signal-events/) broadcasts information to everyone waiting for it. The [terminate event](/knowledge/bpmn/events/terminate-events/) ends all work in its scope at once. Finally, the [multiple and parallel multiple events](/knowledge/bpmn/events/multiple-events/) combine several triggers or results in one symbol.
+| Trigger | In one sentence |
+| --- | --- |
+| <BpmnSymbol name="event-intermediate" size={26} /> [None](/knowledge/bpmn/events/none-events/) | No trigger at all: a plain start, a milestone or a plain end. |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> [Message](/knowledge/bpmn/events/message-events/) | Sends and receives communication between participants. |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> [Timer](/knowledge/bpmn/events/timer-events/) | Waits for a date, a duration or a cycle. |
+| <BpmnSymbol name="event-intermediate-error" size={26} /> [Error](/knowledge/bpmn/events/error-events/) | Reports a business failure from a scope to the level above. |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> [Escalation](/knowledge/bpmn/events/escalation-events/) | Notifies the level above without necessarily stopping the work. |
+| <BpmnSymbol name="event-intermediate-cancel" size={26} /> [Cancel](/knowledge/bpmn/events/cancel-events/) | Cancels a transaction sub-process. |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> [Compensation](/knowledge/bpmn/events/compensation-events/) | Undoes work that has already completed. |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> [Conditional](/knowledge/bpmn/events/conditional-events/) | Reacts to a condition on data becoming true. |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> [Link](/knowledge/bpmn/events/link-events/) | Connects two points of the same diagram, like an off-page connector. |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> [Signal](/knowledge/bpmn/events/signal-events/) | Broadcasts information to everyone waiting for it. |
+| <BpmnSymbol name="event-end-terminate" size={26} /> [Terminate](/knowledge/bpmn/events/terminate-events/) | Ends all work in its scope at once. |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> [Multiple and parallel multiple](/knowledge/bpmn/events/multiple-events/) | Combine several triggers or results in one symbol. |
 
 ## Interrupting and non-interrupting
 
 The distinction between interrupting and non-interrupting events is one of the most important in all of BPMN, because a single line on the border of a circle changes the process's behaviour fundamentally.
 
-An **interrupting** event ends the work during which it occurred. If it is a boundary event, the activity it is attached to is cancelled, and the process continues only along the path leaving the event. If it is the start event of an event sub-process, the whole scope containing that sub-process is interrupted. An interrupting event can occur only once, because after it the work it concerned no longer exists.
+<Compare kind="options" wrong="Interrupting (solid border)" right="Non-interrupting (dashed border)">
+<div slot="weaker">
 
-A **non-interrupting** event starts an additional path alongside the work in progress. The activity or scope carries on as if nothing had happened, and the reaction to the event runs in parallel. A non-interrupting event can occur many times, for as long as the work it is attached to is running. If the customer changes the address three times during shipping, the update runs three times.
+Ends the work during which it occurred. On a boundary event, the activity is cancelled and the process continues only along the event's path. On the start event of an event sub-process, the whole enclosing scope is interrupted. It can occur only once, because afterwards the work no longer exists.
+
+</div>
+<div slot="better">
+
+Starts an additional path alongside the work in progress, which carries on as if nothing had happened. It can occur many times while the work runs: if the customer changes the address three times during shipping, the update runs three times.
+
+</div>
+</Compare>
 
 Not every trigger can be non-interrupting. Error, cancel and compensation are interrupting by nature, because they mean the work cannot continue or has to be undone. The other triggers that can be attached to an activity come in both variants.
 
@@ -70,19 +104,19 @@ The specification defines exactly which triggers may occur in which position. Th
 
 | Trigger | Start | Event sub-process | Intermediate catching | Intermediate throwing | Boundary | End |
 | --- | --- | --- | --- | --- | --- | --- |
-| None | ✓ | — / — | — | ✓ | — / — | ✓ |
-| Message | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Timer | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| Error | — | ✓ / — | — | — | ✓ / — | ✓ |
-| Escalation | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
-| Cancel | — | — / — | — | — | ✓ / — (transaction only) | ✓ (inside a transaction only) |
-| Compensation | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
-| Conditional | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| Link | — | — / — | ✓ | ✓ | — / — | — |
-| Signal | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Terminate | — | — / — | — | — | — / — | ✓ |
-| Multiple | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Parallel multiple | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate" size={26} /> None | ✓ | — / — | — | ✓ | — / — | ✓ |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Message | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> Timer | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate-error" size={26} /> Error | — | ✓ / — | — | — | ✓ / — | ✓ |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Escalation | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-cancel" size={26} /> Cancel | — | — / — | — | — | ✓ / — (transaction only) | ✓ (inside a transaction only) |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Compensation | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Conditional | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> Link | — | — / — | ✓ | ✓ | — / — | — |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Signal | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Terminate | — | — / — | — | — | — / — | ✓ |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Multiple | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Parallel multiple | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
 
 A few general patterns can be read from the table. Triggers that a process can only receive and not cause itself, time and conditions, appear only in catching events. Triggers that describe the outcome of work, error and terminate, appear in end events, and error additionally wherever it can be caught. Message, signal and the multiple events are universal and can appear almost anywhere. Link works only as a pair of intermediate events: a throwing one in one place and a catching one in another.
 

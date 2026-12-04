@@ -7,6 +7,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
 
 Zdarzenia to najbogatsza rodzina elementów BPMN. Na pierwszy rzut oka to tylko okręgi, ale ich krawędź, ikona i miejsce na diagramie niosą bardzo precyzyjną informację o tym, co się dzieje, kiedy i z jakim skutkiem. Ten rozdział jest podzielony na dwie części. Pierwsza, do której należy ta strona, opisuje zdarzenia według ich położenia w procesie: początkowe, pośrednie, brzegowe i końcowe. Druga część opisuje po kolei każdy typ wyzwalacza, od komunikatu po zdarzenia wielokrotne.
 
@@ -18,49 +22,79 @@ Zdarzenie różni się od czynności tym, że nie trwa. Czynność to praca, kt�
 
 ## Jak czytać okrąg
 
-Każdy okrąg na diagramie BPMN niesie trzy informacje, które da się odczytać z samego wyglądu.
+Każdy okrąg na diagramie BPMN niesie trzy informacje, które da się odczytać z samego wyglądu, a czwartą niesie ikona.
 
-**Krawędź mówi, gdzie w procesie jest zdarzenie.** Cienka pojedyncza linia oznacza zdarzenie początkowe. Podwójna cienka linia oznacza zdarzenie pośrednie, czyli występujące w trakcie procesu, w tym zdarzenie brzegowe przyczepione do czynności. Gruba pojedyncza linia oznacza zdarzenie końcowe.
-
-**Wypełnienie ikony mówi, w którą stronę działa zdarzenie.** Ikona pusta, rysowana samym konturem, oznacza zdarzenie łapiące (catching): proces czeka na coś albo reaguje na coś, co przyszło. Ikona wypełniona, czarna, oznacza zdarzenie rzucające (throwing): proces sam coś wysyła albo ogłasza. Zdarzenia początkowe zawsze łapią, bo reagują na wyzwalacz, który uruchamia proces. Zdarzenia końcowe zawsze rzucają, bo ogłaszają wynik. Zdarzenia pośrednie mogą być jednymi albo drugimi.
-
-**Linia przerywana na krawędzi mówi, że zdarzenie nie przerywa pracy.** Dotyczy to tylko dwóch miejsc: zdarzeń brzegowych i zdarzeń początkowych podprocesów zdarzeniowych. Ciągła krawędź oznacza zdarzenie przerywające, które przerywa trwającą pracę. Przerywana oznacza zdarzenie nieprzerywające, które uruchamia dodatkową ścieżkę, a trwająca praca toczy się dalej.
-
-Do tego dochodzi czwarta informacja, czyli sama ikona, która mówi, jakiego rodzaju jest wyzwalacz albo rezultat: koperta to komunikat, zegar to czas, błyskawica to błąd i tak dalej.
+| Co widać | Przykład | Co to mówi |
+| --- | --- | --- |
+| Cienka pojedyncza krawędź | <BpmnSymbol name="event-start" size={28} /> | **Zdarzenie początkowe.** Krawędź mówi, gdzie w procesie jest zdarzenie. |
+| Cienka podwójna krawędź | <BpmnSymbol name="event-intermediate" size={28} /> | **Zdarzenie pośrednie**, czyli występujące w trakcie procesu, w tym zdarzenie brzegowe przyczepione do czynności. |
+| Gruba pojedyncza krawędź | <BpmnSymbol name="event-end" size={28} /> | **Zdarzenie końcowe.** |
+| Ikona pusta, rysowana konturem | <BpmnSymbol name="event-intermediate-message" size={28} /> | **Zdarzenie łapiące** (catching): proces czeka na coś albo reaguje na coś, co przyszło. Zdarzenia początkowe zawsze łapią. |
+| Ikona wypełniona, czarna | <BpmnSymbol name="event-intermediate-throw-message" size={28} /> | **Zdarzenie rzucające** (throwing): proces sam coś wysyła albo ogłasza. Zdarzenia końcowe zawsze rzucają, pośrednie mogą jedno albo drugie. |
+| Przerywana krawędź | | **Zdarzenie nieprzerywające**, które uruchamia dodatkową ścieżkę, a trwająca praca toczy się dalej. Występuje tylko na zdarzeniach brzegowych i zdarzeniach początkowych podprocesów zdarzeniowych; ciągła krawędź oznacza tam, że zdarzenie przerywa pracę. |
+| Sama ikona | <BpmnSymbol name="event-intermediate-timer" size={28} /> | **Rodzaj wyzwalacza albo rezultatu**: koperta to komunikat, zegar to czas, błyskawica to błąd i tak dalej. |
 
 ## Wszystko razem na jednym diagramie
 
 Poniższy diagram obsługi zamówienia zawiera zdarzenia w każdym położeniu. Zachęcam, żeby przed przeczytaniem opisu spróbować samemu odczytać każde z nich.
 
-<BpmnViewer src="/diagrams/bpmn/events-overview-pl.bpmn" title="Obsługa zamówienia: zdarzenia w różnych położeniach" height="400px" />
+<BpmnViewer src="/diagrams/bpmn/events-overview-pl.bpmn" title="Obsługa zamówienia: zdarzenia w różnych położeniach" height="400px" markers={[{ element: 'OrderPlaced', n: 1 }, { element: 'PaymentReceived', n: 2 }, { element: 'AddressChanged', n: 3 }, { element: 'OutOfStock', n: 4 }, { element: 'ShippingNotice', n: 5 }, { element: 'OrderCompleted', n: 6 }]} />
 
-Proces zaczyna się od zdarzenia początkowego komunikatu „Zamówienie złożone”: cienka krawędź, pusta koperta. Po wysłaniu prośby o płatność proces czeka na zdarzeniu pośrednim łapiącym „Płatność otrzymana”: podwójna krawędź, pusta koperta. Kiedy płatność przyjdzie, zamówienie jest wysyłane. Na zadaniu wysyłki są dwa zdarzenia brzegowe. Górne, „Zmiana adresu”, ma przerywaną krawędź, więc jest nieprzerywające: jeśli klient zmieni adres w trakcie wysyłki, adres zostanie zaktualizowany, a wysyłka toczy się dalej. Dolne, „Brak towaru”, jest zdarzeniem błędu z ciągłą krawędzią, więc przerywa wysyłkę i kieruje proces do poinformowania klienta. Po udanej wysyłce proces przechodzi przez zdarzenie pośrednie rzucające „Awizo wysłane”: podwójna krawędź, wypełniona koperta. Na końcu są trzy zdarzenia końcowe z grubą krawędzią, każde opisujące inny wynik.
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie początkowe komunikatu', text: '„Zamówienie złożone”: cienka krawędź, pusta koperta. Przyjście zamówienia tworzy instancję.' },
+  { n: 2, title: 'Zdarzenie pośrednie łapiące', text: '„Płatność otrzymana”: podwójna krawędź, pusta koperta. Po wysłaniu prośby o płatność proces czeka tu, aż płatność przyjdzie.' },
+  { n: 3, title: 'Nieprzerywające zdarzenie brzegowe', text: '„Zmiana adresu” ma przerywaną krawędź. Jeśli klient zmieni adres w trakcie wysyłki, adres zostanie zaktualizowany, a wysyłka toczy się dalej.' },
+  { n: 4, title: 'Przerywające zdarzenie brzegowe błędu', text: '„Brak towaru” ma ciągłą krawędź. Przerywa wysyłkę i kieruje proces do poinformowania klienta.' },
+  { n: 5, title: 'Zdarzenie pośrednie rzucające', text: '„Awizo wysłane”: podwójna krawędź, wypełniona koperta. Proces wysyła awizo i od razu idzie dalej.' },
+  { n: 6, title: 'Zdarzenia końcowe', text: 'Trzy okręgi z grubą krawędzią opisują trzy różne wyniki: realizację, anulowanie i aktualizację adresu.' },
+]} />
 
 ## Zdarzenia według położenia
 
 Położenie zdarzenia w procesie wyznacza jego podstawową rolę. Każdemu położeniu poświęcona jest osobna strona.
 
-[Zdarzenia początkowe](/pl/knowledge/bpmn/events/start-events/) rozpoczynają proces albo podproces. Mówią, co tworzy nową instancję. Mają tylko przepływy wychodzące.
-
-[Zdarzenia pośrednie](/pl/knowledge/bpmn/events/intermediate-events/) leżą na ścieżce procesu, pomiędzy innymi elementami. Łapiące zatrzymują token do chwili, gdy zdarzenie zajdzie. Rzucające wykonują swoje działanie natychmiast i przepuszczają token dalej.
-
-[Zdarzenia brzegowe](/pl/knowledge/bpmn/events/boundary-events/) są przyczepione do krawędzi czynności. Działają tylko wtedy, gdy czynność trwa, i pozwalają zareagować na coś, co dzieje się w jej trakcie: upływ czasu, komunikat, błąd. Zawsze łapią.
-
-[Zdarzenia końcowe](/pl/knowledge/bpmn/events/end-events/) kończą ścieżkę procesu i mówią, z jakim wynikiem. Mają tylko przepływy wchodzące.
+<ElementCards items={[
+  { href: '/pl/knowledge/bpmn/events/start-events/', symbol: 'event-start', title: 'Zdarzenia początkowe', text: 'Rozpoczynają proces albo podproces i mówią, co tworzy nową instancję. Mają tylko przepływy wychodzące.' },
+  { href: '/pl/knowledge/bpmn/events/intermediate-events/', symbol: 'event-intermediate', title: 'Zdarzenia pośrednie', text: 'Leżą na ścieżce między innymi elementami. Łapiące zatrzymują token do chwili, gdy zdarzenie zajdzie; rzucające działają od razu i przepuszczają go dalej.' },
+  { href: '/pl/knowledge/bpmn/events/boundary-events/', symbol: 'event-boundary-timer', title: 'Zdarzenia brzegowe', text: 'Przyczepione do czynności i aktywne tylko wtedy, gdy ona trwa, żeby zareagować na upływ czasu, komunikat albo błąd. Zawsze łapią.' },
+  { href: '/pl/knowledge/bpmn/events/end-events/', symbol: 'event-end', title: 'Zdarzenia końcowe', text: 'Kończą ścieżkę procesu i mówią, z jakim wynikiem. Mają tylko przepływy wchodzące.' },
+]} />
 
 ## Zdarzenia według wyzwalacza
 
 Druga część rozdziału opisuje każdy wyzwalacz na osobnej stronie: co oznacza, w jakich miejscach może wystąpić, jak zachowuje się w trakcie wykonania procesu i na co uważać. Kolejność prowadzi od najprostszych do najbardziej wyspecjalizowanych.
 
-[Zdarzenie puste](/pl/knowledge/bpmn/events/none-events/) nie ma żadnego wyzwalacza i służy jako zwykły start, kamień milowy albo zwykły koniec. [Zdarzenie komunikatu](/pl/knowledge/bpmn/events/message-events/) wysyła i odbiera komunikację między uczestnikami, a [zdarzenie czasowe](/pl/knowledge/bpmn/events/timer-events/) czeka na datę, czas trwania albo cykl. [Zdarzenie błędu](/pl/knowledge/bpmn/events/error-events/) zgłasza niepowodzenie biznesowe zakresu poziomowi wyżej, a [zdarzenie eskalacji](/pl/knowledge/bpmn/events/escalation-events/) powiadamia ten poziom, niekoniecznie zatrzymując pracę. [Zdarzenie anulowania](/pl/knowledge/bpmn/events/cancel-events/) anuluje podproces transakcyjny, a [zdarzenie kompensacji](/pl/knowledge/bpmn/events/compensation-events/) cofa już zakończoną pracę. [Zdarzenie warunkowe](/pl/knowledge/bpmn/events/conditional-events/) reaguje na to, że warunek na danych staje się prawdziwy, a [zdarzenie łącznika](/pl/knowledge/bpmn/events/link-events/) łączy dwa punkty tego samego diagramu jak łącznik międzystronicowy. [Zdarzenie sygnału](/pl/knowledge/bpmn/events/signal-events/) rozgłasza informację do wszystkich, którzy na nią czekają. [Zdarzenie zakończenia](/pl/knowledge/bpmn/events/terminate-events/) natychmiast kończy całą pracę w swoim zakresie. Wreszcie [zdarzenia wielokrotne i równoległe wielokrotne](/pl/knowledge/bpmn/events/multiple-events/) łączą kilka wyzwalaczy albo rezultatów w jednym symbolu.
+| Wyzwalacz | W jednym zdaniu |
+| --- | --- |
+| <BpmnSymbol name="event-intermediate" size={26} /> [Puste](/pl/knowledge/bpmn/events/none-events/) | Bez wyzwalacza: zwykły start, kamień milowy albo zwykły koniec. |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> [Komunikat](/pl/knowledge/bpmn/events/message-events/) | Wysyła i odbiera komunikację między uczestnikami. |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> [Czasowe](/pl/knowledge/bpmn/events/timer-events/) | Czeka na datę, czas trwania albo cykl. |
+| <BpmnSymbol name="event-intermediate-error" size={26} /> [Błąd](/pl/knowledge/bpmn/events/error-events/) | Zgłasza niepowodzenie biznesowe zakresu poziomowi wyżej. |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> [Eskalacja](/pl/knowledge/bpmn/events/escalation-events/) | Powiadamia poziom wyżej, niekoniecznie zatrzymując pracę. |
+| <BpmnSymbol name="event-intermediate-cancel" size={26} /> [Anulowanie](/pl/knowledge/bpmn/events/cancel-events/) | Anuluje podproces transakcyjny. |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> [Kompensacja](/pl/knowledge/bpmn/events/compensation-events/) | Cofa pracę, która już się zakończyła. |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> [Warunkowe](/pl/knowledge/bpmn/events/conditional-events/) | Reaguje na to, że warunek na danych staje się prawdziwy. |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> [Łącznik](/pl/knowledge/bpmn/events/link-events/) | Łączy dwa punkty tego samego diagramu jak łącznik międzystronicowy. |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> [Sygnał](/pl/knowledge/bpmn/events/signal-events/) | Rozgłasza informację do wszystkich, którzy na nią czekają. |
+| <BpmnSymbol name="event-end-terminate" size={26} /> [Zakończenie](/pl/knowledge/bpmn/events/terminate-events/) | Natychmiast kończy całą pracę w swoim zakresie. |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> [Wielokrotne i równoległe wielokrotne](/pl/knowledge/bpmn/events/multiple-events/) | Łączą kilka wyzwalaczy albo rezultatów w jednym symbolu. |
 
 ## Przerywające i nieprzerywające
 
 Rozróżnienie między zdarzeniami przerywającymi a nieprzerywającymi jest jednym z najważniejszych w całym BPMN, bo jedna linia na krawędzi okręgu zmienia zachowanie procesu zasadniczo.
 
-Zdarzenie **przerywające** (interrupting) kończy pracę, w której trakcie zaszło. Jeśli jest zdarzeniem brzegowym, czynność, do której jest przyczepione, zostaje przerwana, a proces idzie dalej wyłącznie ścieżką wychodzącą ze zdarzenia. Jeśli jest zdarzeniem początkowym podprocesu zdarzeniowego, przerwany zostaje cały zakres, w którym ten podproces się znajduje. Zdarzenie przerywające może zajść tylko raz, bo po nim praca, której dotyczyło, już nie istnieje.
+<Compare kind="options" wrong="Przerywające (ciągła krawędź)" right="Nieprzerywające (przerywana krawędź)">
+<div slot="weaker">
 
-Zdarzenie **nieprzerywające** (non-interrupting) uruchamia dodatkową ścieżkę obok trwającej pracy. Czynność albo zakres trwa dalej, jakby nic się nie stało, a równolegle wykonuje się reakcja na zdarzenie. Zdarzenie nieprzerywające może zajść wielokrotnie, dopóki trwa praca, do której jest przypięte. Jeśli klient trzy razy zmieni adres w trakcie wysyłki, trzy razy uruchomi się aktualizacja.
+Kończy pracę, w której trakcie zaszło. Na zdarzeniu brzegowym czynność zostaje przerwana, a proces idzie dalej wyłącznie ścieżką zdarzenia. Na zdarzeniu początkowym podprocesu zdarzeniowego przerwany zostaje cały otaczający zakres. Może zajść tylko raz, bo potem praca już nie istnieje.
+
+</div>
+<div slot="better">
+
+Uruchamia dodatkową ścieżkę obok trwającej pracy, która toczy się dalej, jakby nic się nie stało. Może zajść wielokrotnie, dopóki praca trwa: jeśli klient trzy razy zmieni adres w trakcie wysyłki, aktualizacja uruchomi się trzy razy.
+
+</div>
+</Compare>
 
 Nie każdy wyzwalacz może być nieprzerywający. Błąd, anulowanie i kompensacja są z natury przerywające, bo oznaczają, że praca nie może być kontynuowana albo musi zostać cofnięta. Pozostałe wyzwalacze, które można przypiąć do czynności, mają obie odmiany.
 
@@ -70,19 +104,19 @@ Specyfikacja dokładnie określa, które wyzwalacze mogą wystąpić w którym p
 
 | Wyzwalacz | Początkowe | Podproces zdarzeniowy | Pośrednie łapiące | Pośrednie rzucające | Brzegowe | Końcowe |
 | --- | --- | --- | --- | --- | --- | --- |
-| Brak (none) | ✓ | — / — | — | ✓ | — / — | ✓ |
-| Komunikat | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Czasomierz | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| Błąd | — | ✓ / — | — | — | ✓ / — | ✓ |
-| Eskalacja | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
-| Anulowanie | — | — / — | — | — | ✓ / — (tylko transakcja) | ✓ (tylko w transakcji) |
-| Kompensacja | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
-| Warunek | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
-| Łącznik (link) | — | — / — | ✓ | ✓ | — / — | — |
-| Sygnał | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Zakończenie (terminate) | — | — / — | — | — | — / — | ✓ |
-| Wielokrotne | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
-| Równoległe wielokrotne | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate" size={26} /> Brak (none) | ✓ | — / — | — | ✓ | — / — | ✓ |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Komunikat | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> Czasomierz | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate-error" size={26} /> Błąd | — | ✓ / — | — | — | ✓ / — | ✓ |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Eskalacja | — | ✓ / ✓ | — | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-cancel" size={26} /> Anulowanie | — | — / — | — | — | ✓ / — (tylko transakcja) | ✓ (tylko w transakcji) |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Kompensacja | — | ✓ / — | — | ✓ | ✓ / — | ✓ |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Warunek | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> Łącznik (link) | — | — / — | ✓ | ✓ | — / — | — |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Sygnał | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-end-terminate" size={26} /> Zakończenie (terminate) | — | — / — | — | — | — / — | ✓ |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Wielokrotne | ✓ | ✓ / ✓ | ✓ | ✓ | ✓ / ✓ | ✓ |
+| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Równoległe wielokrotne | ✓ | ✓ / ✓ | ✓ | — | ✓ / ✓ | — |
 
 Z tabeli da się wyczytać kilka ogólnych prawidłowości. Wyzwalacze, które proces może tylko otrzymać, a nie wywołać sam, czyli czas i warunek, występują wyłącznie w zdarzeniach łapiących. Wyzwalacze, które opisują wynik pracy, czyli błąd i zakończenie, występują w zdarzeniach końcowych, a błąd dodatkowo tam, gdzie można go złapać. Komunikat, sygnał i zdarzenia wielokrotne są uniwersalne i mogą wystąpić niemal wszędzie. Łącznik działa tylko jako para zdarzeń pośrednich: rzucające w jednym miejscu, łapiące w drugim.
 

@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zdarzenie początkowe odpowiada na pytanie, które każdy czytelnik diagramu zadaje jako pierwsze: od czego to się zaczyna? Rysuje się je jako okrąg z cienką pojedynczą krawędzią, a ikona w środku mówi, jaki jest wyzwalacz. Ta strona opisuje, jak zdarzenia początkowe działają w procesie najwyższego poziomu, w podprocesie i w podprocesie zdarzeniowym, oraz jak dobrze z nich korzystać.
+
+<AtAGlance symbol="event-start" facts={[
+  { term: 'Wygląd', value: 'Okrąg z cienką pojedynczą krawędzią' },
+  { term: 'Kierunek', value: 'Zawsze łapiące' },
+  { term: 'Przepływy', value: 'Tylko wychodzące, nigdy wchodzące' },
+  { term: 'Działanie', value: 'Określa wyzwalacz, tworzy instancję i umieszcza pierwszy token' },
+]} />
 
 ## Rola zdarzenia początkowego
 
@@ -19,19 +30,17 @@ Nazwa zdarzenia początkowego powinna opisywać stan, który zaszedł i który u
 
 ## Wyzwalacze dostępne na starcie
 
-W procesie najwyższego poziomu można użyć siedmiu rodzajów zdarzeń początkowych. Szczegółowo każdy z nich opisuję na osobnej stronie w drugiej części tego rozdziału, a tu tylko krótko je przedstawiam.
+W procesie najwyższego poziomu można użyć siedmiu rodzajów zdarzeń początkowych. Każdy ma własną stronę w drugiej części tego rozdziału; tutaj są zebrane obok siebie.
 
-Zdarzenie **puste** (none), bez ikony, nie określa wyzwalacza. Oznacza, że proces jest uruchamiany przez kogoś lub coś, czego model nie opisuje: człowieka, który kliknie przycisk w aplikacji, inny system wywołujący silnik albo proces nadrzędny. W modelach opisowych zdarzenie puste jest bardzo częste, bo nie zmusza do ustalania technicznych szczegółów startu.
-
-Zdarzenie **komunikatu** (message), z pustą kopertą, uruchamia proces po otrzymaniu komunikatu od innego uczestnika, na przykład zamówienia od klienta albo zgłoszenia z innego systemu.
-
-Zdarzenie **czasowe** (timer), z zegarem, uruchamia proces o określonej porze lub cyklicznie: raz, w konkretnym dniu, albo według harmonogramu, na przykład codziennie o szóstej.
-
-Zdarzenie **warunkowe** (conditional), z ikoną kartki z liniami, uruchamia proces, gdy spełni się warunek dotyczący danych, na przykład gdy stan magazynowy spadnie poniżej minimum.
-
-Zdarzenie **sygnału** (signal), z pustym trójkątem, uruchamia proces po otrzymaniu sygnału rozgłoszonego przez kogokolwiek. W odróżnieniu od komunikatu sygnał nie jest adresowany do konkretnego odbiorcy.
-
-Zdarzenie **wielokrotne** (multiple), z pustym pięciokątem, uruchamia proces, gdy zajdzie którykolwiek z kilku określonych wyzwalaczy. Zdarzenie **równoległe wielokrotne** (parallel multiple), z pustym znakiem plus, uruchamia go dopiero wtedy, gdy zajdą wszystkie.
+| Zdarzenie początkowe | Uruchamia proces, gdy | Przykład |
+| --- | --- | --- |
+| <BpmnSymbol name="event-start" size={28} /> Puste (none) | Uruchamia go ktoś albo coś, czego model nie opisuje: człowiek w aplikacji, inny system wywołujący silnik, proces nadrzędny | Bardzo częste w modelach opisowych, bo nie zmusza do ustalania technicznych szczegółów startu |
+| <BpmnSymbol name="event-start-message" size={28} /> Komunikatu | Przychodzi komunikat od innego uczestnika | Zamówienie od klienta, żądanie z innego systemu |
+| <BpmnSymbol name="event-start-timer" size={28} /> Czasowe | Nadchodzi określona pora: raz, w konkretnym dniu albo według harmonogramu | Codziennie o szóstej |
+| <BpmnSymbol name="event-start-conditional" size={28} /> Warunkowe | Warunek na danych staje się prawdziwy | Stan magazynu spada poniżej minimum |
+| <BpmnSymbol name="event-start-signal" size={28} /> Sygnału | Przychodzi sygnał rozgłoszony przez kogokolwiek; w odróżnieniu od komunikatu nie jest adresowany do konkretnego odbiorcy | Publikacja nowego cennika |
+| <BpmnSymbol name="event-start-multiple" size={28} /> Wielokrotne | Zachodzi którykolwiek z kilku określonych wyzwalaczy | Zamówienie komunikatem albo sygnałem |
+| <BpmnSymbol name="event-start-parallel-multiple" size={28} /> Równoległe wielokrotne | Zaszły wszystkie z kilku określonych wyzwalaczy | Zamówienie i płatność |
 
 ## Kilka zdarzeń początkowych
 
@@ -49,13 +58,26 @@ Specyfikacja dopuszcza też proces bez żadnego zdarzenia początkowego, w któr
 
 Częstym problemem jest proces, który powinien wystartować dopiero wtedy, gdy przyjdą dwie różne rzeczy, na przykład zamówienie i płatność. Dwa zdarzenia początkowe tego nie załatwią, bo każde utworzy osobną instancję. Są dwa poprawne rozwiązania.
 
-Pierwsze to zdarzenie początkowe równoległe wielokrotne, które tworzy instancję dopiero wtedy, gdy zajdą wszystkie określone wyzwalacze. Jest to rozwiązanie zgodne ze standardem, ale rzadko wspierane przez silniki i trudniejsze do odczytania dla osób, które nie znają tego symbolu.
+<Compare kind="options" wrong="Zdarzenie równoległe wielokrotne" right="Start od jednego, potem czekanie na drugie">
+<div slot="weaker">
 
-Drugie, częściej spotykane w praktyce, to start od jednego z tych zdarzeń, a potem czekanie na drugie zdarzeniem pośrednim łapiącym. Proces startuje po otrzymaniu zamówienia, a następnie czeka na płatność. To rozwiązanie wymaga zdecydowania, co jest pierwsze, i przemyślenia, co się stanie, jeśli kolejność będzie odwrotna, ale za to jest czytelne i wykonywalne na każdym silniku.
+Tworzy instancję dopiero wtedy, gdy zajdą wszystkie określone wyzwalacze. Jest zgodne ze standardem, ale rzadko wspierane przez silniki i trudniejsze do odczytania dla osób, które nie znają tego symbolu.
+
+</div>
+<div slot="better">
+
+Proces startuje po otrzymaniu zamówienia, a potem czeka na płatność na zdarzeniu pośrednim łapiącym. Trzeba zdecydować, co przychodzi pierwsze, i przemyśleć odwrotną kolejność, ale jest to czytelne i działa na każdym silniku. W praktyce to częstszy wybór.
+
+</div>
+</Compare>
 
 ## Zdarzenie początkowe w podprocesie
 
 Podproces osadzony, czyli taki, którego wnętrze jest częścią procesu nadrzędnego, ma własne zdarzenie początkowe. Tu reguła jest prosta: zdarzenie początkowe podprocesu osadzonego musi być puste. Podproces nie jest uruchamiany przez wyzwalacz z zewnątrz, tylko przez token, który dotarł do niego w procesie nadrzędnym. Zdarzenie początkowe wewnątrz pokazuje tylko, gdzie zaczyna się wewnętrzny przebieg.
+
+<Rule>
+Zdarzenie początkowe podprocesu osadzonego jest zawsze zdarzeniem pustym.
+</Rule>
 
 Ta reguła często zaskakuje osoby, które chciałyby, żeby podproces „czekał na komunikat” na swoim starcie. Jeśli podproces ma na coś czekać, należy umieścić w nim zdarzenie początkowe puste, a zaraz za nim zdarzenie pośrednie łapiące komunikat.
 
@@ -71,7 +93,11 @@ Silniki zazwyczaj wspierają w procesie najwyższego poziomu zdarzenia początko
 
 ## Typowe błędy
 
-Najczęstszy błąd to zdarzenie początkowe, które w rzeczywistości jest czynnością, na przykład „Klient składa zamówienie”. Składanie zamówienia to praca klienta, która dzieje się w jego procesie, a w procesie sklepu zaczyna się od faktu, że zamówienie zostało otrzymane. Drugi częsty błąd to używanie zdarzenia początkowego pustego tam, gdzie wyzwalacz jest dobrze znany. Jeśli proces zawsze startuje po otrzymaniu wniosku, zdarzenie komunikatu mówi czytelnikowi znacznie więcej. Trzeci to łączenie kilku zdarzeń początkowych bramką równoległą, co, jak pokazałem wyżej, prowadzi do zakleszczenia.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Zdarzenie początkowe, które jest w rzeczywistości czynnością, na przykład „Klient składa zamówienie” | Składanie zamówienia to praca klienta, w jego procesie; proces sklepu jest opisany z niewłaściwej strony | Nazwij fakt, który uruchamia ten proces: „Zamówienie otrzymane” |
+| Zdarzenie puste tam, gdzie wyzwalacz jest dobrze znany | Czytelnik nie dowiaduje się, co tworzy instancję | Jeśli proces zawsze startuje po otrzymaniu wniosku, użyj zdarzenia komunikatu |
+| Kilka zdarzeń początkowych połączonych bramką równoległą | W instancji działa zawsze tylko jedno zdarzenie początkowe, więc bramka w nieskończoność czeka na drugi token | Alternatywne starty łącz bramką wykluczającą |
 
 ## Źródła
 

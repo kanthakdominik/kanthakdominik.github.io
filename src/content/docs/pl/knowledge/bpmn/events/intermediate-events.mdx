@@ -6,36 +6,69 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Zdarzenia pośrednie występują w trakcie procesu, pomiędzy jego początkiem a końcem. Rozpoznaje się je po podwójnej cienkiej krawędzi. Mogą stać bezpośrednio na ścieżce procesu, połączone przepływami sekwencji z innymi elementami, albo być przyczepione do krawędzi czynności jako zdarzenia brzegowe. Ta strona dotyczy pierwszego przypadku. Zdarzenia brzegowe, choć formalnie też są pośrednie, zachowują się na tyle inaczej, że mają [osobną stronę](/pl/knowledge/bpmn/events/boundary-events/).
+
+<AtAGlance symbol="event-intermediate" facts={[
+  { term: 'Wygląd', value: 'Okrąg z cienką podwójną krawędzią' },
+  { term: 'Kierunek', value: 'Łapiące (pusta ikona) albo rzucające (wypełniona ikona)' },
+  { term: 'Przepływy', value: 'Jeden wchodzący i jeden wychodzący, poza zdarzeniami łącznika' },
+  { term: 'Łapiące oznacza', value: 'Stan oczekiwania: token stoi, dopóki zdarzenie nie zajdzie' },
+]} />
 
 ## Dwa kierunki: łapiące i rzucające
 
 Zdarzenie pośrednie na ścieżce procesu może działać w jednym z dwóch kierunków, a rozpoznaje się to po wypełnieniu ikony.
 
-Zdarzenie **łapiące** (catching) ma ikonę pustą, rysowaną samym konturem. Gdy dotrze do niego token, proces zatrzymuje się w tym miejscu i czeka, aż zdarzenie zajdzie: przyjdzie komunikat, minie czas, spełni się warunek. Dopiero wtedy token idzie dalej. Zdarzenie łapiące to więc jawnie zaznaczone miejsce oczekiwania.
+<Compare kind="options" wrong="Łapiące (catching): pusta ikona" right="Rzucające (throwing): wypełniona ikona">
+<div slot="weaker">
 
-Zdarzenie **rzucające** (throwing) ma ikonę wypełnioną. Gdy dotrze do niego token, zdarzenie natychmiast wykonuje swoje działanie, na przykład wysyła komunikat albo rozgłasza sygnał, i od razu przepuszcza token dalej. Proces na nic nie czeka. Zdarzenie rzucające to więc sposób na pokazanie, że w tym miejscu proces coś ogłasza na zewnątrz.
+Gdy dotrze token, proces zatrzymuje się w tym miejscu i czeka, aż zdarzenie zajdzie: przyjdzie komunikat, minie czas, spełni się warunek. Dopiero wtedy token idzie dalej. To jawnie zaznaczone miejsce oczekiwania.
+
+</div>
+<div slot="better">
+
+Gdy dotrze token, zdarzenie natychmiast wykonuje swoje działanie, na przykład wysyła komunikat albo rozgłasza sygnał, i od razu przepuszcza token dalej. Proces na nic nie czeka, tylko coś ogłasza na zewnątrz.
+
+</div>
+</Compare>
 
 ## Przykład
 
 Poniższy diagram pokazuje końcowy etap zawierania umowy. Zawiera zdarzenia łapiące i rzucające oraz jedno zdarzenie puste używane jako kamień milowy.
 
-<BpmnViewer src="/diagrams/bpmn/intermediate-events-pl.bpmn" title="Zawarcie umowy: zdarzenia pośrednie" height="300px" />
+<BpmnViewer src="/diagrams/bpmn/intermediate-events-pl.bpmn" title="Zawarcie umowy: zdarzenia pośrednie" height="300px" markers={[{ element: 'DocumentsReceived', n: 1 }, { element: 'ContractSigned', n: 2 }, { element: 'ConfirmationSent', n: 3 }, { element: 'CoolingOff', n: 4 }]} />
 
-Po przyjęciu wniosku proces wysyła prośbę o dokumenty, a następnie czeka na zdarzeniu łapiącym komunikat „Dokumenty otrzymane”. Instancja może tu stać kilka godzin albo kilka tygodni, zależnie od klienta. Gdy dokumenty przyjdą, umowa jest podpisywana. Zaraz potem proces przechodzi przez puste zdarzenie rzucające „Umowa podpisana”, które niczego nie wysyła, tylko oznacza osiągnięcie ważnego etapu. Następne zdarzenie rzucające komunikat, „Potwierdzenie wysłane”, wysyła klientowi potwierdzenie i natychmiast przepuszcza token dalej. Potem proces czeka na zdarzeniu czasowym „Minęło 14 dni”, które odpowiada na przykład okresowi, w którym klient może odstąpić od umowy, i dopiero po nim aktywuje umowę.
+<DiagramLegend items={[
+  { n: 1, title: 'Zdarzenie łapiące komunikat', text: 'Po wysłaniu prośby o dokumenty proces czeka na „Dokumenty otrzymane”. Instancja może tu stać kilka godzin albo kilka tygodni, zależnie od klienta.' },
+  { n: 2, title: 'Puste zdarzenie rzucające jako kamień milowy', text: '„Umowa podpisana” niczego nie wysyła, tylko oznacza osiągnięcie ważnego etapu.' },
+  { n: 3, title: 'Zdarzenie rzucające komunikat', text: '„Potwierdzenie wysłane” wysyła klientowi potwierdzenie i natychmiast przepuszcza token dalej.' },
+  { n: 4, title: 'Zdarzenie łapiące czasowe', text: '„Minęło 14 dni” odpowiada na przykład okresowi, w którym klient może odstąpić od umowy. Dopiero po nim umowa jest aktywowana.' },
+]} />
 
 ## Wyzwalacze zdarzeń łapiących
 
-Na ścieżce procesu można użyć siedmiu rodzajów zdarzeń łapiących. **Komunikat** czeka na komunikat od konkretnego uczestnika, na przykład odpowiedź klienta. **Czasomierz** czeka do określonej chwili albo przez określony czas. **Warunek** czeka, aż dane spełnią warunek. **Sygnał** czeka na rozgłoszony sygnał. **Łącznik** (link) łapie przeskok z odpowiadającego mu zdarzenia rzucającego łącznik w innym miejscu tego samego procesu. **Wielokrotne** czeka na którykolwiek z kilku wyzwalaczy, a **równoległe wielokrotne** na wszystkie.
+Na ścieżce procesu można użyć siedmiu rodzajów zdarzeń łapiących i sześciu rodzajów rzucających. Tabela zestawia je obok siebie.
 
-Zauważ, że nie ma pustego zdarzenia pośredniego łapiącego. Zdarzenie łapiące musi na coś czekać, a puste nie miałoby na co. Nie ma też łapiącego błędu, eskalacji, kompensacji ani anulowania na ścieżce procesu. Te zdarzenia łapie się wyłącznie na krawędzi czynności albo w podprocesie zdarzeniowym, bo zawsze dotyczą pracy, która trwa w jakimś zakresie.
+| Wyzwalacz | Łapiące na ścieżce | Rzucające na ścieżce |
+| --- | --- | --- |
+| <BpmnSymbol name="event-intermediate" size={26} /> Puste | — | Kamień milowy, który niczego nie wysyła, opisany niżej |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> Komunikat | Czeka na komunikat od konkretnego uczestnika, na przykład odpowiedź klienta | Wysyła komunikat do innego uczestnika |
+| <BpmnSymbol name="event-intermediate-timer" size={26} /> Czasomierz | Czeka do określonej chwili albo przez określony czas | — |
+| <BpmnSymbol name="event-intermediate-conditional" size={26} /> Warunek | Czeka, aż dane spełnią warunek | — |
+| <BpmnSymbol name="event-intermediate-signal" size={26} /> Sygnał | Czeka na rozgłoszony sygnał | Rozgłasza sygnał do wszystkich, którzy na niego czekają |
+| <BpmnSymbol name="event-intermediate-escalation" size={26} /> Eskalacja | — | Zgłasza eskalację do zakresu nadrzędnego bez przerywania bieżącej pracy |
+| <BpmnSymbol name="event-intermediate-compensation" size={26} /> Kompensacja | — | Uruchamia cofanie wcześniej zakończonych czynności |
+| <BpmnSymbol name="event-intermediate-link" size={26} /> Łącznik | Łapie przeskok z odpowiadającego mu łącznika rzucającego | Przeskakuje do odpowiadającego mu łącznika łapiącego |
+| <BpmnSymbol name="event-intermediate-multiple" size={26} /> Wielokrotne | Czeka na którykolwiek z kilku wyzwalaczy | Wykonuje kilka z tych działań naraz |
+| <BpmnSymbol name="event-intermediate-parallel-multiple" size={26} /> Równoległe wielokrotne | Czeka na wszystkie z kilku wyzwalaczy | — |
 
-## Wyzwalacze zdarzeń rzucających
-
-Rzucających zdarzeń pośrednich jest sześć rodzajów. **Puste** niczego nie wysyła i służy jako kamień milowy, o czym niżej. **Komunikat** wysyła komunikat do innego uczestnika. **Sygnał** rozgłasza sygnał do wszystkich, którzy na niego czekają. **Eskalacja** zgłasza eskalację do zakresu nadrzędnego, na przykład z podprocesu do procesu, bez przerywania bieżącej pracy. **Kompensacja** uruchamia cofanie skutków wcześniej zakończonych czynności. **Łącznik** przeskakuje do odpowiadającego mu zdarzenia łapiącego. **Wielokrotne** wykonuje kilka z tych działań naraz.
-
-Nie ma natomiast rzucającego zdarzenia czasowego ani warunkowego, bo proces nie może „wyprodukować” upływu czasu ani spełnienia warunku. Nie ma też rzucającego błędu na ścieżce: błąd zawsze kończy zakres, w którym wystąpił, więc rzuca się go zdarzeniem końcowym.
+Luki w tabeli mają swoje powody. Nie ma pustego zdarzenia łapiącego, bo nie miałoby na co czekać. Błędu, eskalacji, kompensacji i anulowania nie łapie się na ścieżce, tylko na krawędzi czynności albo w podprocesie zdarzeniowym, bo zawsze dotyczą pracy, która trwa w jakimś zakresie. Nie ma rzucającego zdarzenia czasowego ani warunkowego, bo proces nie może „wyprodukować” upływu czasu ani spełnienia warunku. Nie ma też rzucającego błędu na ścieżce: błąd zawsze kończy zakres, w którym wystąpił, więc rzuca się go zdarzeniem końcowym.
 
 ## Puste zdarzenie pośrednie jako kamień milowy
 
@@ -45,7 +78,11 @@ Kamienie milowe warto stosować z umiarem. Kilka dobrze wybranych zdarzeń na d�
 
 ## Zdarzenie łapiące a stan oczekiwania
 
-Każde zdarzenie łapiące na ścieżce procesu jest miejscem, w którym instancja może utknąć na dowolnie długo. Komunikat może nigdy nie przyjść, warunek może się nigdy nie spełnić. Dlatego przy każdym zdarzeniu łapiącym warto zadać pytanie: co się stanie, jeśli to zdarzenie nie nastąpi?
+Każde zdarzenie łapiące na ścieżce procesu jest miejscem, w którym instancja może utknąć na dowolnie długo. Komunikat może nigdy nie przyjść, warunek może się nigdy nie spełnić. Dlatego przy każdym zdarzeniu łapiącym warto zadać jedno pytanie.
+
+<Rule>
+Przy każdym zdarzeniu łapiącym ustal, co się stanie, jeśli to zdarzenie nigdy nie nastąpi.
+</Rule>
 
 Zdarzenie pośrednie na ścieżce nie może mieć zdarzeń brzegowych, więc nie da się do niego przyczepić limitu czasu. Do obsługi takiej sytuacji służy bramka oparta na zdarzeniach, która pozwala czekać na kilka zdarzeń naraz i pójść ścieżką tego, które zajdzie pierwsze. Typowa konstrukcja to bramka, za którą stoją zdarzenie komunikatu „Dokumenty otrzymane” i zdarzenie czasowe „Minęło 30 dni”: jeśli dokumenty nie przyjdą w terminie, proces idzie ścieżką obsługi braku odpowiedzi. Inną możliwością jest zastąpienie zdarzenia zadaniem odbioru, do którego można już przyczepić zdarzenie brzegowe czasowe. Szczegółowo opisuje ją strona o [bramce opartej na zdarzeniach](/pl/knowledge/bpmn/gateways/event-based/).
 
