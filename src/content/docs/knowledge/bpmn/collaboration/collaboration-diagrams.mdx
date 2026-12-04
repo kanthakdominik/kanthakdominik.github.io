@@ -6,18 +6,29 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A collaboration diagram brings together everything in this chapter: several pools, the process inside at least one of them, and the message flows between them. It answers a question that a process diagram cannot: how does this process fit into the world around it? This page shows a complete example, explains the decisions behind it, and gives advice for building such diagrams in practice.
 
 ## A complete example
 
-<BpmnViewer src="/diagrams/bpmn/collaboration-diagram.bpmn" title="Customer, online shop and supplier" height="600px" />
+<BpmnViewer src="/diagrams/bpmn/collaboration-diagram.bpmn" title="Customer, online shop and supplier" height="600px" markers={[{ element: 'Received', n: 1 }, { element: 'OrderSup', n: 2 }, { element: 'Delivered', n: 3 }, { element: 'Notice', n: 4 }]} />
 
 The diagram shows three participants. The online shop in the middle is a white box: its process is the subject of the diagram. The customer above and the supplier below are black boxes.
 
 The process starts when the customer's order arrives. The shop checks its stock. If the goods are in stock, the order goes straight to shipping. If they are not, the shop sends a purchase order to the supplier and waits for the delivery note that says the goods have arrived. Both paths meet before the order is shipped, and the process ends by sending the customer a shipping notice.
 
-Each of the four message flows has a clear sender and receiver. The order arrives at a message start event, which is why the process exists at all. The purchase order leaves from a send task. The delivery note arrives at an intermediate message event, exactly at the point where the process has nothing else to do but wait for it. The shipping notice leaves from a message end event. Reading only the message flows, without looking at the shop's internal steps, gives the outside view of the process: what the shop receives and what it sends, and in what order.
+Each of the four message flows has a clear sender and receiver.
+
+<DiagramLegend items={[
+  { n: 1, title: 'The order arrives', text: 'At a message start event, which is why the process exists at all.' },
+  { n: 2, title: 'The purchase order leaves', text: 'From a send task, on the path where the goods are not in stock.' },
+  { n: 3, title: 'The delivery note arrives', text: 'At an intermediate message event, exactly where the process has nothing else to do but wait for it.' },
+  { n: 4, title: 'The shipping notice leaves', text: 'From a message end event.' },
+]} />
+
+Reading only the message flows, without looking at the shop's internal steps, gives the outside view of the process: what the shop receives and what it sends, and in what order.
 
 ## Why the customer and supplier are black boxes
 
@@ -25,7 +36,9 @@ The shop does not know how its customers decide to order, and it does not need t
 
 The same applies to the supplier. The shop knows the contract: purchase orders go out, deliveries come back with a delivery note. What the supplier does in between, in which warehouse, with which checks, is the supplier's business. If it changes, the shop's diagram should not have to change.
 
-This is the general rule: draw as a white box only the processes that you own and can change, and draw everyone else as black boxes, connected by the messages you actually exchange with them.
+<Rule>
+Draw as a white box only the processes that you own and can change; draw everyone else as a black box, connected by the messages you actually exchange.
+</Rule>
 
 ## Modelling a partner whose process is unknown
 
@@ -45,13 +58,12 @@ Such diagrams quickly become large. If each process has more than a handful of s
 
 A few habits help keep collaboration diagrams useful.
 
-Put the pool whose process is the subject of the diagram in the middle, or at the top if there is only one partner, and give it most of the space. Black-box pools can be narrow strips.
-
-Place the elements that send and receive messages so that the message flows are short and vertical. A message flow that runs diagonally across half the diagram is hard to follow, and one that crosses several sequence flows looks like a mistake even when it is correct.
-
-Name every message flow after the message it carries: "order", "purchase order", "delivery note". A diagram on which the reader has to guess what travels along each dashed line has lost most of its value.
-
-Keep the number of pools small. Three or four participants fit on one diagram; ten do not. A larger network of participants is better described by a conversation diagram, which shows only who talks to whom, or by several collaboration diagrams, each focused on one relationship. The [diagram types](/knowledge/bpmn/introduction/diagram-types/) page in the introduction compares these options.
+<DiagramLegend items={[
+  { n: 1, title: 'Give the subject the space', text: 'Put the pool whose process is the subject in the middle, or at the top if there is only one partner, and give it most of the space. Black-box pools can be narrow strips.' },
+  { n: 2, title: 'Keep message flows short and vertical', text: 'Place senders and receivers so that message flows run straight across. One that runs diagonally across half the diagram is hard to follow, and one that crosses several sequence flows looks like a mistake even when it is correct.' },
+  { n: 3, title: 'Name every message flow', text: 'Name it after the message it carries: "order", "purchase order", "delivery note". A diagram on which the reader has to guess what travels along each dashed line has lost most of its value.' },
+  { n: 4, title: 'Keep the number of pools small', text: 'Three or four participants fit on one diagram; ten do not. A larger network is better described by a conversation diagram or by several collaboration diagrams, each focused on one relationship, as the <a href="/knowledge/bpmn/introduction/diagram-types/">diagram types</a> page explains.' },
+]} />
 
 :::note[How engines handle it]
 In Camunda 7 and Camunda 8, a collaboration diagram can be deployed directly: the executable white-box pools become process definitions, and black-box pools and message flows are kept as documentation. It is common to keep the collaboration diagram as the main model shared with the business and to mark only the company's own pool as executable. The messages that arrive from partners are delivered to the running process by the integration code, using the message names and correlation keys defined on the receiving events.
@@ -59,7 +71,12 @@ In Camunda 7 and Camunda 8, a collaboration diagram can be deployed directly: th
 
 ## Common mistakes
 
-The first mistake is drawing partners' internal processes from guesswork. The second is message flows without names, which leaves the reader to guess the content of the communication. The third is a partner who can answer in several ways, modelled as if only the happy answer existed. The fourth is a collaboration diagram with so many pools and lines that the process it was meant to explain disappears.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Partners' internal processes drawn from guesswork | Guesses are presented as facts | Draw partners as black boxes |
+| Message flows without names | The reader has to guess what is communicated | Name each flow after its message |
+| A partner modelled with only the happy answer | The process is not ready for a refusal or for silence | Model every possible answer on your side, for example with an event-based gateway and a timer |
+| Too many pools and lines | The process the diagram was meant to explain disappears | Split into several diagrams, or use a conversation diagram |
 
 ## Sources
 

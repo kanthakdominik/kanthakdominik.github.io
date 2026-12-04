@@ -6,8 +6,19 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Most processes do not happen in isolation. A shop has customers, a bank has applicants, an insurer has policyholders and repair shops, and almost every company has suppliers. BPMN describes these relationships with pools. A pool is drawn as a large horizontal rectangle with a name in a band on its left side, and it stands for one participant in a collaboration. This chapter describes pools, the lanes inside them, the message flows between them and the collaboration diagrams that bring them together.
+
+<AtAGlance symbol="pool" facts={[
+  { term: 'Drawn as', value: 'A large rectangle with the name in a band on the left' },
+  { term: 'Stands for', value: 'One participant: a company, a role, a system' },
+  { term: 'Contains', value: 'Exactly one process, or nothing (black box)' },
+  { term: 'Connected by', value: 'Message flows only, never sequence flow' },
+]} />
 
 ## A pool is a participant
 
@@ -21,7 +32,24 @@ The most important property of participants is that they are **independent**. No
 
 A pool that has content contains exactly one process: the process of that participant. Everything inside the pool belongs to that process, and the process ends at the border of the pool. Sequence flow cannot cross the border, because a sequence flow means "this happens next in the same process", and the next step in another pool belongs to a different process run by a different party.
 
-This rule has a practical consequence for how processes are cut. If two departments of one company each run their own process, independently, and only send each other requests, they are two pools. If they work on one process together, with work passing from one to the other in a defined order, they are two lanes in one pool. The question to ask is not "are these different departments?", but "does one of them control the order of work of the other?". Lanes are described on their [own page](/knowledge/bpmn/collaboration/lanes/).
+This rule has a practical consequence for how processes are cut.
+
+<Compare kind="options" wrong="Two pools" right="Two lanes in one pool">
+<div slot="weaker">
+
+Two departments of one company each run their own process, independently, and only send each other requests. Each is a participant, and they talk through messages.
+
+</div>
+<div slot="better">
+
+Two departments work on one process together, with work passing from one to the other in a defined order. It is one process, and [lanes](/knowledge/bpmn/collaboration/lanes/) show who does what.
+
+</div>
+</Compare>
+
+<Rule>
+The question is not "are these different departments?", but "does one of them control the order of work of the other?"
+</Rule>
 
 A process diagram without any pool is also valid. It then shows a single process, and the pool is implied. Many diagrams in this knowledge base are drawn this way, because they focus on one process and the participant is obvious. A pool is drawn when the diagram needs to show who the process belongs to, or when other participants appear.
 
@@ -29,13 +57,22 @@ A process diagram without any pool is also valid. It then shows a single process
 
 A pool can be drawn in two ways. A **white-box pool** shows the process inside it: events, activities, gateways and flows. A **black-box pool** is empty. It shows only that the participant exists and exchanges messages with others, without revealing anything about how it works internally.
 
-<BpmnViewer src="/diagrams/bpmn/pools.bpmn" title="An online shop with a black-box customer pool" height="360px" />
+<BpmnViewer src="/diagrams/bpmn/pools.bpmn" title="An online shop with a black-box customer pool" height="360px" markers={[{ element: 'Shop', n: 1 }, { element: 'Customer', n: 2 }]} />
 
-In the example, the shop is a white-box pool: its process is visible, from the order received to the shipping notice sent. The customer is a black-box pool. The diagram shows that the customer sends an order and receives a confirmation and a shipping notice, but not what the customer does in between. That is exactly what the shop knows, and all it needs to know. Message flows end at the border of the black-box pool, because there is nothing inside it to connect to.
+<DiagramLegend items={[
+  { n: 1, title: 'White-box pool "Online shop"', text: 'Its process is visible, from the order received to the shipping notice sent.' },
+  { n: 2, title: 'Black-box pool "Customer"', text: 'The diagram shows that the customer sends an order and receives a confirmation and a shipping notice, but not what the customer does in between. That is exactly what the shop knows, and all it needs to know. Message flows end at the border, because there is nothing inside to connect to.' },
+]} />
 
-A black-box pool is the right choice in three situations. The first is when the internal process of the other party is unknown, which is the usual case with customers, authorities and external partners. The second is when it is known but irrelevant to the purpose of the diagram. The third is when it must not be shown, for example in a model shared with a partner, where one's own internal steps should stay private. The page on [collaboration diagrams](/knowledge/bpmn/collaboration/collaboration-diagrams/) discusses how to model a partner whose process is unknown.
+A black-box pool is the right choice in three situations.
 
-A black-box pool is often drawn smaller than a white-box pool, as a narrow strip, which makes the diagram more compact and emphasises that the focus is elsewhere. Its size has no meaning.
+| Situation | Typical case |
+| --- | --- |
+| The other party's process is unknown | Customers, authorities and external partners |
+| It is known, but irrelevant to the purpose of the diagram | A partner whose steps do not affect the reader's question |
+| It must not be shown | A model shared with a partner, where one's own internal steps stay private |
+
+The page on [collaboration diagrams](/knowledge/bpmn/collaboration/collaboration-diagrams/) discusses how to model a partner whose process is unknown. A black-box pool is often drawn as a narrow strip, which makes the diagram more compact and shows that the focus is elsewhere; its size has no meaning.
 
 ## Naming pools
 
@@ -53,7 +90,12 @@ In Camunda 7 and Camunda 8, each white-box pool marked as executable is deployed
 
 ## Common mistakes
 
-The first mistake is drawing departments of one company as separate pools while connecting them with sequence flow, which mixes two contradictory ideas: independent participants and one shared process. The second is drawing the internal process of a customer or partner as if it were known, which turns guesses into apparent facts. The third is naming a pool after a process instead of a participant. The fourth is drawing a pool around a single process for no reason, which adds a frame without adding information.
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Departments as separate pools connected by sequence flow | Two contradictory ideas are mixed: independent participants and one shared process | Decide who controls the order of work: pools or lanes |
+| A partner's internal process drawn as if known | Guesses look like facts | Draw the partner as a black box |
+| A pool named after a process | "Order handling" hides who the participant is | Name the participant: "Online shop", "Customer" |
+| A pool around a single process for no reason | A frame is added without information | Draw a pool only when ownership or other participants matter |
 
 ## Sources
 
