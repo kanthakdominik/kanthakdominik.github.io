@@ -7,6 +7,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Activities are the work of a process. Everything else on a diagram, events, gateways, flows, data, exists to say when that work starts, in what order it happens and what it depends on. An activity is drawn as a rectangle with rounded corners, and the symbols inside and on its border say what kind of work it is and how it is performed. This chapter has two parts. The first, which this page belongs to, introduces activities in general and describes each type of task. The second describes sub-processes, call activities, loops, multi-instance activities and compensation activities.
 
@@ -20,17 +24,24 @@ An activity is named with a verb in the imperative and an object: "Check invoice
 
 BPMN has three kinds of activity, and every activity on a diagram is one of them.
 
-A **task** is an atomic activity: a unit of work that the model does not break down further. It may be complex in reality, such as "Prepare annual report", but at the level of detail of this diagram we do not care what is inside. A task can have a type, shown by a small icon in its top-left corner: user, manual, service, send, receive, script or business rule. A task without an icon is an abstract task, whose way of being performed is not specified.
-
-A **sub-process** is an activity that has its own inner process: events, activities, gateways and flows. It can be drawn expanded, with its inner flow visible inside a large rectangle, or collapsed, as a normal-sized rectangle with a small plus sign at the bottom. A sub-process is part of the process that contains it and is defined inside it. There are several special kinds: the event sub-process, the transaction sub-process and the ad hoc sub-process.
-
-A **call activity** calls a process or a global task defined elsewhere. It is drawn with a thick border. It allows the same process, such as "Ship order", to be reused in many places, as a function is called from many places in a program.
+| Kind | What it is | How it is drawn |
+| --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> Task | An atomic activity: a unit of work that the model does not break down further. It may be complex in reality, such as "Prepare annual report", but at this level of detail we do not care what is inside. | A rounded rectangle; an icon in the top-left corner gives its type (user, manual, service, send, receive, script or business rule). Without an icon it is an abstract task. |
+| <BpmnSymbol name="subprocess" size={26} /> Sub-process | An activity with its own inner process of events, activities, gateways and flows, defined inside the process that contains it. Special kinds are the event, transaction and ad hoc sub-process. | Expanded, as a large rectangle showing the inner flow, or collapsed, as a normal rectangle with a small plus sign at the bottom. |
+| <BpmnSymbol name="call-activity" size={26} /> Call activity | Calls a process or global task defined elsewhere, so that the same process, such as "Ship order", can be reused in many places, as a function is called from many places in a program. | A rounded rectangle with a thick border. |
 
 ## The markers of an activity
 
 Besides the type icon, an activity can carry markers at the bottom centre of its rectangle. They say how the activity is performed, not what it does.
 
-The **loop** marker, a circular arrow, means that the activity repeats as long as a condition holds. The **multi-instance** marker, three lines, means that the activity is performed several times, once for each element of a collection, for example for each item in an order: three vertical lines when the instances run in parallel, three horizontal lines when they run one after another. The **compensation** marker, two small triangles pointing left, means that the activity is a compensation activity, which undoes the effects of another activity. The **ad hoc** marker, a tilde, means a sub-process whose activities can be performed in any order. The **collapsed sub-process** marker, a plus sign in a square, means that the activity has an inner process that is not shown here.
+| Marker | What it means |
+| --- | --- |
+| <BpmnSymbol name="task-loop" size={26} /> Loop | The activity repeats as long as a condition holds. |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Parallel multi-instance | The activity is performed once for each element of a collection, such as each item in an order, and the instances run at the same time. |
+| <BpmnSymbol name="task-mi-sequential" size={26} /> Sequential multi-instance | The same, but the instances run one after another. |
+| <BpmnSymbol name="subprocess" size={26} /> Collapsed sub-process | The activity has an inner process that is not shown here. |
+| <BpmnSymbol name="ad-hoc" size={26} /> Ad hoc | A sub-process whose activities can be performed in any order. |
+| Compensation | Two small triangles pointing left: the activity undoes the effects of another activity. |
 
 An activity can carry more than one marker. A collapsed sub-process can be multi-instance, and a compensation activity can be a loop. The specification fixes the order in which the markers are drawn next to each other, but the meaning does not depend on the order.
 
@@ -38,19 +49,36 @@ An activity can carry more than one marker. A collapsed sub-process can be multi
 
 The order-handling diagram below contains most kinds of activity.
 
-<BpmnViewer src="/diagrams/bpmn/activities-overview.bpmn" title="Order handling: kinds of activity" height="300px" />
+<BpmnViewer src="/diagrams/bpmn/activities-overview.bpmn" title="Order handling: kinds of activity" height="300px" markers={[{ element: 'CheckOrder', n: 1 }, { element: 'ShippingMethod', n: 2 }, { element: 'ChargeCard', n: 3 }, { element: 'PickItems', n: 4 }, { element: 'PackParcel', n: 5 }, { element: 'ShipOrder', n: 6 }]} />
 
-After the order arrives, an employee checks it in a user task. A business rule task then determines the shipping method according to rules kept outside the process. A service task charges the customer's card through a payment system. "Pick item" is a collapsed sub-process with the parallel multi-instance marker: its inner process is performed once for every item in the order, and all items are picked at the same time. The parcel is packed in a manual task, without any support from a system. Finally, a call activity calls the separate, reusable shipping process.
+<DiagramLegend items={[
+  { n: 1, title: 'User task', text: 'After the order arrives, an employee checks it in a task that appears in their task list.' },
+  { n: 2, title: 'Business rule task', text: 'The shipping method is determined according to rules kept outside the process.' },
+  { n: 3, title: 'Service task', text: 'A payment system charges the customer\'s card, without a person.' },
+  { n: 4, title: 'Collapsed multi-instance sub-process', text: '"Pick item" has its own inner process, performed once for every item in the order; the vertical lines say that all items are picked at the same time.' },
+  { n: 5, title: 'Manual task', text: 'The parcel is packed by hand, without any support from a system.' },
+  { n: 6, title: 'Call activity', text: 'The thick border shows that a separate, reusable shipping process is called here.' },
+]} />
 
 ## The lifecycle of an activity
 
 When a process runs, every activity goes through a sequence of states. The specification describes this lifecycle precisely, and although a modeller rarely needs all its details, knowing them explains a lot of behaviour that otherwise seems surprising.
 
-An activity starts as **inactive**: no token has reached it. When a token arrives, the activity becomes **ready**, which means it may start once whatever it needs is available, such as the input data. When it actually starts, it becomes **active**, and only from that moment are its boundary events listening. When the work is finished, it passes through **completing**, during which it waits for any non-interrupting work it started to finish, and becomes **completed**. Its outgoing flows then receive tokens.
+An activity starts as **inactive**: no token has reached it. When a token arrives, it becomes **ready**, which means it may start once whatever it needs, such as input data, is available. From there it can take several routes.
 
-Things can also go differently. If an error occurs, the activity passes through **failing** to **failed**. If it is interrupted from outside, for example by an interrupting boundary event or by a terminate end event elsewhere in its scope, it passes through **terminating** to **terminated**. An activity that completed successfully can later be compensated, and then it passes through **compensating** to **compensated**. There is also the state **withdrawn**, used when an activity was ready but another path made it unnecessary, as after an event-based gateway.
+| Route | States | When it happens |
+| --- | --- | --- |
+| Normal | active → completing → completed | The work is done. While completing, the activity waits for any non-interrupting work it started; then its outgoing flows receive tokens. |
+| Failure | active → failing → failed | An error occurs during the work. |
+| Interruption | active → terminating → terminated | Something outside ends it: an interrupting boundary event, or a terminate end event elsewhere in its scope. |
+| Compensation | completed → compensating → compensated | Work that completed successfully is undone later. |
+| Withdrawal | ready → withdrawn | Another path made the activity unnecessary, as after an event-based gateway. |
 
-Three consequences of the lifecycle are worth remembering. Boundary events listen only while the activity is active. Compensation applies only to activities that have completed. And an engine's history records the state each activity ended in, so you can tell a task that was completed from one that was cancelled.
+<Rule>
+Boundary events listen only while an activity is active, and compensation applies only to activities that have completed.
+</Rule>
+
+A third consequence is worth remembering too: an engine's history records the state each activity ended in, so you can tell a task that was completed from one that was cancelled.
 
 :::note[How engines handle it]
 Engines use simplified versions of this lifecycle. They usually distinguish activated, completed and terminated or cancelled activities, plus incidents for activities whose execution has failed technically. These states are what monitoring tools, such as Camunda Operate or Cockpit, show for each element of an instance.
@@ -58,9 +86,29 @@ Engines use simplified versions of this lifecycle. They usually distinguish acti
 
 ## The pages of this chapter
 
-The first part of the chapter describes the types of task. The [abstract task](/knowledge/bpmn/activities/abstract-task/) has no type and leaves open how the work is done. The [user and manual tasks](/knowledge/bpmn/activities/user-and-manual-task/) describe work done by people, with and without support from a process engine. The [service task](/knowledge/bpmn/activities/service-task/) describes work done by a system. The [send and receive tasks](/knowledge/bpmn/activities/send-and-receive-task/) describe communication with other participants as work. The [script task](/knowledge/bpmn/activities/script-task/) runs a short piece of logic inside the engine, and the [business rule task](/knowledge/bpmn/activities/business-rule-task/) evaluates rules or a decision.
+The first part of the chapter describes the types of task.
 
-The second part of the chapter describes the activities that contain or repeat other work. The [embedded sub-process](/knowledge/bpmn/activities/embedded-subprocess/) groups part of a process into a scope of its own, and the [event sub-process](/knowledge/bpmn/activities/event-subprocess/) waits inside a scope for an event and handles it. The [transaction sub-process](/knowledge/bpmn/activities/transaction-subprocess/) makes a group of activities succeed or be undone together, and the [ad hoc sub-process](/knowledge/bpmn/activities/ad-hoc-subprocess/) leaves the order of its activities to the people doing them. The [call activity](/knowledge/bpmn/activities/call-activity/) runs a separately defined process or global task. The [loops](/knowledge/bpmn/activities/loops/) page compares the loop marker with a loop drawn from gateways, the [multi-instance](/knowledge/bpmn/activities/multi-instance/) page shows how one activity is run for every element of a collection, and the [compensation activity](/knowledge/bpmn/activities/compensation-activity/) page describes the activities that undo completed work.
+<ElementCards items={[
+  { href: '/knowledge/bpmn/activities/abstract-task/', symbol: 'task', title: 'Abstract task', text: 'Has no type and leaves open how the work is done.' },
+  { href: '/knowledge/bpmn/activities/user-and-manual-task/', symbol: 'task-user', title: 'User and manual tasks', text: 'Work done by people, with and without support from a process engine.' },
+  { href: '/knowledge/bpmn/activities/service-task/', symbol: 'task-service', title: 'Service task', text: 'Work done by a system, with retries, incidents and business errors.' },
+  { href: '/knowledge/bpmn/activities/send-and-receive-task/', symbol: 'task-send', title: 'Send and receive tasks', text: 'Communication with other participants modelled as work.' },
+  { href: '/knowledge/bpmn/activities/script-task/', symbol: 'task-script', title: 'Script task', text: 'A short piece of logic run inside the engine.' },
+  { href: '/knowledge/bpmn/activities/business-rule-task/', symbol: 'task-business-rule', title: 'Business rule task', text: 'Evaluates rules or a decision, typically a DMN table.' },
+]} />
+
+The second part describes the activities that contain or repeat other work.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/activities/embedded-subprocess/', symbol: 'subprocess', title: 'Embedded sub-process', text: 'Groups part of a process into a scope of its own.' },
+  { href: '/knowledge/bpmn/activities/event-subprocess/', symbol: 'event-subprocess', title: 'Event sub-process', text: 'Waits inside a scope for an event and handles it.' },
+  { href: '/knowledge/bpmn/activities/transaction-subprocess/', symbol: 'transaction', title: 'Transaction sub-process', text: 'Makes a group of activities succeed or be undone together.' },
+  { href: '/knowledge/bpmn/activities/ad-hoc-subprocess/', symbol: 'ad-hoc', title: 'Ad hoc sub-process', text: 'Leaves the order of its activities to the people doing them.' },
+  { href: '/knowledge/bpmn/activities/call-activity/', symbol: 'call-activity', title: 'Call activity', text: 'Runs a separately defined process or global task.' },
+  { href: '/knowledge/bpmn/activities/loops/', symbol: 'task-loop', title: 'Loops', text: 'The loop marker compared with a loop drawn from gateways.' },
+  { href: '/knowledge/bpmn/activities/multi-instance/', symbol: 'task-mi-parallel', title: 'Multi-instance', text: 'One activity run for every element of a collection.' },
+  { href: '/knowledge/bpmn/activities/compensation-activity/', symbol: 'event-boundary-compensation', title: 'Compensation activity', text: 'The activities that undo completed work.' },
+]} />
 
 ## Sources
 

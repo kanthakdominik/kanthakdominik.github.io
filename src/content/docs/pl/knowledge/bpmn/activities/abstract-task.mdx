@@ -5,7 +5,18 @@ sidebar:
   order: 1
 ---
 
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Zadanie ogólne to zwykły zaokrąglony prostokąt z nazwą i bez ikony. Specyfikacja nazywa je po prostu zadaniem (task), czasem zadaniem pustym (none task); w narzędziach często występuje jako „zadanie” albo „zadanie nieokreślone”. Od tej czynności zaczyna się większość diagramów, a w wielu modelach opisowych jest to jedyny używany rodzaj czynności. Ta strona wyjaśnia, co ono mówi, czego celowo nie mówi i kiedy to dobrze, a kiedy źle.
+
+<AtAGlance symbol="task" facts={[
+  { term: 'Wygląd', value: 'Zwykły zaokrąglony prostokąt z nazwą, bez ikony' },
+  { term: 'Mówi', value: 'Jaka praca jest tu wykonywana' },
+  { term: 'Zostawia otwartym', value: 'Czy robi ją człowiek, system, czy komunikat' },
+  { term: 'W silniku', value: 'Przejście, które kończy się od razu' },
+]} />
 
 ## Co mówi zadanie ogólne
 
@@ -15,15 +26,30 @@ To nie jest wada. Model zawsze pomija jakieś szczegóły, a sposób wykonania k
 
 ## Kiedy zadanie ogólne jest właściwym wyborem
 
-Zadanie ogólne jest właściwym wyborem w modelach opisowych, w których celem jest pokazanie przebiegu pracy i odpowiedzialności. Jego neutralność tu pomaga. Czytelnicy z biznesu nie zatrzymują się, żeby zastanawiać się, co oznaczają małe zębatki w rogu, a dyskusja pozostaje przy tym, co jest robione i w jakiej kolejności.
+Zadanie ogólne jest właściwym wyborem w modelach opisowych i zawsze wtedy, gdy sposób wykonania kroku nie został jeszcze ustalony.
 
-Jest też właściwym wyborem, gdy sposób wykonania kroku nie został jeszcze ustalony. Na początku projektu często nie wiadomo, czy sprawdzenie będzie robił urzędnik, czy silnik reguł. Oznaczenie go jako zadania użytkownika sugerowałoby decyzję, której nie podjęto. Pozostawienie go ogólnym uczciwie mówi, że pytanie jest otwarte.
+<Compare wrong="Typ nadany za wcześnie" right="Celowo pozostawione ogólne">
+<div slot="weaker">
+
+Na początku projektu sprawdzenie rysuje się jako zadanie użytkownika, choć nikt nie zdecydował, czy zrobi je urzędnik, czy silnik reguł. Ikona sugeruje decyzję, której nie podjęto, a czytelnicy z biznesu zatrzymują się nad tym, co znaczą małe zębatki w rogu.
+
+</div>
+<div slot="better">
+
+W modelu opisowym neutralny prostokąt utrzymuje dyskusję przy tym, co jest robione i w jakiej kolejności. Gdy sposób wykonania kroku jest jeszcze otwarty, pozostawienie go ogólnym uczciwie to mówi.
+
+</div>
+</Compare>
 
 ## Kiedy ukrywa informacje
 
 W miarę jak model zmierza ku poziomowi analitycznemu albo wykonywalnemu, zadanie ogólne staje się słabością. Różnica między pracą człowieka a pracą systemu to jeden z najważniejszych faktów o kroku. Wpływa na to, jak długo krok trwa, ile kosztuje, jak może się nie udać i kto musi być dostępny. Diagram, w którym każdy krok jest ogólny, ukrywa to wszystko. Czytelnik, który widzi „Sprawdź historię kredytową”, nie wie, czy proces czeka na człowieka, czy dostaje odpowiedź w milisekundach.
 
 Dobrą zasadą jest nadawać typ każdemu zadaniu, którego sposób wykonania jest znany i ważny dla czytelnika. W modelu analitycznym oznacza to zwykle wszystkie zadania. W modelu opisowym może oznaczać tylko te, w których typ jest sednem, na przykład żeby pokazać, które kroki są zautomatyzowane.
+
+<Rule>
+Nadawaj typ każdemu zadaniu, którego sposób wykonania jest znany i ważny dla czytelnika.
+</Rule>
 
 ## Zadania ogólne w modelach wykonywalnych
 
@@ -35,7 +61,12 @@ Camunda 7 i Camunda 8 traktują zadanie ogólne jako czynność przejściową, k
 
 ## Częste błędy
 
-Pierwszym błędem jest model analityczny, w którym każdy krok jest ogólny, przez co czytelnik nie odróżni ludzi od systemów. Drugim jest sytuacja odwrotna: model opisowy dla czytelników z biznesu pełen ikon zadań, o które nikt nie prosił. Trzecim jest zadanie ogólne w modelu wykonywalnym, które miało coś robić. Czwartym jest używanie zadania ogólnego do przedstawienia stanu („Zamówienie zatwierdzone”), co jest zadaniem zdarzenia.
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Każdy krok ogólny w modelu analitycznym | Czytelnik nie odróżni ludzi od systemów ani nie oceni, ile trwa krok | Nadaj zadaniu typ, gdy tylko jest znany |
+| Ikony zadań, o które nikt nie prosił, w modelu dla biznesu | Czytelników rozpraszają symbole, które ich nie dotyczą | Model opisowy zostaw neutralny albo typuj tylko tam, gdzie typ jest sednem |
+| Zadanie ogólne, które miało coś robić, w modelu wykonywalnym | Silnik przez nie przechodzi, a praca jest po cichu pomijana | Nadaj krokowi właściwy typ zadania |
+| Zadanie ogólne jako stan, na przykład „Zamówienie zatwierdzone” | Stan wygląda jak praca, która trwa | Stan oznaczaj zdarzeniem |
 
 ## Źródła
 
