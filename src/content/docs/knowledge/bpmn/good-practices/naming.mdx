@@ -6,8 +6,22 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The shapes of a BPMN diagram say how the work flows; the names say what the work is. A model with correct shapes and poor names is a puzzle: the reader can see that something happens after something else, but not what. Good naming is the cheapest improvement a model can get, and it makes the largest difference to whether people outside the modelling team can read it. This page sets out the conventions that most experienced modellers follow and the reasons for each.
+
+| | Element | Name it as | Example |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> | Activity | Verb and object | Register complaint |
+| <BpmnSymbol name="event-start" size={26} /> | Event | A state reached | Complaint received |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Splitting gateway | A question | Complaint justified? |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Flow from a decision | The answer | yes, no |
+| <BpmnSymbol name="pool" size={26} /> | Pool | The participant | Insurance company |
+| <BpmnSymbol name="lane" size={26} /> | Lane | The role or unit | Claims adjuster |
+| <BpmnSymbol name="data-object" size={26} /> | Data object | Noun, state in brackets | Complaint [assessed] |
+| <BpmnSymbol name="data-store" size={26} /> | Data store | The system or register | Customer database |
 
 ## Two versions of the same process
 
@@ -21,7 +35,14 @@ Both diagrams have exactly the same structure. In the first, the reader learns t
 
 An activity is work, so its name should say what is done: a verb in the imperative or infinitive, followed by the object it is done to. "Register complaint", "Check credit limit", "Send invoice". The verb makes clear that this is an action; the object makes clear what it applies to.
 
-Several kinds of name are worth avoiding. A noun alone, such as "Complaint" or "Invoice", names a thing, not an action. A vague verb, such as "Process order" or "Handle request", says that something happens without saying what; it is acceptable for a sub-process that groups several steps, but not for a single task. A name that contains "and", such as "Check and approve order", usually hides two activities that should be separate, especially if different people or systems do them. And a name that describes the technical implementation, such as "Call REST endpoint /orders", belongs in the technical properties, not in the label.
+Several kinds of name are worth avoiding.
+
+| Avoid | Example | Why | Better |
+| --- | --- | --- | --- |
+| A noun alone | Complaint, Invoice | Names a thing, not an action | Register complaint |
+| A vague verb | Process order, Handle request | Says that something happens, not what; acceptable only for a sub-process | Check stock |
+| "And" in the name | Check and approve order | Usually hides two activities, often for different people | Check order, then Approve order |
+| The technical implementation | Call REST endpoint /orders | Belongs in the technical properties | Create order |
 
 The verb should describe the business purpose, not the mechanics. "Notify customer" is better than "Send email", because the notification may later be sent by text message; "Assess damage" is better than "Fill in assessment form".
 
@@ -35,7 +56,22 @@ Start events say what triggers the process, end events what the outcome is. Diff
 
 A splitting exclusive or inclusive gateway asks a question, and its name should be that question: "Complaint justified?", "Amount above limit?", "Which documents are missing?". The outgoing flows are then named with the answers: "yes" and "no", or "above 10,000" and "up to 10,000". The question and the answers together make the decision readable without any knowledge of the underlying data.
 
-The question should be answerable by the data available at that point and should be about one thing. "Complaint justified and customer known?" mixes two decisions and is clearer as two gateways. A gateway that merges paths, and every parallel gateway, needs no name: there is no decision to describe.
+The question should be answerable by the data available at that point and should be about one thing. Two decisions belong in two gateways.
+
+<Compare wrong="One gateway, two questions" right="Two gateways, one question each">
+<div slot="weaker">
+
+"Complaint justified and customer known?" The reader cannot tell which part decided the path.
+
+</div>
+<div slot="better">
+
+"Customer known?" and then "Complaint justified?" Each answer is visible on its own flow.
+
+</div>
+</Compare>
+
+ A gateway that merges paths, and every parallel gateway, needs no name: there is no decision to describe.
 
 Flows that do not leave a decision usually need no name. Naming every flow adds clutter without information.
 
@@ -49,7 +85,13 @@ Data objects are named with the noun of the document or information, and their s
 
 ## Consistency
 
-The conventions matter less than applying them consistently. A team should agree on the language of labels, the tense of event names, whether flows from gateways say "yes"/"no" or "approved"/"rejected", and how domain terms are spelled. The same thing should have the same name everywhere: if the first step says "complaint", later steps should not switch to "claim". A short naming guide, a page long, saves many review comments.
+The conventions matter less than applying them consistently. A team should agree on the language of labels, the tense of event names, whether flows from gateways say "yes"/"no" or "approved"/"rejected", and how domain terms are spelled. 
+
+<Rule>
+The same thing has the same name everywhere: if the first step says complaint, later steps do not switch to claim.
+</Rule>
+
+ A short naming guide, a page long, saves many review comments.
 
 :::note[How engines handle it]
 The names of elements are labels for people; engines identify elements by their technical id, not by their name. In Camunda 7 and Camunda 8, the ids appear in logs, in monitoring and in the code that refers to elements, so it pays to give them meaningful values as well, such as `Task_RegisterComplaint` instead of the generated `Activity_0x7k2p`. Changing a name later is harmless; changing an id breaks references and the migration of running instances.

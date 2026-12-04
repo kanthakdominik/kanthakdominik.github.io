@@ -5,11 +5,22 @@ sidebar:
   order: 4
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
 A model drawn to explain a process and a model meant to be executed by an engine look alike, but they answer different questions. The first must be understood by people; the second must also be unambiguous for a machine, and it must keep working while thousands of instances run, systems fail and the model itself changes. This page describes what a modeller has to think about when a model is meant to run, independently of any particular engine. The notes on individual elements throughout this knowledge base describe the specifics of Camunda 7 and Camunda 8.
 
 ## Every step must be something the engine does or waits for
 
 In a descriptive model, "Discuss the offer with the customer" is a perfectly good task. In an executable model, every task must be one of a small number of things: something the engine does itself, such as calling a service or running a script; something it hands to a person and waits for, a user task; or something it waits for from outside, a message, a timer or a signal. Steps that happen outside the engine's knowledge, such as a phone call, are either represented by a user task in which someone records the result, or left out of the executable model.
+
+| | The engine… | Elements |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> | does it itself | Service task, script task, business rule task |
+| <BpmnSymbol name="task-user" size={26} /> | hands it to a person and waits | User task |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> | waits for it from outside | Receive task, message, timer or signal event |
 
 This often makes executable models shorter than descriptive ones in some places, because purely manual steps disappear, and longer in others, because waits, retries and error paths that were implicit become explicit.
 
@@ -19,17 +30,48 @@ An engine does exactly what the model says. If the process must wait for a docum
 
 ## Transaction boundaries and persistence
 
-An engine does not save the state of an instance after every element. It runs from one wait state to the next in a single step, and saves the state when it reaches a wait, a user task, a receive event, a timer or a step marked as asynchronous. If something fails in between, the engine goes back to the last saved state and tries again from there.
+An engine does not save the state of an instance after every element. Instead, it works like this.
+
+<Steps>
+
+1. **Run.** It executes elements one after another in a single step, without saving.
+
+2. **Save at a wait state.** When it reaches a wait, a user task, a receive event, a timer or a step marked as asynchronous, it stores the state.
+
+3. **Fail and roll back.** If something fails in between, it returns to the last saved state.
+
+4. **Try again.** It runs the same steps once more from there, which is why those steps may be executed more than once.
+
+</Steps>
 
 Two consequences follow for the modeller. First, steps between two wait states may be executed more than once, so they must be safe to repeat. Second, the placement of these boundaries decides what is retried after a failure and what the operator sees. Most engines offer a way to add such boundaries explicitly, and deciding where to put them is part of designing an executable model.
 
 ## Idempotence
 
-Because steps can be repeated, after a retry, a restart or a failed acknowledgement, every step that changes something outside the engine should be idempotent: doing it twice should have the same effect as doing it once. A payment service that recognises a repeated request by its identifier, a booking that is looked up before it is created, a message whose duplicate is ignored by the receiver: each turns an accidental repetition into a harmless one. Idempotence is cheaper to design in from the start than to add after the first double charge.
+Because steps can be repeated, after a retry, a restart or a failed acknowledgement, every step that changes something outside the engine should be idempotent: doing it twice should have the same effect as doing it once. A payment service that recognises a repeated request by its identifier, a booking that is looked up before it is created, a message whose duplicate is ignored by the receiver: each turns an accidental repetition into a harmless one.
+
+<Rule>
+Every step that changes something outside the engine must be safe to repeat: doing it twice has the same effect as doing it once.
+</Rule>
+
+Idempotence is cheaper to design in from the start than to add after the first double charge.
 
 ## Data: as little as needed
 
 An executable process carries data in variables, and every variable is stored with the instance. A good executable model keeps in the process only the data it needs to route and to correlate, such as identifiers, amounts and decisions, and leaves documents and large records in the systems that own them, referring to them by identifier. This keeps instances small, avoids copies that go out of date, and limits the amount of personal data held by the engine.
+
+<Compare wrong="The whole record in the process" right="Identifiers and decisions only">
+<div slot="weaker">
+
+The order document, the customer record and the attachments are copied into variables. Instances grow, the copies go out of date, and the engine holds personal data it does not need.
+
+</div>
+<div slot="better">
+
+The process keeps the order number, the amount and the decision, and fetches the rest from the system that owns it when a step needs it.
+
+</div>
+</Compare>
 
 Every value used in a gateway condition must exist when the gateway is reached. Conditions that refer to missing variables are among the most common runtime failures of executable models.
 
@@ -50,6 +92,16 @@ Moving running instances to a new version, migration, is possible in most engine
 ## Testing
 
 An executable model is code, and it deserves tests. The most valuable tests drive an instance through each path of the model, the happy path and every exception, with the external services replaced by stubs, and check that it ends where it should. Such tests catch the structural problems described on the page about [soundness](/knowledge/bpmn/execution/soundness/) long before they reach production.
+
+## Common mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| A gateway condition uses a variable that may not exist | The instance fails at the gateway | Make sure every path to the gateway sets the variable, or give it a default |
+| A wait for something outside without a timer | A lost message leaves the instance waiting for ever | Add a timeout to every external wait |
+| A step that is not safe to repeat | A retry charges, books or sends twice | Design idempotent services, keyed by an identifier |
+| Generated element ids | Logs and code are hard to read; migration is hard | Give elements meaningful ids early and keep them |
+| Only the happy path is tested | Exceptions fail first in production | Test every path, with external services stubbed |
 
 ## Sources
 

@@ -5,11 +5,22 @@ sidebar:
   order: 4
 ---
 
+import { Steps } from '@astrojs/starlight/components';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
 Model rysowany po to, by wyjaśnić proces, i model, który ma wykonywać silnik, wyglądają podobnie, ale odpowiadają na inne pytania. Pierwszy musi być zrozumiały dla ludzi; drugi musi być też jednoznaczny dla maszyny i musi działać, gdy biegną tysiące instancji, systemy zawodzą, a sam model się zmienia. Ta strona opisuje, o czym musi myśleć modelujący, gdy model ma się wykonywać, niezależnie od konkretnego silnika. Szczegóły Camundy 7 i Camundy 8 opisują notki przy poszczególnych elementach w całej tej bazie wiedzy.
 
 ## Każdy krok musi być czymś, co silnik robi albo na co czeka
 
 W modelu opisowym „Omów ofertę z klientem” to całkiem dobre zadanie. W modelu wykonywalnym każde zadanie musi być jedną z kilku rzeczy: czymś, co silnik robi sam, na przykład wywołaniem usługi albo uruchomieniem skryptu; czymś, co przekazuje człowiekowi i na co czeka, czyli zadaniem użytkownika; albo czymś, na co czeka z zewnątrz, komunikatem, timerem albo sygnałem. Kroki, które dzieją się poza wiedzą silnika, jak rozmowa telefoniczna, albo są reprezentowane przez zadanie użytkownika, w którym ktoś zapisuje wynik, albo zostają pominięte w modelu wykonywalnym.
+
+| | Silnik… | Elementy |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> | robi to sam | Zadanie usługi, zadanie skryptu, zadanie reguły biznesowej |
+| <BpmnSymbol name="task-user" size={26} /> | przekazuje to człowiekowi i czeka | Zadanie użytkownika |
+| <BpmnSymbol name="event-intermediate-message" size={26} /> | czeka na to z zewnątrz | Zadanie odbioru, zdarzenie komunikatu, czasowe albo sygnału |
 
 Przez to modele wykonywalne są często w niektórych miejscach krótsze od opisowych, bo znikają kroki czysto ręczne, a w innych dłuższe, bo czekania, ponowienia i ścieżki błędów, które były domyślne, stają się jawne.
 
@@ -19,17 +30,48 @@ Silnik robi dokładnie to, co mówi model. Jeśli proces musi czekać na dokumen
 
 ## Granice transakcji i utrwalanie stanu
 
-Silnik nie zapisuje stanu instancji po każdym elemencie. Przechodzi od jednego stanu oczekiwania do następnego w jednym kroku i zapisuje stan, gdy dochodzi do czekania, zadania użytkownika, zdarzenia odbioru, timera albo kroku oznaczonego jako asynchroniczny. Jeśli coś zawiedzie pomiędzy, silnik wraca do ostatniego zapisanego stanu i próbuje od niego ponownie.
+Silnik nie zapisuje stanu instancji po każdym elemencie. Zamiast tego działa tak.
+
+<Steps>
+
+1. **Wykonuje.** Przechodzi przez kolejne elementy w jednym kroku, bez zapisywania.
+
+2. **Zapisuje w stanie oczekiwania.** Gdy dochodzi do czekania, zadania użytkownika, zdarzenia odbioru, timera albo kroku oznaczonego jako asynchroniczny, zapisuje stan.
+
+3. **Zawodzi i wraca.** Jeśli coś zawiedzie pomiędzy, wraca do ostatniego zapisanego stanu.
+
+4. **Próbuje ponownie.** Wykonuje te same kroki jeszcze raz od tego miejsca, i dlatego mogą one zostać wykonane więcej niż raz.
+
+</Steps>
 
 Dla modelującego wynikają z tego dwie konsekwencje. Po pierwsze, kroki między dwoma stanami oczekiwania mogą zostać wykonane więcej niż raz, więc muszą być bezpieczne do powtórzenia. Po drugie, rozmieszczenie tych granic decyduje o tym, co jest ponawiane po awarii i co widzi operator. Większość silników pozwala jawnie dodawać takie granice, a decyzja, gdzie je umieścić, jest częścią projektowania modelu wykonywalnego.
 
 ## Idempotencja
 
-Ponieważ kroki mogą się powtarzać, po ponowieniu, restarcie albo nieudanym potwierdzeniu, każdy krok, który coś zmienia poza silnikiem, powinien być idempotentny: wykonanie go dwa razy powinno mieć ten sam skutek co jednokrotne. Usługa płatności, która rozpoznaje powtórzone żądanie po identyfikatorze, rezerwacja, którą najpierw się wyszukuje, a dopiero potem tworzy, komunikat, którego duplikat odbiorca ignoruje: każde z nich zamienia przypadkowe powtórzenie w nieszkodliwe. Idempotencję taniej jest zaprojektować od początku niż dodawać po pierwszym podwójnym obciążeniu karty.
+Ponieważ kroki mogą się powtarzać, po ponowieniu, restarcie albo nieudanym potwierdzeniu, każdy krok, który coś zmienia poza silnikiem, powinien być idempotentny: wykonanie go dwa razy powinno mieć ten sam skutek co jednokrotne. Usługa płatności, która rozpoznaje powtórzone żądanie po identyfikatorze, rezerwacja, którą najpierw się wyszukuje, a dopiero potem tworzy, komunikat, którego duplikat odbiorca ignoruje: każde z nich zamienia przypadkowe powtórzenie w nieszkodliwe.
+
+<Rule>
+Każdy krok, który coś zmienia poza silnikiem, musi być bezpieczny do powtórzenia: wykonany dwa razy ma ten sam skutek co raz.
+</Rule>
+
+Idempotencję taniej jest zaprojektować od początku niż dodawać po pierwszym podwójnym obciążeniu karty.
 
 ## Dane: tylko tyle, ile trzeba
 
 Wykonywalny proces niesie dane w zmiennych, a każda zmienna jest przechowywana razem z instancją. Dobry model wykonywalny trzyma w procesie tylko dane potrzebne do kierowania przepływem i korelacji, takie jak identyfikatory, kwoty i decyzje, a dokumenty i duże rekordy zostawia w systemach, które są ich właścicielami, odwołując się do nich po identyfikatorze. Dzięki temu instancje są małe, nie powstają kopie, które się dezaktualizują, a silnik przechowuje mniej danych osobowych.
+
+<Compare wrong="Cały rekord w procesie" right="Tylko identyfikatory i decyzje">
+<div slot="weaker">
+
+Dokument zamówienia, rekord klienta i załączniki są kopiowane do zmiennych. Instancje rosną, kopie się dezaktualizują, a silnik przechowuje dane osobowe, których nie potrzebuje.
+
+</div>
+<div slot="better">
+
+Proces trzyma numer zamówienia, kwotę i decyzję, a resztę pobiera z systemu, który jest jej właścicielem, gdy potrzebuje jej któryś krok.
+
+</div>
+</Compare>
 
 Każda wartość używana w warunku bramki musi istnieć w chwili, gdy proces do bramki dociera. Warunki odwołujące się do brakujących zmiennych należą do najczęstszych błędów modeli wykonywalnych w czasie działania.
 
@@ -50,6 +92,16 @@ Przeniesienie działających instancji do nowej wersji, czyli migracja, jest w w
 ## Testy
 
 Model wykonywalny jest kodem i zasługuje na testy. Najcenniejsze testy prowadzą instancję przez każdą ścieżkę modelu, szczęśliwą i każdą wyjątkową, z zewnętrznymi usługami zastąpionymi atrapami, i sprawdzają, czy kończy się tam, gdzie powinna. Takie testy wyłapują problemy strukturalne opisane na stronie o [poprawności](/pl/knowledge/bpmn/execution/soundness/) na długo przed tym, zanim trafią na produkcję.
+
+## Częste błędy
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Warunek bramki używa zmiennej, która może nie istnieć | Instancja zawodzi na bramce | Zadbaj, by każda ścieżka do bramki ustawiała zmienną, albo nadaj jej wartość domyślną |
+| Czekanie na coś z zewnątrz bez timera | Zgubiony komunikat zostawia instancję czekającą w nieskończoność | Dodaj limit czasu do każdego czekania na zewnątrz |
+| Krok, którego nie można bezpiecznie powtórzyć | Ponowienie obciąża, rezerwuje albo wysyła dwa razy | Projektuj usługi idempotentne, kluczowane identyfikatorem |
+| Wygenerowane identyfikatory elementów | Logi i kod są nieczytelne, migracja jest trudna | Nadaj elementom znaczące identyfikatory wcześnie i ich nie zmieniaj |
+| Testowana jest tylko ścieżka szczęśliwa | Wyjątki zawodzą najpierw na produkcji | Testuj każdą ścieżkę, z usługami zewnętrznymi zastąpionymi atrapami |
 
 ## Źródła
 

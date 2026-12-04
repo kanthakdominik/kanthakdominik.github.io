@@ -6,8 +6,22 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Kształty na diagramie BPMN mówią, jak płynie praca; nazwy mówią, czym ta praca jest. Model z poprawnymi kształtami i słabymi nazwami to łamigłówka: czytelnik widzi, że coś dzieje się po czymś innym, ale nie wie co. Dobre nazewnictwo to najtańsze ulepszenie, jakie można dać modelowi, i to ono w największym stopniu decyduje, czy model przeczytają ludzie spoza zespołu modelującego. Ta strona przedstawia konwencje, których trzyma się większość doświadczonych modelujących, i powody każdej z nich.
+
+| | Element | Nazywaj jako | Przykład |
+| --- | --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> | Czynność | Czasownik i rzeczownik | Zarejestruj reklamację |
+| <BpmnSymbol name="event-start" size={26} /> | Zdarzenie | Osiągnięty stan | Reklamacja otrzymana |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Bramka rozgałęziająca | Pytanie | Reklamacja zasadna? |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Przepływ z decyzji | Odpowiedź | tak, nie |
+| <BpmnSymbol name="pool" size={26} /> | Pula | Uczestnik | Towarzystwo ubezpieczeniowe |
+| <BpmnSymbol name="lane" size={26} /> | Tor | Rola albo jednostka | Likwidator szkód |
+| <BpmnSymbol name="data-object" size={26} /> | Obiekt danych | Rzeczownik, stan w nawiasie | Reklamacja [oceniona] |
+| <BpmnSymbol name="data-store" size={26} /> | Magazyn danych | System albo rejestr | Baza klientów |
 
 ## Dwie wersje tego samego procesu
 
@@ -21,7 +35,14 @@ Oba diagramy mają dokładnie tę samą strukturę. Z pierwszego czytelnik dowia
 
 Czynność to praca, więc jej nazwa powinna mówić, co jest robione: czasownik w trybie rozkazującym albo bezokoliczniku, a po nim przedmiot, którego dotyczy. „Zarejestruj reklamację”, „Sprawdź limit kredytowy”, „Wyślij fakturę”. Czasownik pokazuje, że to działanie; rzeczownik pokazuje, czego ono dotyczy.
 
-Kilku rodzajów nazw warto unikać. Sam rzeczownik, na przykład „Reklamacja” albo „Faktura”, nazywa rzecz, a nie działanie. Mglisty czasownik, na przykład „Przetwórz zamówienie” albo „Obsłuż wniosek”, mówi, że coś się dzieje, nie mówiąc co; jest do przyjęcia dla podprocesu grupującego kilka kroków, ale nie dla pojedynczego zadania. Nazwa zawierająca „i”, na przykład „Sprawdź i zatwierdź zamówienie”, zwykle ukrywa dwie czynności, które powinny być osobne, zwłaszcza gdy wykonują je różne osoby albo systemy. A nazwa opisująca techniczną implementację, na przykład „Wywołaj endpoint REST /orders”, należy do właściwości technicznych, a nie do etykiety.
+Kilku rodzajów nazw warto unikać.
+
+| Unikaj | Przykład | Dlaczego | Lepiej |
+| --- | --- | --- | --- |
+| Sam rzeczownik | Reklamacja, Faktura | Nazywa rzecz, a nie działanie | Zarejestruj reklamację |
+| Mglisty czasownik | Przetwórz zamówienie, Obsłuż wniosek | Mówi, że coś się dzieje, a nie co; do przyjęcia tylko dla podprocesu | Sprawdź stan magazynu |
+| „i” w nazwie | Sprawdź i zatwierdź zamówienie | Zwykle ukrywa dwie czynności, często różnych osób | Sprawdź zamówienie, potem Zatwierdź zamówienie |
+| Techniczna implementacja | Wywołaj endpoint REST /orders | Należy do właściwości technicznych | Utwórz zamówienie |
 
 Czasownik powinien opisywać cel biznesowy, a nie mechanikę. „Powiadom klienta” jest lepsze niż „Wyślij e-mail”, bo powiadomienie może później iść SMS-em; „Oceń szkodę” jest lepsze niż „Wypełnij formularz oceny”.
 
@@ -35,7 +56,22 @@ Zdarzenia startowe mówią, co uruchamia proces, a końcowe, jaki jest wynik. R�
 
 Rozgałęziająca bramka wykluczająca albo włączająca zadaje pytanie i jej nazwą powinno być to pytanie: „Reklamacja zasadna?”, „Kwota powyżej limitu?”, „Których dokumentów brakuje?”. Przepływy wyjściowe nazywa się wtedy odpowiedziami: „tak” i „nie” albo „powyżej 10 000” i „do 10 000”. Pytanie i odpowiedzi razem czynią decyzję czytelną bez żadnej wiedzy o danych pod spodem.
 
-Na pytanie powinno dać się odpowiedzieć na podstawie danych dostępnych w tym miejscu i powinno dotyczyć jednej rzeczy. „Reklamacja zasadna i klient znany?” łączy dwie decyzje i jest czytelniejsze jako dwie bramki. Bramka scalająca ścieżki i każda bramka równoległa nie potrzebują nazwy: nie ma decyzji do opisania.
+Na pytanie powinno dać się odpowiedzieć na podstawie danych dostępnych w tym miejscu i powinno dotyczyć jednej rzeczy. Dwie decyzje należą do dwóch bramek.
+
+<Compare wrong="Jedna bramka, dwa pytania" right="Dwie bramki, po jednym pytaniu">
+<div slot="weaker">
+
+„Reklamacja zasadna i klient znany?” Czytelnik nie wie, która część zdecydowała o ścieżce.
+
+</div>
+<div slot="better">
+
+„Klient znany?”, a potem „Reklamacja zasadna?” Każda odpowiedź jest widoczna na własnym przepływie.
+
+</div>
+</Compare>
+
+ Bramka scalająca ścieżki i każda bramka równoległa nie potrzebują nazwy: nie ma decyzji do opisania.
 
 Przepływy, które nie wychodzą z decyzji, zwykle nie potrzebują nazwy. Nazywanie każdego przepływu dodaje bałaganu bez informacji.
 
@@ -49,7 +85,13 @@ Obiekty danych nazywa się rzeczownikiem oznaczającym dokument albo informację
 
 ## Spójność
 
-Konwencje mają mniejsze znaczenie niż ich konsekwentne stosowanie. Zespół powinien uzgodnić język etykiet, formę gramatyczną nazw zdarzeń, to, czy przepływy z bramek mówią „tak”/„nie”, czy „zaakceptowano”/„odrzucono”, oraz pisownię terminów dziedzinowych. Ta sama rzecz powinna wszędzie mieć tę samą nazwę: jeśli pierwszy krok mówi o „reklamacji”, późniejsze nie powinny przechodzić na „skargę”. Krótki przewodnik nazewnictwa, na jedną stronę, oszczędza wielu uwag w przeglądach.
+Konwencje mają mniejsze znaczenie niż ich konsekwentne stosowanie. Zespół powinien uzgodnić język etykiet, formę gramatyczną nazw zdarzeń, to, czy przepływy z bramek mówią „tak”/„nie”, czy „zaakceptowano”/„odrzucono”, oraz pisownię terminów dziedzinowych. 
+
+<Rule>
+Ta sama rzecz ma wszędzie tę samą nazwę: jeśli pierwszy krok mówi o reklamacji, późniejsze nie przechodzą na skargę.
+</Rule>
+
+ Krótki przewodnik nazewnictwa, na jedną stronę, oszczędza wielu uwag w przeglądach.
 
 :::note[Jak to obsługują silniki]
 Nazwy elementów to etykiety dla ludzi; silniki identyfikują elementy po technicznym identyfikatorze, a nie po nazwie. W Camundzie 7 i Camundzie 8 identyfikatory pojawiają się w logach, w monitoringu i w kodzie, który odwołuje się do elementów, więc opłaca się nadawać im znaczące wartości, na przykład `Task_RegisterComplaint` zamiast wygenerowanego `Activity_0x7k2p`. Późniejsza zmiana nazwy jest nieszkodliwa; zmiana identyfikatora psuje odwołania i migrację działających instancji.

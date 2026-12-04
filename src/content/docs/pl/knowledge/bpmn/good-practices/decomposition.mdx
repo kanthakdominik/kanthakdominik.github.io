@@ -6,6 +6,10 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Każdy proces da się opisać na wielu poziomach szczegółowości. „Obsłuż zamówienie” to prawdziwy opis procesu zamówienia, i tak samo diagram z dwustoma elementami, z każdą walidacją i każdym wywołaniem systemu. Żaden nie jest błędny, ale każdy służy innemu czytelnikowi. Wybór poziomu szczegółu i podział dużego procesu na łatwe do ogarnięcia części należą do decyzji modelowania o największych konsekwencjach. Strona o [poziomach modelowania](/pl/knowledge/bpmn/introduction/modelling-levels/) wprowadziła tę ideę; ta strona daje praktyczne wskazówki.
 
@@ -17,21 +21,64 @@ Praktyczną odpowiedzią są warstwy. Najwyższy poziom pokazuje proces jako ci�
 
 ## Dekompozycja za pomocą podprocesów i czynności wywołania
 
-<BpmnViewer src="/diagrams/bpmn/decomposition-pl.bpmn" title="Najwyższy poziom procesu zamówienia: cztery kroki, każdy z własnymi szczegółami" height="340px" />
+<BpmnViewer src="/diagrams/bpmn/decomposition-pl.bpmn" title="Najwyższy poziom procesu zamówienia: cztery kroki, każdy z własnymi szczegółami" height="340px" markers={[{ element: 'Check', n: 1 }, { element: 'Credit', n: 2 }, { element: 'Fulfil', n: 3 }, { element: 'Invoice', n: 4 }]} />
 
 W przykładzie najwyższy poziom procesu zamówienia ma tylko cztery kroki. „Sprawdź zamówienie” i „Zrealizuj zamówienie” to zwinięte podprocesy oznaczone plusem: ich szczegóły należą do tego procesu i można je otworzyć na miejscu. „Sprawdź zdolność kredytową” i „Wystaw fakturę klientowi” to czynności wywołania, rysowane grubą ramką: wywołują osobne procesy, których używają też inne procesy potrzebujące sprawdzenia zdolności kredytowej albo faktury.
 
-Wybór między nimi wynika z pytań ze stron o [podprocesie osadzonym](/pl/knowledge/bpmn/activities/embedded-subprocess/) i [czynności wywołania](/pl/knowledge/bpmn/activities/call-activity/). Podproces jest częścią swojego rodzica: dzieli z nim dane i cykl życia, a istnieje po to, by grupować i wyznaczać zakres. Czynność wywołania odwołuje się do niezależnego procesu: ma on własne wersje i własnego właściciela, a istnieje po to, by umożliwić ponowne użycie. Dobra zasada to domyślnie używać podprocesu, a czynności wywołania wtedy, gdy ta sama praca jest potrzebna w więcej niż jednym miejscu albo gdy jest prowadzona i zmieniana przez inny zespół.
+<DiagramLegend items={[
+  { n: 1, title: 'Sprawdź zamówienie', text: 'Zwinięty podproces: jego szczegóły należą do tego procesu.' },
+  { n: 2, title: 'Sprawdź zdolność kredytową', text: 'Czynność wywołania: osobny proces, używany też przez inne.' },
+  { n: 3, title: 'Zrealizuj zamówienie', text: 'Zwinięty podproces, otwierany w miejscu.' },
+  { n: 4, title: 'Wystaw fakturę klientowi', text: 'Czynność wywołania, z własnym właścicielem i wersjami.' },
+]} />
+
+Wybór między nimi wynika z pytań ze stron o [podprocesie osadzonym](/pl/knowledge/bpmn/activities/embedded-subprocess/) i [czynności wywołania](/pl/knowledge/bpmn/activities/call-activity/). Podproces jest częścią swojego rodzica: dzieli z nim dane i cykl życia, a istnieje po to, by grupować i wyznaczać zakres. Czynność wywołania odwołuje się do niezależnego procesu: ma on własne wersje i własnego właściciela, a istnieje po to, by umożliwić ponowne użycie.
+
+<Compare kind="options" wrong="Podproces" right="Czynność wywołania">
+<div slot="weaker">
+
+Część rodzica: dzieli z nim dane i cykl życia, a istnieje po to, by grupować i wyznaczać zakres.
+
+</div>
+<div slot="better">
+
+Odwołuje się do niezależnego procesu z własnymi wersjami i właścicielem; istnieje po to, by umożliwić ponowne użycie.
+
+</div>
+</Compare>
+
+<Rule>
+Domyślnie używaj podprocesu, a czynności wywołania wtedy, gdy ta sama praca jest potrzebna w więcej niż jednym miejscu albo jest prowadzona i zmieniana przez inny zespół.
+</Rule>
 
 ## Gdzie ciąć
 
 Dobry podproces ma jasny cel, który da się nazwać jednym czasownikiem i rzeczownikiem, jedno wejście i niewielką liczbę wyników, oraz znaczenie, którego ludzie używają w rozmowie. „Sprawdź zamówienie”, „Zorganizuj dostawę”, „Rozlicz szkodę” to dobre cięcia, bo ludzie już mówią o nich jak o całościach. Cięcia robione tylko po to, by zmniejszyć liczbę elementów, „Kroki od 5 do 12”, dają podprocesy, których nikt nie umie nazwać ani zrozumieć w oderwaniu od reszty.
+
+<Compare wrong="Cięcie dla oszczędności miejsca" right="Cięcie wzdłuż znaczenia">
+<div slot="weaker">
+
+„Kroki 5–12”: podproces, którego nikt nie umie nazwać i nikt nie rozumie w oderwaniu od reszty.
+
+</div>
+<div slot="better">
+
+„Sprawdź zamówienie”, „Zorganizuj dostawę”, „Rozlicz szkodę”: jednostki, o których ludzie już mówią, z jednym wejściem i kilkoma wynikami.
+
+</div>
+</Compare>
 
 Silnym powodem do cięcia są też zakresy. Jeśli kilka czynności ma wspólny termin, wspólną obsługę błędu albo wspólne anulowanie, umieszczenie ich w podprocesie daje im to wspólne zachowanie od razu, jak opisuje strona o [zakresach i propagacji](/pl/knowledge/bpmn/execution/scopes-and-propagation/).
 
 ## Ile elementów na diagram
 
 Nie ma dokładnej granicy, ale badania nad rozumieniem modeli dają pożyteczny rząd wielkości. Błędy i nieporozumienia wyraźnie rosną wraz z rozmiarem modeli, a szeroko przytaczane Seven Process Modeling Guidelines zalecają dekompozycję modelu, który ma więcej niż około pięćdziesiąt elementów. W praktyce diagram z dwudziestoma–trzydziestoma elementami wygodnie czyta się na ekranie; powyżej pięćdziesięciu czytelnik musi przewijać i powiększać, a przegląd całości ginie.
+
+| Elementów na diagramie | Jak się czyta |
+| --- | --- |
+| Około 10 | Przegląd dla zarządu: fazy i wyniki |
+| 20–30 | Wygodnie na jednym ekranie |
+| Około 50 i więcej | Przewijanie i powiększanie; przegląd znika, a wytyczne zalecają dekompozycję |
 
 Istnieje też błąd odwrotny: dekompozycja tak drobna, że każdy podproces zawiera dwa zadania, a czytelnik musi otworzyć dziesięć poziomów, żeby prześledzić jeden przypadek. Każdy poziom powinien wnosić tyle, żeby warto go było otworzyć.
 

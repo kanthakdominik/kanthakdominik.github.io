@@ -6,6 +6,8 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Układ diagramu nie ma znaczenia dla silnika: dwa diagramy z tymi samymi elementami i połączeniami to ten sam proces, niezależnie od tego, jak są narysowane. Dla ludzi układ to połowa znaczenia. Czytelnik śledzi przepływ wzrokiem, a układ, który zmusza wzrok do skakania, cofania się i rozplątywania skrzyżowań, każe mu pracować na informację, którą dobry układ daje za darmo. Ta strona opisuje konwencje, które czynią diagramy łatwymi do czytania.
 
@@ -23,7 +25,11 @@ Diagram powinien płynąć w jednym kierunku, prawie zawsze od lewej do prawej, 
 
 ## Ścieżka szczęśliwa na prostej linii
 
-Najczęstsza ścieżka przez proces, ścieżka szczęśliwa, powinna biec jedną poziomą linią przez środek diagramu, od zdarzenia startowego do głównego zdarzenia końcowego. Wszystko inne, alternatywy, wyjątki, pętle, odgałęzia się od niej w górę albo w dół i, gdzie to możliwe, do niej wraca. Czytelnik, który chce wiedzieć tylko, co dzieje się zwykle, może przeczytać prostą linię i zignorować resztę, a czytelnik zainteresowany wyjątkami od razu widzi, gdzie każdy z nich opuszcza normalny przepływ.
+<Rule>
+Ścieżka szczęśliwa biegnie jedną prostą poziomą linią, od zdarzenia startowego do głównego zdarzenia końcowego.
+</Rule>
+
+Ścieżka szczęśliwa to najczęstsza ścieżka przez proces. Wszystko inne, alternatywy, wyjątki, pętle, odgałęzia się od niej w górę albo w dół i, gdzie to możliwe, do niej wraca. Czytelnik, który chce wiedzieć tylko, co dzieje się zwykle, może przeczytać prostą linię i zignorować resztę, a czytelnik zainteresowany wyjątkami od razu widzi, gdzie każdy z nich opuszcza normalny przepływ.
 
 Pożyteczna konwencja to umieszczanie wyjątków i obsługi błędów pod ścieżką szczęśliwą, a pracy opcjonalnej albo równoległej nad nią, ale każda konsekwentna reguła jest lepsza niż żadna.
 
@@ -45,6 +51,13 @@ Przepływy powinny wchodzić do elementów i wychodzić z nich z przewidywalnych
 
 Etykiety powinny stać blisko elementu, do którego należą, i nie nachodzić na przepływy ani inne kształty: nazwa zdarzenia pod nim, nazwa bramki nad nią albo nad nią po lewej, nazwy przepływów wyjściowych przy bramce. Etykieta, która odpłynęła od swojego elementu, albo przez którą przechodzi przepływ, za każdym razem kosztuje czytelnika chwilę niepewności.
 
+| | Element | Etykieta |
+| --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> | Czynność | Wewnątrz kształtu |
+| <BpmnSymbol name="event-start" size={26} /> | Zdarzenie | Pod nim |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Bramka | Nad nią albo nad nią po lewej |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Przepływ wychodzący z bramki | Blisko bramki, na przepływie |
+
 ## Rozmiar
 
 Diagram powinien mieścić się na jednym ekranie albo jednej drukowanej stronie w rozmiarze, w którym da się czytać etykiety. Badania nad rozumieniem modeli procesów wielokrotnie pokazały, że liczba błędów w modelach i trudność ich zrozumienia gwałtownie rosną z ich rozmiarem; często przytaczana wytyczna mówi, by dekomponować model, który ma więcej niż około pięćdziesiąt elementów. Strona o [dekompozycji](/pl/knowledge/bpmn/good-practices/decomposition/) opisuje, jak to robić.
@@ -52,6 +65,18 @@ Diagram powinien mieścić się na jednym ekranie albo jednej drukowanej stronie
 ## Pule i tory
 
 Na diagramie z torami przepływ nadal biegnie od lewej do prawej, a tory są poziomymi pasami. Tory należy ułożyć tak, by przepływy między nimi były krótkie: role, które często przekazują sobie pracę, powinny sąsiadować. Na diagramie współpracy przepływy komunikatów biegną pionowo między pulami, a łączone przez nie elementy powinny stać mniej więcej jeden nad drugim, tak by przepływy komunikatów były prostymi liniami.
+
+Zanim udostępnisz diagram, szybkie sprawdzenie tych punktów wyłapie większość problemów z układem.
+
+| Sprawdź | Dlaczego |
+| --- | --- |
+| Jeden kierunek, od lewej do prawej | Przepływy wstecz powinny oznaczać pętle i nic więcej |
+| Ścieżka szczęśliwa na jednej linii | Zwykły przypadek widać na pierwszy rzut oka |
+| Wyjątki pod spodem, praca opcjonalna nad | Spójna reguła mówi czytelnikowi, gdzie patrzeć |
+| Wyrównanie, równe odstępy, kąty proste | Diagram tworzy spokojną siatkę |
+| Brak zbędnych skrzyżowań | Każde skrzyżowanie to szansa na pójście za złą linią |
+| Etykiety przy swoich elementach | Żadna etykieta nie zostanie przypisana złemu elementowi |
+| Mieści się na jednym ekranie | Powyżej około pięćdziesięciu elementów dekomponuj |
 
 :::note[Jak to obsługują silniki]
 Silniki całkowicie ignorują układ: część pliku BPMN z wymianą diagramów (diagram interchange) czytają tylko narzędzia do modelowania i monitoringu. Camunda 7 i Camunda 8 pokazują działające instancje na diagramie w postaci, w jakiej został wdrożony, więc czysty układ procentuje także w utrzymaniu, gdzie ludzie czytają diagram pod presją czasu. Camunda Modeler oferuje przyciąganie do siatki oraz automatyczne wyrównywanie i rozmieszczanie zaznaczonych elementów.

@@ -6,6 +6,8 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The layout of a diagram carries no meaning for an engine: two diagrams with the same elements and connections are the same process, however they are drawn. For people, the layout is half the meaning. A reader follows the flow with the eye, and a layout that makes the eye jump, backtrack and untangle crossings makes the reader work for information that a good layout gives for free. This page describes the conventions that make diagrams easy to read.
 
@@ -23,7 +25,11 @@ A diagram should flow in one direction, almost always from left to right, the di
 
 ## The happy path on a straight line
 
-The most common path through the process, the happy path, should run along one horizontal line through the middle of the diagram, from the start event to the main end event. Everything else, alternatives, exceptions, loops, branches off above or below it and, where possible, rejoins it. A reader who only wants to know what normally happens can then read the straight line and ignore the rest, and a reader interested in the exceptions sees immediately where each one leaves the normal flow.
+<Rule>
+The happy path runs along one straight horizontal line, from the start event to the main end event.
+</Rule>
+
+The happy path is the most common path through the process. Everything else, alternatives, exceptions, loops, branches off above or below it and, where possible, rejoins it. A reader who only wants to know what normally happens can then read the straight line and ignore the rest, and a reader interested in the exceptions sees immediately where each one leaves the normal flow.
 
 A useful convention is to put exceptions and error handling below the happy path and optional or parallel work above it, but any consistent rule is better than none.
 
@@ -45,6 +51,13 @@ Flows should enter and leave elements at predictable sides: into an activity fro
 
 Labels should sit close to the element they belong to and not overlap flows or other shapes: the name of an event below it, the name of a gateway above it or above-left, the names of outgoing flows near the gateway. A label that has drifted away from its element, or that a flow runs through, costs the reader a moment of uncertainty every time.
 
+| | Element | Label |
+| --- | --- | --- |
+| <BpmnSymbol name="task" size={26} /> | Activity | Inside the shape |
+| <BpmnSymbol name="event-start" size={26} /> | Event | Below it |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> | Gateway | Above it, or above and to the left |
+| <BpmnSymbol name="sequence-flow" size={26} /> | Flow leaving a gateway | Close to the gateway, on the flow |
+
 ## Size
 
 A diagram should fit on one screen, or one printed page, at a size where its labels can be read. Research on process model comprehension has repeatedly found that the number of errors in models, and the difficulty of understanding them, grows sharply with their size; a commonly cited guideline is to decompose a model with more than about fifty elements. The page about [decomposition](/knowledge/bpmn/good-practices/decomposition/) describes how.
@@ -52,6 +65,18 @@ A diagram should fit on one screen, or one printed page, at a size where its lab
 ## Pools and lanes
 
 In a diagram with lanes, the flow still goes from left to right, and the lanes are horizontal bands. Lanes should be ordered so that flows between them are short: roles that hand work to each other often should be neighbours. In a collaboration diagram, message flows run vertically between pools, and the elements they connect should be placed roughly above each other, so that the message flows are straight lines.
+
+Before sharing a diagram, a quick look for these points catches most layout problems.
+
+| Check | Why |
+| --- | --- |
+| One direction, left to right | Backward flows should mean loops, and nothing else |
+| Happy path on one line | The normal case can be read at a glance |
+| Exceptions below, optional work above | A consistent rule tells the reader where to look |
+| Aligned, evenly spaced, right angles | The diagram forms a calm grid |
+| No avoidable crossings | Each crossing is a chance to follow the wrong line |
+| Labels next to their elements | No label is read for the wrong element |
+| Fits one screen | Beyond about fifty elements, decompose |
 
 :::note[How engines handle it]
 Engines ignore the layout entirely: the diagram interchange part of the BPMN file is only read by modelling and monitoring tools. Camunda 7 and Camunda 8 show running instances on the diagram as it was deployed, so a clean layout pays off in operations too, where people read the diagram under time pressure. Camunda Modeler offers grid snapping and automatic alignment and distribution of selected elements.
