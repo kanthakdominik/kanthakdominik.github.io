@@ -1,0 +1,73 @@
+---
+title: "Po co jest BPMN"
+description: "Jaki problem rozwiązuje BPMN, komu służy, do czego się nadaje i czego celowo nie modeluje."
+sidebar:
+  order: 2
+---
+
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+BPMN istnieje po to, żeby różne osoby mogły patrzeć na ten sam proces i rozumieć go w ten sam sposób. Brzmi to banalnie, ale w praktyce właśnie brak wspólnego rozumienia jest najczęstszą przyczyną nieudanych projektów usprawniania i automatyzacji procesów. Ta strona wyjaśnia, jaki dokładnie problem rozwiązuje notacja, do czego się ją wykorzystuje i gdzie kończy się jej zakres.
+
+## Problem: każdy widzi inny proces
+
+Weźmy prosty przykład obsługi faktury kosztowej. Księgowa wie, że fakturę trzeba sprawdzić pod względem formalnym. Kierownik wie, że musi ją zatwierdzić, ale nie wie, co się z nią działo wcześniej. Dział IT wie, że system finansowo-księgowy przyjmuje polecenie zapłaty przez jakiś interfejs. Audytor chce wiedzieć, kto i kiedy podjął decyzję o płatności. Każda z tych osób ma w głowie fragment procesu, a nikt nie ma całości. Kiedy zbiorą się, żeby proces poprawić albo zautomatyzować, okazuje się, że ich opisy się nie zgadzają, a słowne ustalenia z warsztatów po tygodniu każdy pamięta inaczej.
+
+Rysunek pomaga, ale tylko pod warunkiem, że wszyscy czytają go tak samo. Jeśli jedna osoba rysuje decyzję jako romb, inna jako prostokąt z pytajnikiem, a trzecia w ogóle jej nie rysuje, bo „to oczywiste”, to diagram tylko przenosi nieporozumienie z rozmowy na papier. BPMN rozwiązuje ten problem, ustalając jeden słownik symboli o ściśle określonym znaczeniu. Cztery podstawowe kształty poniżej znaczą to samo w każdym narzędziu, w każdej firmie i dla każdej osoby, która rysuje.
+
+| Symbol | Zawsze znaczy |
+| --- | --- |
+| <BpmnSymbol name="event-start" size={30} /> Okrąg | Zdarzenie: coś, co się dzieje |
+| <BpmnSymbol name="task" size={30} /> Prostokąt z zaokrąglonymi rogami | Czynność: praca, która jest wykonywana |
+| <BpmnSymbol name="gateway-exclusive" size={30} /> Romb | Bramka: przepływ się rozgałęzia albo schodzi |
+| <BpmnSymbol name="sequence-flow" size={30} /> Linia ciągła ze strzałką | Kolejność wykonywania |
+
+## Wspólny język dla biznesu i IT
+
+Najważniejszą cechą BPMN jest to, że ten sam diagram może służyć różnym odbiorcom na różnych etapach. Na początku analityk i osoby z biznesu rysują proces na wysokim poziomie, żeby uzgodnić, jak on wygląda dziś albo jak ma wyglądać jutro. Taki diagram jest prosty i nie zawiera szczegółów technicznych. Później ten sam model może być uzupełniany o szczegóły: obsługę wyjątków, limity czasu, komunikację z innymi uczestnikami. Na końcu, jeśli proces ma być zautomatyzowany, programista dodaje do niego informacje potrzebne silnikowi, na przykład to, który system wywołać w danym zadaniu i jakie dane przekazać.
+
+Kluczowe jest to, że na każdym z tych etapów diagram pozostaje czytelny dla wszystkich. Kierownik działu nie musi rozumieć konfiguracji technicznej zadania, żeby zobaczyć, że po trzech dniach bez decyzji system wysyła mu przypomnienie. Programista nie musi zgadywać, co miał na myśli analityk, bo znaczenie każdego elementu jest opisane w specyfikacji. To właśnie odróżnia BPMN od zwykłych schematów blokowych i od narzędzi, w których model biznesowy i implementacja to dwa zupełnie różne artefakty.
+
+## Do czego BPMN się używa
+
+Można wyróżnić cztery główne zastosowania, które w praktyce często się przenikają.
+
+<ElementCards items={[
+  { symbol: 'annotation', title: 'Dokumentacja', text: 'Organizacja opisuje swoje procesy, żeby nowi pracownicy wiedzieli, jak pracować, żeby spełnić wymagania regulacyjne albo audytowe, albo po prostu żeby mieć wspólny punkt odniesienia. Tu liczy się przede wszystkim czytelność, a poziom szczegółu jest umiarkowany.' },
+  { symbol: 'gateway-exclusive', title: 'Analiza i usprawnianie', text: 'Zespół rysuje proces w obecnej postaci, szuka w nim zbędnych kroków, oczekiwania, przekazań odpowiedzialności i miejsc, w których rodzą się błędy, a potem rysuje proces docelowy. Potrzebny jest większy poziom szczegółu, zwłaszcza ścieżki wyjątków, bo to w nich zwykle kryje się najwięcej problemów.' },
+  { symbol: 'message-flow', title: 'Komunikacja między organizacjami', text: 'Kiedy dwie firmy integrują swoje procesy, na przykład sklep i firma kurierska, diagram współpracy pokazuje, jakie komunikaty sobie wysyłają, w jakiej kolejności i co się dzieje, gdy odpowiedź nie przychodzi. Każda strona może ukryć swój wewnętrzny proces i pokazać tylko interfejs.' },
+  { symbol: 'task-service', title: 'Automatyzacja', text: 'Model jest wdrażany do silnika procesów, który tworzy instancje, przydziela zadania ludziom, wywołuje systemy, pilnuje terminów i zapisuje historię. Diagram przestaje być ilustracją, a staje się kodem źródłowym procesu, więc każda nieścisłość przekłada się na błąd w działaniu.' },
+]} />
+
+## Czego BPMN nie modeluje
+
+Równie ważne jak to, do czego BPMN służy, jest to, czego celowo nie obejmuje. Twórcy standardu świadomie ograniczyli jego zakres do procesów, czyli do przebiegu pracy w czasie. Kto próbuje użyć BPMN do czegoś innego, zwykle kończy z diagramem, który jest nieczytelny albo wprowadza w błąd.
+
+Tabela zbiera to, co BPMN celowo zostawia innym modelom, i to, gdzie każdy z tych tematów należy.
+
+| Czego BPMN nie modeluje | Dlaczego | Czego użyć zamiast |
+| --- | --- | --- |
+| Struktura organizacyjna | Tory pokazują, kto wykonuje czynność w tym konkretnym procesie; nie wynika z nich, kto komu podlega ani jakie działy istnieją | Schemat organizacyjny |
+| Model danych | Diagram może pokazać obiekty danych, które proces czyta i tworzy, ale nie ich strukturę, pola ani relacje | Diagramy klas UML, schematy baz danych |
+| Złożone reguły biznesowe | Bramka kieruje według wyniku decyzji, ale sama logika decyzji, na przykład tabela rabatów, powinna być opisana osobno | DMN, wywoływany przez zadanie reguły biznesowej |
+| Praca nieustrukturyzowana | Gdy kolejność kroków zależy od oceny człowieka i zmienia się z przypadku na przypadek, BPMN ma tylko ograniczone środki, na przykład podproces ad hoc | CMMN, oparty na innym sposobie myślenia o pracy |
+| Strategia, cele, wskaźniki, ekrany, kod | BPMN nie jest narzędziem strategicznym, językiem projektowania ekranów ani językiem programowania; nawet w modelu wykonywalnym logika techniczna jest w kodzie albo konfiguracji silnika | Narzędzia strategiczne i UX; kod, a diagram pokazuje, kiedy i w jakim kontekście się wykonuje |
+
+## Dlaczego standard, a nie dowolny rysunek
+
+Można zapytać, po co trzymać się formalnego standardu, skoro prosty rysunek w narzędziu graficznym też coś pokazuje. Odpowiedź ma kilka warstw. Standard oznacza, że ludzie uczą się notacji raz i mogą jej używać w każdej firmie i każdym narzędziu. Oznacza też, że model jest zapisany w formacie, który da się przenieść między narzędziami i który nie jest własnością jednego producenta, więc organizacja nie zamyka się na jednym dostawcy. Wreszcie standard z opisaną semantyką wykonania pozwala zweryfikować model automatycznie: narzędzie potrafi wskazać bramkę, która może zablokować proces, albo ścieżkę, która nigdy się nie skończy. Na rysunku bez znaczenia formalnego takie błędy wychodzą dopiero w praktyce.
+
+Jest też argument mniej oczywisty.
+
+<Rule>
+Notacja z precyzyjnym znaczeniem zmusza do precyzyjnego myślenia.
+</Rule>
+
+ Kiedy analityk musi zdecydować, czy dwie czynności wykonują się równolegle, czy jedna po drugiej, albo czy zdarzenie przerywa pracę, czy tylko uruchamia dodatkową ścieżkę, zadaje pytania, których przy luźnym rysunku nikt by nie zadał. Bardzo często to właśnie te pytania okazują się najcenniejszym wynikiem modelowania.
+
+## Źródła
+
+- [OMG: specyfikacja BPMN 2.0.2](https://www.omg.org/spec/BPMN/2.0.2/About-BPMN), w szczególności rozdział o zakresie i celach standardu
+- [OMG: DMN](https://www.omg.org/spec/DMN/) i [CMMN](https://www.omg.org/spec/CMMN/), standardy uzupełniające BPMN

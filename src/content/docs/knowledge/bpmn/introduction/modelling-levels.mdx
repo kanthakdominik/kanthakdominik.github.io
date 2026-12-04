@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 The BPMN 2.0 specification describes a great many elements, and each of them has a number of attributes. Nobody uses all of them at once, and nobody should. The same process can be drawn simply, to show the general flow of work, or in great detail, so that an engine can execute it. This page explains which modelling levels are distinguished in practice, how the specification formalises them as conformance classes, and how to choose the level of detail for whoever will read the diagram.
 
@@ -17,9 +20,16 @@ The difference between levels is easiest to see in an example. Below is a simple
 
 This diagram is enough to agree with a team on who does what and in what order. But it does not answer many questions that come up as soon as someone wants to improve or automate the process. Where does the invoice actually come from? What happens if the manager does not approve it for a week? Who pays the invoice, and what if the bank rejects the transfer? Below is the same process drawn in more detail.
 
-<BpmnViewer src="/diagrams/bpmn/invoice-analytic.bpmn" title="Invoice handling: analytic model" height="460px" />
+<BpmnViewer src="/diagrams/bpmn/invoice-analytic.bpmn" title="Invoice handling: analytic model" height="460px" markers={[{ element: 'InvoiceReceived', n: 1 }, { element: 'CheckInvoice', n: 2 }, { element: 'ApprovalOverdue', n: 3 }, { element: 'PaymentFailed', n: 4 }]} />
 
-The start event now has the message type, which says the process starts when an invoice is received from someone outside. The tasks have types: checking and approving are done by a person in a system (user task), and payment is done by a system (service task). The approval task has a non-interrupting timer event: after three days the system sends a reminder, but the task keeps waiting for a decision. The payment task has an error event that diverts the process to clarifying the problem if the payment fails. This diagram says much more, but it also asks the reader to know more symbols.
+<DiagramLegend items={[
+  { n: 1, title: 'Message start event', text: 'The process starts when an invoice is received from someone outside.' },
+  { n: 2, title: 'Typed tasks', text: 'Checking and approving are done by a person in a system (user tasks); payment is done by a system (service task).' },
+  { n: 3, title: 'Non-interrupting timer', text: 'After three days the system sends a reminder, but the approval task keeps waiting for a decision.' },
+  { n: 4, title: 'Error event', text: 'If the payment fails, the process is diverted to clarifying the problem.' },
+]} />
+
+This diagram says much more, but it also asks the reader to know more symbols.
 
 If this process were going into an engine, the next step would be to add information you cannot see on the diagram: the message definition and how it is correlated, the time expression for the timer, the conditions on the gateway's outgoing flows, the error code, the tasks' input and output data, and engine-specific technical configuration. Graphically the diagram would hardly change, but it would become a complete specification of execution.
 
@@ -27,13 +37,17 @@ If this process were going into an engine, the next step would be to add informa
 
 Among practitioners, a division into three modelling levels has become established, popularised most widely by Bruce Silver in his books and training. The names vary, but the idea is similar everywhere.
 
-The **descriptive** level shows the general flow of a process. It uses a small set of elements that anyone understands after a short introduction, and focuses on what happens and who does it. It leaves out most exceptions and does not go into how tasks are carried out. This is the typical level for documentation, process maps and conversations with management.
+| Level | What it shows | Typical use |
+| --- | --- | --- |
+| **Descriptive** | The general flow, with a small set of elements anyone understands after a short introduction; most exceptions are left out | Documentation, process maps, conversations with management |
+| **Analytic** | The process precisely, with the important exceptions, timers, communication with other participants and task types, but no technical detail | Process analysis, designing the target process, handing requirements to a technical team |
+| **Executable** | An analytic model plus everything the engine needs, most of it invisible on the diagram because it lives in the XML attributes | Developers automating the process |
 
-The **analytic** level shows the process precisely, including the important exceptions, timers, communication with other participants and task types. Such a diagram should be precise enough to be read unambiguously without its author in the room, but it still contains no technical detail. This is the typical level for process analysis, designing the target process and handing requirements to a technical team.
+<Rule>
+The three levels are stages of one growing model, not three separate models.
+</Rule>
 
-The **executable** level is an analytic model plus everything the engine needs. Most of the extra information is invisible on the diagram, because it lives in element attributes in the XML file. This is the level developers work at when automating a process.
-
-It is important that these levels are not three separate models that have to be maintained independently. In a well-run project the model grows: it starts as descriptive, becomes analytic, then executable, and all along it stays readable to everyone who took part in the earlier stages. This does not always work out, because an executable model sometimes needs technical steps the business does not want to see, but it is worth aiming for, because a shared model is BPMN's main advantage over other approaches.
+In a well-run project the model grows: it starts as descriptive, becomes analytic, then executable, and all along it stays readable to everyone who took part in the earlier stages. This does not always work out, because an executable model sometimes needs technical steps the business does not want to see, but it is worth aiming for, because a shared model is BPMN's main advantage over other approaches.
 
 ## Conformance classes in the specification
 
@@ -57,11 +71,11 @@ In practice, engines support a subset of the elements, usually a very broad one 
 
 The most common mistake is not choosing the wrong level but mixing levels on one diagram, or showing an audience a level that is beyond them. A few rules that work in practice follow directly from the above.
 
-If the diagram is going to the board or to people who are seeing BPMN for the first time, stay at the descriptive level. Every extra symbol needs explaining, and a reader who does not understand half the symbols stops trusting the whole diagram. Detail can be moved into sub-processes that are expanded only on request.
-
-If the diagram is the basis for design decisions or for handing over requirements, you need the analytic level. Hiding exceptions here does harm, because they are what most often causes cost and defects. It is better to show on the diagram what happens when the customer does not reply than to leave it to be settled during implementation.
-
-If the model is going to be executed, remember that its readability still matters. An executable model is read by people more often than you might think: when analysing incidents, when changing the process, during audits. Keep technical detail in attributes and configuration rather than adding steps to the diagram that have no business meaning.
+<ElementCards items={[
+  { symbol: 'task', title: 'Board, or first-time readers: descriptive', text: 'Every extra symbol needs explaining, and a reader who does not understand half the symbols stops trusting the whole diagram. Detail can be moved into sub-processes that are expanded only on request.' },
+  { symbol: 'event-boundary-timer', title: 'Design decisions and requirements: analytic', text: 'Hiding exceptions does harm here, because they are what most often causes cost and defects. It is better to show what happens when the customer does not reply than to leave it to be settled during implementation.' },
+  { symbol: 'task-service', title: 'An executed model: still readable', text: 'An executable model is read by people more often than you might think: when analysing incidents, when changing the process, during audits. Keep technical detail in attributes and configuration rather than adding steps with no business meaning.' },
+]} />
 
 Finally, at any level, every element that appears on the diagram should be used according to its meaning. A descriptive model is no excuse for sloppiness. A simple diagram with a few correctly used elements is far better than an elaborate one in which half the symbols mean something other than what the specification says.
 

@@ -6,20 +6,47 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Compare from '../../../../../components/Compare.astro';
+import NotationFigure from '../../../../../components/NotationFigure.astro';
 
 When someone says "a BPMN diagram", they almost always mean a process diagram: events, tasks and gateways connected by arrows. But that is only one of the four kinds of diagram BPMN 2.0 defines. The other three describe the collaboration of several participants, each from a different angle. This page shows how these diagrams differ, how they relate to each other and why in practice you mostly meet two of them.
 
+<ElementCards items={[
+  { href: '#process-diagram', symbol: 'task', title: 'Process diagram', text: 'The flow of work within one participant. By far the most used kind.' },
+  { href: '#collaboration-diagram', symbol: 'pool', title: 'Collaboration diagram', text: 'Several participants as pools, connected only by messages. The second most common kind.' },
+  { href: '#choreography-diagram', symbol: 'choreography-task', title: 'Choreography diagram', text: 'The message exchange itself, as a script between the parties, without their internal processes.' },
+  { href: '#conversation-diagram', symbol: 'conversation', title: 'Conversation diagram', text: 'Who talks to whom and about what, with no order and no message content.' },
+]} />
+
 ## Orchestration and choreography
 
-To understand the split into diagram types, it helps to start with two terms that capture the difference in perspective. **Orchestration** describes a process from the point of view of one participant who controls how it runs. Like a conductor deciding who plays when, the participant knows what it is doing at every moment, what it is waiting for and which decisions it makes. Process diagrams and collaboration diagrams are orchestration diagrams.
+To understand the split into diagram types, it helps to start with two terms that capture the difference in perspective.
 
-**Choreography** describes the interaction between participants with no conductor. Like dancers who know the sequence of steps and respond to each other, the participants exchange messages according to an agreed script, but none of them controls the whole. A choreography diagram describes exactly such a script: which messages flow between the parties and in what order, without showing what each party does internally.
+<Compare kind="options" wrong="Orchestration" right="Choreography">
+<div slot="weaker">
+
+A process from the point of view of one participant who controls how it runs. Like a conductor deciding who plays when, the participant knows what it is doing at every moment, what it is waiting for and which decisions it makes. Process diagrams and collaboration diagrams are orchestration diagrams.
+
+</div>
+<div slot="better">
+
+The interaction between participants with no conductor. Like dancers who know the sequence of steps and respond to each other, the participants exchange messages according to an agreed script, but none of them controls the whole. A choreography diagram describes exactly such a script.
+
+</div>
+</Compare>
 
 ## Process diagram
 
 A process diagram shows the flow of work within one participant. It consists of events, activities and gateways connected by sequence flows, it can contain data objects and artifacts, and activities can be grouped into lanes. If there is only one process on the diagram, the pool around it is optional and often left out.
 
-The specification distinguishes three kinds of process. A **private non-executable process** is an organisation's internal process modelled for documentation or analysis. It may be technically incomplete, because nobody intends to run it. A **private executable process** is an internal process that is meant to run in an engine, so it must be complete and precise. In the XML the difference comes down to the `isExecutable` attribute of the `process` element, but in practice it means a completely different level of care. The third kind is a **public process**, which shows only the activities and events used to communicate with other participants. Internal steps are left out, and what remains is a kind of interface to the process that can be shown to a partner without revealing the details.
+The specification distinguishes three kinds of process. In the XML the difference between the first two comes down to the `isExecutable` attribute of the `process` element, but in practice it means a completely different level of care.
+
+| Kind | What it is | How complete it must be |
+| --- | --- | --- |
+| **Private non-executable** | An organisation's internal process, modelled for documentation or analysis | It may be technically incomplete, because nobody intends to run it |
+| **Private executable** | An internal process meant to run in an engine | Complete and precise |
+| **Public** | Only the activities and events used to communicate with other participants; internal steps are left out | A kind of interface that can be shown to a partner without revealing the details |
 
 The process diagram is by far the most used kind, and it is the subject of most of this knowledge base. An example process for invoice handling, with a pool and lanes, is on the page about [modelling levels](/knowledge/bpmn/introduction/modelling-levels/).
 
@@ -37,12 +64,14 @@ In this example the customer is a black box. The shop receives an order from the
 
 A choreography diagram shows the same collaboration from a completely different angle. Instead of drawing each participant's process and connecting them with messages, you draw the message exchange itself. The main element is the **choreography task**: a rounded rectangle with bands at the top and bottom naming two participants, and the name of the interaction in the middle. The unshaded band marks the participant that initiates the exchange, and the shaded band marks the one that responds. Choreography tasks are connected with sequence flows and gateways, much like tasks in a process diagram.
 
-In our example, a choreography diagram would contain a "Place order" task between the customer and the shop, followed by an exclusive gateway and then two tasks: "Confirm order" and "Refuse order". The reader sees the contract between the parties but not how each of them fulfils it.
+In our example, a choreography diagram would contain a "Place order" task between the customer and the shop, followed by an exclusive gateway and then two tasks: "Confirm order" and "Refuse order". The reader sees the contract between the parties but not how each of them fulfils it. The drawing below, from the chapter on choreographies, shows a similar exchange between a customer and a supplier.
+
+<NotationFigure src="/diagrams/bpmn/choreography.svg" title="Choreography: quote and order between a customer and a supplier" />
 
 Choreographies have one important limitation that follows from their nature. Because there is no central conductor, every decision in a choreography must be made by a participant that has the information needed for it, and the other participants must learn about it from a message. The specification therefore has a number of rules about who may initiate the next task and how gateways may be used. I cover them in detail in the chapter on choreographies and conversations.
 
 :::note[Tool support]
-Choreography diagrams are rarely supported by tools. The bpmn-js library this site uses to display diagrams cannot render them, which is why the example is described in words here; the chapter on [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/) shows them as static drawings. Popular process engines do not execute choreographies, because by definition there is no single participant that could control them.
+Choreography diagrams are rarely supported by tools. The bpmn-js library this site uses to display diagrams cannot render them, which is why the figures on this page and in the chapter on [choreographies](/knowledge/bpmn/choreography/choreography-diagrams/) are static drawings. Popular process engines do not execute choreographies, because by definition there is no single participant that could control them.
 :::
 
 ## Conversation diagram
@@ -50,6 +79,8 @@ Choreography diagrams are rarely supported by tools. The bpmn-js library this si
 The conversation diagram is the most general view of a collaboration. It shows the participants as pools and, between them, **conversation nodes** drawn as hexagons. Each node stands for a logically related group of exchanged messages, for example the whole exchange about one order. The lines connecting a node to the pools show which participants take part in that conversation.
 
 Such a diagram says nothing about the order or the content of the messages. It only answers the question of who talks to whom and about what. It is useful when there are many participants, for example a supply chain with a manufacturer, a distributor, a carrier, a bank and a customer, and we want to show the map of relationships before modelling the details. Each conversation node can later be expanded into a collaboration or a choreography diagram.
+
+<NotationFigure src="/diagrams/bpmn/conversation.svg" title="Conversation diagram of an online order" />
 
 ## How the diagrams fit together
 

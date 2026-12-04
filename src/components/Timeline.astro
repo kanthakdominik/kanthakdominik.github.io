@@ -2,7 +2,7 @@
 /**
  * Vertical timeline of dated milestones. Each item belongs to a track, shown by the colour of its
  * dot: `general` (primary), `c8` (accent 1), `c7` (accent 2). A legend for the tracks used is
- * printed above the list.
+ * printed above the list when more than one track is used.
  *
  *   <Timeline items={[
  *     { date: 'April 2022', track: 'c8', title: 'Camunda 8', text: 'Released as SaaS and Self-Managed.' },
@@ -30,16 +30,20 @@ const used = (['general', 'c7', 'c8'] as const).filter((t) => items.some((i) => 
 ---
 
 <div class="timeline not-content">
-	<p class="tl-legend">
-		{
-			used.map((t) => (
-				<span>
-					<i data-track={t} aria-hidden="true" />
-					{names[t]}
-				</span>
-			))
-		}
-	</p>
+	{
+		used.length > 1 && (
+			<p class="tl-legend">
+				{
+					used.map((t) => (
+						<span>
+							<i data-track={t} aria-hidden="true" />
+							{names[t]}
+						</span>
+					))
+				}
+			</p>
+		)
+	}
 	<ol>
 		{
 			items.map((i) => (

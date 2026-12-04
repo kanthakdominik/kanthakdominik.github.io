@@ -5,6 +5,10 @@ sidebar:
   order: 5
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+
 Diagram BPMN, który widzisz na ekranie, jest tylko jedną stroną modelu. Pod spodem znajduje się plik XML, który opisuje ten sam proces w formie zrozumiałej dla narzędzi i silników. Od wersji 2.0 struktura tego pliku jest częścią standardu, dlatego ten sam plik można otworzyć w różnych modelerach i wdrożyć na różnych silnikach. Ta strona wyjaśnia, jak taki plik jest zbudowany, i pokazuje, dlaczego warto umieć go czytać nawet wtedy, gdy na co dzień pracujesz tylko z diagramem.
 
 ## Metamodel: co to właściwie znaczy
@@ -15,7 +19,20 @@ Dzięki metamodelowi każdy element diagramu ma precyzyjną definicję niezależ
 
 ## Dwie warstwy: semantyka i grafika
 
-Najważniejsza rzecz, którą trzeba zrozumieć o pliku `.bpmn`, to podział na dwie niezależne warstwy. Pierwsza, **warstwa semantyczna**, opisuje, co proces robi: jakie zawiera elementy, jak są połączone, jakie mają typy i atrybuty. Druga, **warstwa graficzna**, opisana w części specyfikacji nazywanej BPMN Diagram Interchange (BPMN DI), mówi, jak model wygląda: gdzie leży każdy kształt, jakiej jest wielkości i którędy biegną linie.
+Najważniejsza rzecz, którą trzeba zrozumieć o pliku `.bpmn`, to podział na dwie niezależne warstwy, zapisane obok siebie w tym samym pliku.
+
+<Compare kind="options" wrong="Warstwa semantyczna" right="Warstwa graficzna (BPMN DI)">
+<div slot="weaker">
+
+Opisuje, co proces robi: jakie zawiera elementy, jak są połączone, jakie mają typy i atrybuty. To tę część czyta silnik.
+
+</div>
+<div slot="better">
+
+Opisana w części specyfikacji nazywanej BPMN Diagram Interchange. Mówi, jak model wygląda: gdzie leży każdy kształt, jakiej jest wielkości i którędy biegną linie.
+
+</div>
+</Compare>
 
 Te warstwy są połączone tylko przez identyfikatory. Każdy kształt w warstwie graficznej wskazuje element semantyczny, który przedstawia. Z tego podziału wynikają ważne konsekwencje. Silnik procesów potrzebuje wyłącznie warstwy semantycznej i warstwę graficzną zwykle ignoruje. Plik bez warstwy graficznej jest poprawnym modelem, ale nie da się go narysować bez automatycznego rozmieszczenia elementów. Jeden model semantyczny może też mieć kilka diagramów, na przykład osobny widok dla każdego podprocesu.
 
@@ -70,11 +87,13 @@ Poniżej jest skrócony plik dla bardzo prostego procesu: zdarzenie początkowe,
 </bpmn:definitions>
 ```
 
-Korzeniem pliku jest zawsze element **`definitions`**. Deklaruje on przestrzenie nazw, z których korzysta plik, oraz `targetNamespace`, czyli przestrzeń nazw, do której należą definicje w tym pliku. Przestrzeń nazw `http://www.omg.org/spec/BPMN/20100524/MODEL` jest wspólna dla wszystkich wersji 2.0.x: wydania 2.0.1 i 2.0.2 zachowały tę samą przestrzeń nazw. Element `definitions` jest kontenerem i może zawierać wiele elementów najwyższego poziomu: procesy, współprace, definicje komunikatów, sygnałów i błędów, a także diagramy.
+Plik ma trzy główne części, które czyta się od zewnątrz do środka.
 
-Element **`process`** zawiera warstwę semantyczną procesu. Jego dzieci to elementy przepływu, czyli zdarzenia, czynności i bramki, oraz przepływy sekwencji, które je łączą. Warto zwrócić uwagę na to, że przepływ sekwencji jest osobnym elementem z atrybutami `sourceRef` i `targetRef`, a elementy `incoming` i `outgoing` wewnątrz zdarzeń i zadań tylko powtarzają tę informację z drugiej strony. Atrybut `isExecutable` mówi, czy proces jest przeznaczony do wykonania. Silniki zwykle pomijają przy wdrożeniu procesy, w których ten atrybut ma wartość `false`.
-
-Element **`BPMNDiagram`** otwiera warstwę graficzną. Zawiera dokładnie jedną płaszczyznę, `BPMNPlane`, która wskazuje element najwyższego poziomu przedstawiany na diagramie, czyli proces albo współpracę. Na płaszczyźnie leżą kształty, `BPMNShape`, każdy z prostokątem `Bounds` określającym położenie i rozmiar, oraz krawędzie, `BPMNEdge`, każda z listą punktów `waypoint`, przez które przechodzi linia. Atrybut `bpmnElement` łączy każdy kształt i każdą krawędź z elementem semantycznym.
+<DiagramLegend items={[
+  { n: 1, title: '<code>definitions</code>: korzeń', text: 'Deklaruje przestrzenie nazw, z których korzysta plik, oraz <code>targetNamespace</code>, do której należą jego definicje. Przestrzeń nazw <code>http://www.omg.org/spec/BPMN/20100524/MODEL</code> jest wspólna dla wszystkich wersji 2.0.x, bo wydania 2.0.1 i 2.0.2 ją zachowały. Element jest kontenerem na wiele elementów najwyższego poziomu: procesy, współprace, definicje komunikatów, sygnałów i błędów, a także diagramy.' },
+  { n: 2, title: '<code>process</code>: warstwa semantyczna', text: 'Jego dzieci to elementy przepływu, czyli zdarzenia, czynności i bramki, oraz przepływy sekwencji, które je łączą. Przepływ sekwencji jest osobnym elementem z atrybutami <code>sourceRef</code> i <code>targetRef</code>, a elementy <code>incoming</code> i <code>outgoing</code> wewnątrz zdarzeń i zadań tylko powtarzają tę informację z drugiej strony. Silniki zwykle pomijają przy wdrożeniu procesy, w których <code>isExecutable</code> ma wartość <code>false</code>.' },
+  { n: 3, title: '<code>BPMNDiagram</code>: warstwa graficzna', text: 'Zawiera dokładnie jedną płaszczyznę <code>BPMNPlane</code>, która wskazuje przedstawiany proces albo współpracę. Na płaszczyźnie leżą kształty (<code>BPMNShape</code>, każdy z prostokątem <code>Bounds</code>) i krawędzie (<code>BPMNEdge</code>, każda z listą punktów <code>waypoint</code>). Atrybut <code>bpmnElement</code> łączy każdy kształt i każdą krawędź z elementem semantycznym.' },
+]} />
 
 ## Współpraca, pule i tory w XML
 
@@ -90,15 +109,33 @@ Niektóre rzeczy są zdefiniowane na poziomie `definitions` i tylko wskazywane w
 
 Specyfikacja przewiduje, że narzędzia i silniki będą potrzebować informacji, których standard nie definiuje. Służy do tego element **`extensionElements`**, który może wystąpić wewnątrz niemal każdego elementu, oraz możliwość dodawania atrybutów z własnych przestrzeni nazw. Silniki korzystają z tego bardzo intensywnie: przypisanie zadania do konkretnej grupy użytkowników, wskazanie klasy Java albo typu zadania dla workera, mapowanie zmiennych, konfiguracja ponawiania i wiele innych ustawień jest zapisywanych właśnie jako rozszerzenia.
 
-:::note[W praktyce silników]
-W plikach przygotowanych dla Camundy 7 rozszerzenia mają przestrzeń nazw z prefiksem `camunda:`, a dla Camundy 8 prefiks `zeebe:`. Flowable używa prefiksu `flowable:`. Te rozszerzenia nie są przenośne, dlatego przeniesienie modelu wykonywalnego między silnikami zawsze wymaga przejrzenia i przepisania konfiguracji, nawet jeśli sam diagram pozostaje bez zmian.
-:::
+Każdy silnik ma własną przestrzeń nazw dla rozszerzeń, a zapisana w niej konfiguracja różni się między silnikami.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+Rozszerzenia mają prefiks `zeebe:`. Zadanie usługi zawiera na przykład element `zeebe:taskDefinition`, którego atrybut `type` określa typ zadania subskrybowany przez job workera, a mapowania zmiennych są zapisane jako `zeebe:ioMapping`.
+</TabItem>
+<TabItem label="Camunda 7">
+Rozszerzenia mają prefiks `camunda:` i są zapisywane głównie jako atrybuty: `camunda:class` albo `camunda:delegateExpression` na zadaniu usługi, `camunda:assignee` albo `camunda:candidateGroups` na zadaniu użytkownika, `camunda:asyncBefore` dla granic transakcji.
+</TabItem>
+<TabItem label="Specyfikacja">
+Standard daje tylko mechanizm: `extensionElements` i atrybuty z innych przestrzeni nazw. To, co się w nich znajdzie, zależy od producenta, dlatego inne silniki też mają własne prefiksy, na przykład `flowable:` we Flowable.
+</TabItem>
+</Tabs>
+
+Te rozszerzenia nie są przenośne, dlatego przeniesienie modelu wykonywalnego między silnikami zawsze wymaga przejrzenia i przepisania konfiguracji, nawet jeśli sam diagram pozostaje bez zmian.
 
 Rozszerzenia mają jedną dobrą cechę: narzędzie, które ich nie rozumie, powinno je pominąć i zachować. Model z rozszerzeniami jednego silnika da się więc zwykle otworzyć i obejrzeć w dowolnym modelerze zgodnym ze standardem.
 
 ## Dlaczego warto umieć czytać XML
 
-Większość czasu pracujesz z diagramem w modelerze i nie musisz zaglądać do pliku. Są jednak sytuacje, w których znajomość jego struktury bardzo się przydaje. Przegląd zmian w systemie kontroli wersji to najczęstsza z nich: różnica między dwiema wersjami procesu jest różnicą w XML, a umiejętność odróżnienia zmiany semantycznej od przesunięcia kształtu o kilka pikseli oszczędza dużo czasu. Druga sytuacja to diagnozowanie problemów: gdy silnik odrzuca model albo zachowuje się niezgodnie z oczekiwaniami, odpowiedź prawie zawsze jest w atrybutach, których nie widać na diagramie. Trzecia to automatyczne przetwarzanie modeli, na przykład generowanie dokumentacji, sprawdzanie reguł nazewnictwa albo migracja modeli między silnikami.
+Większość czasu pracujesz z diagramem w modelerze i nie musisz zaglądać do pliku. Są jednak trzy sytuacje, w których znajomość jego struktury oszczędza dużo czasu.
+
+| Sytuacja | Co mówi XML |
+| --- | --- |
+| Przegląd zmian w systemie kontroli wersji | Różnica między dwiema wersjami procesu jest różnicą w XML. Umiejętność odróżnienia zmiany semantycznej od przesunięcia kształtu o kilka pikseli bardzo przyspiesza przegląd. |
+| Diagnozowanie problemów | Gdy silnik odrzuca model albo zachowuje się niezgodnie z oczekiwaniami, odpowiedź prawie zawsze jest w atrybutach, których nie widać na diagramie. |
+| Automatyczne przetwarzanie modeli | Generowanie dokumentacji, sprawdzanie reguł nazewnictwa czy migracja modeli między silnikami działają na pliku, a nie na obrazku. |
 
 ## Źródła
 
