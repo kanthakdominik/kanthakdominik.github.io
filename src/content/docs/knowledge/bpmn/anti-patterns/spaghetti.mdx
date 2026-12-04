@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 A spaghetti diagram is a model that has grown until nobody can follow it. Flows cross in every direction, the happy path cannot be found, technical steps crowd out business steps, and every change risks breaking something nobody understood. No single mistake makes a model spaghetti; it is the result of many small decisions, each reasonable on its own. This page describes how such models arise and how to untangle them.
 
@@ -17,13 +20,13 @@ The example is small for a spaghetti diagram, but it shows the typical symptoms.
 
 ## How spaghetti arises
 
-**Growth without restructuring.** Every change adds a few elements where there is room. After twenty changes, the structure that once existed is gone, and nobody wants to redraw it.
+<DiagramLegend items={[
+  { n: 1, title: 'Growth without restructuring', text: 'Every change adds a few elements where there is room. After twenty changes, the structure that once existed is gone, and nobody wants to redraw it.' },
+  { n: 2, title: 'Technical detail in the process', text: 'When a model is executed, it is tempting to draw every technical step: each call, each mapping, each log entry, each retry. These steps belong in the implementation of service tasks, where developers can test and change them, not in the diagram, where they hide the business flow and change with every technical decision.' },
+  { n: 3, title: 'Exceptions added as patches', text: 'Each newly discovered exception gets its own path, drawn from wherever it occurs to wherever it ends, without considering a shared handler or a scope.' },
+  { n: 4, title: 'One model for everything', text: 'A single diagram is expected to serve managers, operations and the engine, and grows until it serves none of them.' },
+]} />
 
-**Technical detail in the process.** When a model is executed, it is tempting to draw every technical step: each call, each mapping, each log entry, each retry. These steps belong in the implementation of service tasks, where developers can test and change them, not in the diagram, where they hide the business flow and change with every technical decision.
-
-**Exceptions added as patches.** Each newly discovered exception gets its own path, drawn from wherever it occurs to wherever it ends, without considering a shared handler or a scope.
-
-**One model for everything.** A single diagram is expected to serve managers, operations and the engine, and grows until it serves none of them.
 
 ## Why it matters
 
@@ -37,19 +40,28 @@ The corrected version shows the same process as a reader from the business would
 
 The general steps of untangling a spaghetti model are these.
 
-**Find the happy path.** Identify the normal case, from the trigger to the main outcome, and lay it out on a straight line. Everything else is arranged around it, as described on the page about [layout](/knowledge/bpmn/good-practices/layout/).
+<Steps>
 
-**Lift the level of abstraction.** Replace sequences of technical steps with the business step they serve. A good test is whether each activity could be explained to a business user in one sentence.
+1. **Find the happy path.** Identify the normal case, from the trigger to the main outcome, and lay it out on a straight line. Everything else is arranged around it, as described on the page about [layout](/knowledge/bpmn/good-practices/layout/).
 
-**Move technical handling out of the flow.** Retries, logging, mapping and calls belong in the implementation and in the engine's retry and incident mechanisms. Only business errors stay as paths in the model, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/).
+2. **Lift the level of abstraction.** Replace sequences of technical steps with the business step they serve. A good test is whether each activity could be explained to a business user in one sentence.
 
-**Group with scopes.** Exceptions that apply to several steps go onto a sub-process around them, not onto each step.
+3. **Move technical handling out of the flow.** Retries, logging, mapping and calls belong in the implementation and in the engine's retry and incident mechanisms. Only business errors stay as paths in the model, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/).
 
-**Decompose.** When the model is still too large, split it into a top level and sub-processes or call activities, as described on the page about [decomposition](/knowledge/bpmn/good-practices/decomposition/).
+4. **Group with scopes.** Exceptions that apply to several steps go onto a sub-process around them, not onto each step.
 
-**Name everything properly.** Activities with verbs, events with states, gateways with questions, end events with outcomes. Many spaghetti diagrams become noticeably easier to read from renaming alone.
+5. **Decompose.** When the model is still too large, split it into a top level and sub-processes or call activities, as described on the page about [decomposition](/knowledge/bpmn/good-practices/decomposition/).
+
+6. **Name everything properly.** Activities with verbs, events with states, gateways with questions, end events with outcomes. Many spaghetti diagrams become noticeably easier to read from renaming alone.
+
+</Steps>
+
 
 ## Preventing it
+
+<Rule>
+Restructure a model after every few changes, rather than only adding to it.
+</Rule>
 
 Spaghetti is easier to prevent than to fix. Regular reviews with the [checklist](/knowledge/bpmn/good-practices/review-checklist/), a size limit agreed in the team, a rule that technical steps go into the implementation, and the habit of restructuring a model after every few changes rather than only adding to it keep models readable over years.
 

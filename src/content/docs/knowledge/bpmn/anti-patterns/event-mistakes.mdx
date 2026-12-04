@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 BPMN has a rich set of events, and each type has precise semantics: who receives it, whether it interrupts, whether it propagates. That richness is also a source of mistakes, because events that look similar behave very differently. This page describes the most common ones. The event types themselves are described in the chapter on [events](/knowledge/bpmn/events/).
 
@@ -21,7 +24,11 @@ BPMN has a rich set of events, and each type has precise semantics: who receives
 
 <BpmnViewer src="/diagrams/bpmn/error-as-outcome-right.bpmn" title="Right: the assessment completes, and a gateway routes on its result" height="420px" />
 
-**The fix.** Let the activity complete normally with its result in the data, and route on that result with an exclusive gateway. Keep errors for outcomes that really end the activity abnormally and that the business treats as exceptions, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/). A useful test is frequency and expectation: if the outcome is expected in a normal share of cases and has its own regular continuation, it is a result, not an error.
+**The fix.** Let the activity complete normally with its result in the data, and route on that result with an exclusive gateway. Keep errors for outcomes that really end the activity abnormally and that the business treats as exceptions, as described on the page about [exception handling](/knowledge/bpmn/patterns/exceptions/).
+
+<Rule>
+If an outcome is expected in a normal share of cases and has its own regular continuation, it is a result, not an error.
+</Rule>
 
 ## A signal where a message is meant
 
@@ -33,7 +40,22 @@ BPMN has a rich set of events, and each type has precise semantics: who receives
 
 **Why people do it.** The signal is easier to set up: it needs no correlation key, and the thrower does not have to know who is waiting.
 
-**The fix.** Use a message catch event, or a receive task, and correlate the message to the right instance with a key such as the order number. The corrected diagram differs only in the symbol, an envelope instead of a triangle, which is exactly why the mistake is easy to make and easy to overlook. Signals are right for genuine broadcasts, where everyone waiting should react, such as "Price list updated" or "System shutting down". The pages about [signal events](/knowledge/bpmn/events/signal-events/) and [message events](/knowledge/bpmn/events/message-events/) compare the two.
+**The fix.** Use a message catch event, or a receive task, and correlate the message to the right instance with a key such as the order number. The corrected diagram differs only in the symbol, which is exactly why the mistake is easy to make and easy to overlook.
+
+<Compare wrong="Signal catch event" right="Message catch event">
+<div slot="weaker">
+
+<BpmnSymbol name="event-intermediate-signal" size={26} /> A broadcast with no recipient: one payment releases every order that is waiting for payment.
+
+</div>
+<div slot="better">
+
+<BpmnSymbol name="event-intermediate-message" size={26} /> Delivered to one instance, matched by a key such as the order number: only the paid order continues.
+
+</div>
+</Compare>
+
+ Signals are right for genuine broadcasts, where everyone waiting should react, such as "Price list updated" or "System shutting down". The pages about [signal events](/knowledge/bpmn/events/signal-events/) and [message events](/knowledge/bpmn/events/message-events/) compare the two.
 
 ## Events without business meaning
 
@@ -49,15 +71,14 @@ BPMN has a rich set of events, and each type has precise semantics: who receives
 
 ## Other event mix-ups
 
-**An escalation expected to stop the process.** An uncaught escalation has no effect, unlike an uncaught error. A process that throws an escalation to "stop" will continue as if nothing happened. The page about [escalation events](/knowledge/bpmn/events/escalation-events/) explains the difference.
+| Mix-up | What actually happens |
+| --- | --- |
+| An escalation expected to stop the process | An uncaught escalation has no effect, unlike an uncaught error. A process that throws an escalation to "stop" will continue as if nothing happened. The page about [escalation events](/knowledge/bpmn/events/escalation-events/) explains the difference. |
+| A terminate end event used to clean up | A terminate end event ends everything in its scope, including work that should have completed. Using it to get rid of leftover tokens hides a structural problem, as described on the page about [soundness](/knowledge/bpmn/execution/soundness/). |
+| An interrupting boundary event where a non-interrupting one was meant | A reminder timer with a solid border cancels the task it was supposed to remind about. The difference between solid and dashed borders is small on screen and large in effect. |
+| A wait without a timeout | A message catch event or receive task that waits for an outside party with no timer will wait for ever when the message is lost. The page about [time patterns](/knowledge/bpmn/patterns/time/) shows the alternatives. |
+| A message start event used for every incoming message | If a message refers to a case that is already running, a start event creates a duplicate instance instead of delivering the message to the existing one. |
 
-**A terminate end event used to clean up.** A terminate end event ends everything in its scope, including work that should have completed. Using it to get rid of leftover tokens hides a structural problem, as described on the page about [soundness](/knowledge/bpmn/execution/soundness/).
-
-**An interrupting boundary event where a non-interrupting one was meant.** A reminder timer with a solid border cancels the task it was supposed to remind about. The difference between solid and dashed borders is small on screen and large in effect.
-
-**A wait without a timeout.** A message catch event or receive task that waits for an outside party with no timer will wait for ever when the message is lost. The page about [time patterns](/knowledge/bpmn/patterns/time/) shows the alternatives.
-
-**A message start event used for every incoming message.** If a message refers to a case that is already running, a start event creates a duplicate instance instead of delivering the message to the existing one.
 
 ## Sources
 

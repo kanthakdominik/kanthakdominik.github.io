@@ -6,6 +6,9 @@ sidebar:
 ---
 
 import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import { Steps } from '@astrojs/starlight/components';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
 
 Diagram-spaghetti to model, który rozrósł się tak, że nikt nie potrafi go prześledzić. Przepływy krzyżują się we wszystkich kierunkach, nie da się odnaleźć ścieżki szczęśliwej, kroki techniczne wypierają kroki biznesowe, a każda zmiana grozi zepsuciem czegoś, czego nikt nie rozumiał. Żaden pojedynczy błąd nie robi z modelu spaghetti; jest ono wynikiem wielu drobnych decyzji, z których każda z osobna była rozsądna. Ta strona opisuje, jak takie modele powstają i jak je rozplątać.
 
@@ -17,13 +20,13 @@ Przykład jest mały jak na diagram-spaghetti, ale pokazuje typowe objawy. Kroki
 
 ## Jak powstaje spaghetti
 
-**Rozrost bez przebudowy.** Każda zmiana dodaje kilka elementów tam, gdzie jest miejsce. Po dwudziestu zmianach struktura, która kiedyś istniała, znika, a nikt nie chce rysować modelu od nowa.
+<DiagramLegend items={[
+  { n: 1, title: 'Rozrost bez przebudowy', text: 'Każda zmiana dodaje kilka elementów tam, gdzie jest miejsce. Po dwudziestu zmianach struktura, która kiedyś istniała, znika, a nikt nie chce rysować modelu od nowa.' },
+  { n: 2, title: 'Szczegóły techniczne w procesie', text: 'Gdy model jest wykonywany, kusi narysowanie każdego kroku technicznego: każdego wywołania, każdego mapowania, każdego wpisu w logu, każdego ponowienia. Te kroki należą do implementacji zadań usług, gdzie programiści mogą je testować i zmieniać, a nie do diagramu, gdzie zasłaniają przepływ biznesowy i zmieniają się przy każdej decyzji technicznej.' },
+  { n: 3, title: 'Wyjątki dodawane jako łatki', text: 'Każdy nowo odkryty wyjątek dostaje własną ścieżkę, poprowadzoną od miejsca, w którym występuje, do miejsca, w którym się kończy, bez zastanowienia się nad wspólną obsługą albo zakresem.' },
+  { n: 4, title: 'Jeden model do wszystkiego', text: 'Od jednego diagramu oczekuje się, że posłuży kierownictwu, utrzymaniu i silnikowi, i rośnie on, aż nie służy nikomu.' },
+]} />
 
-**Szczegóły techniczne w procesie.** Gdy model jest wykonywany, kusi narysowanie każdego kroku technicznego: każdego wywołania, każdego mapowania, każdego wpisu w logu, każdego ponowienia. Te kroki należą do implementacji zadań usług, gdzie programiści mogą je testować i zmieniać, a nie do diagramu, gdzie zasłaniają przepływ biznesowy i zmieniają się przy każdej decyzji technicznej.
-
-**Wyjątki dodawane jako łatki.** Każdy nowo odkryty wyjątek dostaje własną ścieżkę, poprowadzoną od miejsca, w którym występuje, do miejsca, w którym się kończy, bez zastanowienia się nad wspólną obsługą albo zakresem.
-
-**Jeden model do wszystkiego.** Od jednego diagramu oczekuje się, że posłuży kierownictwu, utrzymaniu i silnikowi, i rośnie on, aż nie służy nikomu.
 
 ## Dlaczego to ma znaczenie
 
@@ -37,19 +40,28 @@ Poprawiona wersja pokazuje ten sam proces tak, jak opisałby go czytelnik z bizn
 
 Ogólne kroki rozplątywania modelu-spaghetti są następujące.
 
-**Znajdź ścieżkę szczęśliwą.** Wskaż przypadek typowy, od wyzwalacza do głównego wyniku, i ułóż go na prostej linii. Wszystko inne rozmieść wokół niej, jak opisuje strona o [układzie diagramu](/pl/knowledge/bpmn/good-practices/layout/).
+<Steps>
 
-**Podnieś poziom abstrakcji.** Zastąp sekwencje kroków technicznych krokiem biznesowym, któremu służą. Dobrym testem jest pytanie, czy każdą czynność dałoby się wyjaśnić użytkownikowi biznesowemu w jednym zdaniu.
+1. **Znajdź ścieżkę szczęśliwą.** Wskaż przypadek typowy, od wyzwalacza do głównego wyniku, i ułóż go na prostej linii. Wszystko inne rozmieść wokół niej, jak opisuje strona o [układzie diagramu](/pl/knowledge/bpmn/good-practices/layout/).
 
-**Wyprowadź obsługę techniczną z przepływu.** Ponowienia, logowanie, mapowanie i wywołania należą do implementacji oraz do mechanizmów ponowień i incydentów silnika. W modelu jako ścieżki zostają tylko błędy biznesowe, jak opisuje strona o [obsłudze wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
+2. **Podnieś poziom abstrakcji.** Zastąp sekwencje kroków technicznych krokiem biznesowym, któremu służą. Dobrym testem jest pytanie, czy każdą czynność dałoby się wyjaśnić użytkownikowi biznesowemu w jednym zdaniu.
 
-**Grupuj za pomocą zakresów.** Wyjątki, które dotyczą kilku kroków, przypinaj do podprocesu, który je obejmuje, a nie do każdego kroku z osobna.
+3. **Wyprowadź obsługę techniczną z przepływu.** Ponowienia, logowanie, mapowanie i wywołania należą do implementacji oraz do mechanizmów ponowień i incydentów silnika. W modelu jako ścieżki zostają tylko błędy biznesowe, jak opisuje strona o [obsłudze wyjątków](/pl/knowledge/bpmn/patterns/exceptions/).
 
-**Dekomponuj.** Gdy model nadal jest za duży, podziel go na poziom główny oraz podprocesy lub czynności wywołania, jak opisuje strona o [dekompozycji](/pl/knowledge/bpmn/good-practices/decomposition/).
+4. **Grupuj za pomocą zakresów.** Wyjątki, które dotyczą kilku kroków, przypinaj do podprocesu, który je obejmuje, a nie do każdego kroku z osobna.
 
-**Nazwij wszystko porządnie.** Czynności czasownikami, zdarzenia stanami, bramki pytaniami, zdarzenia końcowe wynikami. Wiele diagramów-spaghetti staje się wyraźnie czytelniejszych po samej zmianie nazw.
+5. **Dekomponuj.** Gdy model nadal jest za duży, podziel go na poziom główny oraz podprocesy lub czynności wywołania, jak opisuje strona o [dekompozycji](/pl/knowledge/bpmn/good-practices/decomposition/).
+
+6. **Nazwij wszystko porządnie.** Czynności czasownikami, zdarzenia stanami, bramki pytaniami, zdarzenia końcowe wynikami. Wiele diagramów-spaghetti staje się wyraźnie czytelniejszych po samej zmianie nazw.
+
+</Steps>
+
 
 ## Zapobieganie
+
+<Rule>
+Przebudowuj model co kilka zmian, zamiast wyłącznie do niego dokładać.
+</Rule>
 
 Spaghetti łatwiej zapobiec niż je naprawić. Regularne przeglądy z [listą kontrolną](/pl/knowledge/bpmn/good-practices/review-checklist/), uzgodniony w zespole limit wielkości modelu, zasada, że kroki techniczne trafiają do implementacji, oraz nawyk przebudowywania modelu co kilka zmian, zamiast wyłącznie dokładania do niego, utrzymują modele czytelnymi przez lata.
 
