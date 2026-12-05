@@ -165,6 +165,17 @@ header bar, current sidebar item, links, inline code and `:::note`; accent 1 for
 under `h2`, `:::tip` and the "better" side of comparisons; accent 2 for `:::caution` and the
 "weaker" side. Do not introduce other colours; use the tokens in new components.
 
+### Reading modules
+
+Long-form modules share one reading layout, switched on per module in `src/data/modules.ts`
+(applied by the route middleware `src/routeData.ts`): no right-hand "On this page" panel, a thin
+reading-progress line under the header (`public/reading-progress.js`), a vertical gradient in the
+sidebar and a light tint over the whole page background with soft patches that repeat. Every
+module uses the **same mechanism and scheme**; only the colour pair set in
+`html[data-module='<id>']` in `theme.css` differs, so readers can tell modules apart (BPMN: primary
++ accent 1). Roll a module over by adding it to the list and giving it its pair, from the Fiord
+tokens only.
+
 ### Three approaches, mixed where they fit
 
 Do not put every element on every page. Pick what suits the content, and vary between pages.
