@@ -85,8 +85,8 @@ header.header {
 
 /* Reading modules (src/data/modules.ts). Every module uses the same mechanism: a vertical
    gradient in the sidebar, a light tint over the whole page with soft patches that repeat every
-   1600px, and a reading-progress line under the header. The colour pair tells modules apart. */
-html[data-module='bpmn'] {
+   1600px, and a reading-progress line under the header. Same scheme and colours everywhere. */
+html[data-module] {
 	--mod-1: var(--fj-p);
 	--mod-2: var(--fj-a);
 	--mod-1-low: var(--fj-p-low);

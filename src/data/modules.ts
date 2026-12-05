@@ -1,9 +1,14 @@
-// Site modules that use the reading layout: no right-hand "On this page" panel, a reading-progress
-// line under the header, a gradient sidebar and a tinted page background. Every module uses the
-// same mechanism; the colour pair (see `html[data-module=...]` in src/styles/theme.css) is what
-// tells the modules apart. Add a module here when its pages have been switched over.
+// Site modules (more specific prefixes first). All of them use the reading layout: no
+// right-hand "On this page" panel, a reading-progress line under the header, a gradient sidebar and a tinted page background. Every module uses the
+// same mechanism and the same colours (src/styles/theme.css). A new section of the site gets an
+// entry here.
 export const readingModules: { id: string; prefix: string }[] = [
 	{ id: 'bpmn', prefix: 'knowledge/bpmn' },
+	{ id: 'camunda', prefix: 'knowledge/camunda' },
+	{ id: 'engines', prefix: 'knowledge/engines' },
+	{ id: 'knowledge', prefix: 'knowledge' },
+	{ id: 'playground', prefix: 'playground' },
+	{ id: 'blog', prefix: 'blog' },
 ];
 
 /** Returns the module of a page id (`knowledge/bpmn/events`, `pl/knowledge/bpmn/events`). */

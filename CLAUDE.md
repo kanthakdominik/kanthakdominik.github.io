@@ -167,14 +167,13 @@ under `h2`, `:::tip` and the "better" side of comparisons; accent 2 for `:::caut
 
 ### Reading modules
 
-Long-form modules share one reading layout, switched on per module in `src/data/modules.ts`
+All sections of the site share one reading layout, configured per module in `src/data/modules.ts`
 (applied by the route middleware `src/routeData.ts`): no right-hand "On this page" panel, a thin
 reading-progress line under the header (`public/reading-progress.js`), a vertical gradient in the
 sidebar and a light tint over the whole page background with soft patches that repeat. Every
-module uses the **same mechanism and scheme**; only the colour pair set in
-`html[data-module='<id>']` in `theme.css` differs, so readers can tell modules apart (BPMN: primary
-+ accent 1). Roll a module over by adding it to the list and giving it its pair, from the Fiord
-tokens only.
+module uses the **same mechanism, scheme and colours** (primary + accent 1), so the whole site
+looks the same; `data-module` on `<html>` only names the module. A new section gets an entry in
+the list.
 
 ### Three approaches, mixed where they fit
 
