@@ -82,6 +82,41 @@ header.header {
 .sidebar-pane {
 	background: var(--fj-tint);
 }
+
+/* Reading modules (src/data/modules.ts). Every module uses the same mechanism: a vertical
+   gradient in the sidebar, a light tint over the whole page with soft patches that repeat every
+   1600px, and a reading-progress line under the header. The colour pair tells modules apart. */
+html[data-module='bpmn'] {
+	--mod-1: var(--fj-p);
+	--mod-2: var(--fj-a);
+	--mod-1-low: var(--fj-p-low);
+	--mod-2-low: var(--fj-a-low);
+}
+html[data-module] .sidebar-pane {
+	background: linear-gradient(180deg, var(--mod-1-low) 0%, var(--fj-tint) 45%, var(--fj-b-low) 100%);
+}
+html[data-module] .main-pane {
+	background:
+		radial-gradient(ellipse 65% 520px at 88% 220px, var(--mod-1-low), transparent 72%) 0 0 / 100% 1600px repeat-y,
+		radial-gradient(ellipse 55% 460px at 8% 1020px, var(--mod-2-low), transparent 72%) 0 0 / 100% 1600px repeat-y,
+		color-mix(in srgb, var(--mod-1-low) 35%, var(--sl-color-bg));
+}
+/* Reading progress: a thin line under the header (public/reading-progress.js sets --rp). */
+.reading-progress {
+	position: fixed;
+	inset-inline: 0;
+	top: var(--sl-nav-height);
+	height: 3px;
+	z-index: 20;
+	pointer-events: none;
+}
+.reading-progress > i {
+	display: block;
+	height: 100%;
+	width: calc(var(--rp, 0) * 100%);
+	background: linear-gradient(90deg, var(--mod-1), var(--mod-2));
+	border-radius: 0 2px 2px 0;
+}
 .sidebar-content a[aria-current='page'] {
 	background: var(--fj-p-low);
 	color: var(--fj-p-text);
