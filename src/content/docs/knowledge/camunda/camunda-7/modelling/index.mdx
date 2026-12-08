@@ -56,7 +56,7 @@ Compared with Camunda 8 the differences run both ways. Camunda 7 executes transa
     <p><code>camunda:class="com.acme.payment.ChargeCardDelegate"</code> makes the engine instantiate the class itself. The model now depends on a package name, renaming the class breaks running instances, and the delegate cannot receive dependencies through injection.</p>
   </div>
   <div slot="better">
-    <p><code>camunda:delegateExpression="${chargeCard}"</code> resolves a Spring bean by name. The model refers to a stable, business-named bean, the class can be refactored freely, and the bean is a normal Spring component with injected services that is easy to test.</p>
+    <p><code>{'camunda:delegateExpression="${chargeCard}"'}</code> resolves a Spring bean by name. The model refers to a stable, business-named bean, the class can be refactored freely, and the bean is a normal Spring component with injected services that is easy to test.</p>
   </div>
 </Compare>
 

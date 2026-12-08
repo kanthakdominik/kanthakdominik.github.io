@@ -56,7 +56,7 @@ W porównaniu z Camundą 8 różnice idą w obie strony. Camunda 7 wykonuje podp
     <p><code>camunda:class="com.acme.payment.ChargeCardDelegate"</code> sprawia, że silnik sam tworzy instancję klasy. Model zależy teraz od nazwy pakietu, zmiana nazwy klasy psuje działające instancje, a delegat nie może dostać zależności przez wstrzykiwanie.</p>
   </div>
   <div slot="better">
-    <p><code>camunda:delegateExpression="${chargeCard}"</code> rozwiązuje bean Springa po nazwie. Model odwołuje się do stabilnego beana o biznesowej nazwie, klasę można swobodnie refaktoryzować, a bean jest zwykłym komponentem Springa ze wstrzykniętymi serwisami, łatwym do testowania.</p>
+    <p><code>{'camunda:delegateExpression="${chargeCard}"'}</code> rozwiązuje bean Springa po nazwie. Model odwołuje się do stabilnego beana o biznesowej nazwie, klasę można swobodnie refaktoryzować, a bean jest zwykłym komponentem Springa ze wstrzykniętymi serwisami, łatwym do testowania.</p>
   </div>
 </Compare>
 
