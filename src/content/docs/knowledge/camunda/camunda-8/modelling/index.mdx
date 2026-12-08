@@ -1,0 +1,144 @@
+---
+title: "Modelling for Zeebe"
+description: "What changes when a BPMN model is meant to run on Camunda 8.10: which elements Zeebe executes, how variables and mappings work, Business ID, message correlation, timers and conditional events, and execution and user task listeners."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+The [BPMN knowledge base](/knowledge/bpmn/) describes the notation as the standard defines it. This chapter describes what happens to that notation when Zeebe runs it. Most of BPMN carries over unchanged, but a few elements are not executed, data is handled in a way the standard leaves open, and Camunda adds its own extensions for things the standard does not cover, such as job types, mappings and listeners. Knowing these differences before modelling saves a round of rework when the model meets the engine. Everything here describes Camunda 8.10.
+
+<AtAGlance facts={[
+  { term: 'Extension namespace', value: '<code>zeebe:</code> in the BPMN XML, for job types, mappings, listeners and more' },
+  { term: 'Expression language', value: 'FEEL, written with a leading <code>=</code> in properties that accept expressions' },
+  { term: 'Variables', value: 'JSON values in nested scopes; a process instance may hold up to 4 MB' },
+  { term: 'New in 8.10', value: 'Business ID as a searchable, optionally unique identifier of an instance' },
+]} />
+
+## Which BPMN elements Zeebe executes
+
+Zeebe executes almost all of the BPMN that is used in practice. The table lists the families of elements and what is missing in each. Elements that Zeebe does not execute can usually still be drawn for documentation, but a model that relies on them for its behaviour cannot be deployed.
+
+| Family | Executed by Zeebe 8.10 | Not executed |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> Tasks | Service, user, send, receive, script, business rule, manual and undefined tasks | A receive task that starts a process |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Gateways | Exclusive, parallel, inclusive and event-based | <BpmnSymbol name="gateway-complex" size={22} /> Complex gateway |
+| <BpmnSymbol name="subprocess" size={26} /> Sub-processes | Embedded sub-process, event sub-process, call activity and ad-hoc sub-process | <BpmnSymbol name="transaction" size={22} /> Transaction sub-process |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Markers | Parallel and sequential multi-instance, compensation | <BpmnSymbol name="task-loop" size={22} /> Standard loop |
+| <BpmnSymbol name="data-object" size={26} /> Data | Drawn for documentation only | Data objects and data stores have no runtime meaning |
+
+Events deserve a closer look, because support depends on both the trigger and the position of the event.
+
+| Trigger | Start | Intermediate catch | Boundary | Intermediate throw | End |
+| --- | --- | --- | --- | --- | --- |
+| <BpmnSymbol name="event-start" size={22} /> None | Yes | – | – | Yes | Yes |
+| <BpmnSymbol name="event-start-message" size={22} /> Message | Yes | Yes | Yes | Yes | Yes |
+| <BpmnSymbol name="event-start-timer" size={22} /> Timer | Yes | Yes | Yes | – | – |
+| <BpmnSymbol name="event-start-signal" size={22} /> Signal | Yes | Yes | Yes | Yes | Yes |
+| <BpmnSymbol name="event-start-conditional" size={22} /> Conditional | Yes | Yes | Yes | – | – |
+| <BpmnSymbol name="event-start-error" size={22} /> Error | In event sub-processes | – | Yes | – | Yes |
+| <BpmnSymbol name="event-start-escalation" size={22} /> Escalation | In event sub-processes | – | Yes | Yes | Yes |
+| <BpmnSymbol name="event-boundary-compensation" size={22} /> Compensation | No | – | Yes | Yes | Yes |
+| <BpmnSymbol name="event-intermediate-link" size={22} /> Link | – | Yes | – | Yes | – |
+| <BpmnSymbol name="event-end-terminate" size={22} /> Terminate | – | – | – | – | Yes |
+| <BpmnSymbol name="event-end-cancel" size={22} /> Cancel | – | – | No | – | No |
+| <BpmnSymbol name="event-start-multiple" size={22} /> Multiple | No | No | No | No | No |
+
+In practice, the missing pieces rarely hurt. Cancel events and transactions are tied to transaction sub-processes, which Zeebe does not have; compensation covers the same need more explicitly. A multiple event can be replaced by an event-based gateway or by several single events. The standard loop is replaced by sequential multi-instance or by an explicit loop with a gateway, and the complex gateway, as the [gateways chapter](/knowledge/bpmn/gateways/complex/) explains, is rarely the right choice anyway.
+
+## Variables and mappings
+
+Zeebe stores process data as variables whose values are JSON: strings, numbers, booleans, lists, objects and null. Variables live in scopes. The process instance is the root scope, and every sub-process and every activity opens a child scope inside it. A name used in a child scope hides the same name in a parent scope. By default, a new variable, for example one set by a worker when it completes a job, travels upwards until it finds a scope that already has a variable with that name, and if none has, it is created in the root scope.
+
+Input and output mappings change that default. An input mapping evaluates a FEEL expression when an element is entered and writes the result into a local variable of that element. An output mapping runs when the element is left, and as soon as an element has at least one output mapping, only the mapped variables reach the parent scope. The snippet shows both on a service task.
+
+```xml
+<bpmn:serviceTask id="ChargeCard" name="Charge card">
+  <bpmn:extensionElements>
+    <zeebe:taskDefinition type="charge-card" retries="3" />
+    <zeebe:ioMapping>
+      <!-- the worker sees only these two local variables -->
+      <zeebe:input source="=order.id" target="orderId" />
+      <zeebe:input source="=order.total" target="amount" />
+      <!-- only this value is written back to the process -->
+      <zeebe:output source="=paymentId" target="order.paymentId" />
+    </zeebe:ioMapping>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+<Compare wrong="No mappings, everything global" right="Explicit mappings at the boundary">
+  <div slot="weaker">
+    <p>Every worker receives all variables of the instance and writes its results to the root scope. It works in small models, but in large ones workers overwrite each other&apos;s data, payloads grow with every step, and nobody can say which task depends on which variable.</p>
+  </div>
+  <div slot="better">
+    <p>Each task declares what it reads and what it returns. The worker sees only the data it needs, its results land under a clear name, and the model itself documents the data flow between steps.</p>
+  </div>
+</Compare>
+
+One behaviour regularly surprises people: once a variable is created by an input mapping, it is local. If a worker later sets a variable with the same name, it updates the local copy, and that copy disappears when the element ends, unless an output mapping passes it on. Size is the other practical limit. A process instance may hold at most 4 MB including the engine&apos;s own data, and I recommend staying well below 1 MB. Documents and large result sets belong in a store outside the engine, with only a reference in the process.
+
+<Rule>
+Keep process variables small and named after the business, and let mappings decide what each task may see and change.
+</Rule>
+
+## Business ID
+
+For years, the most common question from teams moving from Camunda 7 was where the business key went. Camunda 8.10 answers it with the Business ID: a domain identifier, such as an order number, that is attached to a process instance next to its technical key. It can be set when the instance is created or assigned once later to a running root instance, it can be up to 256 characters long, and child instances started by call activities inherit it unless the call activity overrides it. Operate and the search API can filter by it. Uniqueness is optional. When it is enabled, Zeebe rejects a second active root instance of the same process with the same Business ID, which is a simple and reliable protection against starting the same case twice.
+
+## Messages and correlation
+
+A message in Zeebe has a name, a correlation key and a time to live. A message catch event, receive task or boundary event subscribes with a name and a correlation key that is evaluated when the element is entered, usually from a variable such as the order number. When a message is published, Zeebe looks for a matching subscription and correlates it. If none exists yet, the message is buffered for its time to live and correlated as soon as a matching subscription appears, which removes a whole class of timing problems between services.
+
+<Steps>
+
+1. **The process subscribes.** When a token reaches the catch event, Zeebe evaluates the correlation key expression and opens a subscription for that name and key.
+
+2. **A service publishes a message.** It sends the name, the correlation key, variables and, if needed, a time to live. Zeebe routes it to the partition derived from the correlation key.
+
+3. **Zeebe correlates or buffers.** If a subscription is open, the message is correlated and its variables are merged into the instance. Otherwise the message waits until its time to live expires.
+
+4. **Each message is correlated at most once per process instance.** A message that matches several instances is correlated to each of them, but never twice to the same instance, which keeps retries by the sender safe.
+
+</Steps>
+
+Message start events work the same way and can start new instances. With the correlation key and a message ID, a sender can prevent the same message from starting a process twice, and since 8.10 a unique Business ID gives a second line of defence.
+
+## Timers and conditional events
+
+Timers accept ISO 8601 dates, durations and repeating cycles, as well as cron expressions for cycles, and any of these can be a FEEL expression that is evaluated when the timer is created. A boundary timer can be interrupting, which cancels the task, or non-interrupting, which starts a side path such as a reminder while the task continues. Conditional events, executed by Zeebe in start, intermediate and boundary positions, wait until a FEEL condition over the process variables becomes true. They are useful for reacting to data that changes during a long-running task, but the condition is checked when variables change, not continuously, so a condition that depends on the current time needs a timer instead.
+
+## Execution and user task listeners
+
+Listeners let code react to the lifecycle of elements without drawing extra tasks. In Camunda 8 they are not code inside the engine but jobs, handled by job workers like any service task, and they are blocking: the element waits until the listener job is completed.
+
+| Listener | Events | Typical use | Limits |
+| --- | --- | --- | --- |
+| Execution listener | Start and end of an element, cancellation of a process, before all instances of a multi-instance body | Preparing data before a step, auditing, synchronising state with another system | Cannot throw BPMN errors; not available on some elements, such as gateways at their end or boundary events at their start |
+| User task listener | Creating, assigning, updating, completing, canceling a user task | Calculating an assignee or due date, validating a completion, notifying people | Can correct task attributes and deny assigning, updating or completing, but cannot set process variables |
+
+Listeners are the right place for technical concerns that should not clutter the diagram. Business steps that a reader of the model needs to see, such as "notify the customer", still belong in the model as tasks.
+
+## Common mistakes when a model meets Zeebe
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Using a transaction sub-process or a cancel event | The model cannot be deployed | Model the undo logic with compensation and explicit error handling |
+| A correlation key that is not unique per case | A message is correlated to the wrong instance, or to several | Use a business identifier, such as the order number, and consider a unique Business ID |
+| A worker setting a variable that an input mapping created | The value is lost when the task ends | Add an output mapping, or avoid input mappings with the same name |
+| Storing documents or large JSON in variables | Every step gets slower, and the 4 MB limit is eventually reached | Store the data elsewhere and keep a reference in the process |
+| Expecting a conditional event to fire when time passes | The condition is never re-evaluated | Use a timer for time-based conditions |
+
+## Sources
+
+- [BPMN coverage](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)
+- [Variables](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Process instance creation and Business ID](https://docs.camunda.io/docs/components/concepts/process-instance-creation/)
+- [Execution listeners](https://docs.camunda.io/docs/components/concepts/execution-listeners/) and [user task listeners](https://docs.camunda.io/docs/components/concepts/user-task-listeners/)
+- [Messages](https://docs.camunda.io/docs/components/concepts/messages/)

@@ -1,0 +1,144 @@
+---
+title: "Modelowanie pod Zeebe"
+description: "Co się zmienia, gdy model BPMN ma działać na Camundzie 8.10: które elementy Zeebe wykonuje, jak działają zmienne i mapowania, Business ID, korelacja komunikatów, timery i zdarzenia warunkowe oraz listenery wykonania i zadań użytkownika."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+[Baza wiedzy BPMN](/pl/knowledge/bpmn/) opisuje notację tak, jak definiuje ją standard. Ten rozdział opisuje, co dzieje się z tą notacją, gdy wykonuje ją Zeebe. Większość BPMN przechodzi bez zmian, ale kilka elementów nie jest wykonywanych, dane są obsługiwane w sposób, który standard pozostawia otwarty, a Camunda dodaje własne rozszerzenia tam, gdzie standard milczy, na przykład typy jobów, mapowania i listenery. Znajomość tych różnic przed modelowaniem oszczędza jedną rundę poprawek w chwili, gdy model spotyka się z silnikiem. Wszystko tutaj dotyczy Camundy 8.10.
+
+<AtAGlance facts={[
+  { term: 'Przestrzeń nazw rozszerzeń', value: '<code>zeebe:</code> w XML BPMN, dla typów jobów, mapowań, listenerów i innych' },
+  { term: 'Język wyrażeń', value: 'FEEL, zapisywany z wiodącym <code>=</code> we właściwościach, które przyjmują wyrażenia' },
+  { term: 'Zmienne', value: 'wartości JSON w zagnieżdżonych zakresach; instancja procesu może mieć do 4 MB' },
+  { term: 'Nowość w 8.10', value: 'Business ID jako wyszukiwalny, opcjonalnie unikalny identyfikator instancji' },
+]} />
+
+## Które elementy BPMN wykonuje Zeebe
+
+Zeebe wykonuje niemal wszystko z BPMN, czego używa się w praktyce. Tabela zestawia rodziny elementów i to, czego w każdej brakuje. Elementy, których Zeebe nie wykonuje, zwykle można nadal narysować w celach dokumentacyjnych, ale modelu, którego zachowanie od nich zależy, nie da się wdrożyć.
+
+| Rodzina | Wykonywane przez Zeebe 8.10 | Niewykonywane |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> Zadania | Zadania serwisowe, użytkownika, wysyłające, odbierające, skryptowe, reguł biznesowych, ręczne i nieokreślone | Zadanie odbierające, które uruchamia proces |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Bramki | Rozłączna, równoległa, inkluzywna i oparta na zdarzeniach | <BpmnSymbol name="gateway-complex" size={22} /> Bramka złożona |
+| <BpmnSymbol name="subprocess" size={26} /> Podprocesy | Podproces osadzony, podproces zdarzeniowy, call activity i podproces ad hoc | <BpmnSymbol name="transaction" size={22} /> Podproces transakcyjny |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Znaczniki | Równoległe i sekwencyjne multi-instance, kompensacja | <BpmnSymbol name="task-loop" size={22} /> Standardowa pętla |
+| <BpmnSymbol name="data-object" size={26} /> Dane | Rysowane wyłącznie jako dokumentacja | Obiekty danych i magazyny danych nie mają znaczenia w czasie wykonania |
+
+Zdarzenia wymagają dokładniejszego spojrzenia, bo wsparcie zależy zarówno od wyzwalacza, jak i od pozycji zdarzenia.
+
+| Wyzwalacz | Startowe | Pośrednie przechwytujące | Brzegowe | Pośrednie rzucające | Końcowe |
+| --- | --- | --- | --- | --- | --- |
+| <BpmnSymbol name="event-start" size={22} /> Brak | Tak | – | – | Tak | Tak |
+| <BpmnSymbol name="event-start-message" size={22} /> Komunikat | Tak | Tak | Tak | Tak | Tak |
+| <BpmnSymbol name="event-start-timer" size={22} /> Timer | Tak | Tak | Tak | – | – |
+| <BpmnSymbol name="event-start-signal" size={22} /> Sygnał | Tak | Tak | Tak | Tak | Tak |
+| <BpmnSymbol name="event-start-conditional" size={22} /> Warunkowe | Tak | Tak | Tak | – | – |
+| <BpmnSymbol name="event-start-error" size={22} /> Błąd | W podprocesach zdarzeniowych | – | Tak | – | Tak |
+| <BpmnSymbol name="event-start-escalation" size={22} /> Eskalacja | W podprocesach zdarzeniowych | – | Tak | Tak | Tak |
+| <BpmnSymbol name="event-boundary-compensation" size={22} /> Kompensacja | Nie | – | Tak | Tak | Tak |
+| <BpmnSymbol name="event-intermediate-link" size={22} /> Łącze | – | Tak | – | Tak | – |
+| <BpmnSymbol name="event-end-terminate" size={22} /> Zakończenie | – | – | – | – | Tak |
+| <BpmnSymbol name="event-end-cancel" size={22} /> Anulowanie | – | – | Nie | – | Nie |
+| <BpmnSymbol name="event-start-multiple" size={22} /> Wielokrotne | Nie | Nie | Nie | Nie | Nie |
+
+W praktyce te braki rzadko przeszkadzają. Zdarzenia anulowania i transakcje są związane z podprocesami transakcyjnymi, których Zeebe nie ma; kompensacja pokrywa tę samą potrzebę w bardziej jawny sposób. Zdarzenie wielokrotne można zastąpić bramką opartą na zdarzeniach albo kilkoma pojedynczymi zdarzeniami. Standardową pętlę zastępuje sekwencyjne multi-instance albo jawna pętla z bramką, a bramka złożona, jak wyjaśnia [rozdział o bramkach](/pl/knowledge/bpmn/gateways/complex/), i tak rzadko jest dobrym wyborem.
+
+## Zmienne i mapowania
+
+Zeebe przechowuje dane procesu jako zmienne, których wartości są w formacie JSON: tekst, liczby, wartości logiczne, listy, obiekty i null. Zmienne żyją w zakresach. Instancja procesu jest zakresem głównym, a każdy podproces i każda aktywność otwiera w nim zakres podrzędny. Nazwa użyta w zakresie podrzędnym przesłania tę samą nazwę w zakresie nadrzędnym. Domyślnie nowa zmienna, na przykład ustawiona przez workera przy zakończeniu joba, wędruje w górę, aż znajdzie zakres, który ma już zmienną o tej nazwie, a jeśli żaden takiej nie ma, powstaje w zakresie głównym.
+
+Mapowania wejściowe i wyjściowe zmieniają to zachowanie. Mapowanie wejściowe oblicza wyrażenie FEEL przy wejściu do elementu i zapisuje wynik w lokalnej zmiennej tego elementu. Mapowanie wyjściowe działa przy wyjściu z elementu, a gdy element ma choć jedno mapowanie wyjściowe, do zakresu nadrzędnego trafiają wyłącznie zmapowane zmienne. Fragment poniżej pokazuje oba rodzaje na zadaniu serwisowym.
+
+```xml
+<bpmn:serviceTask id="ChargeCard" name="Obciąż kartę">
+  <bpmn:extensionElements>
+    <zeebe:taskDefinition type="charge-card" retries="3" />
+    <zeebe:ioMapping>
+      <!-- worker widzi tylko te dwie zmienne lokalne -->
+      <zeebe:input source="=order.id" target="orderId" />
+      <zeebe:input source="=order.total" target="amount" />
+      <!-- tylko ta wartość wraca do procesu -->
+      <zeebe:output source="=paymentId" target="order.paymentId" />
+    </zeebe:ioMapping>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+<Compare wrong="Bez mapowań, wszystko globalne" right="Jawne mapowania na granicy zadania">
+  <div slot="weaker">
+    <p>Każdy worker dostaje wszystkie zmienne instancji i zapisuje swoje wyniki w zakresie głównym. W małych modelach to działa, ale w dużych workery nadpisują sobie nawzajem dane, ładunek rośnie z każdym krokiem i nikt nie potrafi powiedzieć, które zadanie zależy od której zmiennej.</p>
+  </div>
+  <div slot="better">
+    <p>Każde zadanie deklaruje, co czyta i co zwraca. Worker widzi tylko potrzebne mu dane, jego wyniki trafiają pod czytelną nazwę, a sam model dokumentuje przepływ danych między krokami.</p>
+  </div>
+</Compare>
+
+Jedno zachowanie regularnie zaskakuje: zmienna utworzona przez mapowanie wejściowe jest lokalna. Jeśli worker ustawi później zmienną o tej samej nazwie, zaktualizuje lokalną kopię, a ta znika wraz z zakończeniem elementu, chyba że przekaże ją dalej mapowanie wyjściowe. Drugim praktycznym ograniczeniem jest rozmiar. Instancja procesu może mieć najwyżej 4 MB łącznie z danymi samego silnika, a ja zalecam trzymać się wyraźnie poniżej 1 MB. Dokumenty i duże zbiory wyników należą do magazynu poza silnikiem, a w procesie zostaje tylko odwołanie do nich.
+
+<Rule>
+Zmienne procesu powinny być małe i nazwane językiem biznesu, a o tym, co każde zadanie może zobaczyć i zmienić, decydują mapowania.
+</Rule>
+
+## Business ID
+
+Przez lata najczęstsze pytanie zespołów przechodzących z Camundy 7 brzmiało: gdzie podział się business key. Camunda 8.10 odpowiada na nie polem Business ID: identyfikatorem domenowym, na przykład numerem zamówienia, dołączonym do instancji procesu obok jej technicznego klucza. Można go ustawić przy tworzeniu instancji albo jednorazowo później dla działającej instancji głównej, może mieć do 256 znaków, a instancje potomne uruchamiane przez call activity dziedziczą go, chyba że call activity go nadpisze. Operate i search API potrafią po nim filtrować. Unikalność jest opcjonalna. Gdy jest włączona, Zeebe odrzuca drugą aktywną instancję główną tego samego procesu z tym samym Business ID, co jest prostym i niezawodnym zabezpieczeniem przed dwukrotnym uruchomieniem tej samej sprawy.
+
+## Komunikaty i korelacja
+
+Komunikat w Zeebe ma nazwę, klucz korelacji i czas życia (TTL). Zdarzenie przechwytujące komunikat, zadanie odbierające albo zdarzenie brzegowe subskrybuje nazwę i klucz korelacji, który jest obliczany przy wejściu do elementu, zwykle ze zmiennej takiej jak numer zamówienia. Gdy komunikat zostaje opublikowany, Zeebe szuka pasującej subskrypcji i koreluje go. Jeśli takiej jeszcze nie ma, komunikat jest buforowany przez swój czas życia i korelowany, gdy tylko pojawi się pasująca subskrypcja, co usuwa całą klasę problemów z kolejnością zdarzeń między usługami.
+
+<Steps>
+
+1. **Proces subskrybuje.** Gdy token dociera do zdarzenia przechwytującego, Zeebe oblicza wyrażenie klucza korelacji i otwiera subskrypcję dla tej nazwy i tego klucza.
+
+2. **Usługa publikuje komunikat.** Wysyła nazwę, klucz korelacji, zmienne i w razie potrzeby czas życia. Zeebe kieruje komunikat do partycji wyznaczonej na podstawie klucza korelacji.
+
+3. **Zeebe koreluje albo buforuje.** Jeśli subskrypcja jest otwarta, komunikat zostaje skorelowany, a jego zmienne trafiają do instancji. W przeciwnym razie komunikat czeka, aż upłynie jego czas życia.
+
+4. **Każdy komunikat jest korelowany najwyżej raz na instancję procesu.** Komunikat pasujący do kilku instancji trafia do każdej z nich, ale nigdy dwa razy do tej samej, dzięki czemu ponowienia po stronie nadawcy są bezpieczne.
+
+</Steps>
+
+Komunikatowe zdarzenia startowe działają tak samo i mogą uruchamiać nowe instancje. Dzięki kluczowi korelacji i identyfikatorowi komunikatu nadawca może zapobiec dwukrotnemu uruchomieniu procesu tym samym komunikatem, a od wersji 8.10 unikalny Business ID daje drugą linię obrony.
+
+## Timery i zdarzenia warunkowe
+
+Timery przyjmują daty, czasy trwania i powtarzające się cykle w formacie ISO 8601, a dla cykli także wyrażenia cron; każde z nich może być wyrażeniem FEEL obliczanym w chwili tworzenia timera. Timer brzegowy może być przerywający, czyli anulujący zadanie, albo nieprzerywający, który uruchamia ścieżkę boczną, na przykład przypomnienie, podczas gdy zadanie trwa dalej. Zdarzenia warunkowe, wykonywane przez Zeebe w pozycji startowej, pośredniej i brzegowej, czekają, aż warunek FEEL nad zmiennymi procesu stanie się prawdziwy. Przydają się do reagowania na dane zmieniające się w trakcie długotrwałego zadania, ale warunek jest sprawdzany przy zmianie zmiennych, a nie stale, więc warunek zależny od bieżącego czasu wymaga timera.
+
+## Listenery wykonania i zadań użytkownika
+
+Listenery pozwalają kodowi reagować na cykl życia elementów bez rysowania dodatkowych zadań. W Camundzie 8 nie są kodem wewnątrz silnika, tylko jobami obsługiwanymi przez job workery jak każde zadanie serwisowe, i są blokujące: element czeka, aż job listenera zostanie zakończony.
+
+| Listener | Zdarzenia | Typowe użycie | Ograniczenia |
+| --- | --- | --- | --- |
+| Listener wykonania | Start i koniec elementu, anulowanie procesu, moment przed wszystkimi instancjami ciała multi-instance | Przygotowanie danych przed krokiem, audyt, synchronizacja stanu z innym systemem | Nie może rzucać błędów BPMN; niedostępny na niektórych elementach, na przykład na końcu bramek czy na starcie zdarzeń brzegowych |
+| Listener zadania użytkownika | Tworzenie, przypisanie, aktualizacja, zakończenie i anulowanie zadania użytkownika | Wyliczenie osoby przypisanej lub terminu, walidacja zakończenia, powiadomienia | Może poprawić atrybuty zadania i odmówić przypisania, aktualizacji lub zakończenia, ale nie może ustawiać zmiennych procesu |
+
+Listenery są dobrym miejscem na sprawy techniczne, które nie powinny zaśmiecać diagramu. Kroki biznesowe, które czytelnik modelu powinien widzieć, na przykład „powiadom klienta”, nadal należą do modelu jako zadania.
+
+## Typowe błędy, gdy model spotyka Zeebe
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Użycie podprocesu transakcyjnego albo zdarzenia anulowania | Modelu nie da się wdrożyć | Logikę cofania zamodelować kompensacją i jawną obsługą błędów |
+| Klucz korelacji, który nie jest unikalny dla sprawy | Komunikat trafia do złej instancji albo do kilku | Użyć identyfikatora biznesowego, na przykład numeru zamówienia, i rozważyć unikalny Business ID |
+| Worker ustawia zmienną utworzoną przez mapowanie wejściowe | Wartość ginie wraz z końcem zadania | Dodać mapowanie wyjściowe albo unikać mapowań wejściowych o tej samej nazwie |
+| Przechowywanie dokumentów lub dużego JSON-a w zmiennych | Każdy krok zwalnia, a w końcu pojawia się limit 4 MB | Trzymać dane gdzie indziej, a w procesie tylko odwołanie |
+| Oczekiwanie, że zdarzenie warunkowe zadziała z upływem czasu | Warunek nigdy nie jest ponownie obliczany | Do warunków czasowych użyć timera |
+
+## Źródła
+
+- [BPMN coverage](https://docs.camunda.io/docs/components/modeler/bpmn/bpmn-coverage/)
+- [Variables](https://docs.camunda.io/docs/components/concepts/variables/)
+- [Process instance creation i Business ID](https://docs.camunda.io/docs/components/concepts/process-instance-creation/)
+- [Execution listeners](https://docs.camunda.io/docs/components/concepts/execution-listeners/) i [user task listeners](https://docs.camunda.io/docs/components/concepts/user-task-listeners/)
+- [Messages](https://docs.camunda.io/docs/components/concepts/messages/)
