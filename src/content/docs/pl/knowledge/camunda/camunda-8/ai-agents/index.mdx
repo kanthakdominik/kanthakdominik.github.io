@@ -1,0 +1,109 @@
+---
+title: "Agentic orchestration"
+description: "Agenci AI wewnątrz procesów BPMN w Camundzie 8.10: idea łączenia przepływu deterministycznego i dynamicznego, AI Agent Sub-process i AI Agent Task, narzędzia w podprocesach ad hoc, MCP w trzech kierunkach, A2A oraz projektowanie agentów bezpiecznych na produkcji."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Duże modele językowe są dobre w tym, w czym klasyczna automatyzacja procesów jest słaba: czytają nieustrukturyzowany tekst, wybierają spośród wielu możliwych kroków i radzą sobie z przypadkami, których nikt nie zamodelował. Są słabe w tym, w czym silniki procesów są dobre: w niezawodnym powtarzaniu tego samego, przechowywaniu stanu przez tygodnie, ponowieniach, audycie i proszeniu człowieka o decyzję we właściwym momencie. Agentic orchestration to nazwa, którą Camunda nadała połączeniu tych dwóch światów. Proces pozostaje modelem BPMN, który wyznacza ogólny przepływ i reguły obowiązujące zawsze, a wewnątrz tego modelu wybrane fragmenty przekazuje się agentowi AI, który sam decyduje o swoich krokach na podstawie zestawu udostępnionych mu narzędzi.
+
+<AtAGlance facts={[
+  { term: 'Agent w modelu', value: '<strong>AI Agent Sub-process</strong> (zalecany) albo <strong>AI Agent Task</strong>, oba jako nowe natywne szablony w 8.10' },
+  { term: 'Narzędzia', value: 'elementy podprocesu ad hoc: zadania, call activity, konektory, serwery MCP' },
+  { term: 'Widoczność', value: 'Operate pokazuje stan agenta, wywołania narzędzi, model i zużycie tokenów' },
+  { term: 'Standardy', value: 'MCP w obu kierunkach; konektory klienta A2A we wczesnym dostępie' },
+]} />
+
+## Deterministycznie tam, gdzie trzeba, dynamicznie tam, gdzie to pomaga
+
+Główne pytanie projektowe nie brzmi „czy agent to zrobi?”, tylko „które części procesu powinien rozstrzygać model, a których nie powinien rozstrzygać nigdy?”. Ocena kredytowa, akceptacja prawna czy płatność to kroki, w których reguły są znane i muszą być przestrzegane za każdym razem; należą do deterministycznej części modelu. Zrozumienie e-maila od klienta, zebranie brakujących informacji czy zaproponowanie rozwiązania nietypowej reklamacji to kroki, w których elastyczność jest warta niepewności; można je powierzyć agentowi.
+
+<Compare kind="options" wrong="Orkiestracja deterministyczna" right="Orkiestracja dynamiczna">
+  <div slot="weaker">
+    <p>Model BPMN ustala kolejność kroków, warunki i osoby. Zachowanie jest przewidywalne, testowalne i łatwe do wyjaśnienia audytorowi. To właściwy wybór dla decyzji regulowanych i kroków o jasnych regułach, i to właśnie robił od zawsze każdy silnik procesów.</p>
+  </div>
+  <div slot="better">
+    <p>Agent dostaje cel i zestaw narzędzi i sam decyduje, których narzędzi użyć, w jakiej kolejności i ile razy. Radzi sobie z różnorodnością, która rozsadziłaby sztywny model, kosztem przewidywalności. To właściwy wybór dla rozumienia, wyszukiwania i przygotowywania szkiców, w granicach wyznaczonych przez otaczający model.</p>
+  </div>
+</Compare>
+
+<Rule>
+Niech model procesu wyznacza granice, a agent decyduje tylko o tym, co dzieje się wewnątrz nich.
+</Rule>
+
+## Jak agent działa wewnątrz procesu
+
+<BpmnSymbol name="ad-hoc" size={28} /> Agent AI w Camundzie jest zbudowany wokół podprocesu ad hoc. Każdy element w jego wnętrzu jest narzędziem: ID elementu staje się nazwą narzędzia, dokumentacja elementu staje się opisem, który czyta model, a parametry wypełnia model przez funkcję FEEL `fromAi()`. Ponieważ w podprocesie ad hoc między elementami nie ma przepływów sekwencji, agent może wywoływać narzędzia w dowolnej kolejności, wielokrotnie, równolegle albo wcale.
+
+<Steps>
+
+1. **Agent dostaje zadanie.** Prompt systemowy, prompt użytkownika zbudowany ze zmiennych procesu i definicje wszystkich narzędzi trafiają do modelu językowego.
+
+2. **Model prosi o narzędzia.** Jeśli potrzebuje informacji albo działania, odpowiada jednym lub kilkoma wywołaniami narzędzi z parametrami.
+
+3. **Silnik wykonuje narzędzia jako BPMN.** Każde wywołanie aktywuje odpowiadający mu element: zadanie serwisowe, konektor, zadanie użytkownika, call activity. Ponowienia, incydenty, timery i zadania ludzkie działają dokładnie tak jak wszędzie indziej.
+
+4. **Wyniki wracają do modelu.** Wyniki narzędzi są dopisywane do rozmowy, którą agent przechowuje jako pamięć krótkotrwałą w obrębie instancji procesu, a model jest wywoływany ponownie.
+
+5. **Agent kończy.** Gdy model zamiast wywołań narzędzi poda ostateczną odpowiedź, agent się kończy, a proces idzie dalej ścieżką deterministyczną z wynikiem w zmiennych.
+
+</Steps>
+
+Ta pętla odróżnia agenta w Camundzie od frameworka agentowego działającego gdzie indziej: każde wywołanie narzędzia jest instancją elementu zapisaną przez silnik, więc Operate może pokazać, co agent zrobił, w jakiej kolejności i na jakich danych. W 8.10 Operate pokazuje też bieżący stan agenta (myśli, wywołuje narzędzie, czeka), model, prompt systemowy, rozmowę i zużycie tokenów, a Optimize oferuje dashboard z adopcją, kosztami i niezawodnością agentów. Agenci działający poza Camundą, zbudowani w LangGraph, CrewAI albo zwykłym kodzie, mogą raportować do tych samych widoków przez Agent Instance API.
+
+## AI Agent Sub-process czy AI Agent Task
+
+Camunda 8.10 zastępuje wcześniejsze szablony konektora AI Agent, które są przestarzałe, ale nadal działają, dwoma natywnymi szablonami.
+
+<Compare kind="options" wrong="AI Agent Sub-process" right="AI Agent Task">
+  <div slot="weaker">
+    <p>Agent i jego narzędzia tworzą jeden element: podproces ad hoc jest agentem. Narzędzia są rozpoznawane automatycznie, podprocesy zdarzeniowe w środku mogą reagować na komunikaty i timery, a model pozostaje zwarty. Camunda zaleca go w większości przypadków.</p>
+  </div>
+  <div slot="better">
+    <p>Agent jest zadaniem, a pętla do podprocesu ad hoc z narzędziami jest zamodelowana jawnie, bramkami i przepływami. Zwraca wywołania narzędzi, więc model może je najpierw przepuścić przez kontrolę, na przykład zatwierdzenie przez człowieka albo filtr danych osobowych. To wybór dla pojedynczych wywołań i pętli, które takiego przechwytywania potrzebują.</p>
+  </div>
+</Compare>
+
+Oba szablony obsługują głównych dostawców modeli, w tym Anthropic, OpenAI, Google Gemini, Amazon Bedrock, Microsoft Foundry oraz od 8.10.5 Mistral, i korzystają z własnego API każdego dostawcy, więc dostępne są funkcje takie jak extended thinking czy prompt caching. W SaaS organizacje enterprise mogą też użyć modelu dostarczanego przez Camundę.
+
+## MCP w trzech kierunkach
+
+Model Context Protocol (MCP) to standardowy sposób, w jaki aplikacje AI odkrywają i wywołują narzędzia. Camunda używa go w trzech kierunkach i warto je rozróżniać.
+
+| Kierunek | Co to znaczy | Jak to się modeluje |
+| --- | --- | --- |
+| Camunda jako klient MCP | Agent w procesie korzysta z narzędzi zewnętrznego serwera MCP | Konektor MCP Client umieszczony w podprocesie ad hoc agenta; narzędzia serwera są odkrywane i oferowane modelowi |
+| Camunda jako serwer MCP | Zewnętrzny asystent AI przegląda i obsługuje klaster: wyszukuje instancje, czyta incydenty, uruchamia procesy | Endpoint MCP w Orchestration Cluster, autoryzowany tak jak REST API |
+| Proces jako narzędzie MCP | Zewnętrzny agent uruchamia proces biznesowy jako jedno ze swoich narzędzi | Komunikatowe zdarzenie startowe z szablonem MCP start event; proces jest rejestrowany w Processes MCP Server |
+
+Trzeci kierunek jest szczególnie ciekawy w pracy doradczej: firma może udostępnić „zgłoszenie szkody” czy „wdrożenie dostawcy” jako kontrolowany, audytowany proces, który może wywołać każdy asystent obsługujący MCP, zamiast pozwalać każdemu asystentowi rozmawiać bezpośrednio z systemami pod spodem. Takie wywołanie uruchamia proces i zwraca klucz jego instancji; nie czeka na wynik.
+
+Do komunikacji między agentami Camunda oferuje we wczesnym dostępie konektory klienta A2A: proces może pobrać kartę innego agenta, wysłać mu zadanie i odebrać odpowiedź przez odpytywanie albo webhook. Uwierzytelnianie wobec zdalnych serwerów A2A nie jest jeszcze obsługiwane, co na razie ogranicza je do zaufanych środowisk.
+
+## Projektowanie agentów na produkcję
+
+Większość problemów z agentami na produkcji to nie problemy modelu, tylko projektu. Poniższe wzorce uważam za najbardziej użyteczne; każdy z nich wykorzystuje BPMN do tego, w czym BPMN jest dobry.
+
+| Wzorzec | Idea | W modelu |
+| --- | --- | --- |
+| Guardrail sandwich | Deterministyczna kontrola przed agentem i po nim | Zadania walidujące albo drugi, sprawdzający agent wokół agenta; niepowodzenia trafiają do człowieka |
+| Człowiek w pętli | Każdy agent ma deterministyczne wyjście do osoby | Zadanie użytkownika jako narzędzie albo ścieżka eskalacji za agentem, gdy pewność jest niska |
+| Akcje za bramką | Nieodwracalne narzędzia wymagają zatwierdzenia | AI Agent Task z wywołaniami narzędzi kierowanymi przez krok zatwierdzenia |
+| Ograniczony wysiłek | Agent nie może kręcić się w nieskończoność | Limit wywołań modelu i timer brzegowy na agencie |
+| Wersjonowane prompty | Prompty zmieniają się jak kod | Prompty w wersjonowanych zasobach albo zmiennych, wdrażane razem z procesem |
+
+Testowanie opisuje rozdział [Testowanie](/pl/knowledge/camunda/camunda-8/testing/): od 8.10 Camunda Process Test potrafi podstawiać odpowiedzi modelu i sprawdzać wyniki agenta przez podobieństwo semantyczne albo model w roli sędziego.
+
+## Źródła
+
+- [AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)
+- [AI Agent connector](https://docs.camunda.io/docs/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent/)
+- [Three ways Camunda speaks MCP](https://camunda.com/blog/2026/08/three-ways-camunda-speaks-mcp-and-why-the-direction-matters/) (blog Camundy, sierpień 2026)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

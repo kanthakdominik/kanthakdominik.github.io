@@ -1,0 +1,109 @@
+---
+title: "Agentic orchestration"
+description: "AI agents inside BPMN processes on Camunda 8.10: the idea of blending deterministic and dynamic flow, the AI Agent sub-process and task, tools in ad-hoc sub-processes, MCP in three directions, A2A, and how to design agents that are safe in production."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Large language models are good at what classic process automation is bad at: reading unstructured text, choosing among many possible next steps, and coping with cases nobody modelled. They are bad at what process engines are good at: doing the same thing reliably, keeping state for weeks, retrying, auditing and asking a human at the right moment. Agentic orchestration is Camunda&apos;s name for combining the two. The process stays a BPMN model that decides the overall flow and the rules that must always hold, and inside that model selected parts are handed to an AI agent that decides its own steps from a set of tools you give it.
+
+<AtAGlance facts={[
+  { term: 'Agent in the model', value: '<strong>AI Agent Sub-process</strong> (recommended) or <strong>AI Agent Task</strong>, both new native templates in 8.10' },
+  { term: 'Tools', value: 'elements of an ad-hoc sub-process: tasks, call activities, connectors, MCP servers' },
+  { term: 'Visibility', value: 'Operate shows the agent&apos;s state, tool calls, model and token usage' },
+  { term: 'Standards', value: 'MCP in both directions; A2A client connectors in early access' },
+]} />
+
+## Deterministic where you must, dynamic where it helps
+
+The central design question is not "can an agent do this?" but "which parts of this process should be decided by a model, and which must never be?". A credit check, a legal approval or a payment are steps where the rules are known and must be followed every time; they belong in the deterministic part of the model. Understanding a customer&apos;s e-mail, gathering missing information or proposing a resolution for an unusual complaint are steps where flexibility is worth the uncertainty; they can be given to an agent.
+
+<Compare kind="options" wrong="Deterministic orchestration" right="Dynamic orchestration">
+  <div slot="weaker">
+    <p>The BPMN model fixes the order of steps, the conditions and the people involved. The behaviour is predictable, testable and easy to explain to an auditor. It is the right choice for regulated decisions and for steps with clear rules, and it is what every process engine has always done.</p>
+  </div>
+  <div slot="better">
+    <p>An agent receives a goal and a set of tools and decides which tools to use, in which order and how often. It handles variety that would make a fixed model explode, at the cost of predictability. It is the right choice for understanding, research and drafting, inside boundaries that the model around it enforces.</p>
+  </div>
+</Compare>
+
+<Rule>
+Let the model decide the boundaries and let the agent decide only what happens inside them.
+</Rule>
+
+## How an agent runs inside a process
+
+<BpmnSymbol name="ad-hoc" size={28} /> A Camunda AI agent is built around an ad-hoc sub-process. Every element inside it is a tool: the element ID becomes the tool name, the documentation of the element becomes the description that the model reads, and the parameters are filled by the model through the FEEL function `fromAi()`. Because an ad-hoc sub-process has no sequence flows between its elements, the agent may call tools in any order, several times, in parallel, or not at all.
+
+<Steps>
+
+1. **The agent receives its task.** The system prompt, the user prompt built from process variables, and the definitions of all tools are sent to the language model.
+
+2. **The model asks for tools.** If it wants more information or an action, it responds with one or more tool calls and their parameters.
+
+3. **The engine runs the tools as BPMN.** Each tool call activates the matching element: a service task, a connector, a user task, a call activity. Retries, incidents, timers and human tasks work exactly as everywhere else.
+
+4. **The results go back to the model.** Tool results are added to the conversation, which the agent keeps as short-term memory within the process instance, and the model is called again.
+
+5. **The agent finishes.** When the model gives a final answer instead of tool calls, the agent completes, and the process continues along the deterministic path with the result as variables.
+
+</Steps>
+
+This loop is what distinguishes a Camunda agent from an agent framework running somewhere else: every tool call is an element instance that the engine records, so Operate can show what the agent did, in which order and with what data. In 8.10 Operate also shows the agent&apos;s current state (thinking, calling a tool, idle), the model, the system prompt, the conversation and token usage, and Optimize offers a dashboard for adoption, cost and reliability of agents. Agents that run outside Camunda, built with LangGraph, CrewAI or plain code, can report into the same views through the Agent Instance API.
+
+## AI Agent Sub-process or AI Agent Task
+
+Camunda 8.10 replaces the earlier AI Agent connector templates, which are deprecated but still work, with two native templates.
+
+<Compare kind="options" wrong="AI Agent Sub-process" right="AI Agent Task">
+  <div slot="weaker">
+    <p>The agent and its tools form one element: the ad-hoc sub-process is the agent. Tools are resolved automatically, event sub-processes inside it can react to messages and timers, and the model stays compact. Camunda recommends it for most cases.</p>
+  </div>
+  <div slot="better">
+    <p>The agent is a task, and the loop to the ad-hoc sub-process with the tools is modelled explicitly with gateways and flows. It returns the tool calls, so the model can route them through checks first, such as a human approval or a PII filter. It is the choice for single calls and for loops that need such interception.</p>
+  </div>
+</Compare>
+
+Both templates support the major model providers, including Anthropic, OpenAI, Google Gemini, Amazon Bedrock, Microsoft Foundry and, from 8.10.5, Mistral, and they use each provider&apos;s own API, so features such as extended thinking or prompt caching are available. On SaaS, enterprise organisations can also use an LLM provided by Camunda.
+
+## MCP in three directions
+
+The Model Context Protocol (MCP) is a standard way for AI applications to discover and call tools. Camunda uses it in three directions, and it helps to keep them apart.
+
+| Direction | What it means | How it is modelled |
+| --- | --- | --- |
+| Camunda as MCP client | An agent in a process uses tools of an external MCP server | An MCP Client connector placed in the agent&apos;s ad-hoc sub-process; the server&apos;s tools are discovered and offered to the model |
+| Camunda as MCP server | An external AI assistant inspects and operates the cluster: finds instances, reads incidents, starts processes | The MCP endpoint of the Orchestration Cluster, authorised like the REST API |
+| A process as an MCP tool | An external agent starts a business process as one of its tools | A message start event with the MCP start event template; the process is registered in the Processes MCP Server |
+
+The third direction is especially interesting for consulting work: a company can expose "open a claim" or "onboard a supplier" as a governed, audited process that any MCP-capable assistant can call, instead of letting each assistant talk directly to the underlying systems. Note that such a call starts the process and returns its instance key; it does not wait for the result.
+
+For agent-to-agent communication, Camunda offers A2A client connectors in early access: a process can fetch another agent&apos;s card, send it a task, and receive the answer by polling or through a webhook. Authentication against remote A2A servers is not yet supported, which limits it to trusted environments for now.
+
+## Designing agents for production
+
+Most problems with agents in production are not model problems but design problems. The patterns below are the ones I find most useful; each of them uses BPMN for what it is good at.
+
+| Pattern | Idea | In the model |
+| --- | --- | --- |
+| Guardrail sandwich | A deterministic check before and after the agent | Validation tasks or a second, reviewing agent around the agent; failures go to a human |
+| Human in the loop | Every agent has a deterministic exit to a person | A user task as a tool, or an escalation path after the agent when confidence is low |
+| Gated actions | Irreversible tools need approval | An AI Agent Task with the tool calls routed through an approval step |
+| Bounded effort | The agent cannot loop forever | A limit on model calls and a timer boundary event on the agent |
+| Versioned prompts | Prompts change like code | Prompts in versioned resources or variables, deployed with the process |
+
+Testing is covered in the [Testing](/knowledge/camunda/camunda-8/testing/) chapter: since 8.10, Camunda Process Test can mock model responses and assert agent results with semantic similarity or with a model acting as a judge.
+
+## Sources
+
+- [AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)
+- [AI Agent connector](https://docs.camunda.io/docs/components/connectors/out-of-the-box-connectors/agentic-ai-aiagent/)
+- [Three ways Camunda speaks MCP](https://camunda.com/blog/2026/08/three-ways-camunda-speaks-mcp-and-why-the-direction-matters/) (Camunda blog, August 2026)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
