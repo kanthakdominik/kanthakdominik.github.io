@@ -1,0 +1,159 @@
+---
+title: "DMN"
+description: "Decision modelling with DMN in Camunda: why rules belong outside the process, how a decision table is built, hit policies, decision requirements diagrams, calling decisions from BPMN in Camunda 8 and 7, and testing."
+sidebar:
+  label: Overview
+  order: 0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+DMN, Decision Model and Notation, is the sister standard of BPMN for decisions. Where BPMN describes the order in which work happens, DMN describes how a single answer is reached from a set of inputs: which discount a customer gets, whether a claim needs a second review, which team handles a ticket. Both Camunda engines execute DMN, and in practice the decision table is the part of DMN that carries almost all the value. This chapter explains how decisions are modelled and called, for both engines; what is specific to the Camunda 7 engine is in [DMN in Camunda 7](/knowledge/camunda/camunda-7/dmn/), and the expression language used inside tables has its own chapter, [FEEL](/knowledge/camunda/feel/).
+
+<AtAGlance facts={[
+  { term: 'Standard', value: 'DMN 1.3, modelled in Camunda Desktop Modeler and in Hub' },
+  { term: 'Decision logic', value: 'decision tables and literal expressions, combined in a decision requirements diagram' },
+  { term: 'Hit policies', value: 'Unique, Any, First, Rule order and Collect, with sum, min, max or count' },
+  { term: 'In a process', value: 'a business rule task that calls the decision by its id' },
+]} />
+
+## Why decisions belong outside the process
+
+A process model is a good place for the order of steps and a bad place for rules. When the discount logic lives in the conditions of a cascade of gateways, every change to a threshold is a change to the process, every new customer segment adds a branch, and nobody outside the development team can read the rules at a glance. A decision table turns the same logic into rows that a business analyst can review line by line, and the process only asks the question and routes on the answer.
+
+<Compare wrong="Rules in gateway conditions" right="Rules in a decision table">
+  <div slot="weaker">
+    <p>Three exclusive gateways in a row test customer type, order total and region. The rules are spread across nine conditions in the model, a change requires a new process version, and an overlap between two conditions is easy to miss.</p>
+  </div>
+  <div slot="better">
+    <p>A business rule task calls the decision <code>discount</code> and one gateway routes on its result. The rules sit in one table, the hit policy guards against overlaps, and the table can be changed and deployed without touching the process.</p>
+  </div>
+</Compare>
+
+Not every condition is a decision, though. A gateway that checks whether a payment succeeded is routing, not a business rule, and wrapping it in a table only adds indirection. I move logic into DMN when it has more than a couple of inputs, when it changes on a different rhythm than the process, or when someone outside the team needs to read or own it.
+
+## How a decision table is built
+
+The example below decides the discount for an order. It is the same table as the DMN file would show in the modeler, written out as a plain table.
+
+| U | Customer type | Order total | Discount | Annotation |
+| :---: | --- | --- | --- | --- |
+| 1 | `"business"` | `>= 1000` | `0.10` | Large business orders |
+| 2 | `"business"` | `< 1000` | `0.05` | Other business orders |
+| 3 | `"private"` | `>= 1000` | `0.03` | Large private orders |
+| 4 | `"private"` | `< 1000` | `0` | No discount |
+
+<DiagramLegend items={[
+  { n: 1, title: 'Hit policy', text: 'The letter in the corner says how many rules may match and how their results are combined. U stands for Unique: exactly one rule may match, and an overlap is an error.' },
+  { n: 2, title: 'Input columns', text: 'Each input has an expression, usually a variable name such as <code>customerType</code>, and a type. The cells below it are unary tests, short FEEL conditions that are checked against the input value.' },
+  { n: 3, title: 'Output columns', text: 'Each output has a name, which becomes the name of the result, and a type. The cells below it are FEEL expressions that produce the value when the rule matches.' },
+  { n: 4, title: 'Rules', text: 'A rule matches when all of its input cells match. An empty cell, shown as <code>-</code>, matches any value, which keeps tables short.' },
+]} />
+
+Two habits make tables easier to live with. Every rule gets an annotation that says in words what the row means, because the annotation is what a reviewer reads first. And the table should be complete: for every possible combination of inputs, some rule has to match. In the example, a third customer type would match nothing, and the decision would return an empty result that the process may not expect. A final catch-all row with empty input cells, or a Unique table with checked coverage, prevents that.
+
+## Hit policies
+
+The hit policy decides what happens when more than one rule matches. Both Camunda engines support the same five policies.
+
+| Policy | Matches allowed | Result | Typical use |
+| --- | --- | --- | --- |
+| Unique (U) | At most one; an overlap is an error | The outputs of the matching rule | Classifications where the rules must not overlap, such as a discount band |
+| Any (A) | Several, but they must have the same output | That common output | Rules written for readability that may overlap but always agree |
+| First (F) | Several; the first in table order wins | The outputs of the first matching rule | Ordered exceptions followed by a default, like a chain of if and else |
+| Rule order (R) | Several | A list of all matching outputs, in table order | Collecting reasons, checks or tags that apply |
+| Collect (C) | Several | A list, or one aggregated value with sum, min, max or count | Scoring: adding up points from all rules that apply |
+
+<Rule>
+Prefer Unique: it makes overlaps visible as errors, while First quietly hides them behind the order of rows.
+</Rule>
+
+First is convenient and dangerous for the same reason. The table works however the rows overlap, which also means that a new row inserted in the wrong place changes results without any warning. I use it only for tables whose order is part of the meaning, for example a list of exceptions that ends with a default row, and I say so in the annotation of the first row.
+
+With Collect and an aggregator, the table can have only one output column, and the result is a single number: the sum of points, the highest risk class or the number of matching rules. Without an aggregator, Collect and Rule order return a list, which the process has to be ready for.
+
+## Decision requirements diagrams
+
+A decision rarely stands alone. A loan decision may depend on a risk class, which depends on a credit score, and each of these can be a decision of its own. The decision requirements diagram, the DRD, shows these dependencies: each rectangle is a decision, and an arrow from one decision to another says that the second needs the result of the first. When the process calls the top decision, the engine evaluates the required decisions first and passes their results in.
+
+| Element | What it is | Evaluated by the engine? |
+| --- | --- | --- |
+| Decision | A decision table or a literal expression that produces a result | Yes |
+| Required decision | A dependency between two decisions | Yes, the required one is evaluated first |
+| Input data | Documents which data a decision uses | No, it is documentation |
+| Knowledge source | Documents where a rule comes from, such as a regulation | No, it is documentation |
+| Business knowledge model | A reusable function, in Camunda 8 written as a FEEL literal expression | Yes, when invoked by a decision in the same model |
+
+Input data and knowledge sources have no effect on evaluation, but I would not leave them out. A DRD that shows which regulation a rule comes from answers the auditor&apos;s question before it is asked, and that is a large part of why DMN is worth using.
+
+A literal expression is the other kind of decision logic: a single FEEL expression instead of a table, for example a calculation of a monthly instalment. It fits where the logic is a formula, not a set of cases.
+
+## Calling a decision from a process
+
+<BpmnSymbol name="task-business-rule" size={28} /> A business rule task calls a decision by its id and stores the result in a variable. The engines differ in how the result is shaped and how versions are chosen.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```xml
+<bpmn:businessRuleTask id="Task_Discount" name="Determine discount">
+  <bpmn:extensionElements>
+    <zeebe:calledDecision decisionId="discount"
+                          resultVariable="discount"
+                          bindingType="deployment" />
+  </bpmn:extensionElements>
+</bpmn:businessRuleTask>
+```
+
+The result is what the decision returns, as a FEEL value: a single value when one rule with one output matches, a context with one entry per output when there are several outputs, and a list for Rule order and Collect without an aggregator. `bindingType` is `latest` by default; `deployment` uses the decision deployed together with the process, and `versionTag` a tagged version. The decision id may also be a FEEL expression, which lets one task call different decisions. Instead of a called decision, the task can also be implemented by a job worker, like a service task, when the decision is made by an external rules system.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```xml
+<bpmn:businessRuleTask id="Task_Discount" name="Determine discount"
+    camunda:decisionRef="discount"
+    camunda:decisionRefBinding="deployment"
+    camunda:mapDecisionResult="singleEntry"
+    camunda:resultVariable="discount" />
+```
+
+The result is mapped explicitly with `mapDecisionResult`: `singleEntry`, `singleResult`, `collectEntries`, or the default `resultList`. A mapping that does not fit the result, such as `singleEntry` when two rules matched, fails at evaluation. The chapter [DMN in Camunda 7](/knowledge/camunda/camunda-7/dmn/) describes the mappings in detail.
+
+</TabItem>
+<TabItem label="Specification">
+
+BPMN defines the business rule task only as a task that hands work to a rules engine; it does not say how. The link between BPMN and DMN is therefore always vendor-specific, which is why the attributes above live in the Camunda namespaces and why a model has to be converted when it moves between engines.
+
+</TabItem>
+</Tabs>
+
+The choice of version binding deserves a conscious decision. `latest` lets the business change rules for instances that are already running, which is often exactly the point of DMN. `deployment` keeps a running instance on the rules it started with, which matters when the rules are part of a contract with the customer.
+
+## Testing decisions
+
+A decision table is code, even when a business analyst wrote it, and it deserves tests. The tests I find most useful have one case per rule and one per boundary: for the discount table, an order of exactly 1,000, one just below, and one for each customer type, plus a case for an unknown customer type that shows what happens when no rule matches. In Camunda 7 the stand-alone DMN engine makes these tests fast. In Camunda 8 decisions are tested either through the process with Camunda Process Test, or by evaluating the deployed decision directly through the API, and the results of evaluated decisions, including the matched rules, can be inspected in Operate.
+
+## Common mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Gaps in the table | No rule matches and the process receives an empty result | Add a catch-all row or check coverage for every combination of inputs |
+| Overlapping rules under Unique | Evaluation fails and the process instance gets an incident | Use ranges that touch without overlapping, such as `< 1000` and `>= 1000` |
+| A table that is really a process | Outputs name the next step, and rules encode an order of work | Let the table answer a question and let the process decide what to do with the answer |
+| Huge tables with dozens of inputs | Nobody can review them, and every change is risky | Split the decision with a DRD into smaller decisions that each answer one question |
+| Result shape not matched in the process | The gateway expects a single value but receives a list, or the other way round | Decide the shape when designing the table, and test the expression that reads it |
+
+## Sources
+
+- [DMN in Camunda 8](https://docs.camunda.io/docs/components/modeler/dmn/) (Camunda documentation)
+- [Hit policies](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/) (Camunda documentation)
+- [Decision requirements graph](https://docs.camunda.io/docs/components/modeler/dmn/decision-requirements-graph/) (Camunda documentation)
+- [Business rule tasks](https://docs.camunda.io/docs/components/modeler/bpmn/business-rule-tasks/) (Camunda documentation)
+- [DMN reference for Camunda 7](https://docs.camunda.org/manual/7.24/reference/dmn/) (Camunda 7 documentation)
+- [DMN specification](https://www.omg.org/dmn/) (OMG)

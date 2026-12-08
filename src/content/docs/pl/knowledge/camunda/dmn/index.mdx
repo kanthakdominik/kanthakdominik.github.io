@@ -1,0 +1,159 @@
+---
+title: "DMN"
+description: "Modelowanie decyzji w DMN w Camundzie: dlaczego reguły należą poza proces, jak zbudowana jest tabela decyzyjna, polityki trafień, diagramy wymagań decyzyjnych, wywoływanie decyzji z BPMN w Camundzie 8 i 7 oraz testowanie."
+sidebar:
+  label: Przegląd
+  order: 0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+DMN, Decision Model and Notation, to siostrzany standard BPMN przeznaczony dla decyzji. BPMN opisuje kolejność, w jakiej wykonywana jest praca, a DMN opisuje, jak z zestawu danych wejściowych powstaje jedna odpowiedź: jaki rabat dostaje klient, czy szkoda wymaga drugiej weryfikacji, który zespół obsłuży zgłoszenie. Oba silniki Camundy wykonują DMN, a w praktyce niemal całą wartość DMN niesie tabela decyzyjna. Ten rozdział wyjaśnia, jak modeluje się i wywołuje decyzje w obu silnikach; to, co specyficzne dla silnika Camundy 7, opisuje rozdział [DMN w Camundzie 7](/pl/knowledge/camunda/camunda-7/dmn/), a język wyrażeń używany w tabelach ma własny rozdział, [FEEL](/pl/knowledge/camunda/feel/).
+
+<AtAGlance facts={[
+  { term: 'Standard', value: 'DMN 1.3, modelowany w Camunda Desktop Modeler i w Hubie' },
+  { term: 'Logika decyzji', value: 'tabele decyzyjne i wyrażenia literalne, połączone w diagram wymagań decyzyjnych' },
+  { term: 'Polityki trafień', value: 'Unique, Any, First, Rule order i Collect, z sumą, minimum, maksimum albo liczbą' },
+  { term: 'W procesie', value: 'zadanie reguł biznesowych, które wywołuje decyzję po jej id' },
+]} />
+
+## Dlaczego decyzje należą poza proces
+
+Model procesu to dobre miejsce na kolejność kroków i złe miejsce na reguły. Gdy logika rabatów żyje w warunkach kaskady bramek, każda zmiana progu jest zmianą procesu, każdy nowy segment klientów dodaje gałąź, a nikt spoza zespołu programistów nie odczyta reguł jednym spojrzeniem. Tabela decyzyjna zamienia tę samą logikę w wiersze, które analityk biznesowy może przejrzeć jeden po drugim, a proces jedynie zadaje pytanie i kieruje przepływ według odpowiedzi.
+
+<Compare wrong="Reguły w warunkach bramek" right="Reguły w tabeli decyzyjnej">
+  <div slot="weaker">
+    <p>Trzy bramki wykluczające z rzędu sprawdzają typ klienta, wartość zamówienia i region. Reguły są rozrzucone po dziewięciu warunkach w modelu, zmiana wymaga nowej wersji procesu, a nakładanie się dwóch warunków łatwo przeoczyć.</p>
+  </div>
+  <div slot="better">
+    <p>Zadanie reguł biznesowych wywołuje decyzję <code>discount</code>, a jedna bramka kieruje przepływ według jej wyniku. Reguły są w jednej tabeli, polityka trafień pilnuje, by się nie nakładały, a tabelę można zmienić i wdrożyć bez dotykania procesu.</p>
+  </div>
+</Compare>
+
+Nie każdy warunek jest jednak decyzją. Bramka sprawdzająca, czy płatność się powiodła, to kierowanie przepływem, a nie reguła biznesowa, i opakowanie jej w tabelę dodaje tylko pośredniość. Przenoszę logikę do DMN, gdy ma więcej niż kilka wejść, gdy zmienia się w innym rytmie niż proces albo gdy ktoś spoza zespołu musi ją czytać lub być jej właścicielem.
+
+## Jak zbudowana jest tabela decyzyjna
+
+Poniższy przykład wyznacza rabat dla zamówienia. To ta sama tabela, którą plik DMN pokazałby w modelerze, rozpisana jako zwykła tabela.
+
+| U | Typ klienta | Wartość zamówienia | Rabat | Adnotacja |
+| :---: | --- | --- | --- | --- |
+| 1 | `"business"` | `>= 1000` | `0.10` | Duże zamówienia firmowe |
+| 2 | `"business"` | `< 1000` | `0.05` | Pozostałe zamówienia firmowe |
+| 3 | `"private"` | `>= 1000` | `0.03` | Duże zamówienia prywatne |
+| 4 | `"private"` | `< 1000` | `0` | Bez rabatu |
+
+<DiagramLegend items={[
+  { n: 1, title: 'Polityka trafień', text: 'Litera w rogu mówi, ile reguł może pasować i jak łączy się ich wyniki. U oznacza Unique: dokładnie jedna reguła może pasować, a nakładanie się reguł jest błędem.' },
+  { n: 2, title: 'Kolumny wejściowe', text: 'Każde wejście ma wyrażenie, zwykle nazwę zmiennej, taką jak <code>customerType</code>, oraz typ. Komórki pod nim to testy jednoargumentowe, krótkie warunki FEEL sprawdzane względem wartości wejścia.' },
+  { n: 3, title: 'Kolumny wyjściowe', text: 'Każde wyjście ma nazwę, która staje się nazwą wyniku, oraz typ. Komórki pod nim to wyrażenia FEEL, które dają wartość, gdy reguła pasuje.' },
+  { n: 4, title: 'Reguły', text: 'Reguła pasuje, gdy pasują wszystkie jej komórki wejściowe. Pusta komórka, oznaczana jako <code>-</code>, pasuje do każdej wartości, co pozwala trzymać tabele krótkie.' },
+]} />
+
+Dwa nawyki ułatwiają życie z tabelami. Każda reguła dostaje adnotację, która słowami mówi, co znaczy dany wiersz, bo adnotację recenzent czyta najpierw. Tabela powinna być też kompletna: dla każdej możliwej kombinacji wejść jakaś reguła musi pasować. W przykładzie trzeci typ klienta nie pasowałby do niczego, a decyzja zwróciłaby pusty wynik, którego proces może się nie spodziewać. Zapobiega temu końcowy wiersz z pustymi komórkami wejściowymi albo tabela Unique ze sprawdzonym pokryciem.
+
+## Polityki trafień
+
+Polityka trafień rozstrzyga, co się dzieje, gdy pasuje więcej niż jedna reguła. Oba silniki Camundy obsługują te same pięć polityk.
+
+| Polityka | Dozwolone trafienia | Wynik | Typowe zastosowanie |
+| --- | --- | --- | --- |
+| Unique (U) | Najwyżej jedno; nakładanie się to błąd | Wyjścia pasującej reguły | Klasyfikacje, w których reguły nie mogą się nakładać, na przykład progi rabatowe |
+| Any (A) | Kilka, ale z tym samym wyjściem | To wspólne wyjście | Reguły pisane dla czytelności, które mogą się nakładać, ale zawsze dają to samo |
+| First (F) | Kilka; wygrywa pierwsza w kolejności tabeli | Wyjścia pierwszej pasującej reguły | Uporządkowane wyjątki zakończone wartością domyślną, jak łańcuch if i else |
+| Rule order (R) | Kilka | Lista wszystkich pasujących wyjść w kolejności tabeli | Zbieranie powodów, kontroli albo etykiet, które mają zastosowanie |
+| Collect (C) | Kilka | Lista albo jedna zagregowana wartość: suma, minimum, maksimum lub liczba | Punktacja: sumowanie punktów ze wszystkich pasujących reguł |
+
+<Rule>
+Wybieraj Unique: pokazuje nakładanie się reguł jako błąd, a First po cichu ukrywa je za kolejnością wierszy.
+</Rule>
+
+First jest wygodna i niebezpieczna z tego samego powodu. Tabela działa niezależnie od tego, jak nakładają się wiersze, co oznacza też, że nowy wiersz wstawiony w złym miejscu zmienia wyniki bez żadnego ostrzeżenia. Używam jej tylko w tabelach, w których kolejność jest częścią znaczenia, na przykład w liście wyjątków zakończonej wierszem domyślnym, i zaznaczam to w adnotacji pierwszego wiersza.
+
+Przy Collect z agregatorem tabela może mieć tylko jedną kolumnę wyjściową, a wynikiem jest jedna liczba: suma punktów, najwyższa klasa ryzyka albo liczba pasujących reguł. Bez agregatora Collect i Rule order zwracają listę, na którą proces musi być przygotowany.
+
+## Diagramy wymagań decyzyjnych
+
+Decyzja rzadko stoi sama. Decyzja kredytowa może zależeć od klasy ryzyka, która zależy od oceny punktowej, a każda z nich może być osobną decyzją. Diagram wymagań decyzyjnych, DRD, pokazuje te zależności: każdy prostokąt to decyzja, a strzałka od jednej decyzji do drugiej mówi, że druga potrzebuje wyniku pierwszej. Gdy proces wywołuje decyzję na szczycie, silnik najpierw wylicza decyzje wymagane i przekazuje ich wyniki dalej.
+
+| Element | Czym jest | Czy silnik go wylicza? |
+| --- | --- | --- |
+| Decyzja | Tabela decyzyjna albo wyrażenie literalne, które daje wynik | Tak |
+| Decyzja wymagana | Zależność między dwiema decyzjami | Tak, wymagana jest wyliczana najpierw |
+| Dane wejściowe | Dokumentują, z jakich danych korzysta decyzja | Nie, to dokumentacja |
+| Źródło wiedzy | Dokumentuje, skąd pochodzi reguła, na przykład z przepisu | Nie, to dokumentacja |
+| Model wiedzy biznesowej | Funkcja wielokrotnego użytku, w Camundzie 8 zapisywana jako wyrażenie literalne FEEL | Tak, gdy wywoła ją decyzja z tego samego modelu |
+
+Dane wejściowe i źródła wiedzy nie wpływają na wyliczenie, ale nie pomijałbym ich. DRD, który pokazuje, z jakiego przepisu pochodzi reguła, odpowiada na pytanie audytora, zanim ten je zada, i to w dużej mierze dlatego warto używać DMN.
+
+Wyrażenie literalne to drugi rodzaj logiki decyzji: jedno wyrażenie FEEL zamiast tabeli, na przykład wyliczenie miesięcznej raty. Pasuje tam, gdzie logika jest wzorem, a nie zbiorem przypadków.
+
+## Wywołanie decyzji z procesu
+
+<BpmnSymbol name="task-business-rule" size={28} /> Zadanie reguł biznesowych wywołuje decyzję po jej id i zapisuje wynik w zmiennej. Silniki różnią się tym, jaki kształt ma wynik i jak wybierana jest wersja.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```xml
+<bpmn:businessRuleTask id="Task_Discount" name="Wyznacz rabat">
+  <bpmn:extensionElements>
+    <zeebe:calledDecision decisionId="discount"
+                          resultVariable="discount"
+                          bindingType="deployment" />
+  </bpmn:extensionElements>
+</bpmn:businessRuleTask>
+```
+
+Wynikiem jest to, co zwraca decyzja, jako wartość FEEL: pojedyncza wartość, gdy pasuje jedna reguła z jednym wyjściem, kontekst z jednym wpisem na każde wyjście, gdy wyjść jest kilka, oraz lista dla Rule order i Collect bez agregatora. `bindingType` domyślnie ma wartość `latest`; `deployment` używa decyzji wdrożonej razem z procesem, a `versionTag` wersji oznaczonej tagiem. Id decyzji może też być wyrażeniem FEEL, dzięki czemu jedno zadanie może wywoływać różne decyzje. Zamiast wywołania decyzji zadanie można też zaimplementować job workerem, jak zadanie serwisowe, gdy decyzję podejmuje zewnętrzny system reguł.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```xml
+<bpmn:businessRuleTask id="Task_Discount" name="Wyznacz rabat"
+    camunda:decisionRef="discount"
+    camunda:decisionRefBinding="deployment"
+    camunda:mapDecisionResult="singleEntry"
+    camunda:resultVariable="discount" />
+```
+
+Wynik mapuje się jawnie przez `mapDecisionResult`: `singleEntry`, `singleResult`, `collectEntries` albo domyślne `resultList`. Mapowanie, które nie pasuje do wyniku, na przykład `singleEntry`, gdy pasowały dwie reguły, kończy się błędem przy wyliczaniu. Rozdział [DMN w Camundzie 7](/pl/knowledge/camunda/camunda-7/dmn/) opisuje mapowania szczegółowo.
+
+</TabItem>
+<TabItem label="Specyfikacja">
+
+BPMN definiuje zadanie reguł biznesowych jedynie jako zadanie, które przekazuje pracę silnikowi reguł, i nie mówi, jak to zrobić. Połączenie BPMN z DMN jest więc zawsze specyficzne dla dostawcy, dlatego powyższe atrybuty żyją w przestrzeniach nazw Camundy i dlatego model trzeba przekonwertować, gdy przechodzi między silnikami.
+
+</TabItem>
+</Tabs>
+
+Wybór wiązania wersji wymaga świadomej decyzji. `latest` pozwala biznesowi zmieniać reguły dla instancji, które już działają, co często jest właśnie sensem DMN. `deployment` utrzymuje działającą instancję na regułach, z którymi wystartowała, co ma znaczenie, gdy reguły są częścią umowy z klientem.
+
+## Testowanie decyzji
+
+Tabela decyzyjna jest kodem, nawet jeśli napisał ją analityk biznesowy, i zasługuje na testy. Najbardziej przydatne okazują się testy z jednym przypadkiem na regułę i jednym na każdą granicę: dla tabeli rabatów zamówienie dokładnie za 1000, jedno tuż poniżej i po jednym dla każdego typu klienta, a do tego przypadek nieznanego typu klienta, który pokazuje, co się dzieje, gdy żadna reguła nie pasuje. W Camundzie 7 samodzielny silnik DMN sprawia, że takie testy są szybkie. W Camundzie 8 decyzje testuje się przez proces za pomocą Camunda Process Test albo wyliczając wdrożoną decyzję bezpośrednio przez API, a wyniki wyliczonych decyzji, łącznie z pasującymi regułami, można obejrzeć w Operate.
+
+## Typowe błędy
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Luki w tabeli | Żadna reguła nie pasuje i proces dostaje pusty wynik | Dodaj wiersz łapiący resztę albo sprawdź pokrycie każdej kombinacji wejść |
+| Nakładające się reguły przy Unique | Wyliczenie kończy się błędem, a instancja procesu dostaje incydent | Używaj przedziałów, które się stykają, ale nie nakładają, na przykład `< 1000` i `>= 1000` |
+| Tabela, która w rzeczywistości jest procesem | Wyjścia nazywają następny krok, a reguły kodują kolejność pracy | Niech tabela odpowiada na pytanie, a proces decyduje, co zrobić z odpowiedzią |
+| Ogromne tabele z dziesiątkami wejść | Nikt nie jest w stanie ich przejrzeć, a każda zmiana jest ryzykowna | Podziel decyzję za pomocą DRD na mniejsze decyzje, z których każda odpowiada na jedno pytanie |
+| Kształt wyniku nie pasuje do procesu | Bramka oczekuje pojedynczej wartości, a dostaje listę, albo odwrotnie | Ustal kształt wyniku przy projektowaniu tabeli i przetestuj wyrażenie, które go odczytuje |
+
+## Źródła
+
+- [DMN in Camunda 8](https://docs.camunda.io/docs/components/modeler/dmn/) (dokumentacja Camundy)
+- [Hit policies](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/) (dokumentacja Camundy)
+- [Decision requirements graph](https://docs.camunda.io/docs/components/modeler/dmn/decision-requirements-graph/) (dokumentacja Camundy)
+- [Business rule tasks](https://docs.camunda.io/docs/components/modeler/bpmn/business-rule-tasks/) (dokumentacja Camundy)
+- [DMN reference for Camunda 7](https://docs.camunda.org/manual/7.24/reference/dmn/) (dokumentacja Camundy 7)
+- [Specyfikacja DMN](https://www.omg.org/dmn/) (OMG)
