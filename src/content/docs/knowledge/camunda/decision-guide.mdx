@@ -1,0 +1,98 @@
+---
+title: "Decision guide"
+description: "Three decisions that come before any Camunda project: whether process orchestration fits the problem, whether to build on Camunda 7 or Camunda 8, and whether to run Camunda 8 as SaaS or Self-Managed."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Before anybody draws a diagram, a project that considers Camunda has to answer three questions, and in my experience they are answered in the wrong order surprisingly often. Teams compare SaaS and Self-Managed before they have checked that they need an orchestration engine at all, or pick a version because a colleague knows it. This page goes through the three decisions in the order in which they depend on each other. It is written as a guide for a first conversation, not as a substitute for looking at the actual system.
+
+## The three decisions in order
+
+<Steps>
+
+1. **Does the problem need process orchestration?** An engine pays off when work spans several systems or people, takes long enough that it must survive restarts, and has to be visible and changeable. If none of that is true, a plain service or a message queue is simpler.
+
+2. **Camunda 7 or Camunda 8?** For new work the answer is almost always Camunda 8, because Camunda 7 no longer receives features. The real question is what to do with existing Camunda 7 systems, and that depends on their size, their support contract and the plans for them.
+
+3. **SaaS or Self-Managed?** Once Camunda 8 is chosen, the remaining question is who operates the cluster. This depends less on technology than on regulation, data location and how much platform work the organisation can take on.
+
+</Steps>
+
+## Decision 1: is orchestration the right tool?
+
+Process orchestration solves a specific problem: coordinating a sequence of steps across services and people over time, with a visible state for every case and the ability to react when a step fails or a deadline passes. Camunda is very good at that problem, and it is a heavy tool for everything else. The table lists the signals I look for in a first conversation.
+
+| Signal | Points towards an engine | Points away from an engine |
+| --- | --- | --- |
+| Duration of one case | Minutes to months, with waiting for people, partners or deadlines | Milliseconds to seconds, all inside one request |
+| Number of systems involved | Several services, external partners or teams | One service and its own database |
+| Human work | Approvals, reviews, manual checks, escalations | None, or a single form that ends the process |
+| Need for visibility | Business asks "where is this case and why is it stuck?" | Nobody needs to see individual cases |
+| Rate of change | The flow changes often, and business wants to discuss it in a diagram | The logic is stable and owned only by developers |
+| Failure handling | Retries, timeouts, compensation and manual repair are part of the requirements | A failed request can simply be retried by the caller |
+
+Three or more signals in the middle column usually justify an engine. When most signals sit in the right column, I recommend against Camunda, even when the team would like to use it. A workflow engine in a place where a simple service would do adds a cluster to operate, a modelling step to every change and a second place where state lives, and none of it buys anything.
+
+<Rule>
+Choose an engine because the process is long-running, spans systems or people and must be visible, not because the code contains an if statement with several branches.
+</Rule>
+
+There is also a middle ground that deserves a sentence. Some teams need orchestration for one or two flows and choreography, meaning services reacting to each other's events, for the rest. That is a healthy setup. Orchestration is not an all-or-nothing decision for a company, and the [Adopting Camunda](/knowledge/camunda/adoption/) chapter discusses how to grow its use step by step.
+
+## Decision 2: Camunda 7 or Camunda 8?
+
+For a new system the decision is simple. Camunda 7 had its last feature release with 7.24 in October 2025, its Community Edition receives no more releases, and its Enterprise support ends in April 2030, with paid extended support until April 2032. Starting a new system on Camunda 7 today means starting with a migration already on the roadmap. Unless a team has a hard reason, such as an existing platform it must stay compatible with for the next few years, new work goes on Camunda 8.
+
+For an existing Camunda 7 system the decision is about timing, not direction. The table summarises the situations I meet most often.
+
+| Situation | Recommendation |
+| --- | --- |
+| Camunda 7 Community Edition in production | Plan the move now. Without releases there are no security fixes, so either migrate, buy Enterprise support for the transition, or consciously switch to a maintained community fork. |
+| Camunda 7 Enterprise, system under active development | Start migrating while the team still knows the system well. Build new processes on Camunda 8 and move existing ones in stages. |
+| Camunda 7 Enterprise, stable system with little change | Keep it running on supported patches, but have a dated migration plan well before April 2030. |
+| Heavy use of Java delegates, listeners and shared transactions | Expect a larger effort and start with an analysis. The [comparison](/knowledge/camunda/comparison/) explains which habits need rework. |
+| Mostly external tasks and REST calls | Expect a moderate effort; the programming model is already close to Camunda 8. |
+| Many long-running instances that must be moved, not drained | Plan data migration explicitly and early; it is often the hardest part. |
+
+The [migration guide](/knowledge/camunda/migration/) turns these situations into a plan and includes a self-assessment that estimates the effort for a concrete system.
+
+## Decision 3: SaaS or Self-Managed?
+
+Camunda 8 runs either as a service operated by Camunda or as software you install yourself, usually on Kubernetes with the official Helm charts. The functionality is largely the same; the difference is who carries the operational work and where the data lives.
+
+<Compare wrong="SaaS" right="Self-Managed" kind="options">
+  <div slot="weaker">
+    <p>Camunda runs, scales, backs up and upgrades the cluster. A team gets a working environment in minutes and spends its time on processes, not on infrastructure. The data, including process variables, lives in Camunda&apos;s cloud in the region you choose, and the release cadence follows Camunda&apos;s schedule.</p>
+  </div>
+  <div slot="better">
+    <p>You run the cluster in your own data centre or cloud account. You control data location, network access, upgrade timing and integration with your own identity provider. In return you need people who can operate a distributed system with a secondary store, monitoring and backups, and since 8.6 production use requires an Enterprise licence.</p>
+  </div>
+</Compare>
+
+The questions below usually settle the choice within one meeting. Each one that is answered with "yes" pushes towards Self-Managed.
+
+| Question | Why it matters |
+| --- | --- |
+| Do regulations or contracts forbid process data in a third-party cloud? | Process variables often contain personal or financial data. If they may not leave your infrastructure, SaaS is out, unless variables are kept to references and IDs. |
+| Must the engine run in a network without internet access? | Air-gapped or strictly isolated environments can only use Self-Managed. |
+| Does the organisation already run Kubernetes platforms with an on-call team? | Self-Managed becomes one more workload for an existing team instead of a new competence to build. |
+| Do you need to control the exact upgrade timing or run several versions side by side? | Self-Managed lets you decide when each cluster moves to a new version. |
+| Do you need features that are only available Self-Managed, such as physical tenants in 8.10? | Some capabilities arrive in Self-Managed first. Check the current feature list before deciding. |
+
+If all answers are "no", I start teams on SaaS. It removes the largest risk of a first Camunda 8 project, which is spending the first months on infrastructure instead of on processes, and moving to Self-Managed later is possible because the APIs are the same. The opposite move, starting Self-Managed to "keep options open", tends to cost more than it saves.
+
+## What this guide does not decide
+
+The three decisions above say whether and how to use Camunda. They do not size the cluster, choose between job workers and connectors, or design the processes. Those questions come later and are covered in the [Camunda 8 knowledge base](/knowledge/camunda/camunda-8/), especially in its chapters on architecture, deployment and good practices. Price is also left out on purpose: licence and SaaS prices depend on the contract and change over time, so they belong in a conversation with Camunda, not on this page.
+
+## Sources
+
+- [Camunda 7 support announcements](https://docs.camunda.org/enterprise/announcement)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/)
+- [Three tenancy models, one platform](https://camunda.com/blog/2026/08/three-tenancy-models-one-platform-why-camunda-810-introduces-physical-tenants/) (physical tenants in 8.10)
+- [Camunda 8 documentation](https://docs.camunda.io/)

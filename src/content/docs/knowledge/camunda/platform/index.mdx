@@ -1,0 +1,90 @@
+---
+title: "Company and products"
+description: "Who Camunda is, which products it makes today, how they are licensed, which open source tools surround them and where the new ProcessOS fits in."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+When I explain Camunda to someone new, the hardest part is rarely the engine. It is the product landscape around it: two engine generations, several web applications that were renamed or merged over the years, open source libraries that other vendors also use, licences that changed in 2024, and, since 2026, an AI layer on top. This page is a map of that landscape as of December 2026, so that the rest of the section can refer to products by name without explaining them each time.
+
+<AtAGlance facts={[
+  { term: 'Company', value: 'Founded in Berlin in 2008 as a BPM consultancy; open source engine since 2013' },
+  { term: 'Current platform', value: 'Camunda 8.10 (October 2026), as SaaS and Self-Managed' },
+  { term: 'Previous platform', value: 'Camunda 7, last minor version 7.24, Enterprise support until April 2030' },
+  { term: 'Open source core of the ecosystem', value: 'bpmn.io libraries and Desktop Modeler' },
+]} />
+
+## From consultancy to product company
+
+Camunda began as a consultancy that helped organisations introduce business process management, and that origin still shows in how the company talks about its products: the focus has always been on the whole lifecycle of a process, from modelling with business people to operating it in production, rather than only on the engine. In 2013 the founders forked the Activiti engine and launched Camunda BPM as their own open source project, and the product company grew around it. In 2022 the second generation, built on the Zeebe engine, was released as Camunda Platform 8, and since then the company has developed only that line. The [versions page](/knowledge/camunda/versions/) has the full timeline.
+
+## The product map
+
+Camunda 8 is not one application but a set of components that cover the lifecycle of a process. The cards follow that lifecycle from modelling through execution and operations to analysis, and each one names the product as it is called in 8.10.
+
+<ElementCards items={[
+  { title: 'Camunda Hub', text: 'The web workspace where teams model BPMN, DMN and forms together, organise projects, manage environments and deploy. Since 8.10 it replaces Web Modeler and Console.' },
+  { title: 'Desktop Modeler', text: 'The free, open source modelling application for Windows, macOS and Linux. It works with Camunda 7 and Camunda 8 and suits developers who keep models next to code.' },
+  { title: 'Orchestration cluster', text: 'The runtime of Camunda 8: the Zeebe engine together with Operate, Tasklist and Identity, packaged as one application with one REST API since 8.8.' },
+  { title: 'Connectors', text: 'Ready-made integrations with REST, messaging, cloud services and business applications, plus an SDK for writing your own. They run in a separate connector runtime.' },
+  { title: 'Operate and Tasklist', text: 'Operate shows running and finished instances and lets you repair them; Tasklist is the out-of-the-box inbox for user tasks.' },
+  { title: 'Optimize', text: 'Reports, dashboards and alerts on process data, used to measure cycle times, automation rates and, since 8.10, the behaviour of AI agents.' },
+  { title: 'Agentic orchestration', text: 'AI Agent tasks and sub-processes, MCP and agent-to-agent integrations that let language models work inside BPMN processes under the control of the engine.' },
+  { title: 'ProcessOS', text: 'A layer above the platform, announced in May 2026, that uses AI agents to discover, redesign and build processes. Available as early access, not as part of the standard platform.' },
+]} />
+
+Camunda 7 has its own, smaller set of tools that the [Camunda 7 knowledge base](/knowledge/camunda/camunda-7/) describes: the engine itself, the web applications Cockpit, Tasklist and Admin, and Optimize, which serves both generations. The table maps the main roles onto the products of each generation.
+
+| Role | Camunda 7 | Camunda 8 (8.10) |
+| --- | --- | --- |
+| Executing processes and decisions | Embedded or standalone engine | Zeebe engine in the orchestration cluster |
+| Modelling | Desktop Modeler | Camunda Hub and Desktop Modeler |
+| Monitoring and repairing instances | Cockpit | Operate |
+| Human tasks | Tasklist (Camunda 7) | Tasklist (Camunda 8), or a custom UI on the API |
+| Users and permissions | Admin and the engine&apos;s own identity service | Identity, typically connected to an OIDC provider |
+| Analytics | Optimize | Optimize |
+| Integrations | Java code, external tasks, community connectors | Connectors and job workers in any language |
+
+## Editions and licences
+
+Licensing is the topic where I see the most outdated information in forum posts and internal wikis, because it changed more than once: Camunda 8 started with its own licence for the engine, and in October 2024 Camunda 8.6 changed the rules for production use of Self-Managed. As of 8.10 the situation looks like this.
+
+| Product | How it may be used |
+| --- | --- |
+| Camunda 8 SaaS | Paid service, with plans that differ in size and features. Trial clusters are available for evaluation. |
+| Camunda 8 Self-Managed, development and testing | Free. The source code of the components is available under the Camunda License 1.0. |
+| Camunda 8 Self-Managed, production | Requires an Enterprise licence since version 8.6. |
+| Camunda 7 Community Edition | Open source under Apache 2.0. Last release 7.24 in October 2025; no further releases. |
+| Camunda 7 Enterprise Edition | Paid subscription with support until April 2030, and paid extended support until April 2032. |
+| bpmn.io libraries, Desktop Modeler, Connector SDK | Open source; their licences did not change with Camunda 8.6. |
+
+<Rule>
+Source-available is not the same as open source. The code of Camunda 8 can be read, built and changed, but running Self-Managed in production needs a licence.
+</Rule>
+
+This distinction matters in architecture reviews. A team that downloads Camunda 8 Self-Managed, builds a system on it and plans to go live without a contract is planning something that the licence does not allow, and it is better to find that out before the first production deployment than after.
+
+## The ecosystem around the engines
+
+A large part of Camunda&apos;s influence comes from software that is not the engine. The modelling libraries of the [bpmn.io](https://bpmn.io/) project, bpmn-js, dmn-js and form-js, render and edit diagrams in the browser and are used far beyond Camunda; the diagrams on this site are displayed with bpmn-js. Desktop Modeler is built on the same libraries and can be extended with plugins, for example to add linting rules or company-specific element templates. [bpmnlint](https://github.com/bpmn-io/bpmnlint) checks models against rules such as "every gateway has a default flow", and its rules can run both in the modeler and in a build pipeline. Around these, the community maintains extensions, client libraries and connectors in the [Camunda Community Hub](https://github.com/camunda-community-hub) on GitHub, and reusable connectors and templates are shared through the Camunda Marketplace.
+
+For a consultant this ecosystem is often more useful than any single feature of the engine. A team that adds bpmnlint to its pipeline and a handful of element templates to its modeler gets more consistent models in a week than it would get from a modelling guideline document in a year. The [Hub and modelling tools](/knowledge/camunda/camunda-8/hub-and-modeler/) chapter of the Camunda 8 knowledge base goes into these tools in detail.
+
+## ProcessOS
+
+In May 2026, at CamundaCon, Camunda announced ProcessOS, which it describes as an agentic operating system for business processes. The idea is that AI agents help with the stages that come before and after a process is automated: discovering how a process actually runs, re-engineering it, building and deploying the result on Camunda, and improving it continuously against business goals. Teams work with it through coding agents and a project repository that keeps the organisation&apos;s knowledge about its processes, and process-mining tools can contribute to the discovery stage. The processes that come out of it run on the normal Camunda platform.
+
+As of December 2026, ProcessOS is available as a closed beta and early access for selected organisations, not as a generally available product. I describe it here so that the name is placed correctly on the map, but the rest of this section is about the platform that runs processes, which is where the day-to-day work of developers and operators happens.
+
+## Sources
+
+- [Camunda forks Activiti and launches Camunda BPM](https://camunda.com/blog/2013/03/camunda-forks-activiti-and-launches/) and [Camunda Platform 8: a 10-year journey](https://camunda.com/blog/2022/04/camunda-platform-8-a-10-year-journey/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/) and [Licensing update for Camunda 8 Self-Managed](https://camunda.com/blog/2024/04/licensing-update-camunda-8-self-managed/)
+- [Camunda 7 support announcements](https://docs.camunda.org/enterprise/announcement)
+- [Camunda announces ProcessOS](https://www.camunda.com/press-releases/camunda-announces-processos-an-agentic-operating-system-for-ai-first-enterprise-transformation/) and [ProcessOS product page](https://camunda.com/process-os)

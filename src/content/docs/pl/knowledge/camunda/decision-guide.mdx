@@ -1,0 +1,98 @@
+---
+title: "Przewodnik decyzyjny"
+description: "Trzy decyzje, które poprzedzają każdy projekt z Camundą: czy orkiestracja procesów pasuje do problemu, czy budować na Camundzie 7 czy 8 i czy uruchamiać Camundę 8 jako SaaS czy Self-Managed."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Zanim ktokolwiek narysuje diagram, projekt, który rozważa Camundę, musi odpowiedzieć na trzy pytania, a z mojego doświadczenia zaskakująco często odpowiada na nie w złej kolejności. Zespoły porównują SaaS i Self-Managed, zanim sprawdzą, czy w ogóle potrzebują silnika orkiestracji, albo wybierają wersję, bo zna ją kolega. Ta strona przechodzi przez trzy decyzje w kolejności, w jakiej od siebie zależą. Jest napisana jako przewodnik na pierwszą rozmowę, a nie jako zamiennik przyjrzenia się prawdziwemu systemowi.
+
+## Trzy decyzje po kolei
+
+<Steps>
+
+1. **Czy problem wymaga orkiestracji procesów?** Silnik się opłaca, gdy praca przechodzi przez kilka systemów albo osób, trwa na tyle długo, że musi przetrwać restarty, i musi być widoczna oraz łatwa do zmiany. Jeśli nic z tego nie zachodzi, prostsza będzie zwykła usługa albo kolejka komunikatów.
+
+2. **Camunda 7 czy Camunda 8?** Dla nowej pracy odpowiedź prawie zawsze brzmi: Camunda 8, bo Camunda 7 nie dostaje już nowych funkcji. Prawdziwe pytanie dotyczy istniejących systemów na Camundzie 7 i zależy od ich wielkości, umowy wsparcia i planów wobec nich.
+
+3. **SaaS czy Self-Managed?** Gdy wybrano Camundę 8, zostaje pytanie, kto utrzymuje klaster. Zależy to mniej od technologii, a bardziej od regulacji, lokalizacji danych i tego, ile pracy platformowej organizacja może wziąć na siebie.
+
+</Steps>
+
+## Decyzja 1: czy orkiestracja to właściwe narzędzie?
+
+Orkiestracja procesów rozwiązuje konkretny problem: koordynację ciągu kroków między usługami i ludźmi w czasie, z widocznym stanem każdej sprawy i możliwością reakcji, gdy krok się nie uda albo minie termin. Camunda jest w tym bardzo dobra, a do wszystkiego innego jest ciężkim narzędziem. Tabela zbiera sygnały, których szukam w pierwszej rozmowie.
+
+| Sygnał | Przemawia za silnikiem | Przemawia przeciw silnikowi |
+| --- | --- | --- |
+| Czas trwania jednej sprawy | Od minut do miesięcy, z czekaniem na ludzi, partnerów albo terminy | Od milisekund do sekund, wszystko w jednym żądaniu |
+| Liczba zaangażowanych systemów | Kilka usług, partnerzy zewnętrzni albo zespoły | Jedna usługa i jej własna baza |
+| Praca ludzka | Akceptacje, przeglądy, ręczne sprawdzenia, eskalacje | Brak albo jeden formularz kończący proces |
+| Potrzeba widoczności | Biznes pyta „gdzie jest ta sprawa i dlaczego stoi?” | Nikt nie musi widzieć pojedynczych spraw |
+| Tempo zmian | Przebieg często się zmienia, a biznes chce o nim rozmawiać na diagramie | Logika jest stabilna i należy tylko do programistów |
+| Obsługa błędów | Ponowienia, timeouty, kompensacja i ręczna naprawa są częścią wymagań | Nieudane żądanie wywołujący może po prostu powtórzyć |
+
+Trzy lub więcej sygnałów w środkowej kolumnie zwykle uzasadniają silnik. Gdy większość sygnałów jest w prawej kolumnie, odradzam Camundę, nawet jeśli zespół chciałby jej użyć. Silnik workflow tam, gdzie wystarczyłaby prosta usługa, dokłada klaster do utrzymania, krok modelowania do każdej zmiany i drugie miejsce, w którym żyje stan, a nic z tego niczego nie daje.
+
+<Rule>
+Wybieraj silnik dlatego, że proces trwa długo, przechodzi przez systemy albo ludzi i musi być widoczny, a nie dlatego, że w kodzie jest if z kilkoma gałęziami.
+</Rule>
+
+Jest też droga pośrednia, która zasługuje na zdanie. Niektóre zespoły potrzebują orkiestracji dla jednego czy dwóch przepływów, a dla reszty choreografii, czyli usług reagujących na swoje zdarzenia. To zdrowy układ. Orkiestracja nie jest dla firmy decyzją typu wszystko albo nic, a rozdział [Wdrażanie Camundy w organizacji](/pl/knowledge/camunda/adoption/) omawia, jak krok po kroku rozszerzać jej użycie.
+
+## Decyzja 2: Camunda 7 czy Camunda 8?
+
+Dla nowego systemu decyzja jest prosta. Camunda 7 dostała ostatnie wydanie z nowymi funkcjami w wersji 7.24 w październiku 2025 roku, jej Community Edition nie dostaje już żadnych wydań, a wsparcie Enterprise kończy się w kwietniu 2030 roku, z płatnym wsparciem rozszerzonym do kwietnia 2032. Rozpoczęcie dziś nowego systemu na Camundzie 7 oznacza start z migracją już wpisaną w plan. Jeśli zespół nie ma twardego powodu, na przykład istniejącej platformy, z którą musi być zgodny przez najbliższe lata, nowa praca idzie na Camundę 8.
+
+Dla istniejącego systemu na Camundzie 7 decyzja dotyczy czasu, a nie kierunku. Tabela zbiera sytuacje, które spotykam najczęściej.
+
+| Sytuacja | Rekomendacja |
+| --- | --- |
+| Camunda 7 Community Edition na produkcji | Zaplanuj przejście już teraz. Bez wydań nie ma poprawek bezpieczeństwa, więc albo migruj, albo kup wsparcie Enterprise na czas przejścia, albo świadomie przejdź na utrzymywany fork społeczności. |
+| Camunda 7 Enterprise, system aktywnie rozwijany | Zacznij migrację, póki zespół dobrze zna system. Nowe procesy buduj na Camundzie 8, a istniejące przenoś etapami. |
+| Camunda 7 Enterprise, stabilny system z małą liczbą zmian | Utrzymuj go na wspieranych poprawkach, ale miej datowany plan migracji na długo przed kwietniem 2030. |
+| Intensywne użycie delegatów Javy, listenerów i wspólnych transakcji | Spodziewaj się większego wysiłku i zacznij od analizy. [Porównanie](/pl/knowledge/camunda/comparison/) wyjaśnia, które nawyki wymagają przeróbki. |
+| Głównie external tasks i wywołania REST | Spodziewaj się umiarkowanego wysiłku; model programowania jest już bliski Camundzie 8. |
+| Wiele długo działających instancji, które trzeba przenieść, a nie wygasić | Zaplanuj migrację danych jawnie i wcześnie; to często najtrudniejsza część. |
+
+[Przewodnik migracji](/pl/knowledge/camunda/migration/) zamienia te sytuacje w plan i zawiera samoocenę, która szacuje wysiłek dla konkretnego systemu.
+
+## Decyzja 3: SaaS czy Self-Managed?
+
+Camunda 8 działa albo jako usługa utrzymywana przez Camundę, albo jako oprogramowanie instalowane samodzielnie, zwykle na Kubernetesie z oficjalnymi chartami Helm. Funkcjonalność jest w dużej mierze taka sama; różnica polega na tym, kto niesie pracę operacyjną i gdzie są dane.
+
+<Compare wrong="SaaS" right="Self-Managed" kind="options">
+  <div slot="weaker">
+    <p>Camunda uruchamia, skaluje, backupuje i aktualizuje klaster. Zespół dostaje działające środowisko w kilka minut i poświęca czas procesom, a nie infrastrukturze. Dane, łącznie ze zmiennymi procesów, są w chmurze Camundy w wybranym regionie, a rytm aktualizacji wyznacza harmonogram Camundy.</p>
+  </div>
+  <div slot="better">
+    <p>Klaster działa w Twoim centrum danych albo koncie chmurowym. Kontrolujesz lokalizację danych, dostęp sieciowy, termin aktualizacji i integrację z własnym dostawcą tożsamości. W zamian potrzebujesz ludzi, którzy utrzymają system rozproszony z drugim magazynem danych, monitoringiem i backupami, a od 8.6 użycie produkcyjne wymaga licencji Enterprise.</p>
+  </div>
+</Compare>
+
+Pytania poniżej zwykle rozstrzygają wybór w ciągu jednego spotkania. Każde, na które odpowiedź brzmi „tak”, przesuwa szalę w stronę Self-Managed.
+
+| Pytanie | Dlaczego ma znaczenie |
+| --- | --- |
+| Czy regulacje albo umowy zabraniają trzymania danych procesów w chmurze strony trzeciej? | Zmienne procesów często zawierają dane osobowe albo finansowe. Jeśli nie mogą opuścić Twojej infrastruktury, SaaS odpada, chyba że zmienne ograniczą się do odnośników i identyfikatorów. |
+| Czy silnik musi działać w sieci bez dostępu do internetu? | Środowiska odizolowane mogą korzystać tylko z Self-Managed. |
+| Czy organizacja już utrzymuje platformy Kubernetes z dyżurami? | Self-Managed staje się kolejnym obciążeniem dla istniejącego zespołu, a nie nową kompetencją do zbudowania. |
+| Czy musisz kontrolować dokładny termin aktualizacji albo uruchamiać kilka wersji obok siebie? | Self-Managed pozwala zdecydować, kiedy każdy klaster przechodzi na nową wersję. |
+| Czy potrzebujesz funkcji dostępnych tylko w Self-Managed, na przykład tenantów fizycznych w 8.10? | Niektóre możliwości pojawiają się najpierw w Self-Managed. Przed decyzją sprawdź aktualną listę funkcji. |
+
+Jeśli na wszystkie pytania odpowiedź brzmi „nie”, zaczynam z zespołami od SaaS. Usuwa to największe ryzyko pierwszego projektu na Camundzie 8, czyli spędzenie pierwszych miesięcy na infrastrukturze zamiast na procesach, a przejście później na Self-Managed jest możliwe, bo API są te same. Ruch odwrotny, czyli start na Self-Managed, żeby „zachować opcje”, zwykle kosztuje więcej, niż oszczędza.
+
+## Czego ten przewodnik nie rozstrzyga
+
+Trzy decyzje powyżej mówią, czy i jak używać Camundy. Nie określają rozmiaru klastra, nie wybierają między job workerami a konektorami i nie projektują procesów. Te pytania przychodzą później i omawia je [baza wiedzy Camundy 8](/pl/knowledge/camunda/camunda-8/), zwłaszcza rozdziały o architekturze, wdrożeniu i dobrych praktykach. Cena jest celowo pominięta: ceny licencji i SaaS zależą od umowy i zmieniają się w czasie, więc to temat na rozmowę z Camundą, a nie na tę stronę.
+
+## Źródła
+
+- [Ogłoszenia o wsparciu Camundy 7](https://docs.camunda.org/enterprise/announcement)
+- [Camunda licensing: what you need to know](https://camunda.com/blog/2024/10/camunda-licensing-what-you-need-to-know/)
+- [Three tenancy models, one platform](https://camunda.com/blog/2026/08/three-tenancy-models-one-platform-why-camunda-810-introduces-physical-tenants/) (tenanci fizyczni w 8.10)
+- [Dokumentacja Camundy 8](https://docs.camunda.io/)
