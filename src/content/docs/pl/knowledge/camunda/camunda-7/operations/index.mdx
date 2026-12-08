@@ -1,0 +1,93 @@
+---
+title: "Utrzymanie"
+description: "Camunda 7 na produkcji: poziomy historii i jej czyszczenie, strojenie job executora i wydajność bazy, bezpieczeństwo REST API i aplikacji webowych, aktualizacje między wersjami oraz tabela rozwiązywania typowych problemów."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Instalacje Camundy 7 często działają przez wiele lat, a problemy, które spotykają w piątym roku, są inne niż w pierwszych miesiącach. Sam silnik rzadko jest wąskim gardłem. Jest nim baza danych, a razem z nią historia rosnąca każdego dnia, job executor konkurujący o wiersze i aktualizacje odkładane, aż kilka z nich się nawarstwi. Ten rozdział zbiera to, co sprawdzam najpierw, gdy przejmuję działający system na Camundzie 7.
+
+<AtAGlance facts={[
+  { term: 'Największa dźwignia', value: 'poziom historii i czyszczenie historii' },
+  { term: 'Przepustowość', value: 'ustawienia job executora, indeksy bazy i pula połączeń' },
+  { term: 'Bezpieczeństwo', value: 'włączone autoryzacje, uwierzytelnione REST API, usunięty domyślny administrator' },
+  { term: 'Aktualizacje', value: 'o jedną wersję minor na raz, ze skryptami łatek bazy' },
+]} />
+
+## Poziomy historii i czyszczenie
+
+Poziom historii decyduje, ile silnik zapisuje do tabel `ACT_HI_`. `none` nie zapisuje nic, `activity` zapisuje instancje i aktywności, `audit`, domyślny, dodaje wartości zmiennych na koniec, a `full` zapisuje każdą zmianę zmiennej, każde pole formularza i więcej. Każdy krok w górę mnoży liczbę wierszy historii zapisywanych na instancję.
+
+<Compare wrong="Poziom historii full na wszelki wypadek" right="Audit z czyszczeniem od pierwszego dnia">
+  <div slot="weaker">
+    <p>Projekt przełącza się na <code>full</code>, bo może się przydać do debugowania. Każda zmiana zmiennej staje się wierszem historii, tabele historii rosną o miliony wierszy miesięcznie, zapytania w Cockpicie zwalniają, a pierwsze czyszczenie trwa całymi dniami.</p>
+  </div>
+  <div slot="better">
+    <p>Projekt zostaje przy <code>audit</code>, ustawia dla każdego procesu czas życia historii zgodny z wymaganiami prawnymi i co noc uruchamia czyszczenie historii w oknie wsadowym. Baza ma przewidywalny rozmiar, a debugowanie opiera się na logach i przechowywanych danych audytowych.</p>
+  </div>
+</Compare>
+
+Czyszczenie historii usuwa historię zakończonych instancji po upływie ich czasu życia. Zalecana strategia czasu usunięcia (removal time) zapisuje datę usunięcia na każdym wierszu historii w chwili zakończenia instancji, więc czyszczenie może usuwać wiersze po dacie bez złączeń, co na dużych tabelach jest znacznie szybsze. Czyszczenie działa jako job w skonfigurowanym oknie wsadowym, na przykład w nocy, i może pracować równolegle na kilku wątkach.
+
+<Rule>
+Każda definicja procesu potrzebuje czasu życia historii, który ktoś zaakceptował, a czyszczenie musi działać codziennie.
+</Rule>
+
+## Wydajność
+
+| Obszar | Co sprawdzić | Typowa poprawa |
+| --- | --- | --- |
+| Baza danych | Wolne zapytania, brakujące indeksy na business key i zmiennych używanych w zapytaniach, rozmiary tabel | Indeksy pod własne wzorce zapytań, regularne statystyki, wyczyszczona historia |
+| Job executor | Rozmiar pobrania, rozmiar puli wątków, czas blokady, odstęp przy nieudanych pobraniach | Pula dopasowana do puli połączeń bazy, rozmiar pobrania dopasowany do czasu trwania jobów |
+| Zmienne | Duże serializowane obiekty, dokumenty JSON, wiele zmiennych na instancję | Przechowywać odwołania, a nie dokumenty; zmienne małe i proste |
+| Model | Długie synchroniczne łańcuchy, brak granic asynchronicznych, złączenia równoległe z jobami niewyłącznymi | Punkty zapisu przed wywołaniami zewnętrznymi, joby wyłączne, mniej konfliktów optimistic locking |
+| Zapytania | Zapytania o zadania i instancje z filtrami po zmiennych we własnych aplikacjach | Dane biznesowe w tabelach biznesowych, stronicowanie, filtry po indeksowanych kolumnach |
+
+Job executor wymaga szczególnej uwagi w klastrach. Zbyt wiele wątków na węzeł konkuruje o te same wiersze i zamiast przepustowości daje konflikty optimistic locking, a czas blokady krótszy niż najdłuższy job prowadzi do dwukrotnego wykonania tego samego joba. Metryki silnika w tabeli `ACT_RU_METER_LOG` i komunikaty job executora w logach pokazują, czy pobieranie nadąża za obciążeniem.
+
+## Bezpieczeństwo
+
+Ustawienia domyślne Camundy 7 są dobrane pod szybki start, a nie pod produkcję. Autoryzacje są wyłączone, dopóki się ich nie włączy, REST API w wielu konfiguracjach nie wymaga uwierzytelnienia, a konfiguracje startowe tworzą użytkownika demo albo administratora ze znanym hasłem. Lista kontrolna przed produkcją zawsze zawiera więc te same punkty: włączyć autoryzacje i zdefiniować je dla grup, postawić uwierzytelnianie przed REST API, połączyć tożsamość z LDAP albo logowaniem jednokrotnym, usunąć użytkowników demo, trzymać aplikacje webowe za TLS i ograniczyć wdrażanie skryptów i modeli do pipeline’u dostarczania.
+
+## Aktualizacje
+
+<Steps>
+
+1. **Przeczytaj przewodnik migracji dla każdej wersji minor.** Każdy przewodnik wymienia zmiany w bazie, zmienione ustawienia domyślne i usunięte funkcje między dwiema kolejnymi wersjami minor.
+
+2. **Najpierw zaktualizuj bazę.** Uruchom skrypty łatek dla swojej bazy od starej do nowej wersji, po jednej wersji minor.
+
+3. **Zaktualizuj silnik i biblioteki.** Zaktualizuj zależności Camundy, wersję Spring Boota wspieraną przez wersję docelową oraz rozszerzenia społecznościowe zależne od wersji silnika.
+
+4. **Przetestuj na danych podobnych do produkcyjnych.** Uruchom testy procesów, uruchom i kontynuuj prawdziwe instancje, sprawdź własne wtyczki i zapytania na nowym schemacie.
+
+5. **Wdróż.** Aktualizacja krocząca jest możliwa między kolejnymi wersjami minor, bo węzły silnika w poprzedniej wersji minor nadal działają na już załatanej bazie, podczas gdy wymienia się je po kolei.
+
+</Steps>
+
+Ponieważ 7.24 jest ostatnią wersją minor, klientów Enterprise czekają już tylko wydania poprawkowe i aktualizacje środowisk. Instalacje, które wciąż są kilka wersji minor w tyle, powinny najpierw dogonić 7.24, zarówno żeby pozostać we wsparciu, jak i dlatego, że każda ścieżka migracji, do Camundy 8 albo do forka, zaczyna się właśnie tam.
+
+## Rozwiązywanie problemów
+
+| Objaw | Zwykła przyczyna | Co zrobić |
+| --- | --- | --- |
+| Wiele incydentów po krótkiej awarii | Ponowienia bez odstępu | Ustawić `failedJobRetryTimeCycle` z rosnącymi odstępami |
+| Częsty `OptimisticLockingException` | Joby niewyłączne, złączenia równoległe, komunikaty ścigające się z jobami | Zostawić joby wyłączne, dodać punkty zapisu, korelować komunikaty po jobie |
+| Joby wykonywane dwa razy | Czas blokady krótszy niż czas trwania joba | Wydłużyć czas blokady albo skrócić joby granicami asynchronicznymi |
+| Bardzo wolny Cockpit | Ogromne tabele historii | Włączyć czyszczenie, obniżyć poziom historii, dodać indeksy |
+| Kończenie zadania użytkownika zawodzi | Praca po zadaniu działa w transakcji użytkownika | Dodać `asyncAfter` do zadania użytkownika albo `asyncBefore` do kolejnego kroku |
+| Instancje stoją bez incydentu | Czekają na komunikat opublikowany, zanim powstała subskrypcja | Camunda 7 nie buforuje komunikatów: korelować dopiero, gdy instancja czeka, albo ponawiać korelację |
+
+## Źródła
+
+- [History and audit event log](https://docs.camunda.org/manual/latest/user-guide/process-engine/history/)
+- [History cleanup](https://docs.camunda.org/manual/latest/user-guide/process-engine/history/history-cleanup/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)
+- [Security instructions](https://docs.camunda.org/security/)
+- [Update and migration guides](https://docs.camunda.org/manual/latest/update/minor/)

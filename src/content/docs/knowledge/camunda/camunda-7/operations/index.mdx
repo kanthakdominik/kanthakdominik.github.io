@@ -1,0 +1,93 @@
+---
+title: "Operations"
+description: "Running Camunda 7 in production: history levels and history cleanup, job executor tuning and database performance, security of the REST API and web applications, upgrades between versions, and a troubleshooting table for common problems."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 7 installations often run for many years, and the problems they meet in year five are different from those of the first months. The engine itself is rarely the bottleneck. The database is, and with it the history that grows every day, the job executor that competes for rows, and the upgrades that were postponed until several of them piled up. This chapter collects what I check first when I take over a running Camunda 7 system.
+
+<AtAGlance facts={[
+  { term: 'Biggest lever', value: 'history level and history cleanup' },
+  { term: 'Throughput', value: 'job executor settings, database indexes and connection pool' },
+  { term: 'Security', value: 'authorizations on, REST API authenticated, default admin removed' },
+  { term: 'Upgrades', value: 'one minor version at a time, with the database patch scripts' },
+]} />
+
+## History levels and cleanup
+
+The history level decides how much the engine writes to the `ACT_HI_` tables. `none` writes nothing, `activity` records instances and activities, `audit`, the default, adds variable values at completion, and `full` records every variable change, every form field and more. Each step up multiplies the number of history rows written per instance.
+
+<Compare wrong="History level full by default" right="Audit, with cleanup from day one">
+  <div slot="weaker">
+    <p>The project switches to <code>full</code> because it might be useful for debugging. Every variable update becomes a history row, the history tables grow by millions of rows per month, queries in Cockpit slow down, and the first cleanup run takes days.</p>
+  </div>
+  <div slot="better">
+    <p>The project stays on <code>audit</code>, sets a history time to live per process that matches legal requirements, and runs history cleanup every night in a batch window. The database stays a predictable size, and debugging relies on logs and the audit data that is kept.</p>
+  </div>
+</Compare>
+
+History cleanup removes history of finished instances after their time to live. The recommended removal-time strategy stores the removal date on each history row when the instance ends, so cleanup can delete rows by date without joins, which is much faster on large tables. Cleanup runs as a job in a configured batch window, for example at night, and can be parallelised on several threads.
+
+<Rule>
+Every process definition needs a history time to live that someone has agreed to, and cleanup must run every day.
+</Rule>
+
+## Performance
+
+| Area | What to check | Typical improvement |
+| --- | --- | --- |
+| Database | Slow queries, missing indexes on business keys and variables used in queries, table sizes | Indexes for your own query patterns, regular statistics, cleaned history |
+| Job executor | Acquisition size, thread pool size, lock time, backoff on failed acquisitions | Pool sized to the database connection pool, acquisition size matched to job duration |
+| Variables | Large serialized objects, JSON documents, many variables per instance | Store references, not documents; keep variables small and primitive |
+| Model | Long synchronous chains, missing async boundaries, parallel joins with non-exclusive jobs | Save points before external calls, exclusive jobs, fewer optimistic locking conflicts |
+| Queries | Task and instance queries with variable filters in custom applications | Business data in business tables, paging, filters on indexed columns |
+
+The job executor deserves special care in clusters. Too many threads per node compete for the same rows and produce optimistic locking conflicts instead of throughput, and a lock time shorter than the longest job leads to the same job being executed twice. Engine metrics in the `ACT_RU_METER_LOG` table and the job executor log messages show whether acquisition keeps up with the load.
+
+## Security
+
+The Camunda 7 defaults are tuned for getting started, not for production. Authorizations are off unless enabled, the REST API is unauthenticated in many setups, and quick-start configurations create a demo or admin user with a known password. A production checklist therefore always contains the same points: enable authorizations and define them per group, put authentication in front of the REST API, connect identity to LDAP or single sign-on, remove demo users, keep the web applications behind TLS, and restrict the deployment of scripts and models to the delivery pipeline.
+
+## Upgrades
+
+<Steps>
+
+1. **Read the migration guide for each minor version.** Each guide lists database changes, changed defaults and removed features between two consecutive minor versions.
+
+2. **Upgrade the database first.** Run the patch scripts for your database from the old to the new version, one minor version at a time.
+
+3. **Upgrade the engine and the libraries.** Update the Camunda dependencies, the Spring Boot version supported by the target version, and community extensions that depend on the engine version.
+
+4. **Test with production-like data.** Run the process tests, start and continue real instances, and check custom plugins and queries against the new schema.
+
+5. **Roll out.** A rolling upgrade is possible between consecutive minor versions, because engine nodes of the previous minor version keep working against the already patched database while they are replaced one by one.
+
+</Steps>
+
+Since 7.24 is the last minor version, the remaining upgrades for enterprise customers are patch releases and environment updates. Installations that are still several minor versions behind should catch up to 7.24 first, both to stay supported and because every migration path, to Camunda 8 or to a fork, starts from there.
+
+## Troubleshooting
+
+| Symptom | Usual cause | What to do |
+| --- | --- | --- |
+| Many incidents after a short outage | Retries without delay | Set `failedJobRetryTimeCycle` with growing intervals |
+| Frequent `OptimisticLockingException` | Non-exclusive jobs, parallel joins, messages racing with jobs | Keep jobs exclusive, add save points, correlate messages after the job |
+| Jobs executed twice | Lock time shorter than job duration | Increase lock time or shorten jobs with asynchronous boundaries |
+| Cockpit very slow | Huge history tables | Enable cleanup, lower the history level, add indexes |
+| User task completion fails | Work after the task runs in the user&apos;s transaction | Add `asyncAfter` to the user task or `asyncBefore` to the next step |
+| Instances stuck without incident | Waiting for a message that was published before the subscription existed | Camunda 7 does not buffer messages: correlate after the instance waits, or retry correlation |
+
+## Sources
+
+- [History and audit event log](https://docs.camunda.org/manual/latest/user-guide/process-engine/history/)
+- [History cleanup](https://docs.camunda.org/manual/latest/user-guide/process-engine/history/history-cleanup/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)
+- [Security instructions](https://docs.camunda.org/security/)
+- [Update and migration guides](https://docs.camunda.org/manual/latest/update/minor/)
