@@ -17,7 +17,7 @@ W Camundzie 8 twój kod nigdy nie działa wewnątrz silnika. Silnik przechowuje 
   { term: 'Jednostka pracy', value: '<strong>job</strong>, tworzony przez silnik dla zadania serwisowego i pobierany przez workera' },
   { term: 'Java', value: '<code>CamundaClient</code> i <code>camunda-spring-boot-starter</code> (domyślnie Spring Boot 4.1)' },
   { term: 'Główne API', value: 'Orchestration Cluster REST API (v2), domyślny protokół klientów od 8.8' },
-  { term: 'Inne języki', value: 'oficjalne SDK dla TypeScriptu i Pythona, C# dochodzi do pełnego wsparcia; Go i Rust w technical preview' },
+  { term: 'Inne języki', value: 'oficjalne SDK dla TypeScriptu, Pythona i C#; Go i Rust w technical preview' },
 ]} />
 
 ## Model job workera
@@ -55,7 +55,7 @@ Każdy job może wykonać się więcej niż raz, więc każdy worker musi być n
 
 ## Java: CamundaClient i starter Spring Boot
 
-Dla Javy Camunda 8.10 udostępnia bibliotekę `CamundaClient` i zbudowany na niej starter Spring Boot. Obie zastępują `ZeebeClient` i Spring Zeebe SDK, które zostały oznaczone jako przestarzałe w 8.8 i nie powinny być używane w nowym kodzie; zespoły aktualizujące do 8.10 muszą przejść na nowe nazwy. Starter jest publikowany jako `io.camunda:camunda-spring-boot-starter` i celuje w Spring Boot 4.1, a dla aplikacji, które zostają na Spring Boot 3.5, istnieje osobny `camunda-spring-boot-3-starter`. Wymaga Javy 17 lub nowszej.
+Dla Javy Camunda 8.10 udostępnia bibliotekę `CamundaClient` i zbudowany na niej starter Spring Boot. Obie zastępują `ZeebeClient` i Spring Zeebe SDK, które zostały oznaczone jako przestarzałe w 8.8 i usunięte w 8.10, więc zespoły aktualizujące do 8.10 muszą przejść na nowe nazwy. Starter jest publikowany jako `io.camunda:camunda-spring-boot-starter` i celuje w Spring Boot 4.1, a dla aplikacji, które zostają na Spring Boot 3.5, istnieje osobny `camunda-spring-boot-3-starter`. Wymaga Javy 17 lub nowszej.
 
 Ze starterem worker jest zwykłą metodą z adnotacją. Typ joba domyślnie odpowiada nazwie metody, zmienne są wstrzykiwane po nazwie, a job kończy się automatycznie, gdy metoda zwróci wynik.
 
@@ -104,7 +104,7 @@ Worker działa w twojej aplikacji i rozmawia z klastrem przez sieć. Zakończeni
 
 ## Orchestration Cluster REST API
 
-Od 8.8 głównym API Camundy 8 jest Orchestration Cluster REST API, nazywane też API v2. Jedno API obejmuje to, co wcześniej było rozproszone po kilku: wdrażanie zasobów, uruchamianie i modyfikację instancji procesów, publikowanie komunikatów, aktywowanie i kończenie jobów, pracę z zadaniami użytkownika oraz wyszukiwanie danych, które pokazują Operate i Tasklist. Klient Javy domyślnie używa REST, a do gRPC sięga tylko tam, gdzie to konieczne; jedną właściwością można przełączyć go na preferowanie gRPC. Starsze API poszczególnych komponentów, Operate i Tasklist (v1), zostały oznaczone jako przestarzałe w 8.8, a nowy kod powinien korzystać wyłącznie z v2.
+Od 8.8 głównym API Camundy 8 jest Orchestration Cluster REST API, nazywane też API v2. Jedno API obejmuje to, co wcześniej było rozproszone po kilku: wdrażanie zasobów, uruchamianie i modyfikację instancji procesów, publikowanie komunikatów, aktywowanie i kończenie jobów, pracę z zadaniami użytkownika oraz wyszukiwanie danych, które pokazują Operate i Tasklist. Klient Javy domyślnie używa REST, a do gRPC sięga tylko tam, gdzie to konieczne; jedną właściwością można przełączyć go na preferowanie gRPC. Starsze API poszczególnych komponentów, Operate i Tasklist (v1), zostały oznaczone jako przestarzałe w 8.8 i usunięte w 8.10, więc zostało tylko v2.
 
 Ponieważ API jest opisane specyfikacją OpenAPI, każdy język z klientem HTTP może używać go bezpośrednio. W praktyce, przy czymś więcej niż kilku wywołaniach, SDK oszczędza pracę: obsługuje uwierzytelnianie, ponowienia i backpressure oraz dostarcza pętlę workera.
 
@@ -115,7 +115,7 @@ Ponieważ API jest opisane specyfikacją OpenAPI, każdy język z klientem HTTP 
 | Java | Oficjalny | `CamundaClient` i starter Spring Boot; wersjonowane razem z platformą |
 | TypeScript / Node.js | Oficjalny | Nowsze SDK jest generowane ze specyfikacji REST API; starszy pakiet `@camunda8/sdk` jest nadal utrzymywany |
 | Python | Oficjalny od 8.9 | Generowany ze specyfikacji REST API |
-| C# | Pełne wsparcie zapowiedziane na 8.10 | W 8.9 był w technical preview |
+| C# | Oficjalny w 8.10 | W 8.9 był w technical preview |
 | Go | Technical preview | Generowany klient REST plus worker oparty na job streamingu |
 | Rust | Technical preview | Generowany klient REST plus ręcznie napisane środowisko uruchomieniowe |
 

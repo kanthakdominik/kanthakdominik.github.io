@@ -17,7 +17,7 @@ In Camunda 8 your code never runs inside the engine. The engine keeps the state 
   { term: 'Unit of work', value: 'a <strong>job</strong>, created by the engine for a service task and taken by a worker' },
   { term: 'Java', value: '<code>CamundaClient</code> and <code>camunda-spring-boot-starter</code> (Spring Boot 4.1 by default)' },
   { term: 'Main API', value: 'Orchestration Cluster REST API (v2), the default protocol of the clients since 8.8' },
-  { term: 'Other languages', value: 'official SDKs for TypeScript and Python, C# reaching full support; Go and Rust in technical preview' },
+  { term: 'Other languages', value: 'official SDKs for TypeScript, Python and C#; Go and Rust in technical preview' },
 ]} />
 
 ## The job worker model
@@ -55,7 +55,7 @@ Every job may be executed more than once, so every worker should be safe to run 
 
 ## Java: CamundaClient and the Spring Boot starter
 
-For Java, Camunda 8.10 provides the `CamundaClient` library and a Spring Boot starter built on top of it. Both replace `ZeebeClient` and the Spring Zeebe SDK, which were deprecated in 8.8 and should not be used for new code; teams upgrading to 8.10 have to move to the new names. The starter is published as `io.camunda:camunda-spring-boot-starter` and targets Spring Boot 4.1, with a separate `camunda-spring-boot-3-starter` for applications still on Spring Boot 3.5. It requires Java 17 or newer.
+For Java, Camunda 8.10 provides the `CamundaClient` library and a Spring Boot starter built on top of it. Both replace `ZeebeClient` and the Spring Zeebe SDK, which were deprecated in 8.8 and removed in 8.10, so teams upgrading to 8.10 have to move to the new names. The starter is published as `io.camunda:camunda-spring-boot-starter` and targets Spring Boot 4.1, with a separate `camunda-spring-boot-3-starter` for applications still on Spring Boot 3.5. It requires Java 17 or newer.
 
 With the starter, a worker is an annotated method. The job type defaults to the method name, variables are injected by name, and the job is completed automatically when the method returns.
 
@@ -104,7 +104,7 @@ A `JavaDelegate` runs inside the engine, in the same thread and usually the same
 
 ## The Orchestration Cluster REST API
 
-Since 8.8 the main API of Camunda 8 is the Orchestration Cluster REST API, also called API v2. One API covers what used to be spread across several: deploying resources, starting and modifying process instances, publishing messages, activating and completing jobs, working with user tasks, and searching the data that Operate and Tasklist show. The Java client uses REST by default and falls back to gRPC only where needed, and you can switch it to prefer gRPC with a single property. The older per-component APIs of Operate and Tasklist (v1) were deprecated in 8.8, and new code should use only v2.
+Since 8.8 the main API of Camunda 8 is the Orchestration Cluster REST API, also called API v2. One API covers what used to be spread across several: deploying resources, starting and modifying process instances, publishing messages, activating and completing jobs, working with user tasks, and searching the data that Operate and Tasklist show. The Java client uses REST by default and falls back to gRPC only where needed, and you can switch it to prefer gRPC with a single property. The older per-component APIs of Operate and Tasklist (v1) were deprecated in 8.8 and removed in 8.10, so only v2 remains.
 
 Because the API is described by an OpenAPI specification, any language with an HTTP client can use it directly. In practice, for anything beyond a few calls, an SDK saves work: it handles authentication, retries and backpressure, and it provides a worker loop.
 
@@ -115,7 +115,7 @@ Because the API is described by an OpenAPI specification, any language with an H
 | Java | Official | `CamundaClient` and the Spring Boot starter; versioned together with the platform |
 | TypeScript / Node.js | Official | The newer SDK is generated from the REST API specification; the older `@camunda8/sdk` package is still maintained |
 | Python | Official since 8.9 | Generated from the REST API specification |
-| C# | Full support announced for 8.10 | Was a technical preview in 8.9 |
+| C# | Official in 8.10 | Was a technical preview in 8.9 |
 | Go | Technical preview | Generated REST client plus a worker based on job streaming |
 | Rust | Technical preview | Generated REST client plus a hand-written runtime |
 

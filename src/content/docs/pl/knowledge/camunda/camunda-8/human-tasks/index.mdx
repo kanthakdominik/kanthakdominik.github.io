@@ -1,0 +1,110 @@
+---
+title: "Zadania ludzkie"
+description: "Jak ludzie biorą udział w procesach Camundy 8.10: zadania użytkownika Camundy i ich cykl życia, przypisywanie i priorytety, Camunda Forms, Tasklist i integracje z komunikatorami oraz własny interfejs zadań na REST API."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Większość procesów biznesowych nie jest w pełni zautomatyzowana. Gdzieś człowiek zatwierdza kredyt, sprawdza dokument, którego model nie zdołał odczytać, albo decyduje, co zrobić z nietypową sprawą. W BPMN ten moment to zadanie użytkownika, a w Camundzie 8 obsługuje je sam silnik, a nie worker: Zeebe tworzy zadanie, przechowuje jego stan i czeka, aż ktoś je zakończy w Tasklist, w komunikatorze albo we własnej aplikacji. Ten rozdział opisuje, jak takie zadanie żyje, jak trafia do właściwej osoby i jak wybrać między gotowym interfejsem a własnym.
+
+<AtAGlance facts={[
+  { term: 'Element', value: '<strong>zadanie użytkownika Camundy</strong> (Camunda user task), zarządzane przez silnik; starsze zadania oparte na jobach są przestarzałe' },
+  { term: 'Kto je widzi', value: 'osoba przypisana, użytkownicy kandydaci i grupy kandydatów, ustawiane na stałe albo wyrażeniami FEEL' },
+  { term: 'Formularze', value: 'Camunda Forms podpięte po ID albo odwołanie do własnego formularza' },
+  { term: 'Gdzie pracują ludzie', value: 'Tasklist, Slack i Microsoft Teams albo własny interfejs na REST API' },
+]} />
+
+## Zadania użytkownika Camundy
+
+<BpmnSymbol name="task-user" size={28} /> Zadanie użytkownika w modelu wdrażanym na Camundę 8.10 powinno być zadaniem użytkownika Camundy, oznaczonym w XML rozszerzeniem `zeebe:userTask` i wybieranym w Modelerze domyślnie. Zanim w 8.5 pojawiły się zadania użytkownika Camundy, zadania użytkownika były implementowane jako joby specjalnego typu, które Tasklist aktywował jak worker. Ten sposób jest przestarzały: nie obsługuje listenerów zadań użytkownika, nie pojawia się w ten sam sposób w REST API zadań, a wyszukiwanie zadań opartych na jobach usunięto w 8.10. Modele, które wciąż je zawierają, warto przestawić, co zwykle oznacza zmianę jednej właściwości na zadanie i migrację działających instancji.
+
+Cykl życia zadania użytkownika Camundy jest prosty, a każdy jego krok można obserwować albo zmieniać [listenerem zadania użytkownika](/pl/knowledge/camunda/camunda-8/modelling/#listenery-wykonania-i-zadań-użytkownika).
+
+<Steps>
+
+1. **Zadanie powstaje.** Gdy dociera token, Zeebe oblicza wyrażenia przypisania, daty i priorytet, a zadanie pojawia się u osób, które mogą je widzieć.
+
+2. **Ktoś je przejmuje.** Użytkownik przypisuje zadanie sobie albo przypisuje je kierownik lub listener. Przypisanie może się zmieniać wiele razy; zwolnienie zadania oddaje je z powrotem grupie.
+
+3. **Osoba nad nim pracuje.** Czyta dane, wypełnia formularz i może zapisać wersję roboczą. Atrybuty, takie jak termin czy grupy kandydatów, można zmieniać, dopóki zadanie jest otwarte.
+
+4. **Zadanie zostaje zakończone.** Użytkownik wysyła formularz, przesłane wartości stają się zmiennymi zadania, a mapowania wyjściowe decydują, co trafia do procesu. Token rusza dalej.
+
+5. **Albo zadanie zostaje anulowane.** Przerywające zdarzenie brzegowe, końcowe zdarzenie zakończenia albo anulowana instancja usuwa zadanie; listenery mogą zareagować także na to.
+
+</Steps>
+
+## Jak zadanie trafia do właściwej osoby
+
+Każde zadanie użytkownika ma niewielki zestaw atrybutów, które decydują, kto je widzi i w jakiej kolejności. Wszystkie przyjmują wyrażenia FEEL i w ten sposób model wyraża reguły w rodzaju „zespół opiekuna sprawy” albo „za trzy dni robocze” bez wpisywania nazwisk na sztywno.
+
+| Atrybut | Znaczenie | Typowe wyrażenie |
+| --- | --- | --- |
+| Osoba przypisana | Jedna osoba, która teraz pracuje nad zadaniem | `= case.owner` |
+| Grupy kandydatów | Grupy, których członkowie mogą przejąć zadanie | `= ["claims-" + region]` |
+| Użytkownicy kandydaci | Konkretne osoby, które mogą przejąć zadanie | `= reviewers` |
+| Termin | Do kiedy zadanie powinno być wykonane | `= now() + duration("P3D")` |
+| Data kontroli | Kiedy ktoś powinien do niego wrócić | `= now() + duration("P1D")` |
+| Priorytet | Kolejność na liście, od 0 do 100, domyślnie 50 | `= if amount > 10000 then 80 else 50` |
+
+W praktyce większość pracy wykonują grupy kandydatów. Przypisanie zadania wprost do konkretnej osoby w modelu czyni proces kruchym: urlopy, zwolnienia lekarskie i zmiany w zespołach wymagają wtedy zmian w danych albo w modelach. Grupa o czytelnej nazwie, wypełniana przez dostawcę tożsamości, przetrwa to wszystko, a listener nadal może wybrać konkretną osobę, gdy reguła jest bardziej złożona niż wyrażenie, na przykład „najmniej obciążony członek zespołu”.
+
+<Rule>
+Kieruj zadania do grup, a wybór osoby zostaw ludziom albo listenerom; nazwiska trzymaj w danych, nigdy w modelu.
+</Rule>
+
+## Formularze i interfejsy zadań
+
+Camunda Forms to definicje formularzy w JSON, edytowane w Modelerze i wyświetlane przez Tasklist za pomocą otwartej biblioteki form-js. Formularz jest podpinany do zadania użytkownika albo zdarzenia startowego po swoim ID i wdrażany razem z procesem, więc właściwa wersja formularza idzie w parze z właściwą wersją procesu. Formularze osadzone, które przechowywały cały formularz wewnątrz XML BPMN, są w 8.10 przestarzałe dla zdarzeń startowych, a formularze podpinane po ID są zalecanym sposobem wszędzie. Gdy zadanie potrzebuje interfejsu, którego formularz nie wyrazi, może zamiast tego nieść odwołanie do zewnętrznego formularza, a sposób jego wyświetlenia określa twoja aplikacja.
+
+<Compare kind="options" wrong="Tasklist z Camunda Forms" right="Własny interfejs zadań na API">
+  <div slot="weaker">
+    <p>Szybki start i nic do budowania ani utrzymywania. Formularze obsługują walidację, pola warunkowe, dynamiczne listy i dokumenty, a zmiany wdraża się razem z procesem. Pasuje do wewnętrznej pracy back-office, gdzie użytkownicy akceptują standardowy wygląd, a lista zadań jest miejscem, w którym spędzają cały dzień.</p>
+  </div>
+  <div slot="better">
+    <p>Pełna kontrola nad wyglądem, nawigacją i danymi z innych systemów. Aplikacja pobiera zadania przez endpointy wyszukiwania REST API, przypisuje je i kończy, a może też osadzić je w portalu, z którego ludzie już korzystają. Kosztuje to programowanie i utrzymanie, ale opłaca się przy zadaniach dla klientów albo bardzo wyspecjalizowanych ekranach.</p>
+  </div>
+</Compare>
+
+Pomiędzy tymi dwoma rozwiązaniami są integracje z komunikatorami. Od 8.10 Camunda for Slack pozwala wyświetlać, przejmować i kończyć zadania w oknie Slacka oraz subskrybować kanały na nowe zadania, a Camunda for Microsoft Teams kieruje zadania na kanały i do czatów grupowych. Przy krótkich zatwierdzeniach często całkowicie zwalnia to ludzi z otwierania Tasklist.
+
+Sam Tasklist w 8.10 dzieli jedną aplikację z Operate i Admin, więc to samo logowanie i ta sama nawigacja prowadzą do pracy, monitorowania i administracji. Starsze API Tasklist (v1) usunięto w 8.10, a każdy własny interfejs korzysta teraz z endpointów zadań użytkownika w Orchestration Cluster REST API.
+
+## Czym to się różni od Camundy 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+Zadanie należy do silnika, a interfejs rozmawia z nim przez REST API. Formularze to definicje JSON wyświetlane przez form-js, a logika wokół zadania działa w listenerach zadań użytkownika, czyli jobach obsługiwanych przez workery. Zakończenie zadania nie uruchamia twojego kodu wewnątrz silnika.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+Silnik przechowuje zadania w swojej bazie, a javowy `TaskService` albo REST API je odczytuje i kończy. Formularze były osadzonymi formularzami HTML, formularzami generowanymi albo, w późniejszych wersjach, Camunda Forms, a task listenery były klasami Javy albo skryptami wykonywanymi w transakcji silnika. Kod, który polegał na tym, że task listener zmienia zmienne procesu podczas zakończenia zadania, trzeba przeprojektować, bo listenery zadań użytkownika w Camundzie 8 nie mogą ustawiać zmiennych procesu.
+
+</TabItem>
+</Tabs>
+
+## Typowe błędy przy zadaniach ludzkich
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Przypisywanie zadań do konkretnych osób w modelu | Praca staje, gdy ktoś jest nieobecny | Używać grup kandydatów i reguł przypisania w listenerach |
+| Brak terminu i daty kontroli | Stare zadania giną wśród nowych | Ustawiać daty z reguł biznesowych i sortować po nich |
+| Formularz jako ekran wprowadzania danych dla połowy procesu | Formularze rosną i stają się kruche | Podzielić pracę na kilka zadań albo zbudować dedykowany interfejs |
+| Timer brzegowy, który anuluje zadanie bez wiedzy kogokolwiek | Praca znika z listy | Do przypomnień i eskalacji użyć timera nieprzerywającego |
+| Pozostawienie zadań opartych na jobach | Brak funkcji i listenerów | Przejść na zadania użytkownika Camundy i zmigrować instancje |
+
+## Źródła
+
+- [User tasks](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)
+- [User task listeners](https://docs.camunda.io/docs/components/concepts/user-task-listeners/)
+- [Camunda Forms](https://docs.camunda.io/docs/components/modeler/forms/camunda-forms-reference/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

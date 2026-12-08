@@ -1,0 +1,110 @@
+---
+title: "Human tasks"
+description: "How people take part in Camunda 8.10 processes: Camunda user tasks and their lifecycle, assignment and priorities, Camunda Forms, Tasklist and its chat integrations, and building your own task UI on the REST API."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Most business processes are not fully automated. Somewhere a person approves a loan, checks a document that a model could not read, or decides what to do with an unusual case. In BPMN that moment is a user task, and in Camunda 8 it is handled by the engine itself rather than by a worker: Zeebe creates the task, keeps its state, and waits until someone completes it through Tasklist, a chat tool or your own application. This chapter describes how such a task lives, how it reaches the right person, and how to choose between the ready-made UI and building your own.
+
+<AtAGlance facts={[
+  { term: 'Element', value: '<strong>Camunda user task</strong>, managed by the engine; the older job-based user tasks are deprecated' },
+  { term: 'Who sees it', value: 'assignee, candidate users and candidate groups, set statically or by FEEL expressions' },
+  { term: 'Forms', value: 'Camunda Forms linked by ID, or a reference to your own form' },
+  { term: 'Where people work', value: 'Tasklist, Slack and Microsoft Teams, or your own UI on the REST API' },
+]} />
+
+## Camunda user tasks
+
+<BpmnSymbol name="task-user" size={28} /> A user task in a model deployed to Camunda 8.10 should be a Camunda user task, marked in the XML with the `zeebe:userTask` extension and selected by default in the Modeler. Before Camunda user tasks arrived in 8.5, user tasks were implemented as jobs of a special type that Tasklist activated like a worker. That design is deprecated: it does not support user task listeners, it does not appear in the REST API for user tasks in the same way, and search for job-based tasks was removed in 8.10. Models that still contain them should be switched, which usually takes one property change per task and a migration of running instances.
+
+The lifecycle of a Camunda user task is simple, and every step can be observed or influenced by a [user task listener](/knowledge/camunda/camunda-8/modelling/#execution-and-user-task-listeners).
+
+<Steps>
+
+1. **The task is created.** When the token arrives, Zeebe evaluates the assignment expressions, dates and priority, and the task appears for the people who may see it.
+
+2. **Someone claims it.** A user assigns the task to themselves, or a manager or a listener assigns it to someone. Assignment can change many times; unassigning returns the task to the group.
+
+3. **The person works on it.** They read the data, fill in the form and may save a draft. Attributes such as the due date or candidate groups can be updated while the task is open.
+
+4. **The task is completed.** The user submits the form, the submitted values become variables of the task, and output mappings decide what reaches the process. The token continues.
+
+5. **Or the task is cancelled.** An interrupting boundary event, a terminate end event or a cancelled instance removes the task; listeners can react to that too.
+
+</Steps>
+
+## Getting the task to the right person
+
+Each user task has a small set of attributes that decide who sees it and in what order. All of them accept FEEL expressions, which is how a model expresses rules like "the case owner's team" or "three working days from now" without hard-coding names.
+
+| Attribute | Meaning | Typical expression |
+| --- | --- | --- |
+| Assignee | The one person who works on the task now | `= case.owner` |
+| Candidate groups | Groups whose members may claim the task | `= ["claims-" + region]` |
+| Candidate users | Individual people who may claim the task | `= reviewers` |
+| Due date | When the task should be done | `= now() + duration("P3D")` |
+| Follow-up date | When someone should look at it again | `= now() + duration("P1D")` |
+| Priority | Order in the list, from 0 to 100, default 50 | `= if amount > 10000 then 80 else 50` |
+
+In practice, candidate groups do most of the work. Assigning a task directly to a named person in the model makes the process fragile: holidays, sick leave and team changes then require changing data or models. A group with a clear name, filled by the identity provider, survives all of that, and a listener can still pick a specific person when the rule is more complex than an expression, for example "the least busy member of the team".
+
+<Rule>
+Route tasks to groups and let people or listeners choose the person; put names in data, never in the model.
+</Rule>
+
+## Forms and task UIs
+
+Camunda Forms are JSON form definitions edited in the Modeler and rendered by Tasklist with the open-source form-js library. A form is linked to a user task or a start event by its ID and deployed alongside the process, so the right version of the form travels with the right version of the process. Embedded forms, which stored the whole form inside the BPMN XML, are deprecated for start events in 8.10, and linked forms are the recommended way everywhere. When a task needs a UI that a form cannot express, the task can instead carry a reference to an external form, and your application decides how to render it.
+
+<Compare kind="options" wrong="Tasklist with Camunda Forms" right="Your own task UI on the API">
+  <div slot="weaker">
+    <p>Fast to start and nothing to build or host. Forms support validation, conditional fields, dynamic lists and documents, and changes are deployed together with the process. It fits internal back-office work, where users accept a standard look and the task list is the place where they work all day.</p>
+  </div>
+  <div slot="better">
+    <p>Full control over look, navigation and data from other systems. The application lists tasks through the search endpoints of the REST API, assigns and completes them, and can embed them into a portal that people already use. It costs development and maintenance, and it is worth it for customer-facing tasks or very specialised screens.</p>
+  </div>
+</Compare>
+
+Between these two lie the chat integrations. Since 8.10, Camunda for Slack lets people list, claim and complete tasks in a Slack dialog and subscribe channels to new tasks, and Camunda for Microsoft Teams routes tasks to channels and group chats. For short approvals this often removes the need for people to open Tasklist at all.
+
+Tasklist itself shares one application with Operate and Admin in 8.10, so the same login and navigation lead to work, monitoring and administration. The older Tasklist API (v1) was removed in 8.10, and every custom UI now uses the user task endpoints of the Orchestration Cluster REST API.
+
+## How it differs from Camunda 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+The engine owns the task, and the UI talks to it through the REST API. Forms are JSON definitions rendered by form-js, and logic around a task runs in user task listeners, which are jobs handled by workers. Completing a task does not run your code inside the engine.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+The engine stores tasks in its database, and the Java `TaskService` or the REST API reads and completes them. Forms were embedded HTML forms, generated forms or Camunda Forms in later versions, and task listeners were Java classes or scripts executed inside the engine transaction. Code that relied on a task listener changing process variables during completion has to be redesigned, because Camunda 8 user task listeners cannot set process variables.
+
+</TabItem>
+</Tabs>
+
+## Common mistakes with human tasks
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Assigning tasks to named people in the model | Work stops when someone is away | Use candidate groups and assignment rules in listeners |
+| No due date or follow-up date | Old tasks hide among new ones | Set dates from business rules and sort by them |
+| Using a form as a data entry screen for half the process | Forms grow huge and fragile | Split the work into several tasks or build a dedicated UI |
+| A boundary timer that cancels the task without anyone noticing | Work disappears from the list | Use a non-interrupting timer for reminders and escalation |
+| Keeping job-based user tasks | Missing features and no listeners | Switch to Camunda user tasks and migrate instances |
+
+## Sources
+
+- [User tasks](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)
+- [User task listeners](https://docs.camunda.io/docs/components/concepts/user-task-listeners/)
+- [Camunda Forms](https://docs.camunda.io/docs/components/modeler/forms/camunda-forms-reference/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
