@@ -1,0 +1,81 @@
+---
+title: "Optimize"
+description: "Mierzenie i ulepszanie procesów w Optimize w Camundzie 8.10: na jakie pytania odpowiada, raporty, dashboardy, KPI i alerty, potrzebne zmienne, mierzenie automatyzacji i wartości biznesowej oraz ocena agentów AI."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Operate odpowiada na pytanie „co jest nie tak z tą instancją?”. Optimize odpowiada na inne: „jak ten proces zachowuje się w tysiącach instancji i gdzie warto go ulepszyć?”. Czyta historię instancji procesów i decyzji, zamienia ją w raporty i dashboardy i pozwala ludziom z biznesu i z IT patrzeć na te same liczby. Optimize to ta część Camundy, która najbardziej bezpośrednio wspiera argumenty za automatyzacją, bo pokazuje, czy zautomatyzowany proces rzeczywiście stał się szybszy, tańszy albo bardziej niezawodny.
+
+<AtAGlance facts={[
+  { term: 'Dane', value: 'importowane z historii instancji procesów i decyzji oraz ze zmiennych, które zdecydujesz się uwzględnić' },
+  { term: 'Magazyn', value: 'Elasticsearch albo OpenSearch; Optimize nie działa na relacyjnym secondary storage' },
+  { term: 'Elementy', value: 'raporty, dashboardy, KPI i alerty, grupowane w kolekcje' },
+  { term: 'Nowość w 8.10', value: 'dashboard agentic control plane dla agentów AI: adopcja, zużycie tokenów, niezawodność, wydajność' },
+]} />
+
+## Na jakie pytania odpowiada Optimize
+
+Do Optimize dobrze podejść od pytań, a nie od typów wykresów. Tabela łączy typowe pytania z rodzajem raportu, który na nie odpowiada.
+
+| Pytanie | Raport | Na co patrzeć |
+| --- | --- | --- |
+| Ile trwa proces i czy przyspiesza? | Czas trwania instancji w czasie | Mediana i 90. percentyl, nie tylko średnia |
+| Gdzie instancje spędzają czas? | Mapa cieplna czasu trwania na diagramie | Czas oczekiwania przed zadaniami użytkownika i między systemami |
+| Którą ścieżką idzie większość instancji? | Mapa cieplna częstości, analiza gałęzi | Nieoczekiwane ścieżki, pętle poprawek, rzadko używane gałęzie |
+| Które instancje są wyjątkowo wolne i dlaczego? | Analiza wartości odstających | Zmienne wspólne dla wolnych instancji |
+| Ile instancji obsługuje się bez człowieka? | Liczba instancji według ścieżki albo elementu | Udział instancji, które nigdy nie trafiają do zadania użytkownika |
+| Czy osiągamy cele? | KPI z wartością docelową | Trend i odległość bieżącej wartości od celu |
+
+## Raporty, dashboardy, KPI i alerty
+
+Raporty to pojedyncze widoki danych, zwykle filtrowane i grupowane: instancje na tydzień, czas trwania według regionu, incydenty według elementu. Dashboardy zestawiają kilka raportów obok siebie dla zespołu albo grupy odbiorców, a kolekcje grupują raporty i dashboardy razem z osobami, które mogą je oglądać. Raport można oznaczyć jako KPI z celem, dzięki czemu dashboard od razu pokazuje, czy proces idzie zgodnie z planem, a alert może powiadomić ludzi e-mailem albo webhookiem, gdy wartość przekroczy próg, na przykład gdy liczba otwartych reklamacji starszych niż pięć dni przekroczy limit.
+
+<Steps>
+
+1. **Wybierz pytanie i jego właściciela.** KPI bez osoby, która na nie reaguje, staje się ozdobą; ustalcie, kto na nie patrzy i co robi, gdy zmieni kolor na czerwony.
+
+2. **Upewnij się, że dane istnieją.** Czasy i ścieżki pochodzą z silnika, ale wymiary biznesowe, takie jak region, produkt czy kwota, muszą istnieć jako zmienne procesu i być uwzględnione w imporcie.
+
+3. **Zbuduj raport i ustaw cel.** Dla czasów używaj percentyli, a obok procentów pokazuj liczby bezwzględne, żeby małe próbki nie wprowadzały w błąd.
+
+4. **Umieść go tam, gdzie ludzie patrzą.** Dodaj go do dashboardu zespołu, dodaj alert, jeśli reakcja musi być szybka, i po kilku tygodniach zweryfikuj cel.
+
+</Steps>
+
+## Zmienne, których potrzebuje Optimize
+
+Optimize może grupować i filtrować tylko po tym, co proces zapisuje. W praktyce oznacza to zaprojektowanie od początku kilku zmiennych do raportowania: kategorii biznesowej, kanału, kwoty, wyniku. Powinny to być proste wartości, a nie duże obiekty, co zgadza się też z [radą o zmiennych z rozdziału o modelowaniu](/pl/knowledge/camunda/camunda-8/modelling/#zmienne-i-mapowania). W 8.10 Self-Managed Optimize domyślnie nie spłaszcza już zmiennych obiektowych, a nowe klastry SaaS domyślnie uwzględniają tylko zmienne, których nazwy zaczynają się od `business_`, więc czytelna konwencja nazw zmiennych raportowych od razu się opłaca.
+
+<Compare wrong="Raportowanie z tego, co akurat zapisano" right="Zmienne raportowe projektowane razem z modelem">
+  <div slot="weaker">
+    <p>Po uruchomieniu zespół odkrywa, że region jest ukryty w obiekcie JSON, wynik nigdy nie jest zapisywany, a kwota ma trzy różne nazwy w trzech wersjach procesu. Każdy raport wymaga obejścia, a na niektóre pytania nie da się w ogóle odpowiedzieć.</p>
+  </div>
+  <div slot="better">
+    <p>Kilka płaskich zmiennych o uzgodnionych nazwach, na przykład <code>business_region</code> i <code>business_outcome</code>, jest częścią modelu od pierwszej wersji. Raporty działają od pierwszego dnia i pozostają porównywalne między wersjami.</p>
+  </div>
+</Compare>
+
+<Rule>
+Przed uruchomieniem zdecyduj, na jakie pytania proces musi odpowiadać, i zapisuj zmienne, które na nie odpowiadają.
+</Rule>
+
+## Poziom automatyzacji i wartość biznesowa
+
+Pytanie, które kierownictwo zadaje najczęściej, brzmi: jaka część pracy jest teraz zautomatyzowana i ile jest to warte. Optimize potrafi pokazać udział instancji kończących się bez zadania użytkownika oraz to, jak zmieniają się czasy w porównaniu z punktem odniesienia; pomnożone przez koszt godziny pracy ręcznej dają liczby, których potrzebuje uzasadnienie biznesowe. W 8.10 Hub dodaje dashboard wartości biznesowej, który podsumowuje takie dane dla wielu procesów, co przydaje się do sterowania całym programem automatyzacji, a nie pojedynczym procesem. Liczby są tak dobre jak punkt odniesienia, więc warto zmierzyć stary proces, choćby z grubsza, zanim zostanie zastąpiony.
+
+## Ocena agentów AI
+
+Agenci AI stawiają nowe pytania: jak często są używani, ile kosztują w tokenach, jak często zawodzą albo przekazują sprawę człowiekowi i jak długo działają. Dashboard agentic control plane wprowadzony w 8.10 zbiera właśnie te miary dla agentów działających w twoich procesach. Razem z widokiem pojedynczej instancji w Operate, opisanym w [rozdziale o agentic orchestration](/pl/knowledge/camunda/camunda-8/ai-agents/), daje podstawę do decyzji, czy agent jest wart swojego kosztu i gdzie lepiej sprawdziłby się krok deterministyczny.
+
+## Źródła
+
+- [What is Optimize?](https://docs.camunda.io/optimize/components/what-is-optimize/)
+- [Optimize user guide: raporty i dashboardy](https://docs.camunda.io/optimize/components/userguide/creating-reports/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

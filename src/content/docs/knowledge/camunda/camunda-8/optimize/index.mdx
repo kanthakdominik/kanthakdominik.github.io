@@ -1,0 +1,81 @@
+---
+title: "Optimize"
+description: "Measuring and improving processes with Optimize in Camunda 8.10: which questions it answers, reports, dashboards, KPIs and alerts, the variables it needs, measuring automation and business value, and evaluating AI agents."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Operate answers the question "what is wrong with this instance?". Optimize answers a different one: "how does this process behave across thousands of instances, and where should we improve it?". It reads the history of process and decision instances, turns it into reports and dashboards, and lets business and technical people look at the same numbers. Optimize is the part of Camunda that most directly supports the argument for automation, because it shows whether the process that was automated actually became faster, cheaper or more reliable.
+
+<AtAGlance facts={[
+  { term: 'Data', value: 'imported from the history of process and decision instances, plus the variables you choose to include' },
+  { term: 'Storage', value: 'Elasticsearch or OpenSearch; Optimize does not run on the relational secondary storage' },
+  { term: 'Building blocks', value: 'reports, dashboards, KPIs and alerts, grouped in collections' },
+  { term: 'New in 8.10', value: 'an agentic control plane dashboard for AI agents: adoption, token usage, reliability, performance' },
+]} />
+
+## Questions Optimize answers
+
+A useful way to approach Optimize is to start from questions rather than from chart types. The table pairs typical questions with the kind of report that answers them.
+
+| Question | Report | What to look at |
+| --- | --- | --- |
+| How long does the process take, and is it getting faster? | Duration of instances over time | Median and 90th percentile, not only the average |
+| Where do instances spend their time? | Duration heatmap on the diagram | Waiting times before user tasks and between systems |
+| Which path do most instances take? | Frequency heatmap, branch analysis | Unexpected paths, rework loops, rarely used branches |
+| Which instances are unusually slow, and why? | Outlier analysis | Variables that are common among the slow instances |
+| How many instances are handled without a person? | Count of instances by path or by flow node | The share that never reaches a user task |
+| Are we meeting our targets? | KPI with a target value | Trend, and how far the current value is from the target |
+
+## Reports, dashboards, KPIs and alerts
+
+Reports are single views of the data, usually filtered and grouped: instances per week, duration per region, incidents per element. Dashboards put several reports side by side for a team or an audience, and collections group reports and dashboards with the people who may see them. A report can be marked as a KPI with a target, so the dashboard shows at once whether the process is on track, and an alert can notify people by e-mail or webhook when a value crosses a threshold, for example when the number of open claims older than five days exceeds a limit.
+
+<Steps>
+
+1. **Choose the question and its owner.** A KPI without a person who acts on it becomes decoration; agree who looks at it and what they do when it turns red.
+
+2. **Make sure the data is there.** Durations and paths come from the engine, but business dimensions, such as region, product or amount, must exist as process variables and be included in the import.
+
+3. **Build the report and set the target.** Use percentiles for durations and absolute numbers next to percentages, so small samples do not mislead.
+
+4. **Put it where people look.** Add it to the team&apos;s dashboard, add an alert if a reaction must be quick, and review the target after a few weeks.
+
+</Steps>
+
+## The variables Optimize needs
+
+Optimize can only group and filter by what the process records. In practice this means designing a few variables for reporting from the start: a business category, a channel, an amount, an outcome. They should be simple values, not large objects, which also fits the [variable advice in the modelling chapter](/knowledge/camunda/camunda-8/modelling/#variables-and-mappings). In 8.10 Self-Managed, Optimize no longer flattens object variables by default, and new SaaS clusters include only variables whose names start with `business_` by default, so a clear naming convention for reporting variables pays off directly.
+
+<Compare wrong="Report on whatever happens to be stored" right="Design reporting variables with the model">
+  <div slot="weaker">
+    <p>The team discovers after go-live that the region is hidden inside a JSON object, the outcome is never stored, and the amount has three different names in three versions of the process. Every report needs a workaround, and some questions cannot be answered at all.</p>
+  </div>
+  <div slot="better">
+    <p>A handful of flat variables with agreed names, such as <code>business_region</code> and <code>business_outcome</code>, is part of the model from the first version. Reports work from day one and remain comparable across versions.</p>
+  </div>
+</Compare>
+
+<Rule>
+Decide which questions the process must answer before go-live, and store the variables that answer them.
+</Rule>
+
+## Automation rate and business value
+
+The question managers ask most often is how much of the work is now automated and what it is worth. Optimize can show the share of instances that complete without a user task and how durations change compared with a baseline; multiplied by the cost of an hour of manual work, these become the figures a business case needs. In 8.10 the Hub adds a business value dashboard that summarises such figures across processes, which is useful for steering a whole automation programme rather than a single process. The numbers are only as good as the baseline, so it is worth measuring the old process, even roughly, before it is replaced.
+
+## Evaluating AI agents
+
+AI agents raise new questions: how often they are used, how much they cost in tokens, how often they fail or hand over to a person, and how long they take. The agentic control plane dashboard introduced in 8.10 collects exactly these measures for the agents running in your processes. Together with the per-instance view in Operate, described in the [agentic orchestration chapter](/knowledge/camunda/camunda-8/ai-agents/), it gives a basis for deciding whether an agent is worth what it costs and where a deterministic step would serve better.
+
+## Sources
+
+- [What is Optimize?](https://docs.camunda.io/optimize/components/what-is-optimize/)
+- [Optimize user guide: reports and dashboards](https://docs.camunda.io/optimize/components/userguide/creating-reports/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
