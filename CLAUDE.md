@@ -134,9 +134,11 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
 - Same authorship rule as the rest of the site: own material, not copied from Camunda Academy
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
-- Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`.
-- Planned: Camunda 8 course (Polish first, then English; key `c8course.v1`) under
-  `knowledge/camunda/camunda-8/course/`, and an English version of the Camunda 7 course.
+- Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`; Camunda 8
+  (Polish, 26 modules, as of 8.10, key `c8course.v1`), under `knowledge/camunda/camunda-8/`. The C8 course
+  file is generated: edit `tools/course-c8/mNN.py` (one module each) or `meta.py`, then run
+  `python3 tools/course-c8/build.py .`, which uses the C7 course file as the shell.
+- Planned: English versions of the Camunda 8 and Camunda 7 courses.
 
 ### Playground
 

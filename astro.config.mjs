@@ -14,6 +14,7 @@ export default defineConfig({
 		// Starlight prefixes sidebar links with /pl/ on Polish pages, but the course is one
 		// shared file, so send the Polish path to it.
 		'/pl/knowledge/camunda/camunda-7/course/': '/knowledge/camunda/camunda-7/course/',
+		'/pl/knowledge/camunda/camunda-8/course/': '/knowledge/camunda/camunda-8/course/',
 		// Placeholders replaced by the Camunda section skeleton (2026-12-04).
 		'/knowledge/bpmn/dmn-feel/': '/knowledge/camunda/dmn/',
 		'/pl/knowledge/bpmn/dmn-feel/': '/pl/knowledge/camunda/dmn/',
@@ -275,6 +276,11 @@ export default defineConfig({
 									label: 'What\'s new',
 									translations: { pl: 'Co nowego' },
 									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/whats-new' } }],
+								},
+								{
+									label: 'Course (in Polish)',
+									translations: { pl: 'Kurs' },
+									link: '/knowledge/camunda/camunda-8/course/',
 								},
 							],
 						},
