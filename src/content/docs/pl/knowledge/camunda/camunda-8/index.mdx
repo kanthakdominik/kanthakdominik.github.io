@@ -1,0 +1,83 @@
+---
+title: "Camunda 8"
+description: "Przegląd Camundy 8 według wersji 8.10: z czego składa się platforma, jak przechodzi przez nią instancja procesu i jak ułożonych jest piętnaście rozdziałów tej bazy wiedzy."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 8 to platforma, na której buduję większość moich obecnych projektów, i największa część tej sekcji. To platforma orkiestracji procesów zbudowana wokół Zeebe, silnika workflow zaprojektowanego od początku jako system rozproszony. W odróżnieniu od Camundy 7 nie jest biblioteką, którą osadza się w aplikacji. Jest usługą, z którą Twoje aplikacje rozmawiają, i ma własne narzędzia do modelowania, utrzymania, analizy, a od ostatnich wersji także do uruchamiania agentów AI wewnątrz procesów. Ta baza wiedzy opisuje ją według wersji 8.10 z października 2026 roku, a każdy rozdział jest aktualizowany, gdy nowa wersja zmienia to, co opisuje.
+
+<AtAGlance facts={[
+  { term: 'Opisywana wersja', value: '8.10 (październik 2026); następne wydanie minor planowane na kwiecień 2027' },
+  { term: 'Silnik', value: 'Zeebe: partycjonowany, replikowany, oparty na zdarzeniach' },
+  { term: 'Komunikacja', value: 'REST API klastra orkiestracji oraz SDK dla Javy, TypeScriptu, Pythona, C# i innych' },
+  { term: 'Działa jako', value: 'SaaS utrzymywany przez Camundę albo Self-Managed, zwykle na Kubernetesie' },
+]} />
+
+## Jak instancja procesu przechodzi przez Camundę 8
+
+Najszybciej zrozumieć części Camundy 8, idąc za jedną instancją procesu od wdrożenia do chwili, gdy ktoś ogląda ją w Operate. Kroki poniżej są uproszczone, a [rozdział o architekturze](/pl/knowledge/camunda/camunda-8/architecture/) wyjaśnia każdy z nich szczegółowo.
+
+<Steps>
+
+1. **Model zostaje wdrożony.** Plik BPMN razem z tabelami DMN i formularzami, których używa, jest wdrażany z Camunda Hub, Desktop Modelera albo pipeline'u CI przez REST API. Klaster zapisuje go jako nową wersję definicji procesu.
+
+2. **Instancja zostaje uruchomiona.** Instancję uruchamia aplikacja, wiadomość, timer albo konektor. Żądanie trafia do gatewaya, który przekazuje je do brokera prowadzącego partycję odpowiedzialną za tę instancję.
+
+3. **Silnik zapisuje przebieg jako zdarzenia.** Broker dopisuje każdą zmianę stanu instancji do swojego logu, replikuje log na inne brokery i dopiero wtedy potwierdza zmianę. Stan instancji jest wynikiem odtworzenia tych zdarzeń.
+
+4. **Praca jest wydawana jako joby.** Gdy instancja dochodzi do service taska, silnik tworzy joba o typie skonfigurowanym w modelu. Job worker albo konektor, który subskrybuje ten typ, pobiera joba, wykonuje pracę i kończy go ze zmiennymi wynikowymi, a instancja idzie dalej.
+
+5. **Rekordy są eksportowane i stają się widoczne.** W tle eksportery kopiują rekordy do drugiego magazynu danych. Stamtąd czytają Operate, Tasklist, Optimize i endpointy wyszukiwania API, dlatego to, co widać w Operate, lekko spóźnia się za silnikiem.
+
+</Steps>
+
+<Rule>
+W Camundzie 8 silnik nigdy nie wywołuje Twojego kodu. To Twój kod prosi silnik o pracę, a ten jeden fakt wyjaśnia większość różnic względem Camundy 7.
+</Rule>
+
+## Co zmieniło się ostatnio
+
+Między 8.6 a 8.10 Camunda 8 zmieniła się bardziej niż w pierwszych wersjach, a wiele materiałów w internecie opisuje starszy stan. Przy czytaniu starszych artykułów najważniejsze są trzy zmiany. Od 8.8 Zeebe, Operate, Tasklist i Identity działają razem jako klaster orkiestracji z jednym REST API, a dawne osobne API i styl klienta oparty głównie na gRPC zostały zastąpione. W 8.10 Camunda Hub zastąpił Web Modeler i Console, a klient Javy i biblioteka testowa zmieniły nazwy na CamundaClient i Camunda Process Test, przy czym stary ZeebeClient i Zeebe Process Test zostały usunięte. A od 8.6 produkcyjne użycie Self-Managed wymaga licencji Enterprise. Rozdział [Co nowego](/pl/knowledge/camunda/camunda-8/whats-new/) zbiera te zmiany wersja po wersji.
+
+## Rozdziały tej bazy wiedzy
+
+Rozdziały idą w kolejności, w jakiej zespół zwykle ich potrzebuje: najpierw jak działa platforma, potem jak na niej modelować i budować, a na końcu jak ją utrzymywać, zabezpieczać i ulepszać. Pasek rozdziału na górze każdego przeglądu rozdziału pokazuje, gdzie jesteś.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/camunda/camunda-8/architecture/', title: '1. Architektura', text: 'Klaster orkiestracji, wnętrze Zeebe, takie jak partycje i replikacja, drugi magazyn danych i przepływ rekordu przez system.' },
+  { href: '/pl/knowledge/camunda/camunda-8/hub-and-modeler/', title: '2. Hub i narzędzia modelowania', text: 'Camunda Hub, Desktop Modeler, tryb testowy, element templates i linting.' },
+  { href: '/pl/knowledge/camunda/camunda-8/modelling/', title: '3. Modelowanie pod Zeebe', text: 'Które elementy BPMN wykonuje Zeebe, zmienne i mapowania, Business ID, wiadomości, timery i listenery.' },
+  { href: '/pl/knowledge/camunda/camunda-8/development/', title: '4. Programowanie', text: 'Architektura job workerów, CamundaClient, starter Spring Boot, REST API i SDK dla innych języków.' },
+  { href: '/pl/knowledge/camunda/camunda-8/reliability/', title: '5. Błędy i niezawodność', text: 'Ponowienia, incydenty, błędy BPMN, eskalacje, idempotencja i troubleshooting.' },
+  { href: '/pl/knowledge/camunda/camunda-8/human-tasks/', title: '6. Zadania ludzkie', text: 'User tasks, przydział, Camunda Forms, Tasklist i własne aplikacje zadań.' },
+  { href: '/pl/knowledge/camunda/camunda-8/integrations/', title: '7. Integracje', text: 'Konektory, sekrety, własne konektory, dokumenty i IDP, RPA, SAP i ServiceNow.' },
+  { href: '/pl/knowledge/camunda/camunda-8/ai-agents/', title: '8. Agentic orchestration', text: 'Agenci AI wewnątrz BPMN: zadania i podprocesy agentów, MCP, komunikacja agent–agent i projektowanie na produkcję.' },
+  { href: '/pl/knowledge/camunda/camunda-8/operate/', title: '9. Operate', text: 'Wyszukiwanie instancji, rozwiązywanie incydentów, modyfikacja, migracja i zawieszanie instancji.' },
+  { href: '/pl/knowledge/camunda/camunda-8/optimize/', title: '10. Optimize', text: 'Raporty i dashboardy, automation rate, wartość biznesowa i ocena agentów.' },
+  { href: '/pl/knowledge/camunda/camunda-8/testing/', title: '11. Testowanie', text: 'Camunda Process Test, środowiska testowe, pokrycie i testowanie agentów AI.' },
+  { href: '/pl/knowledge/camunda/camunda-8/deployment/', title: '12. Wdrożenie i utrzymanie', text: 'SaaS i Self-Managed, środowiska lokalne, Helm i Kubernetes, sizing, backupy, monitoring i aktualizacje.' },
+  { href: '/pl/knowledge/camunda/camunda-8/security/', title: '13. Bezpieczeństwo i multi-tenancy', text: 'Identity, OIDC, autoryzacje oraz tenanci logiczni i fizyczni.' },
+  { href: '/pl/knowledge/camunda/camunda-8/good-practices/', title: '14. Dobre praktyki', text: 'Granularność procesów, projektowanie workerów, payload, wersjonowanie i architektury referencyjne.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/', title: '15. Co nowego', text: 'Zmiany każdej wersji od 8.0 do 8.10 i macierz kompatybilności.' },
+]} />
+
+## Kto powinien przeczytać co najpierw
+
+Programista, który zaczyna z Camundą 8, powinien przeczytać rozdziały o architekturze, modelowaniu, programowaniu i niezawodności w tej kolejności, bo każdy opiera się na poprzednim. Ktoś, kto będzie utrzymywał klaster, może z architektury przejść od razu do wdrożenia i bezpieczeństwa. Zespół, który przychodzi z Camundy 7, najwięcej zyska, czytając [porównanie obu wersji](/pl/knowledge/camunda/comparison/) przed jakimkolwiek rozdziałem tutaj, bo nazywa ono nawyki, które trzeba zmienić.
+
+## Kurs Camundy 8
+
+Kurs Camundy 8 do samodzielnej nauki jest w przygotowaniu. Tak jak [kurs Camundy 7](/knowledge/camunda/camunda-7/course/) będzie jedną interaktywną stroną z lekcjami i quizami, ale większą, opisującą wersję 8.10 i aktualizowaną z każdym wydaniem. Najpierw ukaże się po polsku, a potem po angielsku, i zostanie podlinkowany tutaj i w menu bocznym, gdy będą gotowe pierwsze moduły.
+
+## Źródła
+
+- [Dokumentacja Camundy 8](https://docs.camunda.io/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)
