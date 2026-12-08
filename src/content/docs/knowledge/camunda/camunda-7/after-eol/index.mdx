@@ -1,0 +1,89 @@
+---
+title: "After end of life"
+description: "What the end of Camunda 7 means in practice: the timeline from the announcement to the end of extended support, the four paths open to a Camunda 7 system, the community forks Operaton, CIB seven and Fluxnova, and how to decide."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import Timeline from '../../../../../../components/Timeline.astro';
+
+"Camunda 7 is end of life" is often understood as "Camunda 7 stops working", which is not what happens. The software keeps running, and enterprise customers keep receiving patches for years. What ends is development: there will be no new features and, for the Community Edition, no more fixes. Every organisation running Camunda 7 therefore has a decision to make, but not an emergency. This chapter lays out the dates, the paths and a way to choose between them; the [migration chapter](/knowledge/camunda/migration/) then describes the move to Camunda 8 in detail.
+
+<AtAGlance facts={[
+  { term: 'Community Edition', value: 'ended with 7.24 on 14 October 2025; no further releases or security fixes' },
+  { term: 'Enterprise Edition', value: 'supported until April 2030, including environment updates' },
+  { term: 'Extended support', value: 'available for a fee until April 2032' },
+  { term: 'Forks', value: 'Operaton, CIB seven and Fluxnova continue the open-source code base' },
+]} />
+
+## Timeline
+
+<Timeline items={[
+  { date: 'March 2024', track: 'c7', title: 'End of the Community Edition announced', text: 'Camunda announces that 7.24 will be the last minor version and that the Community Edition ends with it.' },
+  { date: 'February 2025', track: 'c7', title: 'Enterprise support extended', text: 'The end of enterprise support moves from 2027 to April 2030, with extended support until April 2032.' },
+  { date: 'October 2025', track: 'c7', title: 'Camunda 7.24', text: 'The final minor release; the public repository is archived. Forks continue from this code base.' },
+  { date: 'October 2026', track: 'c7', title: 'Environment update', text: 'An enterprise patch of 7.24 adds support for Java 25 and Spring Boot 4.1 and drops older environments.' },
+  { date: 'April 2030', track: 'c7', title: 'End of enterprise support', text: 'Regular enterprise support ends; paid extended support continues until April 2032.' },
+]} />
+
+## Four paths
+
+| Path | What it means | Fits when | Watch out for |
+| --- | --- | --- | --- |
+| Stay on Camunda 7 Enterprise | Keep the system, upgrade to 7.24 and its patches | The system is stable, changes rarely and will be replaced or retired before 2030 | The deadline does not move; postponed decisions get more expensive |
+| Migrate to Camunda 8 | Move models, code and running instances to the new platform | The system keeps evolving and process automation is strategic | It is a project, not an upgrade: architecture, code and operations change |
+| Move to a fork | Replace the Camunda 7 libraries with a maintained fork | The team wants to keep the Camunda 7 model and an open-source licence | Long-term health of the fork, support options, gradual divergence |
+| Move to another engine | Rebuild on a different product | The fit with Camunda was poor anyway | Effort similar to or larger than a Camunda 8 migration |
+
+## The forks
+
+When Camunda ended the Community Edition, several groups continued the code base under the Apache 2.0 licence. The situation as of late 2026:
+
+| Fork | Maintained by | Direction | Migration from Camunda 7 |
+| --- | --- | --- | --- |
+| Operaton | An independent community, without a single vendor | 1.x keeps parity with 7.24 on Spring Boot 3.5; 2.x moved to Spring Boot 4 and Jakarta EE 11 | OpenRewrite recipe that renames packages; database schema and REST API stay compatible |
+| CIB seven | CIB software, a German software company, with community and commercial editions | Spring Boot 4 since 2.2, version 3.0 with Java 25 and Spring Boot 4.1 | OpenRewrite recipe; commercial support and long-term support editions available |
+| Fluxnova | A FINOS (Linux Foundation) project backed by several large banks | Spring Boot 4 since 3.0; gradually diverging from Camunda 7, with its own control center | A migrator for packages, dependencies and models |
+
+Forks are a reasonable choice for systems that are valuable as they are and need security fixes and modern Java more than new features. Before choosing one, I would look at the number of active contributors, the release rhythm over the last year, who offers support, and how far the fork already diverges from Camunda 7, because divergence decides how easy it will be to leave the fork later.
+
+<Compare kind="options" wrong="Fork as a destination" right="Fork as a bridge">
+  <div slot="weaker">
+    <p>The system moves to a fork and stays there for the foreseeable future. This works when the fork stays healthy and the system&apos;s needs stay modest, and it keeps the team&apos;s Camunda 7 knowledge fully valuable.</p>
+  </div>
+  <div slot="better">
+    <p>The system moves to a fork to stay patched while a Camunda 8 migration is prepared without time pressure. This works when the migration is large and the enterprise licence is not an option, and it separates the urgent problem from the strategic one.</p>
+  </div>
+</Compare>
+
+## How to decide
+
+<Steps>
+
+1. **Inventory the system.** List process models, the elements and extensions they use, delegates, listeners, plugins, custom task applications, running instances and their typical duration.
+
+2. **Classify each process.** For each one decide whether it will be retired, kept as it is, or developed further over the next years.
+
+3. **Estimate the migration effort.** The migration chapter offers a self-assessment that turns the inventory into a first estimate for Camunda 8.
+
+4. **Compare the paths per system, not per company.** A stable back-office process may stay on Enterprise until it is retired, while a core customer process migrates first.
+
+5. **Fix a date and a budget.** Whatever the decision, write down when it will be revisited; 2030 is closer in project terms than it looks.
+
+</Steps>
+
+<Rule>
+The end of Camunda 7 is a deadline for a decision, not for a rewrite; decide per system, and start with the systems that will change the most.
+</Rule>
+
+## Sources
+
+- [Camunda 7 documentation](https://docs.camunda.org/manual/latest/)
+- [Operaton on GitHub](https://github.com/operaton/operaton)
+- [CIB seven](https://www.cibseven.org/en)
+- [Camunda 7 end of life: Operaton, CIB seven and Fluxnova compared](https://wz-it.com/en/blog/camunda-7-end-of-life-operaton-cibseven-fluxnova-compared/) (WZ-IT, October 2026, a secondary source)

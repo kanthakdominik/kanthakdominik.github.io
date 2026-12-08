@@ -1,0 +1,89 @@
+---
+title: "Po końcu wsparcia"
+description: "Co w praktyce oznacza koniec Camundy 7: oś czasu od ogłoszenia do końca wsparcia rozszerzonego, cztery ścieżki dla systemu na Camundzie 7, forki społecznościowe Operaton, CIB seven i Fluxnova oraz sposób podjęcia decyzji."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import Timeline from '../../../../../../../components/Timeline.astro';
+
+„Koniec życia Camundy 7” bywa rozumiany jako „Camunda 7 przestaje działać”, a tak się nie dzieje. Oprogramowanie działa dalej, a klienci Enterprise jeszcze latami dostają poprawki. Kończy się rozwój: nie będzie nowych funkcji, a w przypadku edycji Community także poprawek. Każda organizacja używająca Camundy 7 ma więc decyzję do podjęcia, ale nie sytuację awaryjną. Ten rozdział przedstawia daty, ścieżki i sposób wyboru między nimi; [rozdział o migracji](/pl/knowledge/camunda/migration/) szczegółowo opisuje przejście na Camundę 8.
+
+<AtAGlance facts={[
+  { term: 'Edycja Community', value: 'zakończona wraz z 7.24 14 października 2025; bez kolejnych wydań i poprawek bezpieczeństwa' },
+  { term: 'Edycja Enterprise', value: 'wspierana do kwietnia 2030, łącznie z aktualizacjami środowisk' },
+  { term: 'Wsparcie rozszerzone', value: 'dostępne odpłatnie do kwietnia 2032' },
+  { term: 'Forki', value: 'Operaton, CIB seven i Fluxnova kontynuują otwarty kod' },
+]} />
+
+## Oś czasu
+
+<Timeline items={[
+  { date: 'Marzec 2024', track: 'c7', title: 'Ogłoszenie końca edycji Community', text: 'Camunda ogłasza, że 7.24 będzie ostatnią wersją minor i że wraz z nią kończy się edycja Community.' },
+  { date: 'Luty 2025', track: 'c7', title: 'Przedłużenie wsparcia Enterprise', text: 'Koniec wsparcia Enterprise przesuwa się z 2027 na kwiecień 2030, ze wsparciem rozszerzonym do kwietnia 2032.' },
+  { date: 'Październik 2025', track: 'c7', title: 'Camunda 7.24', text: 'Ostatnie wydanie minor; publiczne repozytorium zostaje zarchiwizowane. Forki kontynuują od tego kodu.' },
+  { date: 'Październik 2026', track: 'c7', title: 'Aktualizacja środowisk', text: 'Poprawka Enterprise do 7.24 dodaje wsparcie dla Javy 25 i Spring Boota 4.1 i porzuca starsze środowiska.' },
+  { date: 'Kwiecień 2030', track: 'c7', title: 'Koniec wsparcia Enterprise', text: 'Kończy się regularne wsparcie Enterprise; płatne wsparcie rozszerzone trwa do kwietnia 2032.' },
+]} />
+
+## Cztery ścieżki
+
+| Ścieżka | Co oznacza | Pasuje, gdy | Na co uważać |
+| --- | --- | --- | --- |
+| Zostać na Camundzie 7 Enterprise | Zachować system, zaktualizować do 7.24 i jej poprawek | System jest stabilny, rzadko się zmienia i zostanie zastąpiony albo wygaszony przed 2030 | Termin się nie przesuwa; odkładane decyzje drożeją |
+| Migrować do Camundy 8 | Przenieść modele, kod i działające instancje na nową platformę | System dalej się rozwija, a automatyzacja procesów jest strategiczna | To projekt, a nie aktualizacja: zmieniają się architektura, kod i utrzymanie |
+| Przejść na fork | Zastąpić biblioteki Camundy 7 utrzymywanym forkiem | Zespół chce zachować model Camundy 7 i otwartą licencję | Długoterminowa kondycja forka, możliwości wsparcia, stopniowe rozchodzenie się kodu |
+| Przejść na inny silnik | Przebudować system na innym produkcie | Camunda i tak słabo pasowała | Wysiłek podobny albo większy niż przy migracji do Camundy 8 |
+
+## Forki
+
+Gdy Camunda zakończyła edycję Community, kilka grup kontynuowało kod na licencji Apache 2.0. Sytuacja pod koniec 2026 roku:
+
+| Fork | Kto utrzymuje | Kierunek | Migracja z Camundy 7 |
+| --- | --- | --- | --- |
+| Operaton | Niezależna społeczność, bez jednego dostawcy | 1.x utrzymuje zgodność z 7.24 na Spring Boot 3.5; 2.x przeszła na Spring Boot 4 i Jakarta EE 11 | Recepta OpenRewrite zmieniająca nazwy pakietów; schemat bazy i REST API pozostają zgodne |
+| CIB seven | CIB software, niemiecka firma programistyczna, z edycjami społecznościowymi i komercyjnymi | Spring Boot 4 od 2.2, wersja 3.0 z Javą 25 i Spring Boot 4.1 | Recepta OpenRewrite; dostępne wsparcie komercyjne i edycje z długim wsparciem |
+| Fluxnova | Projekt FINOS (Linux Foundation) wspierany przez kilka dużych banków | Spring Boot 4 od 3.0; stopniowo odchodzi od Camundy 7, z własnym centrum sterowania | Migrator pakietów, zależności i modeli |
+
+Forki to rozsądny wybór dla systemów, które są wartościowe w obecnej postaci i bardziej niż nowych funkcji potrzebują poprawek bezpieczeństwa i nowoczesnej Javy. Przed wyborem przyjrzałbym się liczbie aktywnych kontrybutorów, rytmowi wydań z ostatniego roku, temu, kto oferuje wsparcie, i temu, jak daleko fork już odszedł od Camundy 7, bo to rozejście decyduje, jak łatwo będzie później z forka odejść.
+
+<Compare kind="options" wrong="Fork jako cel" right="Fork jako most">
+  <div slot="weaker">
+    <p>System przechodzi na fork i zostaje tam na dającą się przewidzieć przyszłość. Działa to, gdy fork pozostaje w dobrej kondycji, a potrzeby systemu są skromne, i zachowuje pełną wartość wiedzy zespołu o Camundzie 7.</p>
+  </div>
+  <div slot="better">
+    <p>System przechodzi na fork, żeby dostawać poprawki, podczas gdy migracja do Camundy 8 jest przygotowywana bez presji czasu. Działa to, gdy migracja jest duża, a licencja Enterprise nie wchodzi w grę, i oddziela pilny problem od strategicznego.</p>
+  </div>
+</Compare>
+
+## Jak podjąć decyzję
+
+<Steps>
+
+1. **Zinwentaryzuj system.** Spisz modele procesów, używane elementy i rozszerzenia, delegaty, listenery, wtyczki, własne aplikacje zadań, działające instancje i ich typowy czas trwania.
+
+2. **Sklasyfikuj każdy proces.** Dla każdego zdecyduj, czy zostanie wygaszony, zachowany bez zmian, czy będzie rozwijany przez kolejne lata.
+
+3. **Oszacuj wysiłek migracji.** Rozdział o migracji zawiera samoocenę, która zamienia inwentaryzację w pierwsze oszacowanie dla Camundy 8.
+
+4. **Porównuj ścieżki dla systemu, a nie dla całej firmy.** Stabilny proces back-office może zostać na Enterprise aż do wygaszenia, a kluczowy proces klienta migruje jako pierwszy.
+
+5. **Ustal datę i budżet.** Niezależnie od decyzji zapisz, kiedy zostanie ponownie przejrzana; rok 2030 jest w kategoriach projektowych bliżej, niż się wydaje.
+
+</Steps>
+
+<Rule>
+Koniec Camundy 7 to termin na decyzję, a nie na przepisanie systemu; decyduj dla każdego systemu osobno i zacznij od tych, które będą zmieniać się najbardziej.
+</Rule>
+
+## Źródła
+
+- [Dokumentacja Camundy 7](https://docs.camunda.org/manual/latest/)
+- [Operaton na GitHubie](https://github.com/operaton/operaton)
+- [CIB seven](https://www.cibseven.org/en)
+- [Camunda 7 end of life: Operaton, CIB seven and Fluxnova compared](https://wz-it.com/en/blog/camunda-7-end-of-life-operaton-cibseven-fluxnova-compared/) (WZ-IT, październik 2026, źródło wtórne)
