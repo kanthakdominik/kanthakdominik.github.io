@@ -1,0 +1,97 @@
+---
+title: "DMN w Camundzie 7"
+description: "Silnik DMN Camundy 7 w praktyce: zadania reguł biznesowych i mapowanie wyników decyzji, wiązanie wersji, decyzje wywoływane z Javy, samodzielny silnik, historia decyzji i różnice wobec Camundy 8."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Tabele decyzyjne to jedno z najlepszych narzędzi, jakie oferuje Camunda, by reguły biznesowe pozostały czytelne, a Camunda 7 ma dojrzały silnik DMN od 2015 roku. Ten rozdział opisuje to, co specyficzne dla Camundy 7: jak proces wywołuje decyzję, jak wynik trafia do procesu i jak można używać decyzji zupełnie bez procesu. Samą notację, polityki trafień i FEEL opisują osobne rozdziały [DMN](/pl/knowledge/camunda/dmn/) i [FEEL](/pl/knowledge/camunda/feel/), które dotyczą obu silników.
+
+<AtAGlance facts={[
+  { term: 'Standard', value: 'DMN 1.3: tabele decyzyjne, wyrażenia literalne i diagramy wymagań decyzyjnych' },
+  { term: 'Wyrażenia', value: 'domyślnie FEEL (silnik FEEL w Scali), możliwe też JUEL i skrypty' },
+  { term: 'W procesie', value: 'zadanie reguł biznesowych z <code>camunda:decisionRef</code>' },
+  { term: 'Bez procesu', value: '<code>DecisionService</code>, REST API albo samodzielna biblioteka silnika DMN' },
+]} />
+
+## Wywołanie decyzji z procesu
+
+<BpmnSymbol name="task-business-rule" size={28} /> Zadanie reguł biznesowych wskazuje decyzję po kluczu, wybiera wersję i określa, jak wynik ma stać się zmiennymi procesu. Wiązanie wersji ma znaczenie przy długotrwałych procesach: `latest` zawsze bierze najnowszą decyzję, co pozwala ludziom z biznesu zmieniać reguły dla działających instancji, a `deployment` wiąże z decyzją wdrożoną razem z procesem, co utrzymuje stałe zachowanie. `version` i `versionTag` wybierają konkretną wersję.
+
+Mapowanie wyniku to część, która najczęściej sprawia kłopot, bo silnik musi zamienić wynik tabeli, być może kilka wierszy z kilkoma kolumnami, na zmienne.
+
+| `camunda:mapDecisionResult` | Postać wyniku | Kiedy użyć |
+| --- | --- | --- |
+| `singleEntry` | Jedna wartość | Tabela zwraca jeden wiersz z jedną kolumną wyjściową |
+| `singleResult` | Mapa nazwa wyjścia → wartość | Jeden wiersz z kilkoma kolumnami wyjściowymi |
+| `collectEntries` | Lista wartości | Kilka wierszy, jedna kolumna wyjściowa, na przykład przy polityce COLLECT |
+| `resultList` (domyślnie) | Lista map | Kilka wierszy z kilkoma kolumnami wyjściowymi |
+
+Zmapowana wartość trafia do zmiennej wskazanej przez `camunda:resultVariable`. Jeśli mapowanie nie pasuje do tego, co zwraca tabela, na przykład `singleEntry` przy tabeli, w której pasowały dwie reguły, obliczenie kończy się wyjątkiem i, jeśli nic go nie obsłuży, incydentem.
+
+<Compare wrong="Domyślne resultList dla pojedynczej odpowiedzi" right="Mapowanie pasujące do tabeli">
+  <div slot="weaker">
+    <p>Zadanie zostaje przy domyślnym <code>resultList</code>, a każda bramka za nim czyta <code>result[0].approved</code>. Wyrażenia są nieczytelne, a pusty wynik powoduje błąd indeksu daleko od decyzji.</p>
+  </div>
+  <div slot="better">
+    <p>Tabela ma politykę UNIQUE i jedno wyjście, zadanie używa <code>singleEntry</code> z <code>resultVariable="approved"</code>, a bramka czyta <code>approved</code>. Brak dopasowania zawodzi od razu przy decyzji, gdzie łatwo go zrozumieć.</p>
+  </div>
+</Compare>
+
+## Decyzje bez procesu
+
+Nie każda decyzja należy do procesu. `DecisionService` oblicza wdrożoną decyzję bezpośrednio, a REST API oferuje to samo przez HTTP, co przydaje się do walidacji w interfejsie użytkownika albo w usługach, które potrzebują tylko reguł. Silnik DMN jest też dostępny jako samodzielna biblioteka, która działa bez silnika procesów i bez bazy danych:
+
+```java
+DmnEngine dmn = DmnEngineConfiguration
+    .createDefaultDmnEngineConfiguration()
+    .buildEngine();
+
+try (InputStream table = getClass().getResourceAsStream("/discount.dmn")) {
+    DmnDecision decision = dmn.parseDecision("discount", table);
+    DmnDecisionTableResult result = dmn.evaluateDecisionTable(decision,
+        Variables.createVariables()
+            .putValue("customerType", "business")
+            .putValue("orderTotal", 1200));
+    Double discount = result.getSingleEntry();
+}
+```
+
+Samodzielny silnik to wygodny sposób testowania jednostkowego tabel decyzyjnych: każdy wiersz tabeli przypadków testowych staje się jednym obliczeniem, a zmiany reguł są pokryte testami, zanim trafią na wdrożenie.
+
+<Rule>
+Testuj każdą tabelę decyzyjną osobno, z jednym przypadkiem testowym na każdą regułę i każdą wartość graniczną.
+</Rule>
+
+## Historia decyzji
+
+Każde obliczenie wdrożonej decyzji jest zapisywane w tabelach historii, z wejściami, dopasowanymi regułami i wyjściami, zależnie od poziomu historii. Cockpit pokazuje te instancje decyzji i wyróżnia dopasowane reguły, co bardzo pomaga, gdy ktoś pyta, dlaczego sprawa została rozstrzygnięta w określony sposób. Oznacza to też, że decyzje obliczane bardzo często, na przykład w pętli, mogą szybko wypełnić historię, więc ich czas życia historii wymaga tej samej uwagi co w przypadku procesów.
+
+## Czym to się różni od Camundy 8
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+Zadanie reguł biznesowych mapuje wyniki przez `mapDecisionResult` i wiąże wersje przez `decisionRefBinding`. Decyzje mogą używać FEEL, JUEL albo skryptów, a wejściami mogą być obiekty Javy. Dostępna jest samodzielna biblioteka silnika DMN do osadzania.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+Zadanie reguł biznesowych wskazuje ID decyzji i zmienną wyniku; wynikiem jest wyjście decyzji w postaci, w jakiej zwraca je FEEL, czyli pojedyncza wartość, kontekst albo lista zależnie od tabeli, bez osobnych trybów mapowania. Używany jest wyłącznie FEEL. Wiązanie wersji jest dostępne jako latest, deployment albo version tag. Tabele decyzyjne napisane w FEEL w Camundzie 7 zwykle przechodzą bez zmian, a tabele używające JUEL albo obiektów Javy wymagają przeróbek.
+
+</TabItem>
+</Tabs>
+
+## Źródła
+
+- [DMN engine overview](https://docs.camunda.org/manual/latest/user-guide/dmn-engine/)
+- [Business rule task](https://docs.camunda.org/manual/latest/reference/bpmn20/tasks/business-rule-task/)
+- [Decisions in the process engine](https://docs.camunda.org/manual/latest/user-guide/process-engine/decisions/)
+- [Embedding the DMN engine](https://docs.camunda.org/manual/latest/user-guide/dmn-engine/embed/)

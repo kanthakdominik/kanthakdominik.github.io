@@ -1,0 +1,97 @@
+---
+title: "DMN in Camunda 7"
+description: "The Camunda 7 DMN engine in practice: business rule tasks and how decision results are mapped, version binding, decisions evaluated from Java, the stand-alone engine, decision history, and how this differs from Camunda 8."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Decision tables are one of the best tools Camunda offers for keeping business rules readable, and Camunda 7 has had a mature DMN engine since 2015. This chapter covers what is specific to Camunda 7: how a process calls a decision, how the result arrives in the process, and how decisions can be used without a process at all. The notation itself, hit policies and FEEL are described in the separate [DMN](/knowledge/camunda/dmn/) and [FEEL](/knowledge/camunda/feel/) chapters, which apply to both engines.
+
+<AtAGlance facts={[
+  { term: 'Standard', value: 'DMN 1.3: decision tables, literal expressions and decision requirements diagrams' },
+  { term: 'Expressions', value: 'FEEL by default (the Scala FEEL engine), JUEL and scripts also possible' },
+  { term: 'In a process', value: 'business rule task with <code>camunda:decisionRef</code>' },
+  { term: 'Without a process', value: '<code>DecisionService</code>, the REST API, or the stand-alone DMN engine library' },
+]} />
+
+## Calling a decision from a process
+
+<BpmnSymbol name="task-business-rule" size={28} /> A business rule task names the decision by key, chooses which version to use, and says how the result should become process variables. The version binding matters for long-running processes: `latest` always takes the newest decision, which lets business people change rules for running instances, while `deployment` binds to the decision deployed together with the process, which keeps behaviour stable. `version` and `versionTag` select a specific version.
+
+The result mapping is the part that trips people up most often, because the engine has to turn a table result, possibly several rows with several columns, into variables.
+
+| `camunda:mapDecisionResult` | Result shape | Use when |
+| --- | --- | --- |
+| `singleEntry` | One value | The table returns one row with one output column |
+| `singleResult` | A map of output name to value | One row with several output columns |
+| `collectEntries` | A list of values | Several rows, one output column, for example with a COLLECT hit policy |
+| `resultList` (default) | A list of maps | Several rows with several output columns |
+
+The mapped value is stored in the variable named by `camunda:resultVariable`. If the mapping does not match what the table returns, for example `singleEntry` on a table that matched two rules, evaluation fails with an exception and, unless handled, an incident.
+
+<Compare wrong="Default resultList for a single answer" right="Mapping that matches the table">
+  <div slot="weaker">
+    <p>The task keeps the default <code>resultList</code>, and every gateway after it reads <code>result[0].approved</code>. The expressions are hard to read, and an empty result causes an index error far away from the decision.</p>
+  </div>
+  <div slot="better">
+    <p>The table has a UNIQUE hit policy and one output, the task uses <code>singleEntry</code> with <code>resultVariable="approved"</code>, and the gateway reads <code>approved</code>. A missing match fails right at the decision, where it is easy to understand.</p>
+  </div>
+</Compare>
+
+## Decisions without a process
+
+Not every decision belongs to a process. The `DecisionService` evaluates a deployed decision directly, and the REST API offers the same over HTTP, which is useful for validations in a user interface or for services that only need the rules. The DMN engine is also available as a stand-alone library that runs without the process engine and without a database:
+
+```java
+DmnEngine dmn = DmnEngineConfiguration
+    .createDefaultDmnEngineConfiguration()
+    .buildEngine();
+
+try (InputStream table = getClass().getResourceAsStream("/discount.dmn")) {
+    DmnDecision decision = dmn.parseDecision("discount", table);
+    DmnDecisionTableResult result = dmn.evaluateDecisionTable(decision,
+        Variables.createVariables()
+            .putValue("customerType", "business")
+            .putValue("orderTotal", 1200));
+    Double discount = result.getSingleEntry();
+}
+```
+
+The stand-alone engine is a convenient way to unit test decision tables: each row of a test case table becomes one evaluation, and rule changes are covered by tests before they are deployed.
+
+<Rule>
+Test every decision table on its own, with one test case per rule and per boundary value.
+</Rule>
+
+## Decision history
+
+Each evaluation of a deployed decision is recorded in the history tables, with the inputs, the matched rules and the outputs, depending on the history level. Cockpit shows these decision instances and highlights the matched rules, which is very helpful when someone asks why a case was decided a certain way. It also means that decisions evaluated very often, for example inside a loop, can fill the history quickly, so their history time to live deserves the same attention as that of processes.
+
+## How it differs from Camunda 8
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+The business rule task maps results with `mapDecisionResult` and binds versions with `decisionRefBinding`. Decisions can use FEEL, JUEL or scripts, and inputs can be Java objects. A stand-alone DMN engine library is available for embedding.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+The business rule task names the decision ID and a result variable; the result is the decision output as FEEL produces it, a single value, a context or a list depending on the table, with no separate mapping modes. Only FEEL is used. Version binding is available as latest, deployment or version tag. Decision tables written with FEEL in Camunda 7 usually move over unchanged, while tables using JUEL or Java objects need rework.
+
+</TabItem>
+</Tabs>
+
+## Sources
+
+- [DMN engine overview](https://docs.camunda.org/manual/latest/user-guide/dmn-engine/)
+- [Business rule task](https://docs.camunda.org/manual/latest/reference/bpmn20/tasks/business-rule-task/)
+- [Decisions in the process engine](https://docs.camunda.org/manual/latest/user-guide/process-engine/decisions/)
+- [Embedding the DMN engine](https://docs.camunda.org/manual/latest/user-guide/dmn-engine/embed/)
