@@ -1,0 +1,74 @@
+---
+title: "Camunda 7"
+description: "Przegląd Camundy 7, osadzanego silnika procesów w Javie: gdzie jest po ostatnim wydaniu 7.24, jak działa w nim instancja procesu, dziewięć rozdziałów tej bazy wiedzy i interaktywny kurs Camunda 7."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 7 to silnik, na którym uczyłem się automatyzacji procesów, i wciąż obsługuje sporą część procesów BPMN na świecie: w bankach, ubezpieczeniach, administracji i logistyce. To biblioteka Javy, która wykonuje BPMN, DMN i CMMN i przechowuje swój stan w relacyjnej bazie danych. Ponieważ można ją osadzić w aplikacji, przez dekadę była domyślnym wyborem zespołów javowych. Jej rozwój się zakończył, ale zbudowane na niej systemy będą działać jeszcze latami, a wiele z nich potrzebuje ludzi, którzy dobrze je rozumieją: żeby je utrzymywać, rozwijać albo migrować. Ta baza wiedzy jest napisana dla tych ludzi.
+
+<AtAGlance facts={[
+  { term: 'Ostatnia wersja', value: '7.24, wydana 14 października 2025; wraz z nią zakończyła się edycja Community' },
+  { term: 'Wsparcie Enterprise', value: 'do kwietnia 2030, z płatnym wsparciem rozszerzonym do kwietnia 2032' },
+  { term: 'Silnik', value: 'biblioteka Javy ze stanem w relacyjnej bazie danych, wykonująca BPMN, DMN i CMMN' },
+  { term: 'Uruchamiana jako', value: 'osadzona w Spring Boot, współdzielona w serwerze aplikacji albo zdalna jako Camunda Run' },
+]} />
+
+## Gdzie jest dziś Camunda 7
+
+Camunda ogłosiła w 2024 roku, że wersja 7.24 będzie ostatnim wydaniem minor i końcem edycji Community. To wydanie pojawiło się 14 października 2025, a publiczne repozytorium zostało zarchiwizowane. Klienci Enterprise nadal dostają poprawki, w tym aktualizacje wspieranych środowisk, takich jak Java i Spring Boot, do kwietnia 2030, a wsparcie rozszerzone można wykupić do kwietnia 2032. Jednocześnie kilka otwartych forków kontynuuje edycję Community. Rozdział [Po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/) opisuje te ścieżki i sposób wyboru między nimi.
+
+W codziennej pracy oznacza to tyle: Camunda 7 jest stabilna, dobrze poznana i w pełni udokumentowana, ale nowe funkcje się nie pojawią. Istniejące systemy można i należy starannie utrzymywać; nowe projekty powinny startować na Camundzie 8 albo, w przypadku zespołów, które świadomie zostają przy modelu Camundy 7, na jednym z utrzymywanych forków.
+
+## Jak działa instancja procesu w Camundzie 7
+
+Najszybciej zrozumieć Camundę 7, idąc za instancją procesu przez silnik. Różnicę wobec Camundy 8 widać w każdym kroku: tutaj silnik działa wewnątrz twojej aplikacji i wywołuje twój kod.
+
+<Steps>
+
+1. **Aplikacja uruchamia instancję.** Kod wywołuje `RuntimeService` albo klient wywołuje REST API. Silnik tworzy instancję w wątku wywołującym.
+
+2. **Silnik idzie tak daleko, jak może.** W tym samym wątku i tej samej transakcji bazodanowej przesuwa token przez model i wykonuje zadania serwisowe, bezpośrednio wywołując delegaty Javy albo wyrażenia.
+
+3. **Zatrzymuje się w stanie oczekiwania.** Zadanie użytkownika, zdarzenie przechwytujące komunikat, timer albo kontynuacja asynchroniczna kończy przebieg. Silnik zapisuje stan w bazie, transakcja jest zatwierdzana, a wywołanie wraca.
+
+4. **Coś później kontynuuje instancję.** Użytkownik kończy zadanie, komunikat zostaje skorelowany albo job executor podejmuje timer lub zadanie asynchroniczne. Każda kontynuacja to znowu jedna transakcja aż do następnego stanu oczekiwania.
+
+5. **Historia zapisuje się na bieżąco.** W zależności od poziomu historii silnik zapisuje to, co się wydarzyło, w tabelach historycznych, które czytają Cockpit i raportowanie.
+
+</Steps>
+
+<Rule>
+W Camundzie 7 wszystko między dwoma stanami oczekiwania to jedna transakcja bazodanowa; zrozumienie, gdzie leżą te granice, jest kluczem do zrozumienia silnika.
+</Rule>
+
+## Rozdziały tej bazy wiedzy
+
+<ElementCards items={[
+  { href: '/pl/knowledge/camunda/camunda-7/architecture/', title: '1. Architektura', text: 'Silnik osadzony, współdzielony i zdalny, baza danych i jej tabele, aplikacje webowe i Camunda Run.' },
+  { href: '/pl/knowledge/camunda/camunda-7/modelling/', title: '2. Modelowanie pod Camundę 7', text: 'Które elementy BPMN wykonuje, rozszerzenia camunda:, wyrażenia JUEL, listenery i formularze.' },
+  { href: '/pl/knowledge/camunda/camunda-7/java/', title: '3. Programowanie w Javie', text: 'Serwisy silnika, delegaty Javy, external tasks, REST API i starter Spring Boot.' },
+  { href: '/pl/knowledge/camunda/camunda-7/transactions/', title: '4. Transakcje i asynchroniczność', text: 'Stany oczekiwania, kontynuacje asynchroniczne, job executor, optimistic locking, ponowienia i incydenty.' },
+  { href: '/pl/knowledge/camunda/camunda-7/human-tasks/', title: '5. Zadania ludzkie', text: 'Przypisywanie, grupy kandydatów, formularze, Tasklist i własne aplikacje zadań.' },
+  { href: '/pl/knowledge/camunda/camunda-7/dmn/', title: '6. DMN w Camundzie 7', text: 'Silnik DMN, zadania reguł biznesowych i decyzje osadzone w Javie.' },
+  { href: '/pl/knowledge/camunda/camunda-7/testing/', title: '7. Testowanie', text: 'Rozszerzenie JUnit 5, Camunda BPM Assert, testy scenariuszowe i testy ze Spring Bootem.' },
+  { href: '/pl/knowledge/camunda/camunda-7/operations/', title: '8. Utrzymanie', text: 'Historia i jej czyszczenie, klastrowanie, wydajność, bezpieczeństwo, aktualizacje i rozwiązywanie problemów.' },
+  { href: '/pl/knowledge/camunda/camunda-7/after-eol/', title: '9. Po końcu wsparcia', text: 'Wsparcie Enterprise, migracja do Camundy 8, forki społecznościowe i sposób podjęcia decyzji.' },
+]} />
+
+## Kurs Camunda 7
+
+Jeśli zamiast pojedynczych rozdziałów wolisz uporządkowaną ścieżkę nauki, zacznij od [kursu Camunda 7](/knowledge/camunda/camunda-7/course/). Kurs jest napisany po polsku, wersja angielska jest zaplanowana, i działa jako jedna interaktywna strona z 20 modułami i około 110 lekcjami, na które trzeba przeznaczyć mniej więcej dziewięć godzin. Zaczyna się od architektury silnika i sposobów jego uruchamiania, a potem przechodzi przez Engine API, delegaty Javy, transakcje i kontynuacje asynchroniczne, job executor, external tasks, DMN, integrację ze Spring Bootem oraz testowanie. Dalsze moduły dotyczą utrzymania, architektury mikroserwisowej, wniosków z systemów produkcyjnych i uporządkowanego porównania z Camundą 8, dzięki czemu kurs przydaje się zarówno osobom, które dziś pracują z Camundą 7, jak i tym, które planują migrację.
+
+Każdy moduł kończy się krótkim quizem, a postęp zapisuje się w pamięci lokalnej przeglądarki, więc jest osobny dla każdej przeglądarki i urządzenia i w każdej chwili można wrócić do miejsca, w którym się skończyło.
+
+## Źródła
+
+- [Dokumentacja Camundy 7](https://docs.camunda.org/manual/latest/)
+- Źródła dat wsparcia i informacji o forkach są wymienione w rozdziale [Po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/).

@@ -1,0 +1,74 @@
+---
+title: "Camunda 7"
+description: "An overview of Camunda 7, the embeddable Java process engine: where it stands after the final 7.24 release, how a process instance runs inside it, the nine chapters of this knowledge base, and the interactive Camunda 7 course."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Camunda 7 is the engine on which I learned process automation, and it still runs a large part of the world&apos;s BPMN processes: in banks, insurers, public administration and logistics. It is a Java library that executes BPMN, DMN and CMMN and stores its state in a relational database. Because it can be embedded into an application, it became the default choice for Java teams for a decade. Its development has ended, but the systems built on it will run for years, and many of them need people who understand them well, whether to operate them, extend them or migrate them. This knowledge base is written for those people.
+
+<AtAGlance facts={[
+  { term: 'Last version', value: '7.24, released on 14 October 2025; the Community Edition ended with it' },
+  { term: 'Enterprise support', value: 'until April 2030, with paid extended support until April 2032' },
+  { term: 'Engine', value: 'a Java library with state in a relational database, executing BPMN, DMN and CMMN' },
+  { term: 'Runs as', value: 'embedded in Spring Boot, shared in an application server, or remote as Camunda Run' },
+]} />
+
+## Where Camunda 7 stands
+
+Camunda announced in 2024 that version 7.24 would be the last minor release and the end of the Community Edition. That release came on 14 October 2025, and the public repository was archived. Enterprise customers keep receiving patches, including updates of supported environments such as Java and Spring Boot, until April 2030, and extended support can be bought until April 2032. At the same time, several open-source forks continue the Community Edition. The [After end of life](/knowledge/camunda/camunda-7/after-eol/) chapter describes these paths and how to choose between them.
+
+For daily work this means: Camunda 7 is stable, well understood and fully documented, but new features will not arrive. Existing systems can and should be maintained carefully; new projects should start on Camunda 8 or, for teams that consciously stay on the Camunda 7 model, on one of the maintained forks.
+
+## How a process instance runs in Camunda 7
+
+The fastest way to understand Camunda 7 is to follow a process instance through the engine. The difference from Camunda 8 is visible in every step: here, the engine runs inside your application and calls your code.
+
+<Steps>
+
+1. **The application starts an instance.** Code calls the `RuntimeService`, or a client calls the REST API. The engine creates the instance in the calling thread.
+
+2. **The engine runs as far as it can.** In the same thread and the same database transaction, it moves the token through the model and executes service tasks by calling Java delegates or expressions directly.
+
+3. **It stops at a wait state.** A user task, a message catch event, a timer or an asynchronous continuation ends the run. The engine writes the state to the database, the transaction commits, and the call returns.
+
+4. **Something continues the instance later.** A user completes a task, a message is correlated, or the job executor picks up a timer or an asynchronous job. Each continuation is again one transaction up to the next wait state.
+
+5. **History is written as it goes.** Depending on the history level, the engine records what happened in history tables, which Cockpit and reporting read.
+
+</Steps>
+
+<Rule>
+In Camunda 7, everything between two wait states is one database transaction; understanding where those boundaries are is the key to understanding the engine.
+</Rule>
+
+## The chapters of this knowledge base
+
+<ElementCards items={[
+  { href: '/knowledge/camunda/camunda-7/architecture/', title: '1. Architecture', text: 'Embedded, shared and remote engine, the database and its tables, the web applications and Camunda Run.' },
+  { href: '/knowledge/camunda/camunda-7/modelling/', title: '2. Modelling for Camunda 7', text: 'Which BPMN elements it executes, the camunda: extensions, JUEL expressions, listeners and forms.' },
+  { href: '/knowledge/camunda/camunda-7/java/', title: '3. Java development', text: 'The engine services, Java delegates, external tasks, the REST API and the Spring Boot starter.' },
+  { href: '/knowledge/camunda/camunda-7/transactions/', title: '4. Transactions and async', text: 'Wait states, asynchronous continuations, the job executor, optimistic locking, retries and incidents.' },
+  { href: '/knowledge/camunda/camunda-7/human-tasks/', title: '5. Human tasks', text: 'Assignment, candidate groups, forms, Tasklist and custom task applications.' },
+  { href: '/knowledge/camunda/camunda-7/dmn/', title: '6. DMN in Camunda 7', text: 'The DMN engine, business rule tasks and decisions embedded in Java.' },
+  { href: '/knowledge/camunda/camunda-7/testing/', title: '7. Testing', text: 'The JUnit 5 extension, Camunda BPM Assert, scenario tests and Spring Boot tests.' },
+  { href: '/knowledge/camunda/camunda-7/operations/', title: '8. Operations', text: 'History and cleanup, clustering, performance, security, upgrades and troubleshooting.' },
+  { href: '/knowledge/camunda/camunda-7/after-eol/', title: '9. After end of life', text: 'Enterprise support, migration to Camunda 8, community forks, and how to decide.' },
+]} />
+
+## Camunda 7 course
+
+If you want a structured way through Camunda 7 rather than individual chapters, start with the [Camunda 7 course](/knowledge/camunda/camunda-7/course/). It is written in Polish, with an English version planned, and runs as a single interactive page with 20 modules and about 110 lessons, which together take roughly nine hours. The course begins with the architecture of the engine and the ways it can be deployed, then works through the Engine API, Java delegates, transactions and asynchronous continuations, the job executor, external tasks, DMN, Spring Boot integration and testing. The later modules cover operations, microservice setups, lessons from production systems and a systematic comparison with Camunda 8, which makes the course useful both for people who run Camunda 7 today and for those planning a migration.
+
+Every module ends with a short quiz, and your progress is saved in your browser&apos;s local storage, so it is kept per browser and device and you can pick up where you left off.
+
+## Sources
+
+- [Camunda 7 documentation](https://docs.camunda.org/manual/latest/)
+- The sources for the support dates and the forks are listed in the [After end of life](/knowledge/camunda/camunda-7/after-eol/) chapter.
