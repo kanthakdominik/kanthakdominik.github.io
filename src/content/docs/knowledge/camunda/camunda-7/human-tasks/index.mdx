@@ -1,0 +1,80 @@
+---
+title: "Human tasks"
+description: "User tasks in Camunda 7: their lifecycle and task listeners, assignment and candidate groups, follow-up and due dates, forms, Tasklist and its filters, and custom task applications on the Java or REST API."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+User tasks were always a strong side of Camunda 7. The engine stores them in its own tables, offers a rich query API to find them, and ships with Tasklist, a ready-made application in which people claim and complete their work. Many organisations, however, built their own task applications on top of the API, and those applications are often the most valuable and the most engine-dependent part of a Camunda 7 system. This chapter describes how user tasks work in Camunda 7 and what to watch out for when building around them.
+
+<AtAGlance facts={[
+  { term: 'Storage', value: 'runtime table <code>ACT_RU_TASK</code>, history in <code>ACT_HI_TASKINST</code>' },
+  { term: 'Assignment', value: 'assignee, candidate users and groups, set by expressions or listeners' },
+  { term: 'Forms', value: 'embedded HTML, generated, Camunda Forms, or an external form key' },
+  { term: 'Work list', value: 'Tasklist with shared filters, or a custom application on the Java or REST API' },
+]} />
+
+## The life of a user task
+
+<Steps>
+
+1. **Created.** When the token arrives, the engine creates a task row, evaluates assignee, candidate expressions and dates, and fires the `create` task listeners. The transaction commits, and the instance waits.
+
+2. **Assigned.** A user claims the task, or someone or a listener sets the assignee. `assignment` listeners fire each time. A task can also be delegated to another person, who resolves it back to the owner.
+
+3. **Worked on and updated.** The user fills in the form and may save variables on the task without completing it. Changes to attributes such as the due date fire `update` listeners.
+
+4. **Completed.** The form is submitted, the variables are written, `complete` listeners fire, and the process continues in the same transaction up to the next wait state, which is why work after a user task should usually be asynchronous.
+
+5. **Or deleted.** If the activity is cancelled, for example by a boundary event, the task is removed and `delete` listeners fire. A `timeout` listener can also be attached to react when a task has waited too long without cancelling it.
+
+</Steps>
+
+Task listeners run inside the engine transaction and can change the task and set process variables. They are the usual place for dynamic assignment, calculating due dates and sending notifications. Their power is also their risk: a listener that calls a mail server inside the completion transaction makes task completion fail whenever the mail server is down.
+
+## Assignment and dates
+
+The attributes are the same as in Camunda 8: assignee, candidate users, candidate groups, due date, follow-up date and priority, each of which can be a JUEL expression such as `${caseOwner}` or `${dateTime().plusDays(3).toDate()}`. Groups come from the engine&apos;s identity service, which is often backed by LDAP, so the model can refer to the same groups the organisation already maintains.
+
+<Compare wrong="Assignment logic spread over expressions" right="One assignment service">
+  <div slot="weaker">
+    <p>Each user task has its own expression with a different rule, some call beans, some read variables, and the rules for absence or escalation are missing. Changing the routing of work means editing and redeploying many models.</p>
+  </div>
+  <div slot="better">
+    <p>A task listener on every user task calls one assignment service that decides candidates and dates from the task definition key and the process data. Routing rules live in one tested place, possibly in a DMN table, and models only name the kind of work.</p>
+  </div>
+</Compare>
+
+## Forms and Tasklist
+
+Tasklist shows tasks through filters: saved queries such as "my tasks", "my group&apos;s tasks" or "high priority claims", which administrators can share with groups. It renders embedded HTML forms, generated forms and Camunda Forms, and opens other forms through their form key. For simple internal work this is enough, and its biggest advantage is that it costs nothing to build.
+
+Embedded HTML forms deserve a warning: they use AngularJS-based directives, which tie them to the Camunda 7 Tasklist, so none of them carries over to Camunda 8. Camunda Forms, available in later 7.x versions, do carry over, which makes them the right choice for any form created today.
+
+## Custom task applications
+
+When Tasklist is not enough, applications list and complete tasks through the `TaskService` or the REST API: query tasks for the current user and their groups, claim one, load its variables and form data, and complete it with new variables. The practices in the table make such applications much healthier, and the last one protects their future.
+
+| Practice | Why |
+| --- | --- |
+| Query through filters or one task query service, not ad hoc everywhere | Visibility rules stay consistent, and performance problems are fixed in one place |
+| Keep business data in the business database, not only in task variables | The UI can show and search data without loading process variables for every task |
+| Check authorizations in the engine, not only in the UI | The REST API is reachable by others, and the engine is the last line of defence |
+| Isolate the engine API behind your own interface | A later migration replaces one adapter instead of the whole application |
+
+<Rule>
+Build task applications against your own task interface, with the Camunda API behind it; that interface is what survives a migration.
+</Rule>
+
+## Sources
+
+- [User task](https://docs.camunda.org/manual/latest/reference/bpmn20/tasks/user-task/)
+- [Task listeners](https://docs.camunda.org/manual/latest/user-guide/process-engine/delegation-code/#task-listener)
+- [User task forms](https://docs.camunda.org/manual/latest/user-guide/task-forms/)
+- [Tasklist filters](https://docs.camunda.org/manual/latest/webapps/tasklist/filters/)

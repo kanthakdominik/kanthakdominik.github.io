@@ -1,0 +1,80 @@
+---
+title: "Zadania ludzkie"
+description: "Zadania użytkownika w Camundzie 7: cykl życia i task listenery, przypisywanie i grupy kandydatów, terminy, formularze, Tasklist i jego filtry oraz własne aplikacje zadań na API Javy albo REST."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Zadania użytkownika zawsze były mocną stroną Camundy 7. Silnik przechowuje je we własnych tabelach, oferuje bogate API zapytań do ich wyszukiwania i ma w zestawie Tasklist, gotową aplikację, w której ludzie przejmują i kończą swoją pracę. Wiele organizacji zbudowało jednak własne aplikacje zadań na API, a te aplikacje są często najcenniejszą i najbardziej zależną od silnika częścią systemu na Camundzie 7. Ten rozdział opisuje, jak działają zadania użytkownika w Camundzie 7 i na co uważać, budując wokół nich.
+
+<AtAGlance facts={[
+  { term: 'Przechowywanie', value: 'tabela bieżąca <code>ACT_RU_TASK</code>, historia w <code>ACT_HI_TASKINST</code>' },
+  { term: 'Przypisanie', value: 'osoba przypisana, użytkownicy i grupy kandydatów, ustawiane wyrażeniami albo listenerami' },
+  { term: 'Formularze', value: 'osadzone HTML, generowane, Camunda Forms albo zewnętrzny klucz formularza' },
+  { term: 'Lista pracy', value: 'Tasklist ze współdzielonymi filtrami albo własna aplikacja na API Javy lub REST' },
+]} />
+
+## Życie zadania użytkownika
+
+<Steps>
+
+1. **Utworzenie.** Gdy dociera token, silnik tworzy wiersz zadania, oblicza osobę przypisaną, wyrażenia kandydatów i daty oraz uruchamia task listenery `create`. Transakcja jest zatwierdzana, a instancja czeka.
+
+2. **Przypisanie.** Użytkownik przejmuje zadanie albo ktoś lub listener ustawia osobę przypisaną. Za każdym razem uruchamiają się listenery `assignment`. Zadanie można też delegować innej osobie, która po rozwiązaniu oddaje je właścicielowi.
+
+3. **Praca i aktualizacje.** Użytkownik wypełnia formularz i może zapisywać zmienne na zadaniu bez jego kończenia. Zmiany atrybutów, takich jak termin, uruchamiają listenery `update`.
+
+4. **Zakończenie.** Formularz zostaje wysłany, zmienne zapisane, uruchamiają się listenery `complete`, a proces idzie dalej w tej samej transakcji aż do następnego stanu oczekiwania, dlatego praca po zadaniu użytkownika powinna zwykle być asynchroniczna.
+
+5. **Albo usunięcie.** Jeśli aktywność zostanie anulowana, na przykład przez zdarzenie brzegowe, zadanie jest usuwane, a uruchamiają się listenery `delete`. Można też podpiąć listener `timeout`, by zareagować, gdy zadanie czeka zbyt długo, bez jego anulowania.
+
+</Steps>
+
+Task listenery działają w transakcji silnika i mogą zmieniać zadanie oraz ustawiać zmienne procesu. To typowe miejsce na dynamiczne przypisywanie, wyliczanie terminów i wysyłanie powiadomień. Ich siła jest też ich ryzykiem: listener, który wywołuje serwer pocztowy w transakcji kończenia zadania, sprawia, że zakończenie zadania zawodzi za każdym razem, gdy serwer pocztowy nie działa.
+
+## Przypisanie i terminy
+
+Atrybuty są takie same jak w Camundzie 8: osoba przypisana, użytkownicy kandydaci, grupy kandydatów, termin, data kontroli i priorytet, a każdy z nich może być wyrażeniem JUEL, takim jak `${caseOwner}` czy `${dateTime().plusDays(3).toDate()}`. Grupy pochodzą z serwisu tożsamości silnika, często opartego na LDAP, więc model może odwoływać się do tych samych grup, które organizacja już utrzymuje.
+
+<Compare wrong="Logika przypisania rozsiana po wyrażeniach" right="Jeden serwis przypisań">
+  <div slot="weaker">
+    <p>Każde zadanie użytkownika ma własne wyrażenie z inną regułą, niektóre wywołują beany, inne czytają zmienne, a reguł na nieobecności i eskalacje brakuje. Zmiana sposobu kierowania pracy oznacza edycję i ponowne wdrożenie wielu modeli.</p>
+  </div>
+  <div slot="better">
+    <p>Task listener na każdym zadaniu użytkownika wywołuje jeden serwis przypisań, który na podstawie klucza definicji zadania i danych procesu ustala kandydatów i terminy. Reguły kierowania pracy żyją w jednym przetestowanym miejscu, być może w tabeli DMN, a modele jedynie nazywają rodzaj pracy.</p>
+  </div>
+</Compare>
+
+## Formularze i Tasklist
+
+Tasklist pokazuje zadania przez filtry: zapisane zapytania, takie jak „moje zadania”, „zadania mojej grupy” czy „reklamacje o wysokim priorytecie”, które administratorzy mogą udostępniać grupom. Wyświetla osadzone formularze HTML, formularze generowane i Camunda Forms, a inne formularze otwiera przez ich klucz. Do prostej pracy wewnętrznej to wystarcza, a największą zaletą jest to, że nic nie kosztuje w budowie.
+
+Osadzone formularze HTML wymagają ostrzeżenia: używają dyrektyw opartych na AngularJS, które wiążą je z Tasklistem Camundy 7, więc żaden z nich nie przechodzi do Camundy 8. Camunda Forms, dostępne w późniejszych wersjach 7.x, przechodzą, co czyni je właściwym wyborem dla każdego formularza tworzonego dzisiaj.
+
+## Własne aplikacje zadań
+
+Gdy Tasklist nie wystarcza, aplikacje wyświetlają i kończą zadania przez `TaskService` albo REST API: wyszukują zadania bieżącego użytkownika i jego grup, przejmują jedno, wczytują jego zmienne i dane formularza i kończą je z nowymi zmiennymi. Praktyki z tabeli bardzo poprawiają kondycję takich aplikacji, a ostatnia zabezpiecza ich przyszłość.
+
+| Praktyka | Dlaczego |
+| --- | --- |
+| Zapytania przez filtry albo jeden serwis zapytań o zadania, a nie doraźnie wszędzie | Reguły widoczności pozostają spójne, a problemy wydajnościowe naprawia się w jednym miejscu |
+| Dane biznesowe w bazie biznesowej, a nie tylko w zmiennych zadań | Interfejs może pokazywać i wyszukiwać dane bez wczytywania zmiennych procesu dla każdego zadania |
+| Sprawdzanie autoryzacji w silniku, a nie tylko w interfejsie | REST API jest osiągalne dla innych, a silnik to ostatnia linia obrony |
+| API silnika ukryte za własnym interfejsem | Późniejsza migracja wymienia jeden adapter zamiast całej aplikacji |
+
+<Rule>
+Buduj aplikacje zadań na własnym interfejsie zadań, z API Camundy za nim; to ten interfejs przetrwa migrację.
+</Rule>
+
+## Źródła
+
+- [User task](https://docs.camunda.org/manual/latest/reference/bpmn20/tasks/user-task/)
+- [Task listeners](https://docs.camunda.org/manual/latest/user-guide/process-engine/delegation-code/#task-listener)
+- [User task forms](https://docs.camunda.org/manual/latest/user-guide/task-forms/)
+- [Tasklist filters](https://docs.camunda.org/manual/latest/webapps/tasklist/filters/)
