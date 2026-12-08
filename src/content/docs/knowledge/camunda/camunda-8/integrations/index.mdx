@@ -1,0 +1,120 @@
+---
+title: "Integrations"
+description: "How Camunda 8.10 processes talk to other systems: outbound and inbound connectors, secrets and credentials, custom connectors, documents and intelligent document processing, RPA and packaged enterprise integrations."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+A process engine is only as useful as the systems it can reach. In Camunda 8 every call to the outside world is, technically, a job handled by some worker. Connectors are workers that Camunda has already written and that are configured in the model instead of programmed: you choose "Send REST Request", fill in the URL and the mapping of the response, and the connector runtime does the rest. This chapter explains how connectors work, when a hand-written worker is still the better choice, and what Camunda offers for documents, robotic process automation and large enterprise systems.
+
+<AtAGlance facts={[
+  { term: 'Outbound connector', value: 'a task in the model that calls another system, configured through an element template' },
+  { term: 'Inbound connector', value: 'a start or catch event that waits for a webhook, a queue or a polled source' },
+  { term: 'Runtime', value: 'the connector runtime, a separate application that runs the connectors as job workers' },
+  { term: 'Secrets', value: 'referenced as <code>camunda.secrets.NAME</code>, never typed into the model' },
+]} />
+
+## Outbound and inbound
+
+Connectors come in two directions. An outbound connector is a task: when the token arrives, it calls a system and returns the result to the process. An inbound connector is an event: it waits for something outside to happen, such as an HTTP request to a webhook, a message on a Kafka topic or a new item in a queue, and then starts a process or correlates a message to a waiting instance. Both are described by element templates, JSON files that tell the Modeler which fields to show, so a person who models the process sees a form with "URL", "Method" and "Headers" instead of raw job types and headers.
+
+| Group | Outbound examples | Inbound examples |
+| --- | --- | --- |
+| Web and APIs | Send REST Request, GraphQL, SOAP | Webhook, HTTP polling |
+| Messaging | Kafka producer, RabbitMQ, Amazon SQS and SNS, Azure Service Bus | Kafka consumer, RabbitMQ, Amazon SQS |
+| Cloud services | AWS Lambda, Amazon S3, Azure Blob Storage, Google Cloud Storage | Amazon EventBridge |
+| Collaboration | Slack, Microsoft Teams, email | Slack, email |
+| AI | AI Agent, LLM providers, embeddings and vector stores | MCP start event (processes as tools) |
+
+The list grows with every release, and in 8.10 the Modeler finds connectors by operation, so searching for "upload object" offers the storage connectors directly. Single-operation connectors are now named after what they do; the REST connector, for example, appears as "Send REST Request". Existing models are not affected by the renaming.
+
+## How a connector runs
+
+<Steps>
+
+1. **The model refers to a template.** The task carries the template ID and the values filled in by the modeller, stored as task headers and input mappings.
+
+2. **The engine creates a job.** For Zeebe this is an ordinary job of the connector&apos;s type, exactly like a hand-written service task.
+
+3. **The connector runtime takes it.** The runtime is a separate Spring Boot application with many connectors inside; it activates the job, resolves secrets and calls the target system.
+
+4. **The result goes back through mappings.** A result expression or result variable decides which parts of the response reach the process, and an error expression can turn a response, such as HTTP 404, into a BPMN error that the model handles.
+
+</Steps>
+
+Because the runtime is just another worker application, it scales and fails the same way: you can run several instances, give it its own resources, and see its jobs and incidents in Operate. In SaaS the runtime is provided; in Self-Managed it is part of the Helm chart and can be extended with your own connectors.
+
+## Secrets and credentials
+
+Passwords, API keys and tokens never belong in a model, because models are versioned, exported and shown on screens. Connectors reference them by name, as `camunda.secrets.PAYMENT_API_KEY` (the older `{{secrets.NAME}}` notation still works), and the runtime resolves the value when the job runs. In SaaS secrets are managed per cluster in the console; in Self-Managed they come from environment variables or, since 8.10, from AWS Secrets Manager or Google Cloud Secret Manager. Version 8.10 also adds reusable credentials stored as cluster variables, so one OAuth client configuration can serve many tasks.
+
+<Rule>
+A model should contain the name of a secret, never its value.
+</Rule>
+
+## Connector or hand-written worker
+
+<Compare kind="options" wrong="A ready connector" right="Your own job worker or custom connector">
+  <div slot="weaker">
+    <p>Best for standard protocols and simple calls: a REST request with a token, a message on a queue, a notification. Nothing to deploy, the configuration is visible in the model, and business analysts can read it. It becomes awkward when the call needs loops, complex transformations or domain logic, which then ends up as long FEEL expressions.</p>
+  </div>
+  <div slot="better">
+    <p>Best for domain logic, transactions with your own database, unusual protocols and anything that deserves unit tests. A worker is plain code in your service. A custom connector is the middle ground: code written once with the Connector SDK, packaged with an element template, and then configured in models like any built-in connector.</p>
+  </div>
+</Compare>
+
+A custom outbound connector is a small Java class. The SDK binds the input fields to a record, validates them and handles secrets; the class only does the call.
+
+```java
+@OutboundConnector(
+    name = "Create ticket",
+    inputVariables = {"title", "priority"},
+    type = "io.example:create-ticket:1")
+public class CreateTicketConnector implements OutboundConnectorFunction {
+
+    private final TicketClient tickets = new TicketClient();
+
+    @Override
+    public Object execute(OutboundConnectorContext context) {
+        TicketRequest request = context.bindVariables(TicketRequest.class);
+        String ticketId = tickets.create(request.title(), request.priority());
+        return Map.of("ticketId", ticketId);
+    }
+}
+```
+
+For REST APIs there is a shortcut: the connector template generator in the Modeler builds an element template from an OpenAPI specification or a Postman collection, so a team can offer its internal API to modellers without writing any code.
+
+## Documents and intelligent document processing
+
+Since 8.7 Camunda can handle documents as first-class data. A file uploaded in a form, received by a webhook or downloaded by a connector is stored in a document store, and the process keeps only a reference to it, which respects the advice from the [modelling chapter](/knowledge/camunda/camunda-8/modelling/#variables-and-mappings) to keep variables small. Intelligent document processing (IDP) builds on that: it uses AI models to extract structured data from invoices, forms or contracts, and in 8.10 it can also use ABBYY for extraction. The extracted values then flow into the process like any other variables, and a user task can show the document next to the data for a human check when the confidence is low.
+
+## RPA and enterprise systems
+
+Some systems have no API at all. For them Camunda offers RPA based on Robot Framework: scripts that operate a user interface are deployed like other resources and executed by an RPA worker on a machine with access to that interface, while the process treats them as one more task. RPA is a bridge, not a goal; when an API becomes available, the task should switch to it.
+
+For large enterprise platforms, Camunda provides packaged integrations. The SAP integration, for example, includes an OData connector, an RFC connector and a plugin for SAP Business Technology Platform, so that processes can call SAP functions and run tasks inside the SAP landscape. These integrations are part of the enterprise offering and are documented separately from the general connectors.
+
+## Common integration mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Secrets typed into the model | Keys leak with every export and screenshot | Use `camunda.secrets.NAME` |
+| Long FEEL expressions to transform responses | Nobody can read or test the logic | Move the logic into a worker or a custom connector |
+| No error expression on a REST call | A 404 or 409 becomes an incident instead of a business path | Map expected HTTP statuses to BPMN errors |
+| Large files in variables | Every step slows down | Use the document store and keep a reference |
+| One connector runtime for everything without limits | A slow target system blocks other connectors | Scale the runtime and set timeouts per connector |
+
+## Sources
+
+- [Connectors overview](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)
+- [Connector SDK](https://docs.camunda.io/docs/components/connectors/custom-built-connectors/connector-sdk/)
+- [Camunda integrations: SAP](https://docs.camunda.io/docs/components/camunda-integrations/sap/)
+- [RPA overview](https://docs.camunda.io/docs/components/rpa/overview/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

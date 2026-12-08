@@ -1,0 +1,120 @@
+---
+title: "Integracje"
+description: "Jak procesy w Camundzie 8.10 rozmawiają z innymi systemami: konektory wychodzące i przychodzące, sekrety i poświadczenia, własne konektory, dokumenty i inteligentne przetwarzanie dokumentów, RPA oraz gotowe integracje z systemami korporacyjnymi."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Silnik procesów jest tak użyteczny, jak systemy, do których potrafi sięgnąć. W Camundzie 8 każde wywołanie świata zewnętrznego jest technicznie jobem obsługiwanym przez jakiegoś workera. Konektory to workery, które Camunda już napisała i które się konfiguruje w modelu zamiast programować: wybierasz „Send REST Request”, wpisujesz adres URL i mapowanie odpowiedzi, a resztą zajmuje się środowisko uruchomieniowe konektorów. Ten rozdział wyjaśnia, jak działają konektory, kiedy ręcznie napisany worker wciąż jest lepszym wyborem i co Camunda oferuje dla dokumentów, robotyzacji procesów (RPA) i dużych systemów korporacyjnych.
+
+<AtAGlance facts={[
+  { term: 'Konektor wychodzący', value: 'zadanie w modelu wywołujące inny system, konfigurowane przez szablon elementu' },
+  { term: 'Konektor przychodzący', value: 'zdarzenie startowe lub przechwytujące, które czeka na webhook, kolejkę albo odpytywane źródło' },
+  { term: 'Środowisko uruchomieniowe', value: 'connector runtime, osobna aplikacja uruchamiająca konektory jako job workery' },
+  { term: 'Sekrety', value: 'wskazywane jako <code>camunda.secrets.NAZWA</code>, nigdy nie wpisywane w model' },
+]} />
+
+## Wychodzące i przychodzące
+
+Konektory działają w dwóch kierunkach. Konektor wychodzący to zadanie: gdy dociera token, wywołuje system i zwraca wynik do procesu. Konektor przychodzący to zdarzenie: czeka, aż na zewnątrz coś się wydarzy, na przykład przyjdzie żądanie HTTP na webhook, komunikat na temat Kafki albo nowy element w kolejce, a wtedy uruchamia proces albo koreluje komunikat z czekającą instancją. Oba opisują szablony elementów (element templates), pliki JSON, które mówią Modelerowi, jakie pola pokazać, więc osoba modelująca proces widzi formularz z polami „URL”, „Method” i „Headers” zamiast surowych typów jobów i nagłówków.
+
+| Grupa | Przykłady wychodzące | Przykłady przychodzące |
+| --- | --- | --- |
+| Sieć i API | Send REST Request, GraphQL, SOAP | Webhook, odpytywanie HTTP |
+| Komunikaty | Producent Kafki, RabbitMQ, Amazon SQS i SNS, Azure Service Bus | Konsument Kafki, RabbitMQ, Amazon SQS |
+| Usługi chmurowe | AWS Lambda, Amazon S3, Azure Blob Storage, Google Cloud Storage | Amazon EventBridge |
+| Współpraca | Slack, Microsoft Teams, e-mail | Slack, e-mail |
+| AI | AI Agent, dostawcy LLM, embeddingi i bazy wektorowe | Zdarzenie startowe MCP (procesy jako narzędzia) |
+
+Lista rośnie z każdym wydaniem, a w 8.10 Modeler wyszukuje konektory po operacji, więc wpisanie „upload object” od razu podsuwa konektory magazynów plików. Konektory z jedną operacją noszą teraz nazwę tego, co robią; konektor REST pojawia się na przykład jako „Send REST Request”. Zmiana nazw nie wpływa na istniejące modele.
+
+## Jak działa konektor
+
+<Steps>
+
+1. **Model wskazuje szablon.** Zadanie niesie ID szablonu i wartości wpisane przez osobę modelującą, zapisane jako nagłówki zadania i mapowania wejściowe.
+
+2. **Silnik tworzy job.** Dla Zeebe to zwykły job typu danego konektora, dokładnie taki jak przy ręcznie napisanym zadaniu serwisowym.
+
+3. **Środowisko konektorów go pobiera.** Connector runtime to osobna aplikacja Spring Boot z wieloma konektorami w środku; aktywuje job, rozwiązuje sekrety i wywołuje system docelowy.
+
+4. **Wynik wraca przez mapowania.** Wyrażenie wyniku albo zmienna wyniku decyduje, które części odpowiedzi trafią do procesu, a wyrażenie błędu potrafi zamienić odpowiedź, na przykład HTTP 404, w błąd BPMN obsługiwany przez model.
+
+</Steps>
+
+Ponieważ środowisko konektorów to po prostu kolejna aplikacja z workerami, skaluje się i zawodzi tak samo: można uruchomić kilka instancji, dać mu własne zasoby i oglądać jego joby oraz incydenty w Operate. W SaaS środowisko jest dostarczane, a w Self-Managed jest częścią chartu Helm i można je rozszerzać o własne konektory.
+
+## Sekrety i poświadczenia
+
+Hasła, klucze API i tokeny nigdy nie należą do modelu, bo modele są wersjonowane, eksportowane i pokazywane na ekranach. Konektory wskazują je po nazwie, jako `camunda.secrets.PAYMENT_API_KEY` (starszy zapis `{{secrets.NAZWA}}` nadal działa), a środowisko rozwiązuje wartość w chwili wykonania joba. W SaaS sekrety zarządza się dla każdego klastra w konsoli; w Self-Managed pochodzą ze zmiennych środowiskowych albo, od 8.10, z AWS Secrets Manager lub Google Cloud Secret Manager. Wersja 8.10 dodaje też wielokrotnie używane poświadczenia zapisane jako zmienne klastra, więc jedna konfiguracja klienta OAuth może obsłużyć wiele zadań.
+
+<Rule>
+Model powinien zawierać nazwę sekretu, nigdy jego wartość.
+</Rule>
+
+## Konektor czy ręcznie napisany worker
+
+<Compare kind="options" wrong="Gotowy konektor" right="Własny job worker albo własny konektor">
+  <div slot="weaker">
+    <p>Najlepszy dla standardowych protokołów i prostych wywołań: żądanie REST z tokenem, komunikat w kolejce, powiadomienie. Nie ma czego wdrażać, konfiguracja jest widoczna w modelu, a analitycy biznesowi mogą ją przeczytać. Robi się niewygodnie, gdy wywołanie wymaga pętli, złożonych przekształceń albo logiki domenowej, która ląduje wtedy w długich wyrażeniach FEEL.</p>
+  </div>
+  <div slot="better">
+    <p>Najlepszy dla logiki domenowej, transakcji z własną bazą danych, nietypowych protokołów i wszystkiego, co zasługuje na testy jednostkowe. Worker to zwykły kod w twojej usłudze. Własny konektor to rozwiązanie pośrednie: kod napisany raz z Connector SDK, spakowany z szablonem elementu, a potem konfigurowany w modelach jak każdy wbudowany konektor.</p>
+  </div>
+</Compare>
+
+Własny konektor wychodzący to mała klasa w Javie. SDK wiąże pola wejściowe z rekordem, waliduje je i obsługuje sekrety; klasa tylko wykonuje wywołanie.
+
+```java
+@OutboundConnector(
+    name = "Create ticket",
+    inputVariables = {"title", "priority"},
+    type = "io.example:create-ticket:1")
+public class CreateTicketConnector implements OutboundConnectorFunction {
+
+    private final TicketClient tickets = new TicketClient();
+
+    @Override
+    public Object execute(OutboundConnectorContext context) {
+        TicketRequest request = context.bindVariables(TicketRequest.class);
+        String ticketId = tickets.create(request.title(), request.priority());
+        return Map.of("ticketId", ticketId);
+    }
+}
+```
+
+Dla API REST jest skrót: generator szablonów konektorów w Modelerze buduje szablon elementu ze specyfikacji OpenAPI albo kolekcji Postmana, więc zespół może udostępnić swoje wewnętrzne API osobom modelującym bez pisania kodu.
+
+## Dokumenty i inteligentne przetwarzanie dokumentów
+
+Od 8.7 Camunda obsługuje dokumenty jako pełnoprawne dane. Plik przesłany w formularzu, odebrany przez webhook albo pobrany przez konektor trafia do magazynu dokumentów, a proces przechowuje tylko odwołanie do niego, co jest zgodne z radą z [rozdziału o modelowaniu](/pl/knowledge/camunda/camunda-8/modelling/#zmienne-i-mapowania), by zmienne były małe. Inteligentne przetwarzanie dokumentów (IDP) buduje na tym: używa modeli AI do wydobywania ustrukturyzowanych danych z faktur, formularzy czy umów, a w 8.10 może do tego używać także ABBYY. Wydobyte wartości trafiają do procesu jak każde inne zmienne, a zadanie użytkownika może pokazać dokument obok danych do sprawdzenia przez człowieka, gdy pewność jest niska.
+
+## RPA i systemy korporacyjne
+
+Niektóre systemy nie mają żadnego API. Dla nich Camunda oferuje RPA oparte na Robot Framework: skrypty obsługujące interfejs użytkownika wdraża się jak inne zasoby i wykonuje przez workera RPA na maszynie z dostępem do tego interfejsu, a proces traktuje je jak kolejne zadanie. RPA jest mostem, a nie celem; gdy pojawi się API, zadanie powinno na nie przejść.
+
+Dla dużych platform korporacyjnych Camunda dostarcza gotowe integracje. Integracja z SAP obejmuje na przykład konektor OData, konektor RFC i wtyczkę do SAP Business Technology Platform, dzięki czemu procesy mogą wywoływać funkcje SAP i uruchamiać zadania w środowisku SAP. Te integracje są częścią oferty enterprise i mają osobną dokumentację, niezależną od ogólnych konektorów.
+
+## Typowe błędy integracyjne
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Sekrety wpisane w model | Klucze wyciekają z każdym eksportem i zrzutem ekranu | Używać `camunda.secrets.NAZWA` |
+| Długie wyrażenia FEEL przekształcające odpowiedzi | Nikt nie potrafi przeczytać ani przetestować logiki | Przenieść logikę do workera albo własnego konektora |
+| Brak wyrażenia błędu przy wywołaniu REST | 404 czy 409 staje się incydentem zamiast ścieżki biznesowej | Mapować oczekiwane statusy HTTP na błędy BPMN |
+| Duże pliki w zmiennych | Każdy krok zwalnia | Używać magazynu dokumentów i trzymać odwołanie |
+| Jedno środowisko konektorów do wszystkiego bez limitów | Wolny system docelowy blokuje inne konektory | Skalować środowisko i ustawiać timeouty dla każdego konektora |
+
+## Źródła
+
+- [Connectors overview](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)
+- [Connector SDK](https://docs.camunda.io/docs/components/connectors/custom-built-connectors/connector-sdk/)
+- [Camunda integrations: SAP](https://docs.camunda.io/docs/components/camunda-integrations/sap/)
+- [RPA overview](https://docs.camunda.io/docs/components/rpa/overview/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
