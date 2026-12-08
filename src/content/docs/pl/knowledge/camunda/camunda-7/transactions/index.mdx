@@ -1,0 +1,97 @@
+---
+title: "Transakcje i asynchroniczność"
+description: "Gdzie zaczynają się i kończą transakcje w Camundzie 7: stany oczekiwania, kontynuacje asynchroniczne, job executor, joby wyłączne i optimistic locking, ponowienia i incydenty, wyjaśnione na jednym opisanym procesie."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnViewer from '../../../../../../../components/BpmnViewer.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Gdybym miał wybrać jeden rozdział, który powinien zrozumieć każdy programista Camundy 7, byłby to ten. Większość zaskakujących zachowań silnika, od kroku, który wydaje się wykonywać dwa razy, po błąd wycofujący pracę wykonaną kilka minut wcześniej, wynika z tego, gdzie zaczynają się i kończą transakcje. Zasada jest prosta: silnik działa w wątku i transakcji wywołującego, dopóki nie dojdzie do stanu oczekiwania, i dopiero wtedy zatwierdza zmiany. Wszystko inne z niej wynika, a osoba modelująca steruje tym dwoma atrybutami, `asyncBefore` i `asyncAfter`.
+
+<AtAGlance facts={[
+  { term: 'Transakcja', value: 'od jednego stanu oczekiwania do następnego, w wątku tego, kto kontynuował instancję' },
+  { term: 'Stany oczekiwania', value: 'zadania użytkownika i odbierające, zdarzenia przechwytujące komunikat, timer, sygnał i warunek, bramka oparta na zdarzeniach, kontynuacje asynchroniczne' },
+  { term: 'Kontynuacja asynchroniczna', value: '<code>asyncBefore</code> / <code>asyncAfter</code>: punkt zapisu, który przekazuje resztę job executorowi' },
+  { term: 'Awarie', value: 'wycofanie do ostatniego punktu zapisu; joby są ponawiane, domyślnie trzy razy, potem incydent' },
+]} />
+
+## Jeden proces, trzy transakcje
+
+Proces zamówienia poniżej nie pokazuje żadnych szczegółów technicznych, ale jego XML zawiera dwie kontynuacje asynchroniczne. Numery wyjaśniają, co dzieje się w każdej części podczas wykonania.
+
+<BpmnViewer
+  src="/diagrams/camunda/c7-transactions-pl.bpmn"
+  title="Granice transakcji w procesie zamówienia"
+  height="260px"
+  markers={[
+    { element: 'StartEvent_Order', n: 1 },
+    { element: 'Task_Reserve', n: 2 },
+    { element: 'Task_Charge', n: 3 },
+    { element: 'Task_Check', n: 4 },
+    { element: 'Task_Ship', n: 5 },
+  ]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Transakcja wywołującego', text: 'Aplikacja uruchamia instancję. Silnik ją tworzy i od razu się zatrzymuje, bo kolejne zadanie ma asyncBefore. Transakcja jest zatwierdzana, a wywołanie szybko wraca.' },
+  { n: 2, title: 'Punkt zapisu', text: 'asyncBefore na zadaniu Zarezerwuj towar tworzy job. Job executor podejmuje go we własnym wątku i transakcji; jeśli od tego miejsca coś zawiedzie, silnik wraca do tego punktu i ponawia job.' },
+  { n: 3, title: 'Ta sama transakcja co w kroku 2', text: 'Obciąż kartę nie ma znacznika async, więc działa w tej samej transakcji co rezerwacja. Jeśli obciążenie zawiedzie, rezerwacja w silniku też jest wycofywana, a job ponawia oba kroki.' },
+  { n: 4, title: 'Naturalny stan oczekiwania', text: 'Zadanie użytkownika kończy transakcję joba. Stan zostaje zatwierdzony, a instancja czeka, nie zajmując żadnego wątku, aż ktoś zakończy zadanie.' },
+  { n: 5, title: 'Ochrona użytkownika', text: 'Bez asyncBefore zadanie Wyślij zamówienie działałoby w wątku osoby kończącej zadanie, a nieudana wysyłka sprawiłaby, że samo zakończenie zadania by się nie powiodło. Znacznik async najpierw zatwierdza zakończenie, a wysyłka dzieje się w tle.' },
+]} />
+
+Legenda pokazuje dwa klasyczne problemy. Krok 3 pokazuje, że zadanie serwisowe bez punktu zapisu dzieli transakcję z poprzednim, więc awaria drugiego powtarza pierwsze; jeśli rezerwacja wywołuje system zewnętrzny, towar zostanie zarezerwowany dwa razy. Krok 5 pokazuje, że praca po zadaniu użytkownika działa w żądaniu użytkownika, dopóki nie stanie się asynchroniczna. Oba problemy rozwiązuje świadome rozmieszczenie punktów zapisu.
+
+<Rule>
+Dawaj asyncBefore każdemu zadaniu serwisowemu, które wywołuje system zewnętrzny, a asyncAfter zadaniom użytkownika i zdarzeniom startowym, po których praca nie powinna psuć wywołania.
+</Rule>
+
+## Job executor
+
+Kontynuacje asynchroniczne, timery i niektóre inne operacje stają się jobami w tabeli `ACT_RU_JOB`. Job executor, pula wątków w każdym węźle silnika, pobiera zaległe joby partiami, blokuje je na skonfigurowany czas i wykonuje.
+
+<Steps>
+
+1. **Pobranie.** Wątek pobierający wybiera zaległe, niezablokowane joby i ustawia na nich w bazie właściciela blokady i czas jej wygaśnięcia.
+
+2. **Wykonanie.** Wątki robocze wykonują każdy job we własnej transakcji, kontynuując instancję procesu od punktu zapisu do następnego stanu oczekiwania.
+
+3. **Sukces.** Transakcja jest zatwierdzana, wiersz joba usuwany, a instancja jest w nowym stanie.
+
+4. **Niepowodzenie.** Transakcja jest wycofywana, a w osobnej transakcji silnik zmniejsza liczbę ponowień joba i zapisuje wyjątek. Gdy ponowienia zostały, job znów staje się zaległy; gdy ich zabrakło, powstaje incydent.
+
+</Steps>
+
+Domyślnie nieudany job jest ponawiany trzy razy bez odstępu, co rzadko jest tym, czego chcemy, gdy system zewnętrzny nie działa. Atrybut `failedJobRetryTimeCycle` ustawia politykę dla każdej aktywności, na przykład `R5/PT10M` dla pięciu ponowień co dziesięć minut albo listę odstępów rozdzielonych przecinkami, taką jak `PT1M,PT10M,PT1H`, dla rosnących opóźnień.
+
+## Joby wyłączne i optimistic locking
+
+Dwie transakcje, które jednocześnie zmieniają tę samą instancję procesu, zderzają się. Camunda 7 wykrywa to przez optimistic locking: każdy wiersz ma rewizję, a aktualizacja, która trafi na nowszą rewizję, kończy się wyjątkiem `OptimisticLockingException`, który wycofuje tę transakcję. Typowym miejscem jest złączenie równoległe, do którego dwie gałęzie docierają w tym samym momencie.
+
+<Compare wrong="Gałęzie równoległe jako joby niewyłączne" right="Joby wyłączne, czyli ustawienie domyślne">
+  <div slot="weaker">
+    <p>Oznaczenie jobów jako <code>camunda:exclusive="false"</code> pozwala job executorowi wykonywać gałęzie jednej instancji równolegle. Spotykają się wtedy na złączeniu w tej samej chwili, jedna z nich kończy się wyjątkiem optimistic locking, jest wycofywana i ponawiana, być może powtarzając wywołania systemów zewnętrznych.</p>
+  </div>
+  <div slot="better">
+    <p>Wyłączne joby tej samej instancji procesu nigdy nie są wykonywane jednocześnie przez jeden job executor, więc gałęzie docierają do złączenia jedna po drugiej. Prawdziwa równoległość bierze się z wielu instancji działających naraz, a nie z gałęzi jednej instancji.</p>
+  </div>
+</Compare>
+
+`OptimisticLockingException` sam w sobie nie jest więc błędem; to silnik chroniący spójność. Staje się problemem, gdy pojawia się często, zwykle z powodu jobów niewyłącznych, akcji użytkowników ścigających się z timerami albo komunikatów korelowanych z instancją w trakcie wykonywania na niej joba.
+
+## Ponowienia i incydenty w praktyce
+
+Gdy jobowi zabraknie ponowień, w Cockpicie pojawia się incydent ze stosem wywołań ostatniego niepowodzenia. Po usunięciu przyczyny zwiększenie liczby ponowień sprawia, że job znów staje się zaległy, a instancja kontynuuje od punktu zapisu. Dlatego punkty zapisu mają znaczenie także dla utrzymania: im precyzyjniej są rozmieszczone, tym mniejsza część procesu się powtarza i tym łatwiej przewidzieć, co zrobi ponowienie.
+
+## Źródła
+
+- [Transactions in processes](https://docs.camunda.org/manual/latest/user-guide/process-engine/transactions-in-processes/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)
+- [Error handling: failed jobs i incydenty](https://docs.camunda.org/manual/latest/user-guide/process-engine/error-handling/)

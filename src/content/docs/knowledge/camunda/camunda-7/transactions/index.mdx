@@ -1,0 +1,97 @@
+---
+title: "Transactions and async"
+description: "Where Camunda 7 transactions begin and end: wait states, asynchronous continuations, the job executor, exclusive jobs and optimistic locking, retries and incidents, explained on one annotated process."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnViewer from '../../../../../../components/BpmnViewer.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+If I had to choose one chapter that every Camunda 7 developer should understand, it would be this one. Most surprising behaviour of the engine, from a step that seems to run twice to an error that rolls back work done minutes earlier, comes from where transactions begin and end. The rule is simple: the engine runs in the caller&apos;s thread and transaction until it reaches a wait state, and only then commits. Everything else follows from it, and the modeller controls it with two attributes, `asyncBefore` and `asyncAfter`.
+
+<AtAGlance facts={[
+  { term: 'Transaction', value: 'from one wait state to the next, in the thread of whoever continued the instance' },
+  { term: 'Wait states', value: 'user and receive tasks, message, timer, signal and conditional catch events, event-based gateway, async continuations' },
+  { term: 'Async continuation', value: '<code>asyncBefore</code> / <code>asyncAfter</code>: a save point that hands the rest to the job executor' },
+  { term: 'Failures', value: 'roll back to the last save point; jobs are retried, three times by default, then an incident' },
+]} />
+
+## One process, three transactions
+
+The order process below has no visible technical detail, but its XML contains two asynchronous continuations. The numbers explain what happens in each part when it runs.
+
+<BpmnViewer
+  src="/diagrams/camunda/c7-transactions.bpmn"
+  title="Transaction boundaries in an order process"
+  height="260px"
+  markers={[
+    { element: 'StartEvent_Order', n: 1 },
+    { element: 'Task_Reserve', n: 2 },
+    { element: 'Task_Charge', n: 3 },
+    { element: 'Task_Check', n: 4 },
+    { element: 'Task_Ship', n: 5 },
+  ]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'The caller&apos;s transaction', text: 'The application starts the instance. The engine creates it and stops right away, because the next task is marked asyncBefore. The transaction commits and the call returns quickly.' },
+  { n: 2, title: 'A save point', text: 'asyncBefore on Reserve stock creates a job. The job executor picks it up in its own thread and transaction; if anything fails from here on, the engine rolls back to this point and retries the job.' },
+  { n: 3, title: 'Same transaction as step 2', text: 'Charge card has no async marker, so it runs in the same transaction as Reserve stock. If the charge fails, the reservation in the engine is rolled back too, and the job retries both steps.' },
+  { n: 4, title: 'A natural wait state', text: 'The user task ends the job&apos;s transaction. The state is committed and the instance waits, without holding any thread, until someone completes the task.' },
+  { n: 5, title: 'Protecting the user', text: 'Without asyncBefore, Ship order would run in the thread of the person who completes the task, and a failing shipment would make the completion itself fail. The async marker commits the completion first and ships in the background.' },
+]} />
+
+The legend shows the two classic problems. Step 3 shows that a service task without a save point shares a transaction with the previous one, so a failure of the second repeats the first; if Reserve stock calls an external system, the reservation is made twice. Step 5 shows that work after a user task runs in the user&apos;s request unless it is made asynchronous. Both are solved by placing save points deliberately.
+
+<Rule>
+Put asyncBefore on every service task that calls an external system, and asyncAfter on user tasks and start events whose following work should not fail the caller.
+</Rule>
+
+## The job executor
+
+Asynchronous continuations, timers and some other operations become jobs in the `ACT_RU_JOB` table. The job executor, a thread pool in every engine node, acquires due jobs in batches, locks them for a configured time and executes them.
+
+<Steps>
+
+1. **Acquisition.** An acquisition thread selects due jobs that are not locked and sets a lock owner and expiry on them in the database.
+
+2. **Execution.** Worker threads execute each job in its own transaction, continuing the process instance from the save point to the next wait state.
+
+3. **Success.** The transaction commits, the job row is deleted and the instance is in its new state.
+
+4. **Failure.** The transaction rolls back, and in a separate transaction the engine decreases the job&apos;s retries and stores the exception. With retries left, the job becomes due again; with none left, an incident is created.
+
+</Steps>
+
+By default a failed job is retried three times without delay, which is rarely what you want when an external system is down. The `failedJobRetryTimeCycle` attribute sets a policy per activity, for example `R5/PT10M` for five retries ten minutes apart, or a comma-separated list of intervals such as `PT1M,PT10M,PT1H` for growing delays.
+
+## Exclusive jobs and optimistic locking
+
+Two transactions that change the same process instance at the same time collide. Camunda 7 detects this with optimistic locking: every row has a revision, and an update that finds a newer revision fails with an `OptimisticLockingException`, which rolls back that transaction. The typical place is a parallel join, where two branches arrive at the same time.
+
+<Compare wrong="Parallel branches as non-exclusive jobs" right="Exclusive jobs, the default">
+  <div slot="weaker">
+    <p>Marking jobs <code>camunda:exclusive="false"</code> lets the job executor run the branches of one instance in parallel. They then meet at the join at the same moment, one of them fails with an optimistic locking exception, rolls back and is retried, possibly repeating calls to external systems.</p>
+  </div>
+  <div slot="better">
+    <p>Exclusive jobs of the same process instance are never executed at the same time by one job executor, so the branches arrive at the join one after another. Real parallelism comes from many instances running at once, not from branches of one instance.</p>
+  </div>
+</Compare>
+
+An `OptimisticLockingException` is therefore not a bug in itself; it is the engine protecting consistency. It becomes a problem when it appears often, usually because of non-exclusive jobs, user actions racing with timers, or messages correlated to an instance while a job runs on it.
+
+## Retries and incidents in practice
+
+When a job has no retries left, an incident appears in Cockpit with the stack trace of the last failure. Once the cause is fixed, increasing the retries makes the job due again, and the instance continues from the save point. This is why save points matter for operations too: the more precisely they are placed, the smaller the part of the process that is repeated, and the easier it is to reason about what a retry will do.
+
+## Sources
+
+- [Transactions in processes](https://docs.camunda.org/manual/latest/user-guide/process-engine/transactions-in-processes/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)
+- [Error handling: failed jobs and incidents](https://docs.camunda.org/manual/latest/user-guide/process-engine/error-handling/)
