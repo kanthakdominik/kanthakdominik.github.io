@@ -1,28 +1,19 @@
 ---
-title: BPMN & Camunda
+title: Dominik Kanthak · Process Automation
 description: Process automation with BPMN, DMN and Camunda, explained from a developer's point of view.
 template: splash
+editUrl: false
+lastUpdated: false
 hero:
-  tagline: Process automation with BPMN, DMN and Camunda, explained from a developer's point of view. Notes, patterns, engine comparisons and tools you can try in the browser.
+  title: Processes that people <em>and engines</em> both understand.
+  tagline: A practitioner's knowledge base on BPMN, DMN and Camunda. The standard in depth, engines in practice, and opinionated good practices from real projects.
   actions:
-    - text: Explore the knowledge base
-      link: /knowledge/
-      icon: right-arrow
-    - text: Try the playground
-      link: /playground/
-      icon: puzzle
-      variant: minimal
+    - text: Start with BPMN
+      link: /knowledge/bpmn/
+    - text: Camunda 7 and 8
+      link: /knowledge/camunda/
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HomeModules from '../../components/HomeModules.astro';
 
-## Sections
-
-<CardGrid>
-	<LinkCard title="BPMN" href="/knowledge/bpmn/" description="The standard itself: basics, elements, patterns, DMN and FEEL, good practices." />
-	<LinkCard title="Camunda" href="/knowledge/camunda/" description="Camunda 7, Camunda 8 (Zeebe, Operate, Tasklist, Connectors, job workers), migration and advanced topics." />
-	<LinkCard title="Other engines" href="/knowledge/engines/" description="Bonita, Flowable, jBPM, Activiti and Temporal, described the same way and compared." />
-	<LinkCard title="Playground" href="/playground/" description="bpmn-js, dmn-js, a FEEL playground and token simulation, right in your browser." />
-	<LinkCard title="Camunda 7 course" href="/knowledge/camunda/camunda-7/course/" description="A self-paced course in Polish: 20 modules with lessons, quizzes and progress tracking, from architecture to a comparison with Camunda 8." />
-	<LinkCard title="Blog" href="/blog/" description="Articles, project notes and lessons learned." />
-</CardGrid>
+<HomeModules lang="en" />

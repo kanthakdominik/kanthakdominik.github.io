@@ -1,0 +1,97 @@
+---
+/** Home page: three module cards (same primary-to-accent stripe on each) and a row of smaller links. */
+interface Props { lang?: 'en' | 'pl' }
+const pl = Astro.props.lang === 'pl';
+const p = pl ? '/pl' : '';
+const modules = pl
+	? [
+			{ k: 'Moduł · 12 rozdziałów', t: 'BPMN', d: 'Sam standard, rozdział po rozdziale, od tokenów po antywzorce.', h: `${p}/knowledge/bpmn/` },
+			{ k: 'Moduł · C7 i C8.10', t: 'Camunda', d: 'Obie platformy, migracja z 7 do 8, DMN i FEEL, wybór rozwiązania.', h: `${p}/knowledge/camunda/` },
+			{ k: 'Moduł · 5 silników', t: 'Inne silniki', d: 'Flowable, jBPM, Bonita, Activiti i Temporal, opisane jednakowo i porównane.', h: `${p}/knowledge/engines/` },
+		]
+	: [
+			{ k: 'Module · 12 chapters', t: 'BPMN', d: 'The standard itself, chapter by chapter, from tokens to anti-patterns.', h: '/knowledge/bpmn/' },
+			{ k: 'Module · C7 and C8.10', t: 'Camunda', d: 'Both platforms, migration from 7 to 8, DMN and FEEL, decisions.', h: '/knowledge/camunda/' },
+			{ k: 'Module · 5 engines', t: 'Other engines', d: 'Flowable, jBPM, Bonita, Activiti and Temporal, described the same way and compared.', h: '/knowledge/engines/' },
+		];
+const small = pl
+	? [
+			{ t: 'Playground', d: 'Podgląd BPMN i DMN, FEEL, symulacja tokenów.', h: `${p}/playground/` },
+			{ t: 'Kurs Camunda 7', d: '20 modułów z quizami, po polsku.', h: '/knowledge/camunda/camunda-7/course/' },
+			{ t: 'Blog', d: 'Artykuły i wnioski z projektów.', h: `${p}/blog/` },
+		]
+	: [
+			{ t: 'Playground', d: 'BPMN and DMN viewers, FEEL, token simulation.', h: '/playground/' },
+			{ t: 'Camunda 7 course', d: '20 modules with quizzes, in Polish.', h: '/knowledge/camunda/camunda-7/course/' },
+			{ t: 'Blog', d: 'Articles and lessons from projects.', h: '/blog/' },
+		];
+---
+
+<div class="home-modules not-content">
+	<div class="mods">
+		{modules.map((m) => (
+			<a class="mod" href={m.h}>
+				<span class="k">{m.k}</span>
+				<span class="t">{m.t}</span>
+				<span class="d">{m.d}</span>
+			</a>
+		))}
+	</div>
+	<div class="small">
+		{small.map((s) => (
+			<a href={s.h}>
+				<span class="t">{s.t}</span>
+				<span class="d">{s.d}</span>
+			</a>
+		))}
+	</div>
+</div>
+
+<style>
+	.home-modules { margin-bottom: 3rem; }
+	.mods, .small {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 1.25rem;
+	}
+	.small { margin-top: 1.25rem; }
+	a { text-decoration: none; display: flex; flex-direction: column; }
+	.mod {
+		position: relative;
+		overflow: hidden;
+		padding: 1.6rem 1.5rem 1.5rem;
+		border-radius: 1rem;
+		background: var(--fj-card);
+		border: 1px solid var(--fj-p-low);
+		transition: transform 0.15s, box-shadow 0.15s;
+	}
+	.mod::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto 0;
+		height: 6px;
+		background: linear-gradient(90deg, var(--fj-p), var(--fj-a));
+	}
+	.mod:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(47, 134, 208, 0.14); }
+	.k {
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--fj-p-text);
+	}
+	.t { margin-top: 0.4rem; font-size: var(--sl-text-xl); font-weight: 700; color: var(--sl-color-white); }
+	.d { margin-top: 0.4rem; font-size: var(--sl-text-sm); line-height: 1.55; color: var(--sl-color-gray-2); }
+	.small a {
+		padding: 1rem 1.25rem;
+		border-radius: 0.75rem;
+		background: var(--fj-tint);
+		border: 1px solid var(--fj-p-low);
+	}
+	.small .t { margin: 0; font-size: var(--sl-text-base); }
+	.small .d { margin-top: 0.15rem; }
+	.small a:hover { border-color: var(--fj-p); }
+	@media (max-width: 50rem) {
+		.mods, .small { grid-template-columns: 1fr; }
+	}
+</style>
