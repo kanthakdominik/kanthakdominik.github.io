@@ -1,0 +1,86 @@
+---
+title: "Architecture"
+description: "How Camunda 7 is built and deployed: the engine as a library, embedded, shared and remote setups, the database and its table groups, the engine services, the web applications and Camunda Run."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+The architecture of Camunda 7 is easy to state and has deep consequences: the process engine is a Java library, and all of its state lives in a relational database. There is no separate engine server that must be running; wherever the library is loaded and connected to the database, there is an engine. Several engine nodes pointing at the same database form a cluster, coordinated only through that database. This chapter describes the parts of that design and the three ways to deploy it, because the choice of deployment shapes how code is written, released and operated.
+
+<AtAGlance facts={[
+  { term: 'Engine', value: 'a Java library; any JVM that loads it and reaches the database runs an engine' },
+  { term: 'State', value: 'relational database: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, DB2, H2 for development' },
+  { term: 'Web applications', value: 'Cockpit for operations, Tasklist for people, Admin for users and authorizations' },
+  { term: 'Distributions', value: 'Spring Boot starter, Camunda Run, and application server distributions (Tomcat, WildFly)' },
+]} />
+
+## The parts of the engine
+
+<DiagramLegend items={[
+  { n: 1, title: 'Process engine', text: 'The core library. It parses and executes BPMN, DMN and CMMN models and manages process instances inside the calling thread.' },
+  { n: 2, title: 'Engine services', text: 'The Java API: RepositoryService for deployments, RuntimeService for instances and messages, TaskService, HistoryService, ManagementService for jobs, and more.' },
+  { n: 3, title: 'Job executor', text: 'A thread pool inside each engine node that acquires due jobs, such as timers and asynchronous continuations, from the database and executes them.' },
+  { n: 4, title: 'Database', text: 'Holds deployments, runtime state, history, identities and jobs. It is the single source of truth and the only point of coordination between nodes.' },
+  { n: 5, title: 'REST API', text: 'An optional HTTP layer over the engine services, used by the web applications, by external task workers and by non-Java clients.' },
+  { n: 6, title: 'Web applications', text: 'Cockpit, Tasklist and Admin, delivered with the distributions and talking to the engine through its APIs.' },
+]} />
+
+## Three ways to deploy the engine
+
+| Setup | How it works | Strengths | Weaknesses |
+| --- | --- | --- | --- |
+| Embedded | The engine library is part of your application, typically a Spring Boot application with the Camunda starter | One deployable unit, Java delegates in the same codebase, simple local development and testing | Each application brings its own engine; upgrades and configuration are per application |
+| Shared | One engine runs in an application server, such as Tomcat or WildFly, and several process applications are deployed to it | One engine for many applications, central configuration | Class loading between applications and the engine is tricky; a faulty application can affect the others |
+| Remote | The engine runs on its own, usually as Camunda Run, and applications use the REST API and external tasks | Language-independent clients, clear separation, closest to the Camunda 8 model | No Java delegates in your code; every interaction goes over HTTP |
+
+Over the last years the embedded setup with Spring Boot became the most common, and the remote setup with external tasks became the recommended one for teams planning to move to Camunda 8, because code written as external task workers translates almost directly into Camunda 8 job workers.
+
+<Compare kind="options" wrong="Embedded with Java delegates" right="Remote with external tasks">
+  <div slot="weaker">
+    <p>Delegates run inside the engine transaction, so a database write in the delegate and the engine&apos;s state change commit or roll back together. Development is fast and debugging is simple. The price is tight coupling: the business code depends on engine classes, long calls hold engine threads, and the code needs rework before a migration.</p>
+  </div>
+  <div slot="better">
+    <p>Workers fetch and lock tasks over REST, do the work in their own process and report the result. Services stay independent of the engine, can be written in any language and scale separately. The price is the lack of a shared transaction and slightly more infrastructure, which is the same trade-off Camunda 8 makes everywhere.</p>
+  </div>
+</Compare>
+
+## The database
+
+All tables of the engine start with `ACT_`, a heritage of the Activiti project from which Camunda 7 was forked in 2013, and the second part of the name tells the group.
+
+| Prefix | Contents | Grows with |
+| --- | --- | --- |
+| `ACT_RE_` | Repository: deployed process and decision definitions | Number of deployments |
+| `ACT_RU_` | Runtime: active instances, executions, tasks, variables, jobs, event subscriptions | Active work only; rows are deleted when instances end |
+| `ACT_HI_` | History: completed instances, activities, tasks, variable updates, incidents | Everything that ever happened, depending on the history level |
+| `ACT_ID_` | Identity: users, groups, memberships, tenants | Number of users |
+| `ACT_GE_` | General: byte arrays for models, serialised variables and properties | Deployments and serialised data |
+
+The runtime tables stay small as long as instances finish, while the history tables grow without limit unless history cleanup is configured. Most performance problems of mature Camunda 7 installations come from the history tables, which is why the [operations chapter](/knowledge/camunda/camunda-7/operations/) starts with them.
+
+<Rule>
+Plan the history level and history cleanup on the first day; fixing them after three years of growth is a project of its own.
+</Rule>
+
+## Web applications and Camunda Run
+
+Cockpit shows deployed processes, running and finished instances, incidents and jobs, and lets operators retry, modify, migrate and cancel instances. Tasklist is a ready-made task list with forms for people who work on user tasks. Admin manages users, groups, tenants and authorizations when the engine&apos;s own identity service is used, which in larger organisations is usually connected to LDAP or replaced by single sign-on. The Enterprise Edition adds features to Cockpit, such as detailed history views, heatmaps and batch operations, and Optimize for analytics.
+
+Camunda Run is a ready-to-run distribution based on Spring Boot that contains the engine, the REST API and the web applications, configured through one YAML file. It is the simplest way to run a remote engine, both locally and in containers, and it is also what the official Docker image contains.
+
+## Clustering
+
+Several engine nodes connected to the same database form a cluster without any extra coordination component. Requests can go to any node, and job executors on all nodes acquire jobs from the shared job table, using optimistic locking to make sure each job is executed by one node at a time. If applications on different nodes contain different process code, a heterogeneous cluster, the job executor can be made deployment-aware so that each node only takes jobs for the deployments it knows. Scaling is limited mainly by the database, which every node writes to.
+
+## Sources
+
+- [Camunda 7 architecture overview](https://docs.camunda.org/manual/latest/introduction/architecture/)
+- [Database schema](https://docs.camunda.org/manual/latest/user-guide/process-engine/database/database-schema/)
+- [Camunda Run](https://docs.camunda.org/manual/latest/user-guide/camunda-bpm-run/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)

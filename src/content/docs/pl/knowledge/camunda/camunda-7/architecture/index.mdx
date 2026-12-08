@@ -1,0 +1,86 @@
+---
+title: "Architektura"
+description: "Jak zbudowana jest i jak się wdraża Camundę 7: silnik jako biblioteka, konfiguracje osadzona, współdzielona i zdalna, baza danych i grupy tabel, serwisy silnika, aplikacje webowe i Camunda Run."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Architekturę Camundy 7 łatwo opisać, a ma ona głębokie konsekwencje: silnik procesów jest biblioteką Javy, a cały jego stan znajduje się w relacyjnej bazie danych. Nie ma osobnego serwera silnika, który musiałby działać; tam, gdzie biblioteka jest załadowana i połączona z bazą, jest silnik. Kilka węzłów silnika wskazujących tę samą bazę tworzy klaster, koordynowany wyłącznie przez tę bazę. Ten rozdział opisuje elementy tego projektu i trzy sposoby jego wdrażania, bo wybór sposobu wdrożenia kształtuje to, jak pisze się, wydaje i utrzymuje kod.
+
+<AtAGlance facts={[
+  { term: 'Silnik', value: 'biblioteka Javy; każda JVM, która ją ładuje i ma dostęp do bazy, uruchamia silnik' },
+  { term: 'Stan', value: 'relacyjna baza danych: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, DB2, H2 do programowania' },
+  { term: 'Aplikacje webowe', value: 'Cockpit dla utrzymania, Tasklist dla ludzi, Admin dla użytkowników i autoryzacji' },
+  { term: 'Dystrybucje', value: 'starter Spring Boot, Camunda Run i dystrybucje dla serwerów aplikacji (Tomcat, WildFly)' },
+]} />
+
+## Elementy silnika
+
+<DiagramLegend items={[
+  { n: 1, title: 'Silnik procesów', text: 'Główna biblioteka. Parsuje i wykonuje modele BPMN, DMN i CMMN i zarządza instancjami procesów w wątku wywołującym.' },
+  { n: 2, title: 'Serwisy silnika', text: 'API Javy: RepositoryService do wdrożeń, RuntimeService do instancji i komunikatów, TaskService, HistoryService, ManagementService do jobów i inne.' },
+  { n: 3, title: 'Job executor', text: 'Pula wątków w każdym węźle silnika, która pobiera z bazy zaległe joby, takie jak timery i kontynuacje asynchroniczne, i je wykonuje.' },
+  { n: 4, title: 'Baza danych', text: 'Przechowuje wdrożenia, stan bieżący, historię, tożsamości i joby. Jest jedynym źródłem prawdy i jedynym punktem koordynacji między węzłami.' },
+  { n: 5, title: 'REST API', text: 'Opcjonalna warstwa HTTP nad serwisami silnika, używana przez aplikacje webowe, workery external tasks i klientów spoza Javy.' },
+  { n: 6, title: 'Aplikacje webowe', text: 'Cockpit, Tasklist i Admin, dostarczane z dystrybucjami i rozmawiające z silnikiem przez jego API.' },
+]} />
+
+## Trzy sposoby wdrożenia silnika
+
+| Konfiguracja | Jak działa | Mocne strony | Słabe strony |
+| --- | --- | --- | --- |
+| Osadzona | Biblioteka silnika jest częścią twojej aplikacji, zwykle aplikacji Spring Boot ze starterem Camundy | Jedna jednostka wdrożenia, delegaty Javy w tym samym kodzie, proste programowanie i testowanie lokalne | Każda aplikacja ma własny silnik; aktualizacje i konfiguracja są osobne dla każdej aplikacji |
+| Współdzielona | Jeden silnik działa w serwerze aplikacji, takim jak Tomcat czy WildFly, a wdraża się do niego kilka aplikacji procesowych | Jeden silnik dla wielu aplikacji, centralna konfiguracja | Ładowanie klas między aplikacjami a silnikiem jest kłopotliwe; wadliwa aplikacja może wpłynąć na inne |
+| Zdalna | Silnik działa samodzielnie, zwykle jako Camunda Run, a aplikacje używają REST API i external tasks | Klienci niezależni od języka, wyraźny podział, najbliżej modelu Camundy 8 | Brak delegatów Javy w twoim kodzie; każda interakcja idzie przez HTTP |
+
+W ostatnich latach najczęstsza stała się konfiguracja osadzona ze Spring Bootem, a zdalna z external tasks stała się zalecana dla zespołów planujących przejście na Camundę 8, bo kod napisany jako workery external tasks przekłada się niemal bezpośrednio na job workery Camundy 8.
+
+<Compare kind="options" wrong="Osadzona z delegatami Javy" right="Zdalna z external tasks">
+  <div slot="weaker">
+    <p>Delegaty działają w transakcji silnika, więc zapis do bazy w delegacie i zmiana stanu silnika zatwierdzają się albo wycofują razem. Programowanie jest szybkie, a debugowanie proste. Ceną jest ścisłe powiązanie: kod biznesowy zależy od klas silnika, długie wywołania blokują wątki silnika, a przed migracją kod wymaga przeróbek.</p>
+  </div>
+  <div slot="better">
+    <p>Workery pobierają i blokują zadania przez REST, wykonują pracę we własnym procesie i zgłaszają wynik. Usługi pozostają niezależne od silnika, mogą być napisane w dowolnym języku i skalują się osobno. Ceną jest brak wspólnej transakcji i nieco więcej infrastruktury, czyli ten sam kompromis, który Camunda 8 przyjmuje wszędzie.</p>
+  </div>
+</Compare>
+
+## Baza danych
+
+Wszystkie tabele silnika zaczynają się od `ACT_`, co jest dziedzictwem projektu Activiti, z którego Camunda 7 powstała jako fork w 2013 roku, a druga część nazwy wskazuje grupę.
+
+| Prefiks | Zawartość | Rośnie wraz z |
+| --- | --- | --- |
+| `ACT_RE_` | Repozytorium: wdrożone definicje procesów i decyzji | Liczbą wdrożeń |
+| `ACT_RU_` | Stan bieżący: aktywne instancje, wykonania, zadania, zmienne, joby, subskrypcje zdarzeń | Tylko aktywną pracą; wiersze znikają, gdy instancje się kończą |
+| `ACT_HI_` | Historia: zakończone instancje, aktywności, zadania, zmiany zmiennych, incydenty | Wszystkim, co kiedykolwiek się wydarzyło, zależnie od poziomu historii |
+| `ACT_ID_` | Tożsamość: użytkownicy, grupy, członkostwa, tenanci | Liczbą użytkowników |
+| `ACT_GE_` | Ogólne: tablice bajtów dla modeli, serializowanych zmiennych i właściwości | Wdrożeniami i serializowanymi danymi |
+
+Tabele bieżące pozostają małe, dopóki instancje się kończą, a tabele historii rosną bez ograniczeń, jeśli nie skonfiguruje się czyszczenia historii. Większość problemów wydajnościowych dojrzałych instalacji Camundy 7 bierze się z tabel historii, dlatego [rozdział o utrzymaniu](/pl/knowledge/camunda/camunda-7/operations/) zaczyna się właśnie od nich.
+
+<Rule>
+Poziom historii i jej czyszczenie zaplanuj pierwszego dnia; naprawianie ich po trzech latach wzrostu to osobny projekt.
+</Rule>
+
+## Aplikacje webowe i Camunda Run
+
+Cockpit pokazuje wdrożone procesy, działające i zakończone instancje, incydenty i joby oraz pozwala operatorom ponawiać, modyfikować, migrować i anulować instancje. Tasklist to gotowa lista zadań z formularzami dla ludzi pracujących nad zadaniami użytkownika. Admin zarządza użytkownikami, grupami, tenantami i autoryzacjami, gdy używa się własnego serwisu tożsamości silnika, który w większych organizacjach zwykle łączy się z LDAP albo zastępuje logowaniem jednokrotnym. Edycja Enterprise dodaje funkcje w Cockpicie, takie jak szczegółowe widoki historii, mapy cieplne i operacje zbiorcze, oraz Optimize do analityki.
+
+Camunda Run to gotowa do uruchomienia dystrybucja oparta na Spring Boot, która zawiera silnik, REST API i aplikacje webowe, konfigurowane jednym plikiem YAML. To najprostszy sposób uruchomienia silnika zdalnego, zarówno lokalnie, jak i w kontenerach, i to właśnie ona jest zawartością oficjalnego obrazu Dockera.
+
+## Klastrowanie
+
+Kilka węzłów silnika połączonych z tą samą bazą tworzy klaster bez żadnego dodatkowego komponentu koordynującego. Żądania mogą trafiać do dowolnego węzła, a job executory na wszystkich węzłach pobierają joby ze wspólnej tabeli, używając optimistic lockingu, by każdy job w danej chwili wykonywał tylko jeden węzeł. Jeśli aplikacje na różnych węzłach zawierają różny kod procesów, czyli klaster jest heterogeniczny, job executor można ustawić jako deployment-aware, żeby każdy węzeł brał tylko joby wdrożeń, które zna. Skalowanie ogranicza głównie baza danych, do której piszą wszystkie węzły.
+
+## Źródła
+
+- [Camunda 7 architecture overview](https://docs.camunda.org/manual/latest/introduction/architecture/)
+- [Database schema](https://docs.camunda.org/manual/latest/user-guide/process-engine/database/database-schema/)
+- [Camunda Run](https://docs.camunda.org/manual/latest/user-guide/camunda-bpm-run/)
+- [The job executor](https://docs.camunda.org/manual/latest/user-guide/process-engine/the-job-executor/)
