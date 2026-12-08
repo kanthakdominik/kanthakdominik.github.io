@@ -66,16 +66,31 @@ header.header {
 .site-title {
 	color: var(--fj-p-text);
 }
-.site-title::before {
-	content: '';
-	flex: none;
-	width: 0.7rem;
-	height: 0.7rem;
-	border-radius: 2px;
-	background: var(--fj-p);
-	margin-inline-end: 0.6rem;
-	box-shadow: 0.45rem 0.45rem 0 -0.05rem var(--fj-a);
-	transform: translateY(-2px);
+.site-title img {
+	width: 2.1rem;
+	height: 2.1rem;
+}
+.site-title::after {
+	content: '· Process Automation';
+	font-weight: 500;
+	color: var(--sl-color-gray-3);
+	margin-inline-start: calc(0.35rem - var(--sl-nav-gap));
+}
+:root[lang='pl'] .site-title::after {
+	content: '· Automatyzacja procesów';
+}
+@media (max-width: 72rem) {
+	.site-title::after {
+		display: none;
+	}
+}
+
+/* Home page (splash with hero): a soft primary wash at the top that fades out. */
+html[data-has-hero] .main-pane {
+	background: linear-gradient(180deg, var(--fj-p-low) 0, color-mix(in srgb, var(--fj-p-low) 45%, var(--sl-color-bg)) 520px, var(--sl-color-bg) 900px);
+}
+html[data-has-hero] header.header {
+	background: var(--fj-p-low);
 }
 
 /* Sidebar */

@@ -51,7 +51,8 @@ notes that belong to it.
 
 ```
 src/content/docs/
-  index.mdx                     landing (splash)
+  index.mdx                     landing (splash): hero from frontmatter rendered by
+                                src/components/overrides/Hero.astro, cards by HomeModules.astro
   knowledge/
     index.md                    knowledge overview
     bpmn/                       BPMN 2.0 as a standard, one subfolder per chapter (introduction/, then
@@ -164,6 +165,12 @@ Defined once in `src/styles/theme.css` (tokens `--fj-*`, light and dark). Primar
 header bar, current sidebar item, links, inline code and `:::note`; accent 1 for the short rule
 under `h2`, `:::tip` and the "better" side of comparisons; accent 2 for `:::caution` and the
 "weaker" side. Do not introduce other colours; use the tokens in new components.
+
+### Brand
+
+Site title "Dominik Kanthak" with the DK monogram logo (`src/assets/logo-dk.svg`) and the suffix
+"· Process Automation" / "· Automatyzacja procesów" added in CSS (`.site-title::after`). Home page
+layout chosen by Dominik on 2026-12-08 (mock-up 2 with the DK logo).
 
 ### Reading modules
 

@@ -1,28 +1,19 @@
 ---
-title: BPMN i Camunda
+title: Dominik Kanthak · Automatyzacja procesów
 description: Automatyzacja procesów z BPMN, DMN i Camundą z perspektywy programisty.
 template: splash
+editUrl: false
+lastUpdated: false
 hero:
-  tagline: Automatyzacja procesów z BPMN, DMN i Camundą z perspektywy programisty. Notatki, wzorce, porównania silników i narzędzia do wypróbowania w przeglądarce.
+  title: Procesy, które rozumieją <em>i ludzie, i silniki</em>.
+  tagline: Praktyczna baza wiedzy o BPMN, DMN i Camundzie. Standard dogłębnie, silniki w praktyce i dobre praktyki z prawdziwych projektów.
   actions:
-    - text: Przejdź do bazy wiedzy
-      link: /pl/knowledge/
-      icon: right-arrow
-    - text: Otwórz playground
-      link: /pl/playground/
-      icon: puzzle
-      variant: minimal
+    - text: Zacznij od BPMN
+      link: /pl/knowledge/bpmn/
+    - text: Camunda 7 i 8
+      link: /pl/knowledge/camunda/
 ---
 
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HomeModules from '../../../components/HomeModules.astro';
 
-## Działy
-
-<CardGrid>
-	<LinkCard title="BPMN" href="/pl/knowledge/bpmn/" description="Sam standard: podstawy, elementy, wzorce, DMN i FEEL, dobre praktyki." />
-	<LinkCard title="Camunda" href="/pl/knowledge/camunda/" description="Camunda 7, Camunda 8 (Zeebe, Operate, Tasklist, Connectors, job workers), migracja i tematy zaawansowane." />
-	<LinkCard title="Inne silniki" href="/pl/knowledge/engines/" description="Bonita, Flowable, jBPM, Activiti i Temporal, opisane według jednego szablonu i porównane." />
-	<LinkCard title="Playground" href="/pl/playground/" description="bpmn-js, dmn-js, playground FEEL i symulacja tokenów w przeglądarce." />
-	<LinkCard title="Kurs Camunda 7" href="/knowledge/camunda/camunda-7/course/" description="Kurs do samodzielnej nauki: 20 modułów z lekcjami, quizami i zapisem postępu, od architektury po porównanie z Camundą 8." />
-	<LinkCard title="Blog" href="/pl/blog/" description="Artykuły, notatki z projektów i wnioski z praktyki." />
-</CardGrid>
+<HomeModules lang="pl" />

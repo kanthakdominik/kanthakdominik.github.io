@@ -30,7 +30,8 @@ export default defineConfig({
 	},
 	integrations: [
 		starlight({
-			title: 'BPMN & Camunda',
+			title: 'Dominik Kanthak',
+			logo: { src: './src/assets/logo-dk.svg', alt: 'DK' },
 			description:
 				'Process automation with BPMN, DMN and Camunda: notes, patterns, engine comparisons and interactive tools.',
 			defaultLocale: 'root',
@@ -49,6 +50,7 @@ export default defineConfig({
 			customCss: ['./src/styles/theme.css'],
 			components: {
 				PageTitle: './src/components/overrides/PageTitle.astro',
+				Hero: './src/components/overrides/Hero.astro',
 			},
 			sidebar: [
 				{

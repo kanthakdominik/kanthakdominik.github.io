@@ -1,0 +1,146 @@
+---
+/**
+ * Home page hero (Dominik's choice, 2026-12-08: layout 2 with the DK logo). Text and buttons come
+ * from the `hero` frontmatter of index.mdx; the title may hold <em> for the gradient words.
+ * On the right, a small two-lane process sketch drawn in white on a primary-to-accent panel.
+ */
+
+const route = Astro.locals.starlightRoute;
+const { data } = route.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+const pl = route.lang === 'pl';
+const t = pl
+	? { eyebrow: 'Notatki o automatyzacji procesów', lanes: ['KLIENT', 'FIRMA'], alt: 'Szkic procesu na dwóch torach' }
+	: { eyebrow: 'Notes on process automation', lanes: ['CUSTOMER', 'COMPANY'], alt: 'Sketch of a process on two lanes' };
+---
+
+<div class="home-hero">
+	<div class="copy">
+		<p class="eyebrow">{t.eyebrow}</p>
+		<h1 id="_top" data-page-title set:html={title} />
+		{tagline && <p class="tagline" set:html={tagline} />}
+		<div class="actions">
+			{actions.map((a, i) => (
+				<a class:list={['btn', i === 0 ? 'primary' : 'secondary']} href={a.link}>
+					{a.text}{i === 0 && <span aria-hidden="true"> →</span>}
+				</a>
+			))}
+		</div>
+	</div>
+	<div class="panel" role="img" aria-label={t.alt}>
+		<svg viewBox="0 0 560 360" fill="none" aria-hidden="true">
+			<g stroke="rgba(255,255,255,.6)" stroke-width="1.5">
+				<rect x="28" y="36" width="504" height="130" rx="12" />
+				<rect x="28" y="194" width="504" height="130" rx="12" />
+				<path d="M62 36v130M62 194v130" />
+			</g>
+			<g fill="#fff" font-size="12" font-weight="600" letter-spacing="1" font-family="inherit">
+				<text transform="translate(50 101) rotate(-90)" text-anchor="middle">{t.lanes[0]}</text>
+				<text transform="translate(50 259) rotate(-90)" text-anchor="middle">{t.lanes[1]}</text>
+			</g>
+			<g stroke="#fff" stroke-width="2.6">
+				<circle cx="110" cy="101" r="15" /><path d="M125 101h35" /><rect x="160" y="78" width="96" height="46" rx="10" />
+				<path d="M256 101h40v158h18" stroke-dasharray="6 6" />
+				<rect x="314" y="236" width="96" height="46" rx="10" /><path d="M410 259h24" />
+				<rect x="438" y="244" width="30" height="30" transform="rotate(45 453 259)" /><path d="M474 259h18" />
+				<circle cx="506" cy="259" r="13" stroke-width="5" />
+			</g>
+			<circle class="token" cx="278" cy="101" r="7" fill="#fff" />
+		</svg>
+	</div>
+</div>
+
+<style>
+	.home-hero {
+		display: grid;
+		grid-template-columns: 1.05fr 1fr;
+		gap: 3.5rem;
+		align-items: center;
+		padding-block: 3rem 2.5rem;
+	}
+	.eyebrow {
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--fj-p-text);
+	}
+	h1 {
+		margin-top: 0.75rem;
+		font-size: clamp(2.4rem, 4.2vw, 3.4rem);
+		font-weight: 800;
+		line-height: 1.08;
+		letter-spacing: -0.03em;
+		color: var(--sl-color-white);
+	}
+	h1 :global(em) {
+		font-style: normal;
+		background: linear-gradient(90deg, var(--fj-p), var(--fj-a));
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+	}
+	.tagline {
+		margin-top: 1.25rem;
+		font-size: var(--sl-text-lg);
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.9rem;
+		margin-top: 1.9rem;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.75rem 1.4rem;
+		border-radius: 999px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.btn.primary {
+		background: linear-gradient(90deg, #2f86d0, var(--fj-p));
+		color: #fff;
+	}
+	.btn.secondary {
+		background: var(--fj-card);
+		color: var(--fj-p-text);
+		border: 1px solid var(--fj-p-low);
+	}
+	.btn:hover {
+		filter: brightness(1.05);
+	}
+	.panel {
+		aspect-ratio: 560 / 360;
+		border-radius: 1.5rem;
+		background: linear-gradient(140deg, #4c9fe3 0%, var(--fj-p) 45%, #3fb39c 100%);
+		box-shadow: 0 18px 50px rgba(47, 134, 208, 0.25);
+		overflow: hidden;
+	}
+	.panel svg {
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.token {
+			animation: token-move 6s ease-in-out infinite;
+		}
+	}
+	@keyframes token-move {
+		0%, 10% { transform: translate(-168px, 0); }
+		35% { transform: translate(0, 0); }
+		60% { transform: translate(0, 158px); }
+		85%, 100% { transform: translate(214px, 158px); opacity: 0; }
+	}
+	@media (max-width: 50rem) {
+		.home-hero {
+			grid-template-columns: 1fr;
+			gap: 2rem;
+			padding-top: 1.5rem;
+		}
+	}
+</style>
