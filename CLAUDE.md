@@ -212,7 +212,7 @@ a reusable component under `src/components/` once a form is used on more than on
 
 `BpmnSymbol` (inline notation symbols: gateways, events with triggers, tasks, sub-processes,
 data, flows; see the list at the top of the file), `AtAGlance`, `DiagramLegend`, `Compare`,
-`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `BpmnViewer` (with `markers`),
+`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `MigrationAssessment` (interactive self-assessment: questions with scored answers and hotspots, texts passed from the page), `BpmnViewer` (with `markers`),
 `NotationFigure`, plus Starlight's
 `Steps`, `Tabs`/`TabItem`, `Aside`, `Card`/`CardGrid`. A page that uses components is `.mdx`.
 Symbols can be used inside Markdown tables in `.mdx` files.

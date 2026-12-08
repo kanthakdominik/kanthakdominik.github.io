@@ -1,0 +1,292 @@
+---
+title: "Migrating 7 → 8"
+description: "How to plan and carry out a migration from Camunda 7 to Camunda 8.10: the conceptual differences that drive the effort, a readiness self-assessment, the migration tooling, converting code, moving running instances and history, and a phased plan."
+sidebar:
+  label: Overview
+  order: 0
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import MigrationAssessment from '../../../../../components/MigrationAssessment.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Moving from Camunda 7 to Camunda 8 is often planned as if it were a version upgrade, and that is the most expensive misunderstanding of the whole project. The BPMN models survive with modest changes, but almost everything around them changes: the engine no longer runs inside the application, code no longer shares a transaction with the engine, expressions are written in a different language, and the APIs used to query and complete work are new. This chapter describes what makes the effort large or small, lets you estimate it for your own system, and walks through the tooling and a plan that I would use, as of Camunda 8.10.
+
+<AtAGlance facts={[
+  { term: 'Nature of the work', value: 'a re-platforming project: architecture, code, tests and operations change, not only the engine version' },
+  { term: 'Tooling', value: 'migration skill for coding agents, Diagram Converter, code conversion utilities, Data Migrator' },
+  { term: 'Running instances', value: 'can be moved with the Data Migrator, whose runtime mode is production-ready since 8.8' },
+  { term: 'Deadline', value: 'Camunda 7 enterprise support ends in April 2030; the Community Edition ended with 7.24' },
+]} />
+
+## Why and when
+
+The pressure comes from the end of Camunda 7, described in the chapter [after end of life](/knowledge/camunda/camunda-7/after-eol/), but the end of life alone is a weak reason to migrate. A good reason is that the processes keep evolving: new products, new integrations, more volume, AI agents in the flow. Camunda 8 is where all of that is being built, and a system that will change for years is cheaper to move early, while the team still remembers why the code looks the way it does. A system that is stable, rarely changed and due to be retired before 2030 is a different case, and for it staying on the enterprise edition or moving to a fork may be the honest answer.
+
+Timing matters as much as the decision. The worst moment to start is a year before the support contract ends, because the migration then competes with feature work under a fixed date. The best moment is when a process has to be changed substantially anyway: the change and the migration share the analysis, the testing and the release.
+
+## The differences that drive the effort
+
+Most of the migration cost can be traced back to a handful of conceptual differences. Each row below is a question worth asking about your own system, because the answer decides whether the matching part of the migration is mechanical or a redesign.
+
+| Topic | Camunda 7 | Camunda 8 | What it means for the migration |
+| --- | --- | --- | --- |
+| Where the engine runs | A library inside the application, or a shared engine on an application server | A separate cluster that the application reaches over the network | The application becomes a client; deployment and operations change completely |
+| Transactions | Delegate code and engine state are committed in one database transaction | Business code and engine state are committed separately | Workers must be idempotent; code that relied on a rollback needs a new design |
+| Service tasks | `JavaDelegate`, expressions calling Spring beans, or external tasks | Job workers and connectors | Delegates are rewritten as workers; external-task code migrates most easily |
+| Expressions | JUEL, which can call any bean method | FEEL, which works only on process variables | Conditions and mappings that call beans move into workers |
+| Variables | Typed values, including serialized Java objects | JSON documents | Serialized Java objects have to be converted before or during migration |
+| Queries and task APIs | Java API and REST API against the engine database | Orchestration Cluster REST API, reading from secondary storage | Code that queried the engine changes, and query results become eventually consistent |
+| Extensions | Engine plugins, parse listeners, custom history handlers | No plugin model inside the engine | Each extension needs a replacement outside the engine, or is dropped |
+| Forms and task UI | Embedded HTML forms, generated forms, Camunda Forms | Camunda Forms in Tasklist, or your own UI on the API | Embedded forms are rebuilt; custom task UIs move to the new API |
+| Identifiers | `processDefinitionKey` is the BPMN id, `processDefinitionId` is the versioned id | The other way round: `processDefinitionId` is the BPMN id, `processDefinitionKey` the unique key | A silent source of bugs in converted code and in reports |
+
+## Self-assessment
+
+The questions below are the ones I ask at the start of a migration assessment. Each answer adds points and, where it touches a difficult area, names that area. The result is not an estimate in days, which would depend on team size and test coverage, but it tells you whether the system is a straightforward migration, a project, or a redesign, and where the effort will go. Nothing you select leaves the page.
+
+<MigrationAssessment
+  questions={[
+    {
+      q: 'How many process models are in production?',
+      options: [
+        { label: 'Fewer than ten', score: 0 },
+        { label: 'Between ten and fifty', score: 1 },
+        { label: 'More than fifty, or nobody knows exactly', score: 2, hotspot: 'Inventory: list every model, its owner and its usage before planning anything else.' },
+      ],
+    },
+    {
+      q: 'How is code attached to service tasks?',
+      options: [
+        { label: 'Mostly external tasks', score: 0 },
+        { label: 'Java delegates that call a service and set a few variables', score: 1, hotspot: 'Java delegates: rewrite them as job workers; the code conversion recipes cover the simple cases.' },
+        { label: 'Delegates and listeners that read and change engine state, start other processes or call the engine API', score: 3, hotspot: 'Engine-aware delegates and listeners: they need a redesign, because a job worker has no access to the engine internals.' },
+      ],
+    },
+    {
+      q: 'What do the expressions in your models do?',
+      hint: 'Conditions on gateways, input and output mappings, delegate expressions.',
+      options: [
+        { label: 'Simple comparisons of process variables', score: 0 },
+        { label: 'They call Spring beans or Java methods', score: 2, hotspot: 'JUEL expressions that call beans: FEEL cannot call code, so the logic moves into workers or into variables computed earlier.' },
+      ],
+    },
+    {
+      q: 'Does the business logic rely on sharing a database transaction with the engine?',
+      hint: 'For example, an exception in a delegate rolls back both your own data and the process state.',
+      options: [
+        { label: 'No, or we do not know of such a case', score: 0 },
+        { label: 'Yes, in some places', score: 2, hotspot: 'Shared transactions: make workers idempotent and use patterns such as the transactional outbox where consistency matters.' },
+      ],
+    },
+    {
+      q: 'What kind of process variables do you store?',
+      options: [
+        { label: 'Strings, numbers, booleans and JSON', score: 0 },
+        { label: 'Serialized Java objects as well', score: 2, hotspot: 'Serialized Java variables: convert them to JSON; the Data Migrator needs customisation for them.' },
+      ],
+    },
+    {
+      q: 'How much does the application use the engine API directly?',
+      hint: 'RuntimeService, TaskService, HistoryService queries, or the Camunda 7 REST API.',
+      options: [
+        { label: 'Only to start processes and correlate messages', score: 0 },
+        { label: 'Also for queries, task handling and reports in many places', score: 2, hotspot: 'Engine API usage: move to the Orchestration Cluster REST API and plan for eventually consistent search results.' },
+      ],
+    },
+    {
+      q: 'How do people work on user tasks?',
+      options: [
+        { label: 'There are no user tasks, or they use Camunda Forms', score: 0 },
+        { label: 'Our own task UI on top of the Camunda 7 API', score: 1, hotspot: 'Custom task UI: switch it to the user task endpoints of the Orchestration Cluster REST API.' },
+        { label: 'Embedded HTML forms in Camunda 7 Tasklist', score: 2, hotspot: 'Embedded forms: rebuild them as Camunda Forms or in your own UI.' },
+      ],
+    },
+    {
+      q: 'Do you extend the engine itself?',
+      hint: 'Process engine plugins, parse listeners, custom history or identity providers, Cockpit plugins.',
+      options: [
+        { label: 'No', score: 0 },
+        { label: 'Yes', score: 2, hotspot: 'Engine extensions: find a replacement for each one outside the engine, or decide to drop it.' },
+      ],
+    },
+    {
+      q: 'Do you use CMMN, or BPMN constructs that the Diagram Converter reports as unsupported?',
+      options: [
+        { label: 'No', score: 0 },
+        { label: 'Yes', score: 2, hotspot: 'Unsupported constructs: CMMN cases and other flagged elements must be remodelled in BPMN.' },
+      ],
+    },
+    {
+      q: 'What happens to instances that are running when you switch?',
+      options: [
+        { label: 'They are short, and we can let them finish on Camunda 7', score: 0 },
+        { label: 'Some run for weeks or months and must be moved', score: 1, hotspot: 'Running instances: plan a Data Migrator run, including the models’ start events and migratable wait states.' },
+        { label: 'Many long-running instances, and their history must be kept as well', score: 2, hotspot: 'Running instances and history: plan the runtime and history migration and the downtime window between them.' },
+      ],
+    },
+    {
+      q: 'How are the processes tested?',
+      options: [
+        { label: 'Few automated process tests', score: 1, hotspot: 'Missing tests: write tests on Camunda 7 first, so you have a baseline to compare the migrated behaviour against.' },
+        { label: 'Many process tests with Camunda 7 assertions', score: 1, hotspot: 'Process tests: migrate them to Camunda Process Test; the migration skill can do this for 8.9 and later.' },
+      ],
+    },
+  ]}
+  levels={[
+    { max: 5, title: 'Straightforward migration', text: 'The system uses Camunda 7 in a way that maps closely to Camunda 8. Most of the work is mechanical and the tooling will carry a large part of it; the main risk is underestimating testing.' },
+    { max: 13, title: 'A migration project', text: 'Several areas need real design work. Plan the migration as a project with its own phases, migrate process by process, and start with the area that has the most hotspots.' },
+    { max: 99, title: 'A redesign', text: 'The system relies heavily on how Camunda 7 works inside. Treat the migration as an opportunity to redesign the integration with the engine, and compare the cost with the alternatives in the chapter after end of life.' },
+  ]}
+/>
+
+## The tooling
+
+Camunda provides four kinds of migration tools, all collected in the public repository `camunda-7-to-8-migration-tooling`. They complement each other, and a real migration usually uses all of them.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Migration skill', text: 'A plugin for AI coding agents such as Claude Code or GitHub Copilot CLI, and the approach Camunda now recommends. It inventories the project, runs the Diagram Converter, converts code and tests, and reports what it could not convert. It can also run in an assessment-only mode, which is a cheap first step.' },
+  { n: 2, title: 'Diagram Converter', text: 'Analyses and converts BPMN, DMN and Camunda 7 form files, locally or as a hosted service. Each finding is tagged by severity, and the converter can add the execution listener that the Data Migrator needs on start events.' },
+  { n: 3, title: 'Code conversion utilities', text: 'Mapping tables from Camunda 7 APIs to Camunda 8, a catalogue of conversion patterns, and OpenRewrite recipes for client code, delegates and external task workers. The recipes handle simple cases well; Camunda itself describes them as still under development.' },
+  { n: 4, title: 'Data Migrator', text: 'Copies running instances (runtime mode), completed history (history mode) and authorisations (identity mode) from the Camunda 7 database. It does not touch models or code; those are the job of the other three tools.' },
+]} />
+
+:::note[A converted model is not a migrated process]
+Every tool reports findings that need a human decision. A model that converts without errors can still behave differently, for example where a JUEL condition was translated literally but the bean it called no longer exists. The findings report is the real output of the conversion; read it as carefully as the converted files.
+:::
+
+## Converting code
+
+The most common change is turning a Java delegate into a job worker. The shape of the code changes less than one would expect; what changes is everything the code could rely on implicitly.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+    private final PaymentService payments;
+
+    public ChargeCardDelegate(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        String orderId = (String) execution.getVariable("orderId");
+        BigDecimal amount = (BigDecimal) execution.getVariable("amount");
+        try {
+            execution.setVariable("paymentId", payments.charge(orderId, amount));
+        } catch (CardDeclinedException e) {
+            throw new BpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+The model refers to the bean with `camunda:delegateExpression`. The code runs inside the engine, in the engine&apos;s transaction, and an unexpected exception rolls back the whole step.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+```java
+@Component
+public class ChargeCardWorker {
+
+    private final PaymentService payments;
+
+    public ChargeCardWorker(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @JobWorker(type = "charge-card")
+    public Map<String, Object> chargeCard(@Variable String orderId,
+                                          @Variable BigDecimal amount) {
+        try {
+            return Map.of("paymentId", payments.charge(orderId, amount)); // must be idempotent
+        } catch (CardDeclinedException e) {
+            throw CamundaError.bpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+The model refers to the job type in the task definition. The worker runs in your application and completes the job over the network, so the charge and the job completion are two separate steps, and a retry may call `charge` a second time.
+
+</TabItem>
+</Tabs>
+
+Expressions need the same attention. A JUEL condition such as `${amount > 1000}` becomes the FEEL expression `=amount > 1000`, which the Diagram Converter handles. A condition such as `${customerService.isVip(customerId)}` cannot be converted, because FEEL has no way to call code: the worker before the gateway has to compute `isVip` and store it as a variable, and the gateway then tests the variable. I find this change healthy, because it makes the data the process decides on visible in the model and in Operate.
+
+<Rule>
+Migrate the design, not only the syntax: code that compiles against Camunda 8 is the start of the migration, not its end.
+</Rule>
+
+## Running instances and history
+
+Instances that last minutes or days can usually be left to finish on Camunda 7 while new instances start on Camunda 8. Long-running instances, such as contracts, claims or onboarding cases that wait for weeks, have to be moved, and that is what the runtime mode of the Data Migrator is for.
+
+<Compare kind="options" wrong="Let instances drain" right="Move them with the Data Migrator">
+  <div slot="weaker">
+    <p>New instances start on Camunda 8, old ones finish on Camunda 7, and Camunda 7 is switched off when the last one ends. There is no data migration at all, but two platforms run side by side for as long as the longest instance lives, and every change to the process has to be made twice.</p>
+  </div>
+  <div slot="better">
+    <p>Camunda 7 is stopped, its waiting instances are recreated in Camunda 8 at the same wait state, and Camunda 8 takes over. There is one platform afterwards, at the price of a downtime window, model preparation and a rehearsal on a copy of production data.</p>
+  </div>
+</Compare>
+
+The runtime migration has preconditions that shape the models. Each instance must be resting in a wait state, such as a user task, a message catch event or a timer. The Camunda 8 model needs a plain start event carrying an execution listener of the type `migrator`, which the Diagram Converter can add; the migrator starts each instance through that start event and moves it to the right element. Instances that sit in an active multi-instance activity, or at an element that no longer exists in the new model, are skipped and reported, so it pays to move them into a migratable state on Camunda 7 before the run. User tasks are recreated, but their assignment details such as due date and priority are not carried over.
+
+<Steps>
+
+1. **Stop Camunda 7 and back up its database.** Instances must not move while they are being copied, and the backup is the way back if the rehearsal missed something.
+
+2. **Run the runtime migration and wait for it to finish.** Check the skipped instances in the report; each one is either fixed and migrated again or handled manually.
+
+3. **Start Camunda 8 and verify.** Look at migrated instances in Operate, compare their variables with Camunda 7, and complete a few of them end to end.
+
+4. **Run the history migration while Camunda 8 is in use.** It copies completed instances, tasks, decisions and incidents for audit purposes, and at the time of writing it requires a Self-Managed installation with a relational database as secondary storage.
+
+5. **Remove the migrator listeners and redeploy the models.** As long as a model still carries the listener, instances started on Camunda 8 by other means wait at the start event.
+
+</Steps>
+
+## A phased plan
+
+I would never migrate everything at once. A migration process by process keeps each release small, lets the team learn on a simple process before a hard one, and keeps the business running on Camunda 7 for everything that has not moved yet.
+
+| Phase | What happens | Done when |
+| --- | --- | --- |
+| Assess | Inventory of models, code, extensions and tests; the self-assessment above; the migration skill in assessment-only mode | Every process has an owner, a difficulty and a target date |
+| Prepare on Camunda 7 | Tests written where they are missing, serialized Java variables replaced, bean calls moved out of expressions | The Camunda 7 system already looks like a Camunda 8 system from the inside |
+| Pilot | One simple, low-risk process migrated end to end, including operations and monitoring | The process runs in production on Camunda 8 and the team knows the new runbook |
+| Migrate in waves | Remaining processes grouped by dependency and difficulty, each wave with its own tests and release | Each wave in production, Camunda 7 hosting less with every wave |
+| Move long-running instances | Data Migrator rehearsed on a copy of production, then run in a downtime window | No business instance left on Camunda 7 |
+| Decommission | History migrated or archived, Camunda 7 switched off, temporary model changes reverted | One platform, one runbook |
+
+## Common pitfalls
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Treating the migration as an upgrade | The plan covers models and dependencies; transactions, queries and operations surface late | Assess the conceptual differences first and budget for each hotspot |
+| Trusting a green build | Converted code compiles but behaves differently, for example because a retry repeats a payment | Compare behaviour against Camunda 7 tests, not only compilation |
+| Skipping the Camunda 7 preparation | Problems such as serialized variables are solved under migration pressure | Fix what can be fixed while still on Camunda 7 |
+| Mixing up key and id | Reports and API calls look up the wrong definition, without an error | Search converted code for both names and review every hit |
+| Running the Data Migrator once, in production | Skipped instances and surprises appear during the downtime window | Rehearse on a copy of production data until the run is uneventful |
+
+## Alternatives
+
+A migration to Camunda 8 is one of four paths open to a Camunda 7 system. Staying on the enterprise edition until 2030, moving to a community fork such as Operaton, CIB seven or Fluxnova, or replacing Camunda with another engine are all legitimate, and the chapter [after end of life](/knowledge/camunda/camunda-7/after-eol/) compares them. A fork can also be a bridge: it keeps a system patched while its Camunda 8 migration is prepared without time pressure.
+
+## Sources
+
+- [Migrating from Camunda 7](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/) (Camunda documentation)
+- [Migration tooling overview](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/) (Camunda documentation)
+- [Data Migrator](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/data-migrator/) (Camunda documentation)
+- [Code conversion](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/code-conversion/) (Camunda documentation)
+- [The Camunda migration skill](https://camunda.com/blog/2026/08/the-camunda-migration-skill-a-faster-way-to-move-from-camunda-7-to-camunda-8/) (Camunda blog, August 2026)
+- [camunda-7-to-8-migration-tooling](https://github.com/camunda/camunda-7-to-8-migration-tooling) (GitHub)

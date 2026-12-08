@@ -1,0 +1,249 @@
+---
+/**
+ * Interactive self-assessment: a list of questions, each with a few answers that carry a score
+ * and optionally a "hotspot" (an area that will need work). The result shows a level and the
+ * hotspots of the chosen answers. Runs client-side only; nothing is stored or sent.
+ * Texts come from the page, so EN and PL pages pass their own questions and levels.
+ *
+ *   <MigrationAssessment
+ *     questions={[{ q: '...', options: [{ label: '...', score: 0 }, { label: '...', score: 2, hotspot: '...' }] }]}
+ *     levels={[{ max: 5, title: '...', text: '...' }, { max: 99, title: '...', text: '...' }]}
+ *   />
+ */
+interface Option {
+	label: string;
+	score: number;
+	hotspot?: string;
+}
+interface Question {
+	q: string;
+	hint?: string;
+	options: Option[];
+}
+interface Level {
+	max: number;
+	title: string;
+	text: string;
+}
+interface Props {
+	questions: Question[];
+	levels: Level[];
+}
+const { questions, levels } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const t =
+	lang === 'pl'
+		? {
+				answered: 'Odpowiedzi',
+				of: 'z',
+				prompt: 'Odpowiedz na wszystkie pytania, a wynik pojawi się tutaj.',
+				hotspots: 'Obszary, które będą wymagały pracy',
+				none: 'Żadna z odpowiedzi nie wskazuje szczególnie trudnego obszaru.',
+				reset: 'Wyczyść odpowiedzi',
+				score: 'Punkty',
+			}
+		: {
+				answered: 'Answered',
+				of: 'of',
+				prompt: 'Answer all questions and the result appears here.',
+				hotspots: 'Areas that will need work',
+				none: 'None of the answers points to a particularly difficult area.',
+				reset: 'Clear answers',
+				score: 'Score',
+			};
+const id = `ma-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<migration-assessment class="ma not-content" data-levels={JSON.stringify(levels)} data-total={questions.length}>
+	<ol class="ma-questions">
+		{
+			questions.map((question, i) => (
+				<li class="ma-q">
+					<fieldset>
+						<legend>{question.q}</legend>
+						{question.hint && <p class="ma-hint">{question.hint}</p>}
+						<div class="ma-options">
+							{question.options.map((o, j) => (
+								<label class="ma-opt">
+									<input
+										type="radio"
+										name={`${id}-q${i}`}
+										value={j}
+										data-score={o.score}
+										data-hotspot={o.hotspot ?? ''}
+									/>
+									<span>{o.label}</span>
+								</label>
+							))}
+						</div>
+					</fieldset>
+				</li>
+			))
+		}
+	</ol>
+	<section class="ma-result" aria-live="polite">
+		<p class="ma-progress">
+			{t.answered}: <strong data-answered>0</strong> {t.of} {questions.length}
+			<span class="ma-score" hidden>{" · "}{t.score}: <strong data-score-out>0</strong></span>
+		</p>
+		<p class="ma-prompt">{t.prompt}</p>
+		<div class="ma-outcome" hidden>
+			<p class="ma-level" data-level-title></p>
+			<p data-level-text></p>
+			<p class="ma-hs-title">{t.hotspots}</p>
+			<ul data-hotspots></ul>
+			<p data-none hidden>{t.none}</p>
+		</div>
+		<button type="button" class="ma-reset">{t.reset}</button>
+	</section>
+</migration-assessment>
+
+<script>
+	class MigrationAssessment extends HTMLElement {
+		connectedCallback() {
+			const levels = JSON.parse(this.dataset.levels || '[]') as { max: number; title: string; text: string }[];
+			const total = Number(this.dataset.total || 0);
+			const $ = (sel: string) => this.querySelector(sel) as HTMLElement;
+			const update = () => {
+				const checked = [...this.querySelectorAll<HTMLInputElement>('input[type=radio]:checked')];
+				const score = checked.reduce((s, el) => s + Number(el.dataset.score || 0), 0);
+				$('[data-answered]').textContent = String(checked.length);
+				$('[data-score-out]').textContent = String(score);
+				($('.ma-score') as HTMLElement).hidden = checked.length === 0;
+				const done = checked.length === total;
+				$('.ma-prompt').hidden = done;
+				$('.ma-outcome').hidden = !done;
+				this.toggleAttribute('data-done', done);
+				if (!done) return;
+				const level = levels.find((l) => score <= l.max) ?? levels[levels.length - 1];
+				$('[data-level-title]').textContent = level.title;
+				$('[data-level-text]').textContent = level.text;
+				const list = $('[data-hotspots]');
+				list.replaceChildren();
+				const hotspots = checked.map((el) => el.dataset.hotspot).filter(Boolean) as string[];
+				for (const h of hotspots) {
+					const li = document.createElement('li');
+					li.textContent = h;
+					list.append(li);
+				}
+				list.hidden = hotspots.length === 0;
+				$('[data-none]').hidden = hotspots.length > 0;
+			};
+			this.addEventListener('change', update);
+			$('.ma-reset').addEventListener('click', () => {
+				this.querySelectorAll<HTMLInputElement>('input[type=radio]').forEach((el) => (el.checked = false));
+				update();
+			});
+		}
+	}
+	customElements.define('migration-assessment', MigrationAssessment);
+</script>
+
+<style>
+	.ma {
+		display: block;
+		margin: 1.5rem 0 2rem;
+	}
+	.ma-questions {
+		list-style: none;
+		counter-reset: maq;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.75rem;
+	}
+	.ma-q {
+		counter-increment: maq;
+		margin: 0;
+		padding: 0.9rem 1.1rem;
+		border: 1px solid var(--sl-color-gray-6);
+		border-radius: 0.6rem;
+		background: var(--fj-card);
+	}
+	fieldset {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	legend {
+		font-weight: 600;
+		padding: 0;
+		margin-bottom: 0.35rem;
+	}
+	legend::before {
+		content: counter(maq) '. ';
+		color: var(--fj-p-text);
+	}
+	.ma-hint {
+		margin: 0 0 0.5rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.ma-options {
+		display: grid;
+		gap: 0.35rem;
+	}
+	.ma-opt {
+		display: flex;
+		gap: 0.55rem;
+		align-items: flex-start;
+		font-size: var(--sl-text-sm);
+		padding: 0.35rem 0.55rem;
+		border-radius: 0.4rem;
+		cursor: pointer;
+	}
+	.ma-opt:hover {
+		background: var(--fj-p-low);
+	}
+	.ma-opt input {
+		margin-top: 0.2rem;
+		accent-color: var(--fj-p);
+	}
+	.ma-opt:has(input:checked) {
+		background: var(--fj-p-low);
+	}
+	.ma-result {
+		margin-top: 1rem;
+		padding: 1rem 1.15rem;
+		border: 1px solid var(--sl-color-gray-6);
+		border-top: 3px solid var(--fj-p);
+		border-radius: 0.6rem;
+		font-size: var(--sl-text-sm);
+	}
+	.ma[data-done] .ma-result {
+		border-top-color: var(--fj-a);
+	}
+	.ma-result p {
+		margin: 0 0 0.5rem;
+	}
+	.ma-progress {
+		color: var(--sl-color-gray-3);
+	}
+	.ma-level {
+		font-size: var(--sl-text-lg);
+		font-weight: 600;
+		color: var(--fj-a-text);
+	}
+	.ma-hs-title {
+		font-weight: 600;
+		margin-top: 0.75rem !important;
+	}
+	.ma-result ul {
+		margin: 0 0 0.75rem;
+		padding-inline-start: 1.2rem;
+	}
+	.ma-reset {
+		font: inherit;
+		font-size: var(--sl-text-xs);
+		padding: 0.3rem 0.7rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.4rem;
+		background: transparent;
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+	}
+	.ma-reset:hover {
+		border-color: var(--fj-p);
+		color: var(--fj-p-text);
+	}
+</style>

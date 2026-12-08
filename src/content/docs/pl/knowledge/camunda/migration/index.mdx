@@ -1,0 +1,292 @@
+---
+title: "Migracja 7 → 8"
+description: "Jak zaplanować i przeprowadzić migrację z Camundy 7 do Camundy 8.10: różnice koncepcyjne, od których zależy nakład pracy, samoocena gotowości, narzędzia migracyjne, przepisywanie kodu, przenoszenie działających instancji i historii oraz plan w fazach."
+sidebar:
+  label: Przegląd
+  order: 0
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import MigrationAssessment from '../../../../../../components/MigrationAssessment.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Przejście z Camundy 7 na Camundę 8 bywa planowane tak, jakby było aktualizacją wersji, i to jest najdroższe nieporozumienie całego projektu. Modele BPMN przechodzą z niewielkimi zmianami, ale niemal wszystko wokół nich się zmienia: silnik nie działa już wewnątrz aplikacji, kod nie dzieli transakcji z silnikiem, wyrażenia pisze się w innym języku, a API do wyszukiwania i kończenia pracy jest nowe. Ten rozdział opisuje, od czego zależy, czy nakład pracy będzie duży, czy mały, pozwala oszacować go dla własnego systemu i prowadzi przez narzędzia oraz plan, którego sam bym użył, według stanu Camundy 8.10.
+
+<AtAGlance facts={[
+  { term: 'Charakter pracy', value: 'projekt zmiany platformy: zmienia się architektura, kod, testy i utrzymanie, nie tylko wersja silnika' },
+  { term: 'Narzędzia', value: 'skill migracyjny dla agentów programistycznych, Diagram Converter, narzędzia do konwersji kodu, Data Migrator' },
+  { term: 'Działające instancje', value: 'można je przenieść Data Migratorem, którego tryb runtime jest gotowy do produkcji od wersji 8.8' },
+  { term: 'Termin', value: 'wsparcie enterprise dla Camundy 7 kończy się w kwietniu 2030; Community Edition zakończyła się na 7.24' },
+]} />
+
+## Dlaczego i kiedy
+
+Presję tworzy koniec Camundy 7, opisany w rozdziale [po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/), ale sam koniec wsparcia to słaby powód do migracji. Dobrym powodem jest to, że procesy wciąż się rozwijają: nowe produkty, nowe integracje, większy wolumen, agenci AI w przepływie. Wszystko to powstaje w Camundzie 8, a system, który będzie się zmieniał przez lata, taniej jest przenieść wcześnie, póki zespół pamięta, dlaczego kod wygląda tak, a nie inaczej. System stabilny, rzadko zmieniany i przeznaczony do wycofania przed 2030 rokiem to inny przypadek: dla niego uczciwą odpowiedzią może być pozostanie na wersji enterprise albo przejście na fork.
+
+Moment startu jest równie ważny jak sama decyzja. Najgorzej zaczynać na rok przed końcem umowy wsparcia, bo wtedy migracja konkuruje z rozwojem funkcji pod sztywnym terminem. Najlepiej zacząć wtedy, gdy proces i tak trzeba istotnie zmienić: zmiana i migracja dzielą wtedy analizę, testy i wydanie.
+
+## Różnice, od których zależy nakład pracy
+
+Większość kosztów migracji da się sprowadzić do kilku różnic koncepcyjnych. Każdy wiersz poniżej to pytanie, które warto zadać o własny system, bo odpowiedź rozstrzyga, czy odpowiednia część migracji będzie mechaniczna, czy będzie wymagała przeprojektowania.
+
+| Obszar | Camunda 7 | Camunda 8 | Co to oznacza dla migracji |
+| --- | --- | --- | --- |
+| Gdzie działa silnik | Biblioteka w aplikacji albo wspólny silnik na serwerze aplikacyjnym | Osobny klaster, z którym aplikacja łączy się przez sieć | Aplikacja staje się klientem; wdrożenie i utrzymanie zmieniają się całkowicie |
+| Transakcje | Kod delegaty i stan silnika zatwierdzane w jednej transakcji bazy | Kod biznesowy i stan silnika zatwierdzane osobno | Workery muszą być idempotentne; kod, który polegał na wycofaniu transakcji, wymaga nowego projektu |
+| Zadania serwisowe | `JavaDelegate`, wyrażenia wywołujące beany Springa albo external tasks | Job workery i konektory | Delegaty przepisuje się na workery; kod oparty na external tasks migruje najłatwiej |
+| Wyrażenia | JUEL, który może wywołać dowolną metodę beana | FEEL, który działa wyłącznie na zmiennych procesu | Warunki i mapowania wywołujące beany przenoszą się do workerów |
+| Zmienne | Wartości typowane, także serializowane obiekty Javy | Dokumenty JSON | Serializowane obiekty Javy trzeba przekonwertować przed migracją albo w jej trakcie |
+| Zapytania i API zadań | Java API i REST API działające na bazie silnika | Orchestration Cluster REST API, czytające z secondary storage | Kod odpytujący silnik się zmienia, a wyniki zapytań stają się ostatecznie spójne |
+| Rozszerzenia | Pluginy silnika, parse listenery, własne handlery historii | Brak modelu pluginów wewnątrz silnika | Każde rozszerzenie wymaga zamiennika poza silnikiem albo rezygnacji z niego |
+| Formularze i UI zadań | Osadzone formularze HTML, formularze generowane, Camunda Forms | Camunda Forms w Tasklist albo własny interfejs na API | Formularze osadzone trzeba zbudować od nowa; własne UI zadań przechodzi na nowe API |
+| Identyfikatory | `processDefinitionKey` to id z BPMN, `processDefinitionId` to id z wersją | Na odwrót: `processDefinitionId` to id z BPMN, `processDefinitionKey` to unikalny klucz | Ciche źródło błędów w przekonwertowanym kodzie i w raportach |
+
+## Samoocena
+
+Poniższe pytania zadaję na początku każdej oceny migracji. Każda odpowiedź dodaje punkty, a jeśli dotyczy trudnego obszaru, nazywa go. Wynik nie jest szacunkiem w dniach, który zależałby od wielkości zespołu i pokrycia testami, ale mówi, czy system to prosta migracja, projekt, czy przeprojektowanie, i gdzie pójdzie wysiłek. Żadna odpowiedź nie opuszcza strony.
+
+<MigrationAssessment
+  questions={[
+    {
+      q: 'Ile modeli procesów działa na produkcji?',
+      options: [
+        { label: 'Mniej niż dziesięć', score: 0 },
+        { label: 'Od dziesięciu do pięćdziesięciu', score: 1 },
+        { label: 'Ponad pięćdziesiąt albo nikt nie wie dokładnie', score: 2, hotspot: 'Inwentaryzacja: zanim zaczniesz cokolwiek planować, spisz każdy model, jego właściciela i sposób użycia.' },
+      ],
+    },
+    {
+      q: 'Jak kod jest podpięty pod zadania serwisowe?',
+      options: [
+        { label: 'Głównie external tasks', score: 0 },
+        { label: 'Delegaty Javy, które wywołują serwis i ustawiają kilka zmiennych', score: 1, hotspot: 'Delegaty Javy: przepisz je na job workery; receptury konwersji kodu obsługują proste przypadki.' },
+        { label: 'Delegaty i listenery, które czytają i zmieniają stan silnika, uruchamiają inne procesy albo wywołują API silnika', score: 3, hotspot: 'Delegaty i listenery zależne od silnika: wymagają przeprojektowania, bo job worker nie ma dostępu do wnętrza silnika.' },
+      ],
+    },
+    {
+      q: 'Co robią wyrażenia w Twoich modelach?',
+      hint: 'Warunki na bramkach, mapowania wejść i wyjść, delegate expressions.',
+      options: [
+        { label: 'Proste porównania zmiennych procesu', score: 0 },
+        { label: 'Wywołują beany Springa albo metody Javy', score: 2, hotspot: 'Wyrażenia JUEL wywołujące beany: FEEL nie wywołuje kodu, więc logika przenosi się do workerów albo do zmiennych wyliczonych wcześniej.' },
+      ],
+    },
+    {
+      q: 'Czy logika biznesowa polega na wspólnej transakcji bazy z silnikiem?',
+      hint: 'Na przykład wyjątek w delegacie wycofuje jednocześnie Twoje dane i stan procesu.',
+      options: [
+        { label: 'Nie, albo nie znamy takiego przypadku', score: 0 },
+        { label: 'Tak, w niektórych miejscach', score: 2, hotspot: 'Wspólne transakcje: zrób workery idempotentnymi i tam, gdzie liczy się spójność, użyj wzorców takich jak transactional outbox.' },
+      ],
+    },
+    {
+      q: 'Jakie zmienne procesu przechowujecie?',
+      options: [
+        { label: 'Napisy, liczby, wartości logiczne i JSON', score: 0 },
+        { label: 'Także serializowane obiekty Javy', score: 2, hotspot: 'Serializowane zmienne Javy: przekonwertuj je na JSON; Data Migrator wymaga dla nich dostosowania.' },
+      ],
+    },
+    {
+      q: 'Na ile aplikacja korzysta bezpośrednio z API silnika?',
+      hint: 'Zapytania przez RuntimeService, TaskService, HistoryService albo REST API Camundy 7.',
+      options: [
+        { label: 'Tylko do startu procesów i korelacji wiadomości', score: 0 },
+        { label: 'Także do zapytań, obsługi zadań i raportów, w wielu miejscach', score: 2, hotspot: 'Użycie API silnika: przejdź na Orchestration Cluster REST API i uwzględnij, że wyniki wyszukiwania są ostatecznie spójne.' },
+      ],
+    },
+    {
+      q: 'Jak ludzie pracują z zadaniami użytkownika?',
+      options: [
+        { label: 'Nie ma zadań użytkownika albo używamy Camunda Forms', score: 0 },
+        { label: 'Własny interfejs zadań na API Camundy 7', score: 1, hotspot: 'Własne UI zadań: przełącz je na endpointy zadań użytkownika w Orchestration Cluster REST API.' },
+        { label: 'Osadzone formularze HTML w Tasklist Camundy 7', score: 2, hotspot: 'Formularze osadzone: zbuduj je od nowa w Camunda Forms albo we własnym interfejsie.' },
+      ],
+    },
+    {
+      q: 'Czy rozszerzacie sam silnik?',
+      hint: 'Pluginy silnika, parse listenery, własna historia albo dostawca tożsamości, pluginy Cockpitu.',
+      options: [
+        { label: 'Nie', score: 0 },
+        { label: 'Tak', score: 2, hotspot: 'Rozszerzenia silnika: dla każdego znajdź zamiennik poza silnikiem albo zdecyduj o rezygnacji.' },
+      ],
+    },
+    {
+      q: 'Czy używacie CMMN albo konstrukcji BPMN, które Diagram Converter zgłasza jako nieobsługiwane?',
+      options: [
+        { label: 'Nie', score: 0 },
+        { label: 'Tak', score: 2, hotspot: 'Nieobsługiwane konstrukcje: przypadki CMMN i inne zgłoszone elementy trzeba zamodelować od nowa w BPMN.' },
+      ],
+    },
+    {
+      q: 'Co się stanie z instancjami, które działają w momencie przełączenia?',
+      options: [
+        { label: 'Są krótkie, możemy pozwolić im dokończyć na Camundzie 7', score: 0 },
+        { label: 'Niektóre trwają tygodniami albo miesiącami i trzeba je przenieść', score: 1, hotspot: 'Działające instancje: zaplanuj przebieg Data Migratora, łącznie ze zdarzeniami startowymi w modelach i stanami oczekiwania nadającymi się do migracji.' },
+        { label: 'Wiele długich instancji, a do tego trzeba zachować ich historię', score: 2, hotspot: 'Działające instancje i historia: zaplanuj migrację runtime i historii oraz okno przestoju między nimi.' },
+      ],
+    },
+    {
+      q: 'Jak testowane są procesy?',
+      options: [
+        { label: 'Mało automatycznych testów procesów', score: 1, hotspot: 'Brak testów: najpierw napisz testy na Camundzie 7, aby mieć punkt odniesienia do porównania zachowania po migracji.' },
+        { label: 'Wiele testów procesów z asercjami Camundy 7', score: 1, hotspot: 'Testy procesów: przenieś je na Camunda Process Test; skill migracyjny potrafi to zrobić dla wersji 8.9 i nowszych.' },
+      ],
+    },
+  ]}
+  levels={[
+    { max: 5, title: 'Prosta migracja', text: 'System używa Camundy 7 w sposób, który dobrze przekłada się na Camundę 8. Większość pracy jest mechaniczna i narzędzia wykonają jej dużą część; głównym ryzykiem jest niedoszacowanie testów.' },
+    { max: 13, title: 'Projekt migracyjny', text: 'Kilka obszarów wymaga prawdziwej pracy projektowej. Zaplanuj migrację jako projekt z własnymi fazami, przenoś proces po procesie i zacznij od obszaru z największą liczbą trudnych miejsc.' },
+    { max: 99, title: 'Przeprojektowanie', text: 'System mocno polega na tym, jak Camunda 7 działa w środku. Potraktuj migrację jako okazję do przeprojektowania integracji z silnikiem i porównaj koszt z alternatywami z rozdziału po końcu wsparcia.' },
+  ]}
+/>
+
+## Narzędzia
+
+Camunda dostarcza cztery rodzaje narzędzi migracyjnych, zebrane w publicznym repozytorium `camunda-7-to-8-migration-tooling`. Uzupełniają się nawzajem i prawdziwa migracja zwykle korzysta ze wszystkich.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Skill migracyjny', text: 'Plugin dla agentów programistycznych, takich jak Claude Code czy GitHub Copilot CLI, i podejście, które Camunda obecnie zaleca. Inwentaryzuje projekt, uruchamia Diagram Converter, konwertuje kod i testy oraz raportuje, czego nie udało się przekonwertować. Ma też tryb samej oceny, który jest tanim pierwszym krokiem.' },
+  { n: 2, title: 'Diagram Converter', text: 'Analizuje i konwertuje pliki BPMN, DMN i formularze Camundy 7, lokalnie albo jako usługa w chmurze. Każde znalezisko ma oznaczoną wagę, a konwerter potrafi dodać do zdarzeń startowych listener wykonania, którego potrzebuje Data Migrator.' },
+  { n: 3, title: 'Narzędzia do konwersji kodu', text: 'Tabele mapowania API Camundy 7 na Camundę 8, katalog wzorców konwersji i receptury OpenRewrite dla kodu klienckiego, delegatów i workerów external tasks. Receptury dobrze radzą sobie z prostymi przypadkami; sama Camunda opisuje je jako wciąż rozwijane.' },
+  { n: 4, title: 'Data Migrator', text: 'Kopiuje z bazy Camundy 7 działające instancje (tryb runtime), zakończoną historię (tryb history) i uprawnienia (tryb identity). Nie dotyka modeli ani kodu; tym zajmują się trzy pozostałe narzędzia.' },
+]} />
+
+:::note[Przekonwertowany model to jeszcze nie zmigrowany proces]
+Każde narzędzie zgłasza znaleziska, które wymagają decyzji człowieka. Model przekonwertowany bez błędów może nadal działać inaczej, na przykład gdy warunek JUEL przetłumaczono dosłownie, a bean, który wywoływał, już nie istnieje. Raport ze znaleziskami jest prawdziwym wynikiem konwersji; czytaj go równie uważnie jak przekonwertowane pliki.
+:::
+
+## Przepisywanie kodu
+
+Najczęstsza zmiana to zamiana delegaty Javy na job workera. Kształt kodu zmienia się mniej, niż można by się spodziewać; zmienia się wszystko, na czym kod mógł polegać niejawnie.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+    private final PaymentService payments;
+
+    public ChargeCardDelegate(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        String orderId = (String) execution.getVariable("orderId");
+        BigDecimal amount = (BigDecimal) execution.getVariable("amount");
+        try {
+            execution.setVariable("paymentId", payments.charge(orderId, amount));
+        } catch (CardDeclinedException e) {
+            throw new BpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+Model odwołuje się do beana przez `camunda:delegateExpression`. Kod działa wewnątrz silnika, w jego transakcji, a nieoczekiwany wyjątek wycofuje cały krok.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+```java
+@Component
+public class ChargeCardWorker {
+
+    private final PaymentService payments;
+
+    public ChargeCardWorker(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @JobWorker(type = "charge-card")
+    public Map<String, Object> chargeCard(@Variable String orderId,
+                                          @Variable BigDecimal amount) {
+        try {
+            return Map.of("paymentId", payments.charge(orderId, amount)); // musi być idempotentne
+        } catch (CardDeclinedException e) {
+            throw CamundaError.bpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+Model odwołuje się do typu joba w definicji zadania. Worker działa w Twojej aplikacji i kończy joba przez sieć, więc obciążenie karty i zakończenie joba to dwa osobne kroki, a ponowienie może wywołać `charge` drugi raz.
+
+</TabItem>
+</Tabs>
+
+Wyrażenia wymagają tej samej uwagi. Warunek JUEL taki jak `${amount > 1000}` staje się wyrażeniem FEEL `=amount > 1000`, z czym Diagram Converter sobie radzi. Warunku takiego jak `${customerService.isVip(customerId)}` nie da się przekonwertować, bo FEEL nie potrafi wywołać kodu: worker przed bramką musi wyliczyć `isVip` i zapisać go jako zmienną, a bramka sprawdza już tylko zmienną. Uważam tę zmianę za zdrową, bo dane, na podstawie których proces podejmuje decyzję, stają się widoczne w modelu i w Operate.
+
+<Rule>
+Migruj projekt, nie tylko składnię: kod, który kompiluje się z Camundą 8, to początek migracji, a nie jej koniec.
+</Rule>
+
+## Działające instancje i historia
+
+Instancje trwające minuty albo dni zwykle można zostawić, aby dokończyły na Camundzie 7, podczas gdy nowe startują już na Camundzie 8. Długie instancje, takie jak umowy, szkody czy procesy onboardingu czekające tygodniami, trzeba przenieść i do tego służy tryb runtime Data Migratora.
+
+<Compare kind="options" wrong="Pozwolić instancjom się wygasić" right="Przenieść je Data Migratorem">
+  <div slot="weaker">
+    <p>Nowe instancje startują na Camundzie 8, stare kończą się na Camundzie 7, a Camundę 7 wyłącza się po zakończeniu ostatniej. Nie ma żadnej migracji danych, ale dwie platformy działają obok siebie tak długo, jak żyje najdłuższa instancja, a każdą zmianę procesu trzeba wprowadzić dwa razy.</p>
+  </div>
+  <div slot="better">
+    <p>Camunda 7 zostaje zatrzymana, jej oczekujące instancje są odtwarzane w Camundzie 8 w tym samym stanie oczekiwania, a Camunda 8 przejmuje pracę. Potem jest jedna platforma, za cenę okna przestoju, przygotowania modeli i próby na kopii danych produkcyjnych.</p>
+  </div>
+</Compare>
+
+Migracja runtime ma warunki wstępne, które wpływają na modele. Każda instancja musi zatrzymać się w stanie oczekiwania, takim jak zadanie użytkownika, zdarzenie oczekujące na wiadomość albo timer. Model w Camundzie 8 potrzebuje zwykłego zdarzenia startowego z listenerem wykonania typu `migrator`, który potrafi dodać Diagram Converter; migrator uruchamia każdą instancję przez to zdarzenie i przesuwa ją do właściwego elementu. Instancje stojące w aktywnej czynności wieloinstancyjnej albo na elemencie, którego nie ma już w nowym modelu, są pomijane i raportowane, dlatego opłaca się przed przebiegiem przesunąć je na Camundzie 7 do stanu, który da się zmigrować. Zadania użytkownika są odtwarzane, ale szczegóły przydziału, takie jak termin i priorytet, nie są przenoszone.
+
+<Steps>
+
+1. **Zatrzymaj Camundę 7 i zrób kopię zapasową jej bazy.** Instancje nie mogą się przesuwać w trakcie kopiowania, a kopia zapasowa jest drogą powrotu, jeśli próba czegoś nie wychwyciła.
+
+2. **Uruchom migrację runtime i poczekaj na jej zakończenie.** Sprawdź w raporcie pominięte instancje; każdą trzeba naprawić i zmigrować ponownie albo obsłużyć ręcznie.
+
+3. **Uruchom Camundę 8 i sprawdź wynik.** Obejrzyj zmigrowane instancje w Operate, porównaj ich zmienne z Camundą 7 i przeprowadź kilka z nich do końca.
+
+4. **Uruchom migrację historii, gdy Camunda 8 już pracuje.** Kopiuje ona zakończone instancje, zadania, decyzje i incydenty na potrzeby audytu, a w chwili pisania wymaga instalacji Self-Managed z relacyjną bazą jako secondary storage.
+
+5. **Usuń listenery migratora i wdróż modele ponownie.** Dopóki model ma ten listener, instancje uruchomione w Camundzie 8 w inny sposób czekają na zdarzeniu startowym.
+
+</Steps>
+
+## Plan w fazach
+
+Nigdy nie migrowałbym wszystkiego naraz. Migracja proces po procesie utrzymuje każde wydanie małym, pozwala zespołowi uczyć się na prostym procesie przed trudnym i zostawia biznes na Camundzie 7 dla wszystkiego, co jeszcze nie zostało przeniesione.
+
+| Faza | Co się dzieje | Gotowe, gdy |
+| --- | --- | --- |
+| Ocena | Inwentaryzacja modeli, kodu, rozszerzeń i testów; powyższa samoocena; skill migracyjny w trybie samej oceny | Każdy proces ma właściciela, poziom trudności i docelowy termin |
+| Przygotowanie na Camundzie 7 | Brakujące testy napisane, serializowane zmienne Javy zastąpione, wywołania beanów usunięte z wyrażeń | System na Camundzie 7 już od środka wygląda jak system na Camundzie 8 |
+| Pilotaż | Jeden prosty proces o niskim ryzyku zmigrowany od początku do końca, łącznie z utrzymaniem i monitoringiem | Proces działa na produkcji w Camundzie 8, a zespół zna nowe procedury |
+| Migracja falami | Pozostałe procesy pogrupowane według zależności i trudności, każda fala z własnymi testami i wydaniem | Każda fala na produkcji, na Camundzie 7 zostaje coraz mniej |
+| Przeniesienie długich instancji | Data Migrator przećwiczony na kopii produkcji, potem uruchomiony w oknie przestoju | Na Camundzie 7 nie została żadna instancja biznesowa |
+| Wyłączenie | Historia zmigrowana albo zarchiwizowana, Camunda 7 wyłączona, tymczasowe zmiany w modelach cofnięte | Jedna platforma, jedne procedury |
+
+## Typowe pułapki
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Traktowanie migracji jak aktualizacji | Plan obejmuje modele i zależności; transakcje, zapytania i utrzymanie wychodzą na jaw późno | Najpierw oceń różnice koncepcyjne i zaplanuj budżet na każdy trudny obszar |
+| Zaufanie zielonemu buildowi | Przekonwertowany kod się kompiluje, ale działa inaczej, na przykład ponowienie powtarza płatność | Porównuj zachowanie z testami na Camundzie 7, nie tylko kompilację |
+| Pominięcie przygotowania na Camundzie 7 | Problemy takie jak serializowane zmienne rozwiązuje się pod presją migracji | Napraw na Camundzie 7 wszystko, co da się tam naprawić |
+| Pomylenie key i id | Raporty i wywołania API znajdują niewłaściwą definicję, bez żadnego błędu | Wyszukaj w przekonwertowanym kodzie obie nazwy i przejrzyj każde trafienie |
+| Jednorazowe uruchomienie Data Migratora, od razu na produkcji | Pominięte instancje i niespodzianki pojawiają się w trakcie okna przestoju | Ćwicz na kopii danych produkcyjnych, aż przebieg stanie się nudny |
+
+## Alternatywy
+
+Migracja do Camundy 8 to jedna z czterech dróg dla systemu na Camundzie 7. Pozostanie na wersji enterprise do 2030 roku, przejście na fork społeczności, taki jak Operaton, CIB seven czy Fluxnova, albo zastąpienie Camundy innym silnikiem to równie uprawnione wybory, a rozdział [po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/) je porównuje. Fork może też być mostem: utrzymuje system z aktualnymi poprawkami, podczas gdy migracja do Camundy 8 jest przygotowywana bez presji czasu.
+
+## Źródła
+
+- [Migrating from Camunda 7](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/) (dokumentacja Camundy)
+- [Migration tooling overview](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/) (dokumentacja Camundy)
+- [Data Migrator](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/data-migrator/) (dokumentacja Camundy)
+- [Code conversion](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/migration-tooling/code-conversion/) (dokumentacja Camundy)
+- [The Camunda migration skill](https://camunda.com/blog/2026/08/the-camunda-migration-skill-a-faster-way-to-move-from-camunda-7-to-camunda-8/) (blog Camundy, sierpień 2026)
+- [camunda-7-to-8-migration-tooling](https://github.com/camunda/camunda-7-to-8-migration-tooling) (GitHub)
