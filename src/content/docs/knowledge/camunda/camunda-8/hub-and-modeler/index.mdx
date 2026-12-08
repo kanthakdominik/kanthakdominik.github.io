@@ -1,0 +1,115 @@
+---
+title: "Hub and modelling tools"
+description: "The tools for designing Camunda 8 processes as of 8.10: Camunda Hub and how it replaced Web Modeler and Console, Desktop Modeler, testing models before deployment, element templates and linting."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+A process model passes through several hands before it runs: an analyst sketches it, a developer makes it executable, someone tests it, and someone deploys it to the right environment. In Camunda 8 two tools cover that path. Camunda Hub is the shared web workspace, and in version 8.10 it replaced both Web Modeler and Console. Desktop Modeler is the local application that developers use next to their code. This chapter explains what each tool is good at, how they fit together, and the two features that make the biggest difference to the quality of models in a team: element templates and linting.
+
+<AtAGlance facts={[
+  { term: 'Camunda Hub', value: 'Web workspace for modelling, testing, governing and deploying; replaces Web Modeler and Console from 8.10' },
+  { term: 'Desktop Modeler', value: 'Free, open source desktop application for BPMN, DMN and forms, for Camunda 7 and 8' },
+  { term: 'Element templates', value: 'JSON definitions that turn a generic task into a configured, reusable building block' },
+  { term: 'Linting', value: 'Rules based on bpmnlint that flag modelling problems while you draw' },
+]} />
+
+## Camunda Hub
+
+Before 8.10, a team used Web Modeler to draw and share models and Console to manage clusters, client credentials and alerts. Hub merges the two and adds a layer of governance on top. Models live in projects, projects are grouped in workspaces, and each workspace is assigned environments, which are the places its projects can be deployed to. In SaaS an environment corresponds to a cluster; in Self-Managed it can also be a physical tenant of a cluster. Hub also brings a catalog of reusable assets, such as approved templates and subprocesses that a central team publishes from Git, and a dashboard that tracks the business value of processes, including cycle time and automation rate.
+
+Because several concepts were renamed, older articles and screenshots can be confusing. The table maps the old terms onto the ones used in 8.10.
+
+| Before 8.10 | In Camunda Hub (8.10) |
+| --- | --- |
+| Web Modeler project | Workspace |
+| Process application | Project |
+| Cluster connected to a deployment stage | Environment assigned to the workspace |
+| Console (clusters, client credentials) | Part of Hub |
+| Play | Test mode |
+
+SaaS organisations were moved to Hub automatically. For Self-Managed, Hub is a separate component that is installed next to the orchestration cluster, and the move from Web Modeler is a one-way migration that should be planned like any other upgrade.
+
+## Desktop Modeler
+
+Desktop Modeler is older than Camunda 8 and still the tool that most developers I work with prefer. It edits files on disk, so models live in the same Git repository as the code that implements them, are reviewed in the same pull requests and are deployed by the same pipeline. It supports Camunda 7 and Camunda 8, checks a model against the capabilities of the chosen engine version, can deploy directly to a cluster, and can be extended with plugins. Since 8.10 it can also use credentials defined for element templates and connections.
+
+<Compare wrong="Camunda Hub" right="Desktop Modeler" kind="options">
+  <div slot="weaker">
+    <p>Best when business and IT model together: real-time collaboration, comments, sharing by link, test mode in the browser, environments and governance in one place. The model lives in Hub, and Git integration is how it reaches the code base.</p>
+  </div>
+  <div slot="better">
+    <p>Best when the model is part of the code: files in the repository, review in pull requests, deployment from CI. Works offline, supports both engine generations and can be customised with plugins. Collaboration happens through Git, not in the tool.</p>
+  </div>
+</Compare>
+
+Most teams use both. A pattern that works well is to explore and discuss a process in Hub with the business, and to keep the executable version in the repository and edit it in Desktop Modeler once development starts. What does not work is editing the same model in both places without a clear rule about which copy is the source of truth.
+
+<Rule>
+Decide which copy of a model is the source of truth, Hub or the repository, and make every change there. Two places of truth end in a deployment of the wrong version.
+</Rule>
+
+## Testing a model before it is deployed
+
+One of the most useful additions of recent versions is the ability to run a model without writing code. Test mode in Hub, called Play before 8.10, starts instances of the model on a development environment, lets you complete user tasks and service tasks by hand, set variables and send messages, and shows where the token is at each moment. 8.10 also introduces Test Studio for creating such tests in a low-code way and running them in a pipeline through Camunda Process Test. A typical session to check a new model looks like this.
+
+<Steps>
+
+1. **Open the model in test mode.** Hub deploys the current version of the model and its dependencies, such as called processes, decisions and forms, to a development environment.
+
+2. **Start an instance with realistic data.** Use variables that look like a real case, not empty ones, because most early mistakes are in conditions and mappings that only fail with real data.
+
+3. **Walk through each path.** Complete tasks and send messages so that every gateway branch and every boundary event is taken at least once. Watch the variables after each step.
+
+4. **Record what you checked.** Turn the important paths into automated tests with Camunda Process Test, described in the [testing chapter](/knowledge/camunda/camunda-8/testing/), so that the next change is checked automatically.
+
+</Steps>
+
+## Element templates
+
+An element template is a JSON file that describes how a BPMN element should be configured: which job type a service task uses, which input fields the modeler shows, which of them are required and which values are hidden. Applied to a task, it replaces the generic properties panel with a small form designed for one purpose. Connectors are element templates too, which is why a REST call or a Slack message can be configured without knowing the underlying job type.
+
+For a platform team, templates are the most effective way to standardise how processes call shared services. The template below is my own minimal example: it turns a task into a "Charge card" step that always uses the right job type and asks the modeller only for the order ID.
+
+```json
+{
+  "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name": "Charge card",
+  "id": "com.example.payments.charge-card",
+  "version": 1,
+  "appliesTo": ["bpmn:Task"],
+  "elementType": { "value": "bpmn:ServiceTask" },
+  "properties": [
+    {
+      "type": "Hidden",
+      "value": "charge-card",
+      "binding": { "type": "zeebe:taskDefinition", "property": "type" }
+    },
+    {
+      "label": "Order ID",
+      "type": "String",
+      "feel": "optional",
+      "constraints": { "notEmpty": true },
+      "binding": { "type": "zeebe:input", "name": "orderId" }
+    }
+  ]
+}
+```
+
+Templates are versioned. When a template changes, models that use an older version keep it until someone updates them in the modeler, which protects running processes from unexpected changes but means that a platform team has to communicate new versions. In Hub, templates can be published to a workspace or shared through the catalog; in Desktop Modeler they are loaded from a folder, which is easy to keep in a shared repository.
+
+## Linting
+
+Both modelers check models while you draw them, using rules built on [bpmnlint](https://github.com/bpmn-io/bpmnlint). Some rules report things that would fail at deployment, such as a service task without a job type. Others report things that are valid but usually wrong, such as an exclusive gateway without a default flow or an element without a label. In Desktop Modeler, teams can add their own rules through a plugin, and the same rules can run in a build pipeline, so that a model that breaks a team convention fails the build instead of reaching review. The rules worth adding first are the ones that encode the [good practices](/knowledge/bpmn/good-practices/) of the BPMN section: labelled elements, explicit gateways, and default flows on every exclusive gateway.
+
+## Sources
+
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/) and [Camunda Hub](https://docs.camunda.io/docs/components/hub/)
+- [Element templates](https://docs.camunda.io/docs/components/modeler/element-templates/about-templates/)
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint)

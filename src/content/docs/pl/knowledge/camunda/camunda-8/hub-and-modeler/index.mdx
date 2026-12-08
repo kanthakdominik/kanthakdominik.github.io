@@ -1,0 +1,115 @@
+---
+title: "Hub i narzędzia modelowania"
+description: "Narzędzia do projektowania procesów w Camundzie 8 według wersji 8.10: Camunda Hub i to, jak zastąpił Web Modeler i Console, Desktop Modeler, testowanie modeli przed wdrożeniem, element templates i linting."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Model procesu przechodzi przez kilka rąk, zanim zacznie działać: analityk go szkicuje, programista czyni go wykonywalnym, ktoś go testuje, a ktoś wdraża na właściwe środowisko. W Camundzie 8 tę drogę obejmują dwa narzędzia. Camunda Hub to wspólna przestrzeń robocza w przeglądarce, która w wersji 8.10 zastąpiła zarówno Web Modeler, jak i Console. Desktop Modeler to lokalna aplikacja, której programiści używają obok swojego kodu. Ten rozdział wyjaśnia, w czym każde z narzędzi jest dobre, jak do siebie pasują, i opisuje dwie funkcje, które najbardziej wpływają na jakość modeli w zespole: element templates i linting.
+
+<AtAGlance facts={[
+  { term: 'Camunda Hub', value: 'Przestrzeń robocza w przeglądarce do modelowania, testowania, nadzoru i wdrażania; od 8.10 zastępuje Web Modeler i Console' },
+  { term: 'Desktop Modeler', value: 'Darmowa, otwarta aplikacja do BPMN, DMN i formularzy, dla Camundy 7 i 8' },
+  { term: 'Element templates', value: 'Definicje JSON, które zamieniają ogólne zadanie w skonfigurowany element wielokrotnego użytku' },
+  { term: 'Linting', value: 'Reguły oparte na bpmnlint, które zgłaszają problemy w modelu już podczas rysowania' },
+]} />
+
+## Camunda Hub
+
+Przed wersją 8.10 zespół używał Web Modelera do rysowania i udostępniania modeli, a Console do zarządzania klastrami, poświadczeniami klientów i alertami. Hub łączy jedno i drugie i dokłada na górze warstwę nadzoru. Modele są w projektach, projekty są grupowane w przestrzeniach roboczych (workspaces), a każdej przestrzeni przypisuje się środowiska, czyli miejsca, na które można wdrażać jej projekty. W SaaS środowisko odpowiada klastrowi; w Self-Managed może to być także tenant fizyczny klastra. Hub wprowadza też katalog zasobów wielokrotnego użytku, takich jak zatwierdzone szablony i podprocesy publikowane z Gita przez zespół centralny, oraz dashboard śledzący wartość biznesową procesów, w tym czas realizacji i poziom automatyzacji.
+
+Ponieważ kilka pojęć zmieniło nazwę, starsze artykuły i zrzuty ekranu mogą wprowadzać w błąd. Tabela przypisuje dawne pojęcia do tych używanych w 8.10.
+
+| Przed 8.10 | W Camunda Hub (8.10) |
+| --- | --- |
+| Projekt w Web Modelerze | Przestrzeń robocza (workspace) |
+| Process application | Projekt |
+| Klaster podłączony do etapu wdrożenia | Środowisko przypisane do przestrzeni roboczej |
+| Console (klastry, poświadczenia klientów) | Część Hub |
+| Play | Tryb testowy |
+
+Organizacje SaaS zostały przeniesione do Hub automatycznie. W Self-Managed Hub to osobny komponent instalowany obok klastra orkiestracji, a przejście z Web Modelera jest migracją w jedną stronę, którą trzeba zaplanować jak każdą inną aktualizację.
+
+## Desktop Modeler
+
+Desktop Modeler jest starszy niż Camunda 8 i wciąż jest narzędziem, które wolą najczęściej programiści, z którymi pracuję. Edytuje pliki na dysku, więc modele są w tym samym repozytorium Gita co kod, który je implementuje, przechodzą przegląd w tych samych pull requestach i są wdrażane tym samym pipeline'em. Obsługuje Camundę 7 i Camundę 8, sprawdza model względem możliwości wybranej wersji silnika, potrafi wdrażać bezpośrednio do klastra i można go rozszerzać wtyczkami. Od 8.10 potrafi też korzystać z poświadczeń zdefiniowanych dla element templates i połączeń.
+
+<Compare wrong="Camunda Hub" right="Desktop Modeler" kind="options">
+  <div slot="weaker">
+    <p>Najlepszy, gdy biznes i IT modelują razem: współpraca na żywo, komentarze, udostępnianie przez link, tryb testowy w przeglądarce, środowiska i nadzór w jednym miejscu. Model żyje w Hub, a do kodu trafia przez integrację z Gitem.</p>
+  </div>
+  <div slot="better">
+    <p>Najlepszy, gdy model jest częścią kodu: pliki w repozytorium, przegląd w pull requestach, wdrożenie z CI. Działa offline, obsługuje obie generacje silnika i można go dostosować wtyczkami. Współpraca odbywa się przez Gita, a nie w narzędziu.</p>
+  </div>
+</Compare>
+
+Większość zespołów używa obu. Dobrze działa wzorzec, w którym proces najpierw bada się i omawia z biznesem w Hub, a gdy zaczyna się rozwój, wersję wykonywalną trzyma się w repozytorium i edytuje w Desktop Modelerze. Nie działa natomiast edytowanie tego samego modelu w obu miejscach bez jasnej zasady, która kopia jest źródłem prawdy.
+
+<Rule>
+Zdecyduj, która kopia modelu jest źródłem prawdy, Hub czy repozytorium, i każdą zmianę wprowadzaj tam. Dwa źródła prawdy kończą się wdrożeniem złej wersji.
+</Rule>
+
+## Testowanie modelu przed wdrożeniem
+
+Jednym z najbardziej przydatnych dodatków ostatnich wersji jest możliwość uruchomienia modelu bez pisania kodu. Tryb testowy w Hub, przed 8.10 nazywany Play, uruchamia instancje modelu na środowisku deweloperskim, pozwala ręcznie kończyć zadania użytkownika i service taski, ustawiać zmienne i wysyłać wiadomości, i pokazuje, gdzie w danej chwili jest token. W 8.10 pojawia się też Test Studio do tworzenia takich testów w sposób low-code i uruchamiania ich w pipelinie przez Camunda Process Test. Typowa sesja sprawdzania nowego modelu wygląda tak.
+
+<Steps>
+
+1. **Otwórz model w trybie testowym.** Hub wdraża bieżącą wersję modelu i jego zależności, takie jak wywoływane procesy, decyzje i formularze, na środowisko deweloperskie.
+
+2. **Uruchom instancję z realistycznymi danymi.** Używaj zmiennych, które wyglądają jak prawdziwa sprawa, a nie pustych, bo większość wczesnych błędów siedzi w warunkach i mapowaniach, które zawodzą dopiero przy prawdziwych danych.
+
+3. **Przejdź każdą ścieżkę.** Kończ zadania i wysyłaj wiadomości tak, żeby każda gałąź bramki i każde zdarzenie brzegowe zostały użyte co najmniej raz. Po każdym kroku obserwuj zmienne.
+
+4. **Zapisz, co sprawdziłeś.** Ważne ścieżki zamień na automatyczne testy w Camunda Process Test, opisane w [rozdziale o testowaniu](/pl/knowledge/camunda/camunda-8/testing/), żeby kolejną zmianę sprawdzało się automatycznie.
+
+</Steps>
+
+## Element templates
+
+Element template to plik JSON opisujący, jak należy skonfigurować element BPMN: jakiego typu joba używa service task, jakie pola wejściowe pokazuje modeler, które z nich są wymagane i które wartości są ukryte. Zastosowany do zadania zastępuje ogólny panel właściwości małym formularzem zaprojektowanym do jednego celu. Konektory też są element templates, dlatego wywołanie REST albo wiadomość na Slacku można skonfigurować bez znajomości typu joba pod spodem.
+
+Dla zespołu platformowego szablony to najskuteczniejszy sposób na ujednolicenie tego, jak procesy wywołują wspólne usługi. Szablon poniżej to mój własny minimalny przykład: zamienia zadanie w krok „Obciąż kartę”, który zawsze używa właściwego typu joba i pyta modelującego tylko o identyfikator zamówienia.
+
+```json
+{
+  "$schema": "https://unpkg.com/@camunda/zeebe-element-templates-json-schema/resources/schema.json",
+  "name": "Charge card",
+  "id": "com.example.payments.charge-card",
+  "version": 1,
+  "appliesTo": ["bpmn:Task"],
+  "elementType": { "value": "bpmn:ServiceTask" },
+  "properties": [
+    {
+      "type": "Hidden",
+      "value": "charge-card",
+      "binding": { "type": "zeebe:taskDefinition", "property": "type" }
+    },
+    {
+      "label": "Order ID",
+      "type": "String",
+      "feel": "optional",
+      "constraints": { "notEmpty": true },
+      "binding": { "type": "zeebe:input", "name": "orderId" }
+    }
+  ]
+}
+```
+
+Szablony mają wersje. Gdy szablon się zmienia, modele używające starszej wersji zachowują ją, dopóki ktoś nie zaktualizuje ich w modelerze, co chroni działające procesy przed nieoczekiwanymi zmianami, ale oznacza, że zespół platformowy musi informować o nowych wersjach. W Hub szablony można publikować w przestrzeni roboczej albo udostępniać przez katalog; w Desktop Modelerze ładuje się je z folderu, który łatwo trzymać we wspólnym repozytorium.
+
+## Linting
+
+Oba modelery sprawdzają modele podczas rysowania, korzystając z reguł zbudowanych na [bpmnlint](https://github.com/bpmn-io/bpmnlint). Część reguł zgłasza rzeczy, które nie przejdą wdrożenia, na przykład service task bez typu joba. Inne zgłaszają rzeczy poprawne, ale zwykle błędne, na przykład bramkę wykluczającą bez przepływu domyślnego albo element bez etykiety. W Desktop Modelerze zespół może dodać własne reguły przez wtyczkę, a te same reguły mogą działać w pipelinie budowania, więc model łamiący konwencję zespołu nie przejdzie builda, zamiast trafić na przegląd. Najpierw warto dodać reguły, które zapisują [dobre praktyki](/pl/knowledge/bpmn/good-practices/) z sekcji BPMN: elementy z etykietami, jawne bramki i przepływ domyślny przy każdej bramce wykluczającej.
+
+## Źródła
+
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/) i [Camunda Hub](https://docs.camunda.io/docs/components/hub/)
+- [Element templates](https://docs.camunda.io/docs/components/modeler/element-templates/about-templates/)
+- [bpmnlint](https://github.com/bpmn-io/bpmnlint)
