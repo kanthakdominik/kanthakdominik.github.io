@@ -1,0 +1,113 @@
+---
+title: "Dobre praktyki"
+description: "Sprawdzone praktyki dla projektów na Camundzie 8.10: jak duży powinien być proces, jak projektować workery i dane, jak wersjonować długotrwałe procesy, dwie architektury referencyjne i lekcje z produkcji."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Pozostałe rozdziały opisują, co potrafi Camunda 8. Ten opisuje, co zalecam z nią robić, na podstawie projektów, które trafiły na produkcję, i błędów popełnianych wciąż od nowa. Te praktyki to opinie, a nie reguły produktu; każdej towarzyszy uzasadnienie, żebyś mógł ocenić, kiedy twoja sytuacja jest inna.
+
+<AtAGlance facts={[
+  { term: 'Model', value: 'jeden proces na jeden wynik biznesowy, czytelny dla ludzi, którzy za niego odpowiadają' },
+  { term: 'Kod', value: 'małe, idempotentne workery; wyniki biznesowe jako błędy BPMN' },
+  { term: 'Dane', value: 'nieliczne, płaskie zmienne o biznesowych nazwach; duże dane poza silnikiem' },
+  { term: 'Zmiana', value: 'wersje są czymś oczekiwanym; migrację i zgodność planuj od pierwszego dnia' },
+]} />
+
+## Jak duży powinien być proces?
+
+Najczęstsze pytanie projektowe dotyczy tego, gdzie kończy się jeden proces, a zaczyna drugi. Zbyt duży model miesza sprawy kilku zespołów i zmienia się co tydzień. Zbyt mały rozprasza przepływ biznesowy na wiele procesów połączonych komunikatami, których nikt nie potrafi prześledzić.
+
+| Sygnał | Zostaw w jednym procesie | Podziel |
+| --- | --- | --- |
+| Własność | Jeden zespół odpowiada za wszystkie kroki | Różne zespoły odpowiadają za różne części |
+| Cykl życia | Kroki należą do tej samej sprawy i kończą się razem | Część działa według własnego harmonogramu albo dla innego obiektu |
+| Tempo zmian | Kroki zmieniają się razem | Jedna część zmienia się znacznie częściej niż reszta |
+| Ponowne użycie | Kroki są specyficzne dla tego przepływu | Ten sam fragment używa kilka procesów |
+| Czytelność | Diagram mieści się na ekranie ze zwiniętymi podprocesami | Diagram trzeba przewijać, by zrozumieć główną ścieżkę |
+
+Przy podziale wybieraj call activity dla części, które należą do tej samej sprawy i muszą się zakończyć, zanim proces nadrzędny ruszy dalej, a komunikaty dla części naprawdę niezależnych. Call activity zachowuje widoczną w Operate relację, łącznie z Business ID dziedziczonym przez proces potomny.
+
+<Rule>
+Proces powinien opisywać jeden wynik biznesowy słowami, które rozpozna jego właściciel biznesowy.
+</Rule>
+
+## Projektowanie workerów
+
+Worker powinien robić jedną rzecz, którą da się nazwać językiem biznesu: „obciąż kartę”, „utwórz klienta w CRM”, „wyślij umowę”. Powinien być idempotentny, bo joby mogą wykonać się więcej niż raz; powinien zgłaszać oczekiwane wyniki biznesowe jako błędy BPMN, a awarie techniczne zostawiać ponowieniom; i powinien działać na tyle szybko, by jego timeout mógł pozostać krótki. Workery, które rozrastają się w małe aplikacje z kilkoma wywołaniami, warunkami i pętlami w środku, zwykle ukrywają logikę procesu, która należy do modelu, gdzie jest widoczna, testowalna i obserwowalna.
+
+<Compare wrong="Worker, który wykonuje pół procesu" right="Worker, który wykonuje jeden krok">
+  <div slot="weaker">
+    <p><code>handle-order</code> sprawdza stan magazynu, rezerwuje towar, obciąża kartę i wysyła e-mail, z ponowieniami i obsługą błędów w kodzie. Operate pokazuje jedno zadanie, które trwa minuty i zawodzi z wielu powodów, a zmiana kolejności kroków wymaga wydania aplikacji.</p>
+  </div>
+  <div slot="better">
+    <p>Cztery zadania, każde z własnym workerem. Operate pokazuje dokładnie, gdzie jest zamówienie, ponowienia dotyczą tylko kroku, który zawiódł, a kolejność kroków to zmiana w modelu. Workery pozostają krótkie i łatwe do testowania.</p>
+  </div>
+</Compare>
+
+## Dane
+
+Zmiennych powinno być mało, w miarę możliwości płaskich i nazwanych językiem biznesu, a duże lub wrażliwe dane powinny leżeć poza silnikiem, z samym odwołaniem w procesie. Używaj mapowań wejściowych i wyjściowych, żeby każde zadanie widziało i zmieniało tylko to, czego potrzebuje. Wcześnie zdecyduj, których zmiennych będzie potrzebować raportowanie, bo Optimize grupuje tylko po tym, co proces zapisuje. Te zasady wracają w kilku rozdziałach, bo problemy z danymi najdrożej naprawia się po uruchomieniu: gdy tysiące działających instancji niosą rozdęty albo źle nazwany ładunek, każda zmiana musi obsłużyć zarówno starą, jak i nową postać.
+
+## Wersjonowanie długotrwałych procesów
+
+Każde wdrożenie zmienionego modelu tworzy nową wersję, a działające instancje zostają na wersji, na której wystartowały. Dla procesów kończących się w kilka minut nie ma to większego znaczenia. Przy procesach trwających tygodniami lub miesiącami obok siebie działa kilka wersji, a workery, komunikaty i formularze muszą współpracować ze wszystkimi.
+
+<Compare kind="options" wrong="Pozwolić starym instancjom się zakończyć" right="Migrować działające instancje">
+  <div slot="weaker">
+    <p>Nowe instancje startują na nowej wersji, stare kończą się na starej. Niczego nie trzeba mapować, ale workery muszą pozostać zgodne ze starym modelem, dopóki nie skończy się ostatnia stara instancja, co może trwać miesiącami. Pasuje do zmian addytywnych i krótkich procesów.</p>
+  </div>
+  <div slot="better">
+    <p>Działające instancje przenosi się na nową wersję migracją instancji procesu. Krajobraz znów staje się jednolity, a stary kod można usunąć. Wymaga to zmapowania aktywnych elementów i testów, a pasuje do poprawek błędów i zmian, które muszą objąć wszystkich.</p>
+  </div>
+</Compare>
+
+W obu przypadkach pomaga traktowanie typów jobów, nazw komunikatów i nazw zmiennych jak publicznego kontraktu: zmieniaj je, dodając nowe, przez jakiś czas obsługuj oba, a stare usuwaj dopiero wtedy, gdy żadna instancja od nich nie zależy. Version tag na procesie jasno pokazuje, jakiej wersji oczekuje worker albo call activity.
+
+## Dwie architektury referencyjne
+
+Dwa poniższe szkice pokazują, jak te praktyki łączą się w typowych projektach. Celowo opisuję je numerowanymi punktami, a nie diagramami, żeby każdy punkt mógł nieść swoje uzasadnienie.
+
+**Wdrożenie klienta z weryfikacją KYC**
+
+<DiagramLegend items={[
+  { n: 1, title: 'Start z kanału', text: 'Formularz WWW albo API partnera uruchamia proces przez REST API z numerem wniosku jako unikalnym Business ID, więc podwójne wysłanie nie uruchomi dwóch spraw.' },
+  { n: 2, title: 'Dokumenty poza silnikiem', text: 'Przesłane dokumenty trafiają do magazynu dokumentów; inteligentne przetwarzanie dokumentów wydobywa dane, a zmiennymi są tylko odwołania i wydobyte pola.' },
+  { n: 3, title: 'Weryfikacje równolegle', text: 'Sprawdzenie tożsamości, list sankcyjnych i ryzyka nadużyć działa równolegle jako osobne zadania z własnymi workerami albo konektorami i własnymi ponowieniami.' },
+  { n: 4, title: 'Decyzja w DMN', text: 'Tabela decyzyjna łączy wyniki w akceptację, odrzucenie albo weryfikację ręczną, więc dział compliance może czytać i zmieniać reguły bez kodu.' },
+  { n: 5, title: 'Weryfikacja ręczna z terminami', text: 'Sprawy do weryfikacji trafiają do grupy kandydatów z terminem; timer nieprzerywający eskaluje je przed terminem regulacyjnym.' },
+  { n: 6, title: 'Otwarcie rachunku jako call activity', text: 'Otwarcie rachunku w systemie centralnym to osobny proces innego zespołu, wywoływany z odziedziczonym Business ID.' },
+]} />
+
+**Realizacja zamówienia w wielu usługach**
+
+<DiagramLegend items={[
+  { n: 1, title: 'Orkiestracja zamiast pełnej choreografii', text: 'Jeden proces odpowiada za zamówienie od płatności do dostawy, więc stan każdego zamówienia widać w jednym miejscu, zamiast odtwarzać go ze zdarzeń.' },
+  { n: 2, title: 'Usługi pozostają autonomiczne', text: 'Każda usługa uruchamia własne workery dla swoich typów jobów; proces zna kroki, a usługi wiedzą, jak je wykonać.' },
+  { n: 3, title: 'Komunikaty dla zdarzeń zewnętrznych', text: 'Potwierdzenia płatności i aktualizacje od przewoźnika przychodzą jako komunikaty korelowane numerem zamówienia, buforowane z czasem życia, jeśli przyjdą za wcześnie.' },
+  { n: 4, title: 'Kompensacja zamiast transakcji', text: 'Jeśli wysyłka zawiedzie po płatności, zdarzenia kompensacji zwracają płatność i zwalniają rezerwację w określonej kolejności.' },
+  { n: 5, title: 'Błędy biznesowe w modelu', text: 'Brak towaru i odrzucona płatność to błędy BPMN z własnymi ścieżkami; incydenty są zarezerwowane dla awarii technicznych.' },
+]} />
+
+## Lekcje z produkcji
+
+| Lekcja | Co zwykle się dzieje | Co zrobić zamiast tego |
+| --- | --- | --- |
+| Utrzymanie jest częścią projektu | Incydenty odkrywają klienci | Przed uruchomieniem ustalić, kto obserwuje Operate i metryki |
+| Ponowienia potrzebują odstępów | Pięciominutowa awaria tworzy tysiące incydentów | Ustawić rosnące odstępy dla każdego wywołania zewnętrznego |
+| Klucze korelacji muszą być unikalne | Komunikaty trafiają do złej instancji | Używać identyfikatorów biznesowych i unikalnego Business ID |
+| Secondary storage rośnie | Po miesiącach wyszukiwanie zwalnia | Od początku ustawić retencję i zwymiarować magazyn |
+| Aktualizacje to regularna praca | Zespoły zostają w tyle i trafiają na kilka niezgodnych zmian naraz | Planować aktualizację co sześć miesięcy, o jedną wersję minor |
+| Modele to kod | Zmiany bez przeglądu psują działające procesy | Przeglądać modele w pull requestach i testować każdą ścieżkę |
+
+## Źródła
+
+- [Camunda best practices](https://docs.camunda.io/docs/components/best-practices/best-practices-overview/)
+- [Versioning process definitions](https://docs.camunda.io/docs/components/best-practices/operations/versioning-process-definitions/)
+- [Process instance migration](https://docs.camunda.io/docs/components/concepts/process-instance-migration/)

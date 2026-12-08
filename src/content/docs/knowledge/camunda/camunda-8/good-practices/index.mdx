@@ -1,0 +1,113 @@
+---
+title: "Good practices"
+description: "Opinionated practices for Camunda 8.10 projects: how big a process should be, how to design workers and data, how to version long-running processes, two reference architectures, and lessons from production."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+The other chapters describe what Camunda 8 can do. This one describes what I recommend doing with it, based on projects that went to production and on the mistakes that are made again and again. The practices are opinions, not rules of the product; each comes with the reason behind it, so you can decide when your situation is different.
+
+<AtAGlance facts={[
+  { term: 'Model', value: 'one process per business outcome, readable by the people who own it' },
+  { term: 'Code', value: 'small, idempotent workers; business outcomes as BPMN errors' },
+  { term: 'Data', value: 'few, flat, business-named variables; large data outside the engine' },
+  { term: 'Change', value: 'versions are expected; plan migration and compatibility from day one' },
+]} />
+
+## How big should a process be?
+
+The most common design question is where one process ends and another begins. Too large, and a single model mixes concerns of several teams and changes every week. Too small, and the business flow is scattered across many processes linked by messages, which nobody can follow.
+
+| Signal | Keep it in one process | Split it |
+| --- | --- | --- |
+| Ownership | One team owns all steps | Different teams own different parts |
+| Lifecycle | Steps belong to the same case and end together | A part runs on its own schedule or for a different entity |
+| Change rate | Steps change together | One part changes far more often than the rest |
+| Reuse | The steps are specific to this flow | The same sub-flow is used by several processes |
+| Readability | The diagram fits on a screen with sub-processes collapsed | The diagram needs scrolling to understand the main path |
+
+When splitting, prefer call activities for parts that belong to the same case and must finish before the parent continues, and messages for parts that are truly independent. A call activity keeps the relationship visible in Operate, including the Business ID that is inherited by the child.
+
+<Rule>
+A process should describe one business outcome in words that its business owner recognises.
+</Rule>
+
+## Designing workers
+
+A worker should do one thing that can be named in the language of the business: "charge card", "create customer in CRM", "send contract". It should be idempotent, because jobs can run more than once; it should report expected business outcomes as BPMN errors and leave technical failures to retries; and it should be fast enough that its timeout can stay short. Workers that grow into small applications, with several calls, conditions and loops inside, usually hide process logic that belongs in the model, where it is visible, testable and observable.
+
+<Compare wrong="A worker that runs half the process" right="A worker that does one step">
+  <div slot="weaker">
+    <p><code>handle-order</code> checks stock, reserves goods, charges the card and sends an e-mail, with retries and error handling in code. Operate shows one task that takes minutes and fails for many reasons, and changing the order of steps needs a release.</p>
+  </div>
+  <div slot="better">
+    <p>Four tasks, each with its own worker. Operate shows exactly where an order is, retries apply to the failing step only, and the order of steps is a modelling change. The workers stay short and easy to test.</p>
+  </div>
+</Compare>
+
+## Data
+
+Keep variables few, flat where possible and named after the business, and store large or sensitive data outside the engine with only a reference in the process. Use input and output mappings so that each task sees and changes only what it needs. Decide early which variables reporting will need, because Optimize can only group by what the process stores. These rules come back in several chapters because data problems are the ones most expensive to fix after go-live: once thousands of running instances carry a bloated or badly named payload, every change must handle both the old and the new shape.
+
+## Versioning long-running processes
+
+Every deployment of a changed model creates a new version, and running instances stay on the version they started with. For processes that finish within minutes this hardly matters. For processes that run for weeks or months, several versions run side by side, and workers, messages and forms must work with all of them.
+
+<Compare kind="options" wrong="Let old instances finish" right="Migrate running instances">
+  <div slot="weaker">
+    <p>New instances start on the new version, old ones complete on the old one. Nothing needs to be mapped, but workers must stay compatible with the old model until the last old instance ends, which can take months. It suits additive changes and short processes.</p>
+  </div>
+  <div slot="better">
+    <p>Running instances are moved to the new version with process instance migration. The landscape becomes uniform again, and old code can be removed. It needs a mapping of active elements and testing, and it suits bug fixes and changes that must apply to everyone.</p>
+  </div>
+</Compare>
+
+In both cases it helps to treat job types, message names and variable names as a public contract: change them by adding new ones, run both for a while, and remove the old ones only when no instance depends on them. A version tag on the process makes it clear which version a worker or a call activity expects.
+
+## Two reference architectures
+
+The two sketches below show how the practices fit together in typical projects. They are deliberately described as numbered points rather than diagrams, so that each point can carry its reason.
+
+**Customer onboarding with KYC checks**
+
+<DiagramLegend items={[
+  { n: 1, title: 'Start from the channel', text: 'A web form or a partner API starts the process through the REST API with the application number as a unique Business ID, so a double submit cannot start two cases.' },
+  { n: 2, title: 'Documents outside the engine', text: 'Uploaded documents go to the document store; intelligent document processing extracts the data, and only references and extracted fields are variables.' },
+  { n: 3, title: 'Checks in parallel', text: 'Identity, sanctions and fraud checks run in parallel as separate tasks with their own workers or connectors and their own retries.' },
+  { n: 4, title: 'Decision in DMN', text: 'A decision table combines the results into approve, reject or review, so compliance can read and change the rules without code.' },
+  { n: 5, title: 'Human review with deadlines', text: 'Review cases go to a candidate group with a due date; a non-interrupting timer escalates them before the regulatory deadline.' },
+  { n: 6, title: 'Account opening as a call activity', text: 'Opening the account in the core system is a separate process owned by another team, called with the Business ID inherited.' },
+]} />
+
+**Order fulfilment across services**
+
+<DiagramLegend items={[
+  { n: 1, title: 'Orchestrate, do not choreograph everything', text: 'One process owns the order from payment to delivery, so the state of each order is visible in one place instead of being reconstructed from events.' },
+  { n: 2, title: 'Services stay autonomous', text: 'Each service runs its own workers for its job types; the process knows the steps, the services know how to do them.' },
+  { n: 3, title: 'Messages for external events', text: 'Payment confirmations and carrier updates arrive as messages correlated by the order number, buffered with a time to live if they come early.' },
+  { n: 4, title: 'Compensation instead of transactions', text: 'If shipping fails after payment, compensation events refund the payment and release the reservation in a defined order.' },
+  { n: 5, title: 'Business errors in the model', text: 'Out of stock and declined payment are BPMN errors with their own paths; incidents are reserved for technical failures.' },
+]} />
+
+## Lessons from production
+
+| Lesson | What usually happens | What to do instead |
+| --- | --- | --- |
+| Operations is part of the design | Incidents are discovered by customers | Define who watches Operate and the metrics before go-live |
+| Retries need backoff | An outage of five minutes creates thousands of incidents | Set growing backoffs for every external call |
+| Correlation keys must be unique | Messages reach the wrong instance | Use business identifiers and a unique Business ID |
+| Secondary storage grows | Search slows down after months | Set retention and size the storage from the start |
+| Upgrades are regular work | Teams fall behind and face several breaking changes at once | Plan an upgrade every six months, one minor at a time |
+| Models are code | Changes without review break running processes | Review models in pull requests and test every path |
+
+## Sources
+
+- [Camunda best practices](https://docs.camunda.io/docs/components/best-practices/best-practices-overview/)
+- [Versioning process definitions](https://docs.camunda.io/docs/components/best-practices/operations/versioning-process-definitions/)
+- [Process instance migration](https://docs.camunda.io/docs/components/concepts/process-instance-migration/)
