@@ -1,0 +1,176 @@
+---
+title: "Cheat sheets"
+description: "Compact reference for everyday work with Camunda 8.10: BPMN extension elements, Spring Boot starter configuration, CamundaClient commands, the REST API, incident types and a Camunda 7 to 8 lookup."
+sidebar:
+  order: 20
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+These cards collect what I look up most often when working with Camunda 8.10. They are deliberately short: each row names the thing and says what it is for, and the chapters linked from each card explain the reasoning behind it. Names and paths were checked against the 8.10 documentation and source code.
+
+## Zeebe extension elements in BPMN
+
+The executable details of a model live in the `zeebe:` namespace. Modelers write these elements for you, but reading the XML is often the fastest way to see why a model behaves as it does.
+
+| Element | On | What it sets |
+| --- | --- | --- |
+| `zeebe:taskDefinition` | Service, send, script and business rule tasks, message throw events | `type` of the job and the number of `retries` |
+| `zeebe:taskHeaders` | Tasks with a job | Static key-value headers passed to the worker |
+| `zeebe:ioMapping` | Most elements | `zeebe:input` and `zeebe:output` mappings with a FEEL `source` and a `target` |
+| `zeebe:subscription` | Message catch events and receive tasks | The `correlationKey` expression |
+| `zeebe:calledElement` | Call activities | `processId` of the child process and whether variables are propagated |
+| `zeebe:calledDecision` | Business rule tasks | `decisionId`, `resultVariable` and `bindingType` |
+| `zeebe:userTask` | User tasks | Marks a Camunda user task, handled by Tasklist and the API |
+| `zeebe:assignmentDefinition` | User tasks | `assignee`, `candidateGroups` and `candidateUsers` |
+| `zeebe:formDefinition` | User tasks and start events | The linked form, by `formId` |
+| `zeebe:loopCharacteristics` | Multi-instance activities | `inputCollection`, `inputElement`, `outputCollection`, `outputElement` |
+| `zeebe:executionListeners` | Most elements | Jobs created at the `start` or `end` of the element |
+| `zeebe:taskListeners` | User tasks | Jobs created when the task is created, assigned, updated or completed |
+| `zeebe:jobPriorityDefinition` | Tasks with a job | Priority of the job when workers poll for work (new in 8.10) |
+
+More in [modelling](/knowledge/camunda/camunda-8/modelling/).
+
+## Spring Boot starter
+
+<Tabs>
+<TabItem label="application.yaml">
+
+```yaml
+camunda:
+  client:
+    mode: self-managed            # or saas
+    rest-address: http://localhost:8080
+    grpc-address: http://localhost:26500
+    worker:
+      defaults:
+        max-jobs-active: 32
+```
+
+</TabItem>
+<TabItem label="Worker">
+
+```java
+@Component
+public class ShippingWorker {
+
+    @JobWorker(type = "ship-order")             // completes the job when the method returns
+    public Map<String, Object> ship(@Variable String orderId) {
+        String trackingId = carrier.book(orderId);
+        return Map.of("trackingId", trackingId);
+    }
+
+    @JobWorker(type = "check-stock")
+    public void check(@VariablesAsType Order order) {
+        if (!stock.available(order)) {
+            throw CamundaError.bpmnError("OUT_OF_STOCK", "No stock for " + order.id());
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Client">
+
+```java
+client.newCreateInstanceCommand()
+      .bpmnProcessId("order")
+      .latestVersion()
+      .variables(Map.of("orderId", "A-1001"))
+      .execute();
+
+client.newPublishMessageCommand()
+      .messageName("payment-received")
+      .correlationKey("A-1001")
+      .execute();
+```
+
+</TabItem>
+</Tabs>
+
+| Annotation or helper | Purpose |
+| --- | --- |
+| `@JobWorker(type = ...)` | Registers a method as a worker; `autoComplete` is on by default, `fetchVariables` limits what is loaded |
+| `@Variable` | Injects one process variable by name |
+| `@VariablesAsType` | Maps the variables to one object |
+| `@Deployment(resources = ...)` | Deploys models at start-up, convenient in development |
+| `CamundaError.bpmnError(code, message)` | Throws a BPMN error that a boundary event can catch |
+| `CamundaError.jobError(...)` | Fails the job with a message, remaining retries and a backoff |
+
+More in [development](/knowledge/camunda/camunda-8/development/) and [reliability](/knowledge/camunda/camunda-8/reliability/).
+
+## CamundaClient commands
+
+| Command | What it does |
+| --- | --- |
+| `newCreateInstanceCommand()` | Starts a process instance |
+| `newPublishMessageCommand()` | Publishes a message with a time to live, buffered until a subscription opens |
+| `newCorrelateMessageCommand()` | Correlates a message immediately and reports whether it matched |
+| `newBroadcastSignalCommand()` | Broadcasts a signal to all waiting subscriptions |
+| `newCancelInstanceCommand(key)` | Cancels a process instance |
+| `newSetVariablesCommand(key)` | Sets variables on an element instance |
+| `newResolveIncidentCommand(key)` | Resolves an incident after its cause was fixed |
+| `newUpdateRetriesCommand(key)` | Gives a failed job new retries |
+| `newEvaluateDecisionCommand()` | Evaluates a deployed decision without a process |
+| `newAssignUserTaskCommand(key)`, `newCompleteUserTaskCommand(key)` | Works with user tasks from your own UI |
+| `newDeployResourceCommand()` | Deploys BPMN, DMN and form files |
+| `newProcessInstanceSearchRequest()`, `newUserTaskSearchRequest()` | Searches secondary storage |
+| `newTopologyRequest()` | Shows brokers and partitions, a quick connection check |
+
+## Orchestration Cluster REST API
+
+All paths are relative to `/v2`. Searches are `POST` requests with a filter in the body, and their results come from secondary storage, so they can lag a moment behind the engine.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /process-instances` | Start an instance |
+| `POST /process-instances/search` | Search instances |
+| `POST /process-instances/{processInstanceKey}/cancellation` | Cancel an instance |
+| `POST /process-instances/{processInstanceKey}/modification` | Move tokens, activate or terminate elements |
+| `POST /process-instances/{processInstanceKey}/migration` | Migrate an instance to another process version |
+| `POST /messages/publication` | Publish a message |
+| `POST /messages/correlation` | Correlate a message and get the result |
+| `POST /signals/broadcast` | Broadcast a signal |
+| `POST /user-tasks/search` | Search user tasks |
+| `POST /user-tasks/{userTaskKey}/assignment` | Assign a user task |
+| `POST /user-tasks/{userTaskKey}/completion` | Complete a user task |
+| `POST /jobs/activation` | Activate jobs, for workers without a client library |
+| `POST /jobs/{jobKey}/completion`, `/failure`, `/error` | Complete a job, fail it, or throw a BPMN error |
+| `PUT /element-instances/{elementInstanceKey}/variables` | Set variables |
+| `POST /incidents/{incidentKey}/resolution` | Resolve an incident |
+| `POST /decision-definitions/evaluation` | Evaluate a decision |
+| `POST /deployments` | Deploy resources |
+| `GET /topology` | Cluster topology |
+
+## Incident types
+
+| Type | Usual cause | What to do |
+| --- | --- | --- |
+| `JOB_NO_RETRIES` | A worker failed the job until no retries were left | Fix the cause, give the job new retries, resolve the incident |
+| `CONDITION_ERROR` | No outgoing flow of an exclusive gateway matched, often because a condition was null | Set the missing variable, or add a default flow to the model |
+| `EXTRACT_VALUE_ERROR` | A FEEL expression could not produce a required value, such as a correlation key or an input collection | Correct the variable, then resolve |
+| `IO_MAPPING_ERROR` | An input or output mapping failed | Check the mapping expressions against the actual variables |
+| `UNHANDLED_ERROR_EVENT` | A BPMN error was thrown but no boundary or event sub-process caught it | Add a catch in the model, or check the error code |
+| `CALLED_ELEMENT_ERROR` | The process to call is not deployed | Deploy the child process, then resolve |
+| `CALLED_DECISION_ERROR`, `DECISION_EVALUATION_ERROR` | The decision is missing, or its evaluation failed, for example an overlap under Unique | Fix or deploy the decision table |
+| `EXECUTION_LISTENER_NO_RETRIES`, `TASK_LISTENER_NO_RETRIES` | A listener job ran out of retries | Same as a failed job: fix, retry, resolve |
+| `MESSAGE_SIZE_EXCEEDED` | The variables became too large for one record | Keep large data outside the process and store a reference |
+
+More in [Operate](/knowledge/camunda/camunda-8/operate/).
+
+## Camunda 7 to 8 lookup
+
+| Camunda 7 | Camunda 8 |
+| --- | --- |
+| `JavaDelegate`, `camunda:delegateExpression` | `@JobWorker` and `zeebe:taskDefinition type` |
+| External task topic | Job type |
+| `${...}` in JUEL | `= ...` in FEEL |
+| `camunda:asyncBefore` | Not needed: every job is already asynchronous |
+| `RuntimeService.startProcessInstanceByKey` | `newCreateInstanceCommand().bpmnProcessId(...)` |
+| `RuntimeService.correlateMessage` | `newCorrelateMessageCommand()` or `newPublishMessageCommand()` |
+| `TaskService.complete` | `newCompleteUserTaskCommand(key)` |
+| `throw new BpmnError(...)` | `throw CamundaError.bpmnError(...)` |
+| Cockpit | Operate |
+| `camunda-bpm-assert` | Camunda Process Test |
+
+More in [migration](/knowledge/camunda/migration/) and the [glossary](/knowledge/camunda/glossary/).

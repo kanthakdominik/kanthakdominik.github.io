@@ -1,0 +1,176 @@
+---
+title: "Ściągawki"
+description: "Zwięzła ściąga do codziennej pracy z Camundą 8.10: elementy rozszerzeń BPMN, konfiguracja startera Spring Boot, komendy CamundaClient, REST API, typy incydentów i odpowiedniki Camundy 7 w Camundzie 8."
+sidebar:
+  order: 20
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Te karty zbierają to, czego najczęściej szukam przy pracy z Camundą 8.10. Są celowo krótkie: każdy wiersz nazywa rzecz i mówi, do czego służy, a rozdziały podlinkowane przy każdej karcie wyjaśniają uzasadnienie. Nazwy i ścieżki sprawdziłem w dokumentacji i kodzie źródłowym wersji 8.10.
+
+## Elementy rozszerzeń Zeebe w BPMN
+
+Szczegóły wykonania modelu żyją w przestrzeni nazw `zeebe:`. Modelery zapisują te elementy za Ciebie, ale czytanie XML bywa najszybszym sposobem, by zobaczyć, dlaczego model zachowuje się tak, a nie inaczej.
+
+| Element | Na | Co ustawia |
+| --- | --- | --- |
+| `zeebe:taskDefinition` | Zadania serwisowe, wysyłania, skryptowe i reguł biznesowych, zdarzenia wysyłające wiadomość | `type` joba i liczbę `retries` |
+| `zeebe:taskHeaders` | Zadania z jobem | Statyczne nagłówki klucz-wartość przekazywane workerowi |
+| `zeebe:ioMapping` | Większość elementów | Mapowania `zeebe:input` i `zeebe:output` ze źródłem FEEL `source` i celem `target` |
+| `zeebe:subscription` | Zdarzenia oczekujące na wiadomość i zadania odbioru | Wyrażenie `correlationKey` |
+| `zeebe:calledElement` | Aktywności wywołania | `processId` procesu potomnego i to, czy zmienne są przekazywane |
+| `zeebe:calledDecision` | Zadania reguł biznesowych | `decisionId`, `resultVariable` i `bindingType` |
+| `zeebe:userTask` | Zadania użytkownika | Oznacza zadanie użytkownika Camundy, obsługiwane przez Tasklist i API |
+| `zeebe:assignmentDefinition` | Zadania użytkownika | `assignee`, `candidateGroups` i `candidateUsers` |
+| `zeebe:formDefinition` | Zadania użytkownika i zdarzenia startowe | Powiązany formularz, przez `formId` |
+| `zeebe:loopCharacteristics` | Czynności wieloinstancyjne | `inputCollection`, `inputElement`, `outputCollection`, `outputElement` |
+| `zeebe:executionListeners` | Większość elementów | Joby tworzone na początku (`start`) albo końcu (`end`) elementu |
+| `zeebe:taskListeners` | Zadania użytkownika | Joby tworzone, gdy zadanie powstaje, jest przydzielane, aktualizowane albo kończone |
+| `zeebe:jobPriorityDefinition` | Zadania z jobem | Priorytet joba, gdy workery same pobierają pracę (nowość w 8.10) |
+
+Więcej w rozdziale [modelowanie](/pl/knowledge/camunda/camunda-8/modelling/).
+
+## Spring Boot starter
+
+<Tabs>
+<TabItem label="application.yaml">
+
+```yaml
+camunda:
+  client:
+    mode: self-managed            # or saas
+    rest-address: http://localhost:8080
+    grpc-address: http://localhost:26500
+    worker:
+      defaults:
+        max-jobs-active: 32
+```
+
+</TabItem>
+<TabItem label="Worker">
+
+```java
+@Component
+public class ShippingWorker {
+
+    @JobWorker(type = "ship-order")             // kończy joba, gdy metoda zwróci wynik
+    public Map<String, Object> ship(@Variable String orderId) {
+        String trackingId = carrier.book(orderId);
+        return Map.of("trackingId", trackingId);
+    }
+
+    @JobWorker(type = "check-stock")
+    public void check(@VariablesAsType Order order) {
+        if (!stock.available(order)) {
+            throw CamundaError.bpmnError("OUT_OF_STOCK", "Brak towaru dla " + order.id());
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem label="Klient">
+
+```java
+client.newCreateInstanceCommand()
+      .bpmnProcessId("order")
+      .latestVersion()
+      .variables(Map.of("orderId", "A-1001"))
+      .execute();
+
+client.newPublishMessageCommand()
+      .messageName("payment-received")
+      .correlationKey("A-1001")
+      .execute();
+```
+
+</TabItem>
+</Tabs>
+
+| Adnotacja albo pomocnik | Zastosowanie |
+| --- | --- |
+| `@JobWorker(type = ...)` | Rejestruje metodę jako workera; `autoComplete` jest domyślnie włączone, `fetchVariables` ogranicza pobierane zmienne |
+| `@Variable` | Wstrzykuje jedną zmienną procesu po nazwie |
+| `@VariablesAsType` | Mapuje zmienne na jeden obiekt |
+| `@Deployment(resources = ...)` | Wdraża modele przy starcie, wygodne podczas programowania |
+| `CamundaError.bpmnError(code, message)` | Zgłasza błąd BPMN, który może przechwycić zdarzenie brzegowe |
+| `CamundaError.jobError(...)` | Oznacza joba jako nieudanego, z komunikatem, liczbą pozostałych ponowień i backoffem |
+
+Więcej w rozdziałach [programowanie](/pl/knowledge/camunda/camunda-8/development/) i [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/).
+
+## Komendy CamundaClient
+
+| Komenda | Co robi |
+| --- | --- |
+| `newCreateInstanceCommand()` | Uruchamia instancję procesu |
+| `newPublishMessageCommand()` | Publikuje wiadomość z czasem życia, buforowaną do momentu otwarcia subskrypcji |
+| `newCorrelateMessageCommand()` | Koreluje wiadomość natychmiast i informuje, czy trafiła |
+| `newBroadcastSignalCommand()` | Rozgłasza sygnał do wszystkich oczekujących subskrypcji |
+| `newCancelInstanceCommand(key)` | Anuluje instancję procesu |
+| `newSetVariablesCommand(key)` | Ustawia zmienne na instancji elementu |
+| `newResolveIncidentCommand(key)` | Rozwiązuje incydent po usunięciu jego przyczyny |
+| `newUpdateRetriesCommand(key)` | Daje nieudanemu jobowi nowe ponowienia |
+| `newEvaluateDecisionCommand()` | Wylicza wdrożoną decyzję bez procesu |
+| `newAssignUserTaskCommand(key)`, `newCompleteUserTaskCommand(key)` | Obsługuje zadania użytkownika z własnego interfejsu |
+| `newDeployResourceCommand()` | Wdraża pliki BPMN, DMN i formularze |
+| `newProcessInstanceSearchRequest()`, `newUserTaskSearchRequest()` | Przeszukuje secondary storage |
+| `newTopologyRequest()` | Pokazuje brokery i partycje, szybki test połączenia |
+
+## Orchestration Cluster REST API
+
+Wszystkie ścieżki są względne wobec `/v2`. Wyszukiwania to żądania `POST` z filtrem w treści, a ich wyniki pochodzą z secondary storage, więc mogą chwilę opóźniać się względem silnika.
+
+| Metoda i ścieżka | Zastosowanie |
+| --- | --- |
+| `POST /process-instances` | Uruchomienie instancji |
+| `POST /process-instances/search` | Wyszukiwanie instancji |
+| `POST /process-instances/{processInstanceKey}/cancellation` | Anulowanie instancji |
+| `POST /process-instances/{processInstanceKey}/modification` | Przesuwanie tokenów, aktywowanie albo kończenie elementów |
+| `POST /process-instances/{processInstanceKey}/migration` | Migracja instancji do innej wersji procesu |
+| `POST /messages/publication` | Publikacja wiadomości |
+| `POST /messages/correlation` | Korelacja wiadomości z wynikiem |
+| `POST /signals/broadcast` | Rozgłoszenie sygnału |
+| `POST /user-tasks/search` | Wyszukiwanie zadań użytkownika |
+| `POST /user-tasks/{userTaskKey}/assignment` | Przydzielenie zadania użytkownika |
+| `POST /user-tasks/{userTaskKey}/completion` | Zakończenie zadania użytkownika |
+| `POST /jobs/activation` | Aktywacja jobów, dla workerów bez biblioteki klienckiej |
+| `POST /jobs/{jobKey}/completion`, `/failure`, `/error` | Zakończenie joba, oznaczenie go jako nieudanego albo zgłoszenie błędu BPMN |
+| `PUT /element-instances/{elementInstanceKey}/variables` | Ustawienie zmiennych |
+| `POST /incidents/{incidentKey}/resolution` | Rozwiązanie incydentu |
+| `POST /decision-definitions/evaluation` | Wyliczenie decyzji |
+| `POST /deployments` | Wdrożenie zasobów |
+| `GET /topology` | Topologia klastra |
+
+## Typy incydentów
+
+| Typ | Zwykła przyczyna | Co zrobić |
+| --- | --- | --- |
+| `JOB_NO_RETRIES` | Worker zawodził, aż skończyły się ponowienia | Usuń przyczynę, daj jobowi nowe ponowienia, rozwiąż incydent |
+| `CONDITION_ERROR` | Żaden przepływ wychodzący z bramki wykluczającej nie pasował, często dlatego, że warunek dał null | Ustaw brakującą zmienną albo dodaj do modelu przepływ domyślny |
+| `EXTRACT_VALUE_ERROR` | Wyrażenie FEEL nie dało wymaganej wartości, na przykład klucza korelacji albo kolekcji wejściowej | Popraw zmienną, potem rozwiąż |
+| `IO_MAPPING_ERROR` | Mapowanie wejścia albo wyjścia się nie powiodło | Porównaj wyrażenia mapowań z faktycznymi zmiennymi |
+| `UNHANDLED_ERROR_EVENT` | Zgłoszono błąd BPMN, ale nie przechwyciło go ani zdarzenie brzegowe, ani podproces zdarzeniowy | Dodaj przechwycenie w modelu albo sprawdź kod błędu |
+| `CALLED_ELEMENT_ERROR` | Wywoływany proces nie jest wdrożony | Wdróż proces potomny, potem rozwiąż |
+| `CALLED_DECISION_ERROR`, `DECISION_EVALUATION_ERROR` | Brakuje decyzji albo jej wyliczenie się nie powiodło, na przykład przez nakładanie się reguł przy Unique | Popraw albo wdróż tabelę decyzyjną |
+| `EXECUTION_LISTENER_NO_RETRIES`, `TASK_LISTENER_NO_RETRIES` | Job listenera wyczerpał ponowienia | Jak przy nieudanym jobie: napraw, ponów, rozwiąż |
+| `MESSAGE_SIZE_EXCEEDED` | Zmienne stały się za duże na jeden rekord | Trzymaj duże dane poza procesem i zapisuj tylko odwołanie |
+
+Więcej w rozdziale [Operate](/pl/knowledge/camunda/camunda-8/operate/).
+
+## Odpowiedniki Camundy 7 w Camundzie 8
+
+| Camunda 7 | Camunda 8 |
+| --- | --- |
+| `JavaDelegate`, `camunda:delegateExpression` | `@JobWorker` i `zeebe:taskDefinition type` |
+| Temat external task | Typ joba |
+| `${...}` w JUEL | `= ...` w FEEL |
+| `camunda:asyncBefore` | Niepotrzebne: każdy job jest już asynchroniczny |
+| `RuntimeService.startProcessInstanceByKey` | `newCreateInstanceCommand().bpmnProcessId(...)` |
+| `RuntimeService.correlateMessage` | `newCorrelateMessageCommand()` albo `newPublishMessageCommand()` |
+| `TaskService.complete` | `newCompleteUserTaskCommand(key)` |
+| `throw new BpmnError(...)` | `throw CamundaError.bpmnError(...)` |
+| Cockpit | Operate |
+| `camunda-bpm-assert` | Camunda Process Test |
+
+Więcej w rozdziale [migracja](/pl/knowledge/camunda/migration/) i w [słowniku](/pl/knowledge/camunda/glossary/).
