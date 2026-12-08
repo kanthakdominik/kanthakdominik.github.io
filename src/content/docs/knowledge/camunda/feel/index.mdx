@@ -1,0 +1,158 @@
+---
+title: "FEEL"
+description: "FEEL, the expression language of DMN and Camunda 8: where it is used, expressions and unary tests, data types, the syntax worth knowing, how it handles missing values, Camunda's extension functions, and common mistakes."
+sidebar:
+  label: Overview
+  order: 0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+FEEL, the Friendly Enough Expression Language, was defined as part of the DMN standard so that business analysts could write the cells of a decision table without learning a programming language. Camunda 8 went further and made it the expression language of the whole engine: every condition on a sequence flow, every input and output mapping and every dynamic property of a BPMN element is a FEEL expression. Anyone who works with Camunda 8 therefore writes FEEL every day, often without noticing, and the small differences between FEEL and the languages developers know are a steady source of surprises. This chapter collects what I find worth knowing.
+
+<AtAGlance facts={[
+  { term: 'Engine', value: 'FEEL Scala on the server, for BPMN and DMN; feelin in the browser, for forms' },
+  { term: 'In BPMN', value: 'a property is an expression when its value starts with <code>=</code>; otherwise it is a static value' },
+  { term: 'Errors', value: 'null-friendly: a missing variable or a failed operation gives <code>null</code>, not an exception' },
+  { term: 'Extensions', value: 'Camunda adds functions such as <code>get or else</code>, <code>is defined</code>, <code>assert</code> and <code>fromAi</code>' },
+]} />
+
+## Where FEEL is used
+
+| Place | Engine | What it looks like |
+| --- | --- | --- |
+| Conditions on sequence flows | Camunda 8 | `= amount > 1000` on the flow leaving an exclusive gateway |
+| Input and output mappings | Camunda 8 | `= order.customer.email` as the source of a local variable |
+| Dynamic properties | Camunda 8 | Timer definitions, job types, called decision ids and similar fields, when they start with `=` |
+| Decision table cells | Camunda 8 and Camunda 7 | Unary tests in input cells, expressions in output cells |
+| Literal expressions in DMN | Camunda 8 and Camunda 7 | A whole decision written as one expression |
+| Forms | Camunda 8 | Conditions that hide fields and computed values, evaluated in the browser by feelin |
+
+The equals sign is easy to forget and changes everything. Without it, a property holds a static value: a job type field containing `charge-card` is the string `charge-card`, and a static string is written without quotes. With it, `= "charge-card"` is the same string as an expression, and `= paymentType + "-worker"` computes the job type from a variable. A condition on a sequence flow is always an expression.
+
+Forms deserve a separate note. They are evaluated by feelin, a JavaScript implementation of FEEL that runs in the browser, and the Camunda extension functions described below are not available there. An expression that works in a mapping may therefore fail in a form.
+
+## Expressions and unary tests
+
+FEEL has two forms that look alike and behave differently, and decision tables use both.
+
+<Compare kind="options" wrong="Expression" right="Unary test">
+  <div slot="weaker">
+    <p>A complete expression that produces a value: <code>amount * 0.1</code>, <code>customer.type = "business"</code>, <code>if vip then 0.2 else 0</code>. Used everywhere in BPMN, in output cells of decision tables and in literal expressions.</p>
+  </div>
+  <div slot="better">
+    <p>A condition with the left side missing, which is filled in with the input value: <code>&gt;= 1000</code>, <code>"business"</code>, <code>[100..500]</code>, <code>not("private")</code>, or <code>-</code> for any value. Used only in input cells of decision tables.</p>
+  </div>
+</Compare>
+
+In an input cell, the input value is also available as `?`, which lets a unary test express what the short forms cannot, for example `starts with(?, "PL")` or `count(?) > 2` for a list input.
+
+## Data types
+
+| Type | Literal or example | Note |
+| --- | --- | --- |
+| Null | `null` | Also the result of most failures, see below |
+| Number | `42`, `3.14` | One number type for integers and decimals; NaN and infinity become null |
+| String | `"invoice"` | Double quotes only; concatenation with `+` |
+| Boolean | `true`, `false` | Logic is three-valued: true, false and null |
+| Date | `date("2026-12-08")` | A calendar day without time |
+| Time | `time("09:30:00")` | Optionally with an offset or zone |
+| Date and time | `date and time("2026-12-08T09:30:00@Europe/Warsaw")` | `now()` returns one in the zone of the cluster |
+| Days and time duration | `duration("PT36H")` | Exact durations, used with timers and date arithmetic |
+| Years and months duration | `duration("P1M")` | Calendar durations, months of varying length |
+| List | `[1, 2, 3]` | Indexes start at 1; negative indexes count from the end |
+| Context | `{name: "Ann", age: 41}` | Key-value structure; JSON objects become contexts |
+
+## The syntax worth knowing
+
+The table below collects the expressions I use most often. Each one replaces a loop or a helper method that a developer would write in Java.
+
+| Task | Expression | Result |
+| --- | --- | --- |
+| Read a nested value | `order.customer.email` | The email, or null if any part is missing |
+| Filter a list | `[1, 2, 3, 4][item > 2]` | `[3, 4]` |
+| Filter a list of contexts | `items[price > 100]` | The items that cost more than 100 |
+| Take one field from every element | `items.price` | A list of prices |
+| Transform a list | `for x in [1, 2, 3] return x * 2` | `[2, 4, 6]` |
+| Check any or all | `some x in scores satisfies x > 90` | true if at least one score is above 90 |
+| Choose a value | `if amount > 1000 then "manual" else "auto"` | One of the two strings |
+| Sum or count | `sum(items.price)`, `count(items)` | A number |
+| Date arithmetic | `date("2020-04-06") + duration("P1D")` | `date("2020-04-07")` |
+| Build a string | `firstName + " " + lastName` | The full name |
+
+Two details trip up developers again and again. Equality is a single `=`, not `==`, and lists are indexed from 1, so `items[1]` is the first element. Path expressions over lists, such as `items.price`, are the most underused feature of FEEL: they replace most of the `for` loops people write when they first meet the language.
+
+## Missing values and null
+
+FEEL is designed not to fail. When something goes wrong, the expression returns `null`: a variable that does not exist, a key missing from a context, a comparison between different types, a function called with wrong arguments. `customer.address.city` returns null when there is no address, without an error, and `a.b > 10` is null when `a` has no `b`.
+
+This is convenient in decision tables, where a missing input simply matches no rule. It is dangerous in BPMN, because the problem surfaces far away from its cause. A condition that evaluates to null is not true, so the flow is not taken; if no other flow is taken either, the gateway raises an incident that says no condition was fulfilled, and the real cause, a variable that was never set, has to be found by hand.
+
+<Compare wrong="Hoping the variable is there" right="Saying what should happen if it is not">
+  <div slot="weaker">
+    <p>The flow condition is <code>= riskScore &gt; 70</code>. When an upstream worker forgets to set <code>riskScore</code>, the condition is null, the gateway finds no matching flow, and the incident points at the gateway instead of at the worker.</p>
+  </div>
+  <div slot="better">
+    <p>The gateway has a default flow to a manual review, or the expression states the fallback with <code>get or else(riskScore, 100) &gt; 70</code>. Where a missing value is a bug, <code>assert(riskScore, riskScore != null)</code> fails loudly at the right place.</p>
+  </div>
+</Compare>
+
+<Rule>
+In BPMN, treat every FEEL expression as able to return null, and decide what should happen then.
+</Rule>
+
+## Camunda extension functions
+
+Besides the functions defined by the DMN standard, the FEEL engine in Camunda 8 offers extensions. They are marked as such in the documentation, they are not portable to other DMN engines, and they do not work in forms. The ones I reach for most:
+
+| Function | What it does |
+| --- | --- |
+| `get or else(value, default)` | Returns the value, or the default when the value is null |
+| `is defined(value)` | Tells whether a variable or context entry exists |
+| `assert(value, condition)` | Returns the value, or fails the evaluation when the condition is false, which raises an incident |
+| `is empty(list)`, `is blank(string)` | Checks for an empty list, or a string that contains only whitespace |
+| `extract(string, pattern)` | Returns all matches of a regular expression |
+| `partition(list, size)`, `duplicate values(list)` | Splits a list into chunks, finds repeated elements |
+| `get value(context, keys)` | Reads a nested value by a list of keys |
+| `last day of month(date)` | The last day of the month of a date |
+| `uuid()`, `trim(string)`, `to base64(value)`, `from base64(value)` | Small helpers that otherwise need a worker |
+| `fromAi(value, ...)` | Marks a tool parameter of an AI agent as filled in by the model; see [AI agents](/knowledge/camunda/camunda-8/ai-agents/) |
+
+## Camunda 8 and Camunda 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+FEEL is the only expression language. It is used in BPMN properties, in DMN, in connectors and, through feelin, in forms. An expression that runs too long is stopped after a configurable timeout, five seconds by default, and the process instance gets an incident.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+FEEL, evaluated by the same FEEL Scala engine, is the default language for DMN decision tables. BPMN expressions in Camunda 7 are written in JUEL, which can call Java beans, so the same condition looks different in the two engines: `${amount > 1000}` in Camunda 7 and `= amount > 1000` in Camunda 8. Moving from one to the other is part of every [migration](/knowledge/camunda/migration/).
+
+</TabItem>
+</Tabs>
+
+## Common mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Forgetting the `=` | The property is taken as a static string, for example a job type called `paymentType` | Check the expression marker in the modeler; static and dynamic fields look alike |
+| Writing `==` or single quotes | The expression does not parse | Use `=` for equality and double quotes for strings |
+| Indexing from 0 | `items[0]` returns null instead of the first element | Lists start at 1; `items[-1]` is the last one |
+| Comparing different types | `"10" > 5` is null, and the condition is not taken | Convert explicitly with `number()` or `string()` |
+| Relying on an extension in a form | The form expression fails in the browser | Keep form expressions to standard FEEL |
+| A null condition on an exclusive gateway | Incident on the gateway, far from the real cause | Add a default flow, or handle null with `get or else` or `assert` |
+
+## Sources
+
+- [What is FEEL?](https://docs.camunda.io/docs/components/modeler/feel/what-is-feel/) (Camunda documentation)
+- [Expressions](https://docs.camunda.io/docs/components/concepts/expressions/) (Camunda documentation)
+- [FEEL data types](https://docs.camunda.io/docs/components/modeler/feel/language-guide/feel-data-types/) (Camunda documentation)
+- [FEEL error handling](https://docs.camunda.io/docs/components/modeler/feel/language-guide/feel-error-handling/) (Camunda documentation)
+- [Built-in functions](https://docs.camunda.io/docs/components/modeler/feel/builtin-functions/feel-built-in-functions-introduction/) (Camunda documentation)
+- [FEEL in Camunda 7](https://docs.camunda.org/manual/7.24/reference/dmn/feel/) (Camunda 7 documentation)
+- [FEEL Scala](https://github.com/camunda/feel-scala) (GitHub)

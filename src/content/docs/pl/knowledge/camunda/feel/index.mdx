@@ -1,0 +1,158 @@
+---
+title: "FEEL"
+description: "FEEL, język wyrażeń DMN i Camundy 8: gdzie się go używa, wyrażenia i testy jednoargumentowe, typy danych, składnia warta poznania, obsługa brakujących wartości, funkcje rozszerzeń Camundy i typowe błędy."
+sidebar:
+  label: Przegląd
+  order: 0
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+FEEL, Friendly Enough Expression Language, zdefiniowano jako część standardu DMN po to, by analitycy biznesowi mogli wypełniać komórki tabel decyzyjnych bez nauki języka programowania. Camunda 8 poszła dalej i uczyniła go językiem wyrażeń całego silnika: każdy warunek na przepływie sekwencji, każde mapowanie wejść i wyjść i każda dynamiczna właściwość elementu BPMN to wyrażenie FEEL. Kto pracuje z Camundą 8, pisze więc w FEEL codziennie, często nie zdając sobie z tego sprawy, a drobne różnice między FEEL a językami znanymi programistom są stałym źródłem niespodzianek. Ten rozdział zbiera to, co uważam za warte poznania.
+
+<AtAGlance facts={[
+  { term: 'Silnik', value: 'FEEL Scala na serwerze, dla BPMN i DMN; feelin w przeglądarce, dla formularzy' },
+  { term: 'W BPMN', value: 'właściwość jest wyrażeniem, gdy jej wartość zaczyna się od <code>=</code>; w przeciwnym razie to wartość statyczna' },
+  { term: 'Błędy', value: 'łagodne wobec null: brak zmiennej albo nieudana operacja daje <code>null</code>, a nie wyjątek' },
+  { term: 'Rozszerzenia', value: 'Camunda dodaje funkcje takie jak <code>get or else</code>, <code>is defined</code>, <code>assert</code> i <code>fromAi</code>' },
+]} />
+
+## Gdzie używa się FEEL
+
+| Miejsce | Silnik | Jak to wygląda |
+| --- | --- | --- |
+| Warunki na przepływach sekwencji | Camunda 8 | `= amount > 1000` na przepływie wychodzącym z bramki wykluczającej |
+| Mapowania wejść i wyjść | Camunda 8 | `= order.customer.email` jako źródło zmiennej lokalnej |
+| Właściwości dynamiczne | Camunda 8 | Definicje timerów, typy jobów, id wywoływanych decyzji i podobne pola, gdy zaczynają się od `=` |
+| Komórki tabel decyzyjnych | Camunda 8 i Camunda 7 | Testy jednoargumentowe w komórkach wejściowych, wyrażenia w komórkach wyjściowych |
+| Wyrażenia literalne w DMN | Camunda 8 i Camunda 7 | Cała decyzja zapisana jako jedno wyrażenie |
+| Formularze | Camunda 8 | Warunki ukrywające pola i wartości wyliczane, obliczane w przeglądarce przez feelin |
+
+Znak równości łatwo pominąć, a zmienia on wszystko. Bez niego właściwość ma wartość statyczną: pole typu joba zawierające `charge-card` to napis `charge-card`, a statyczny napis zapisuje się bez cudzysłowów. Z nim `= "charge-card"` jest tym samym napisem w postaci wyrażenia, a `= paymentType + "-worker"` wylicza typ joba ze zmiennej. Warunek na przepływie sekwencji jest zawsze wyrażeniem.
+
+Formularze wymagają osobnej uwagi. Oblicza je feelin, implementacja FEEL w JavaScripcie działająca w przeglądarce, a opisane niżej funkcje rozszerzeń Camundy nie są tam dostępne. Wyrażenie, które działa w mapowaniu, może więc zawieść w formularzu.
+
+## Wyrażenia i testy jednoargumentowe
+
+FEEL ma dwie formy, które wyglądają podobnie, a zachowują się inaczej, i tabele decyzyjne używają obu.
+
+<Compare kind="options" wrong="Wyrażenie" right="Test jednoargumentowy">
+  <div slot="weaker">
+    <p>Pełne wyrażenie, które daje wartość: <code>amount * 0.1</code>, <code>customer.type = "business"</code>, <code>if vip then 0.2 else 0</code>. Używane wszędzie w BPMN, w komórkach wyjściowych tabel decyzyjnych i w wyrażeniach literalnych.</p>
+  </div>
+  <div slot="better">
+    <p>Warunek bez lewej strony, którą uzupełnia wartość wejścia: <code>&gt;= 1000</code>, <code>"business"</code>, <code>[100..500]</code>, <code>not("private")</code> albo <code>-</code> dla dowolnej wartości. Używany tylko w komórkach wejściowych tabel decyzyjnych.</p>
+  </div>
+</Compare>
+
+W komórce wejściowej wartość wejścia jest też dostępna jako `?`, dzięki czemu test jednoargumentowy może wyrazić to, czego nie potrafią krótkie formy, na przykład `starts with(?, "PL")` albo `count(?) > 2` dla wejścia będącego listą.
+
+## Typy danych
+
+| Typ | Literał albo przykład | Uwaga |
+| --- | --- | --- |
+| Null | `null` | Także wynik większości błędów, zob. niżej |
+| Liczba | `42`, `3.14` | Jeden typ dla liczb całkowitych i dziesiętnych; NaN i nieskończoność stają się null |
+| Napis | `"invoice"` | Tylko podwójne cudzysłowy; łączenie przez `+` |
+| Wartość logiczna | `true`, `false` | Logika jest trójwartościowa: true, false i null |
+| Data | `date("2026-12-08")` | Dzień kalendarzowy bez godziny |
+| Czas | `time("09:30:00")` | Opcjonalnie z przesunięciem albo strefą |
+| Data i czas | `date and time("2026-12-08T09:30:00@Europe/Warsaw")` | `now()` zwraca taką wartość w strefie klastra |
+| Czas trwania w dniach i godzinach | `duration("PT36H")` | Dokładne odcinki czasu, używane w timerach i arytmetyce dat |
+| Czas trwania w latach i miesiącach | `duration("P1M")` | Odcinki kalendarzowe, miesiące o różnej długości |
+| Lista | `[1, 2, 3]` | Indeksy zaczynają się od 1; ujemne liczą od końca |
+| Kontekst | `{name: "Anna", age: 41}` | Struktura klucz-wartość; obiekty JSON stają się kontekstami |
+
+## Składnia warta poznania
+
+Poniższa tabela zbiera wyrażenia, których używam najczęściej. Każde z nich zastępuje pętlę albo metodę pomocniczą, którą programista napisałby w Javie.
+
+| Zadanie | Wyrażenie | Wynik |
+| --- | --- | --- |
+| Odczyt zagnieżdżonej wartości | `order.customer.email` | Adres e-mail albo null, jeśli brakuje którejś części |
+| Filtrowanie listy | `[1, 2, 3, 4][item > 2]` | `[3, 4]` |
+| Filtrowanie listy kontekstów | `items[price > 100]` | Pozycje droższe niż 100 |
+| Jedno pole z każdego elementu | `items.price` | Lista cen |
+| Przekształcenie listy | `for x in [1, 2, 3] return x * 2` | `[2, 4, 6]` |
+| Sprawdzenie „któryś” albo „wszystkie” | `some x in scores satisfies x > 90` | true, jeśli choć jeden wynik przekracza 90 |
+| Wybór wartości | `if amount > 1000 then "manual" else "auto"` | Jeden z dwóch napisów |
+| Suma albo liczność | `sum(items.price)`, `count(items)` | Liczba |
+| Arytmetyka dat | `date("2020-04-06") + duration("P1D")` | `date("2020-04-07")` |
+| Budowanie napisu | `firstName + " " + lastName` | Pełne imię i nazwisko |
+
+Dwa szczegóły raz po raz zaskakują programistów. Równość to pojedyncze `=`, a nie `==`, a listy są indeksowane od 1, więc `items[1]` to pierwszy element. Wyrażenia ścieżkowe na listach, takie jak `items.price`, to najrzadziej wykorzystywana cecha FEEL: zastępują większość pętli `for`, które ludzie piszą przy pierwszym kontakcie z językiem.
+
+## Brakujące wartości i null
+
+FEEL zaprojektowano tak, by nie zawodził. Gdy coś pójdzie nie tak, wyrażenie zwraca `null`: przy zmiennej, która nie istnieje, przy kluczu, którego brakuje w kontekście, przy porównaniu różnych typów, przy funkcji wywołanej ze złymi argumentami. `customer.address.city` zwraca null, gdy nie ma adresu, bez żadnego błędu, a `a.b > 10` daje null, gdy `a` nie ma pola `b`.
+
+W tabelach decyzyjnych to wygodne, bo brakujące wejście po prostu nie pasuje do żadnej reguły. W BPMN jest to niebezpieczne, bo problem wychodzi na jaw daleko od swojej przyczyny. Warunek, który daje null, nie jest prawdziwy, więc przepływ nie zostaje wybrany; jeśli żaden inny też nie, bramka zgłasza incydent mówiący, że żaden warunek nie został spełniony, a prawdziwą przyczynę, czyli zmienną, której nikt nie ustawił, trzeba odnaleźć ręcznie.
+
+<Compare wrong="Liczyć na to, że zmienna jest" right="Powiedzieć, co ma się stać, gdy jej nie ma">
+  <div slot="weaker">
+    <p>Warunek na przepływie to <code>= riskScore &gt; 70</code>. Gdy worker wcześniej w procesie zapomni ustawić <code>riskScore</code>, warunek daje null, bramka nie znajduje pasującego przepływu, a incydent wskazuje bramkę zamiast workera.</p>
+  </div>
+  <div slot="better">
+    <p>Bramka ma przepływ domyślny do ręcznej weryfikacji albo wyrażenie podaje wartość zastępczą przez <code>get or else(riskScore, 100) &gt; 70</code>. Tam, gdzie brak wartości jest błędem, <code>assert(riskScore, riskScore != null)</code> głośno zawodzi we właściwym miejscu.</p>
+  </div>
+</Compare>
+
+<Rule>
+W BPMN traktuj każde wyrażenie FEEL tak, jakby mogło zwrócić null, i zdecyduj, co ma się wtedy stać.
+</Rule>
+
+## Funkcje rozszerzeń Camundy
+
+Oprócz funkcji zdefiniowanych w standardzie DMN silnik FEEL w Camundzie 8 oferuje rozszerzenia. Dokumentacja oznacza je jako takie, nie są przenośne do innych silników DMN i nie działają w formularzach. Te, po które sięgam najczęściej:
+
+| Funkcja | Co robi |
+| --- | --- |
+| `get or else(value, default)` | Zwraca wartość albo wartość domyślną, gdy wartość to null |
+| `is defined(value)` | Mówi, czy zmienna albo wpis w kontekście istnieje |
+| `assert(value, condition)` | Zwraca wartość albo przerywa wyliczenie, gdy warunek jest fałszywy, co zgłasza incydent |
+| `is empty(list)`, `is blank(string)` | Sprawdza pustą listę albo napis złożony wyłącznie z białych znaków |
+| `extract(string, pattern)` | Zwraca wszystkie dopasowania wyrażenia regularnego |
+| `partition(list, size)`, `duplicate values(list)` | Dzieli listę na porcje, znajduje powtórzone elementy |
+| `get value(context, keys)` | Odczytuje zagnieżdżoną wartość po liście kluczy |
+| `last day of month(date)` | Ostatni dzień miesiąca danej daty |
+| `uuid()`, `trim(string)`, `to base64(value)`, `from base64(value)` | Drobne pomoce, które inaczej wymagałyby workera |
+| `fromAi(value, ...)` | Oznacza parametr narzędzia agenta AI jako uzupełniany przez model; zob. [Agenci AI](/pl/knowledge/camunda/camunda-8/ai-agents/) |
+
+## Camunda 8 i Camunda 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+FEEL jest jedynym językiem wyrażeń. Używa się go we właściwościach BPMN, w DMN, w konektorach i, przez feelin, w formularzach. Wyrażenie, które liczy się zbyt długo, zostaje przerwane po konfigurowalnym czasie, domyślnie pięciu sekundach, a instancja procesu dostaje incydent.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+FEEL, obliczany przez ten sam silnik FEEL Scala, jest domyślnym językiem tabel decyzyjnych DMN. Wyrażenia BPMN w Camundzie 7 pisze się w JUEL, który potrafi wywoływać beany Javy, więc ten sam warunek wygląda w obu silnikach inaczej: `${amount > 1000}` w Camundzie 7 i `= amount > 1000` w Camundzie 8. Przejście z jednego na drugi jest częścią każdej [migracji](/pl/knowledge/camunda/migration/).
+
+</TabItem>
+</Tabs>
+
+## Typowe błędy
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Pominięcie `=` | Właściwość jest traktowana jako statyczny napis, na przykład typ joba o nazwie `paymentType` | Sprawdzaj znacznik wyrażenia w modelerze; pola statyczne i dynamiczne wyglądają podobnie |
+| Pisanie `==` albo pojedynczych cudzysłowów | Wyrażenie się nie parsuje | Używaj `=` do porównania i podwójnych cudzysłowów dla napisów |
+| Indeksowanie od 0 | `items[0]` zwraca null zamiast pierwszego elementu | Listy zaczynają się od 1; `items[-1]` to ostatni element |
+| Porównywanie różnych typów | `"10" > 5` daje null i warunek nie zostaje spełniony | Konwertuj jawnie przez `number()` albo `string()` |
+| Użycie rozszerzenia w formularzu | Wyrażenie formularza zawodzi w przeglądarce | W formularzach trzymaj się standardowego FEEL |
+| Warunek null na bramce wykluczającej | Incydent na bramce, daleko od prawdziwej przyczyny | Dodaj przepływ domyślny albo obsłuż null przez `get or else` lub `assert` |
+
+## Źródła
+
+- [What is FEEL?](https://docs.camunda.io/docs/components/modeler/feel/what-is-feel/) (dokumentacja Camundy)
+- [Expressions](https://docs.camunda.io/docs/components/concepts/expressions/) (dokumentacja Camundy)
+- [FEEL data types](https://docs.camunda.io/docs/components/modeler/feel/language-guide/feel-data-types/) (dokumentacja Camundy)
+- [FEEL error handling](https://docs.camunda.io/docs/components/modeler/feel/language-guide/feel-error-handling/) (dokumentacja Camundy)
+- [Built-in functions](https://docs.camunda.io/docs/components/modeler/feel/builtin-functions/feel-built-in-functions-introduction/) (dokumentacja Camundy)
+- [FEEL in Camunda 7](https://docs.camunda.org/manual/7.24/reference/dmn/feel/) (dokumentacja Camundy 7)
+- [FEEL Scala](https://github.com/camunda/feel-scala) (GitHub)
