@@ -1,0 +1,90 @@
+---
+title: "Wdrożenie i utrzymanie"
+description: "Uruchamianie Camundy 8.10: SaaS albo Self-Managed, lokalne środowiska z Camunda 8 Run i Docker Compose, Kubernetes z chartem Helm i jego trybami topologii, wymiarowanie, kopie zapasowe i wiele regionów, monitorowanie i aktualizacje."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Camundy 8 można używać jako usługi albo uruchomić ją na własnej infrastrukturze, a ten wybór kształtuje pracę zespołu na lata. Ten rozdział opisuje obie możliwości, sposoby uruchamiania Camundy lokalnie, konfigurację Kubernetes zalecaną na produkcję oraz zadania operacyjne, które się z nią wiążą: wymiarowanie, kopie zapasowe, monitorowanie i aktualizacje. Uzupełnia [rozdział o architekturze](/pl/knowledge/camunda/camunda-8/architecture/), który wyjaśnia, czym są komponenty, o to, jak je uruchamiać.
+
+<AtAGlance facts={[
+  { term: 'Możliwości', value: '<strong>SaaS</strong> prowadzony przez Camundę albo <strong>Self-Managed</strong> na twojej infrastrukturze' },
+  { term: 'Lokalnie', value: 'Camunda 8 Run (od 8.10 z własnym środowiskiem Javy) albo Docker Compose' },
+  { term: 'Produkcja', value: 'Kubernetes z chartem Helm; jeden obraz <code>camunda/camunda</code> dla klastra orkiestracji' },
+  { term: 'Licencja', value: 'Self-Managed na produkcji wymaga od 8.6 licencji enterprise' },
+]} />
+
+## SaaS czy Self-Managed
+
+<Compare kind="options" wrong="SaaS" right="Self-Managed">
+  <div slot="weaker">
+    <p>Camunda prowadzi klastry, Hub i Optimize w wybranych regionach i zajmuje się aktualizacjami, kopiami zapasowymi i skalowaniem. Zespół tworzy klastry i poświadczenia klientów i łączy swoje workery przez internet albo prywatne połączenie. To najszybsza droga na produkcję i naturalny wybór, gdy nie ma mocnego powodu, by hostować samemu.</p>
+  </div>
+  <div slot="better">
+    <p>Uruchamiasz wszystko na własnym Kubernetesie albo serwerach, co daje pełną kontrolę nad lokalizacją danych, siecią, wersjami i integracją z wewnętrzną tożsamością i monitorowaniem. To wybór przy ścisłych wymaganiach co do miejsca przechowywania danych, środowiskach odciętych od sieci albo istniejących zespołach platformowych, a wraz z nim przychodzi pełna odpowiedzialność operacyjna.</p>
+  </div>
+</Compare>
+
+Workery i reszta aplikacji działają w obu przypadkach po twojej stronie, bo są klientami silnika. Różnica dotyczy tylko tego, kto prowadzi klaster orkiestracji i narzędzia wokół niego.
+
+## Camunda lokalnie
+
+| Możliwość | Co to jest | Do czego się nadaje |
+| --- | --- | --- |
+| Camunda 8 Run | Jedno pobranie, które uruchamia na twoim komputerze klaster orkiestracji, konektory i aplikacje webowe; od 8.10 z własnym środowiskiem Javy | Programowanie, warsztaty, testy CPT w trybie zdalnym |
+| Docker Compose | Pliki Compose z klastrem orkiestracji, konektorami, secondary storage i opcjonalnie Hubem, Optimize i dostawcą tożsamości | Pełniejszy stos lokalny, dema, testy integracyjne |
+| Kind albo Minikube z Helmem | Produkcyjny chart Helm na lokalnym Kubernetesie | Testowanie wartości Helma i aktualizacji, zanim trafią na wspólne środowisko |
+
+Do codziennej pracy zwykle wystarcza Camunda 8 Run. Startuje w kilka sekund, korzysta z wbudowanego secondary storage odpowiedniego do programowania i udostępnia te same API i aplikacje webowe co klaster produkcyjny, więc napisany na niej kod działa później bez zmian.
+
+## Kubernetes i chart Helm
+
+Chart Helm to wspierany sposób uruchamiania Camundy Self-Managed na produkcji. Od 8.8 klaster orkiestracji jest dostarczany jako jeden obraz, `camunda/camunda`, który zawiera Zeebe, Operate, Tasklist i Admin; osobne obrazy tych komponentów nie są już w 8.10 publikowane. Chart wdraża go jako stateful set, razem ze środowiskiem konektorów i opcjonalnie Hubem, Management Identity i Optimize.
+
+Wersja 8.10 dodaje do chartu tryby topologii. W domyślnym trybie `combined` jedno wydanie zawiera wszystko. W pozostałych trybach, `hub`, `orchestration` i `optimize`, osobne wydania uruchamiają Hub, jeden lub więcej klastrów orkiestracji i Optimize, co pasuje do organizacji prowadzących kilka klastrów, na przykład dla każdego środowiska albo każdego fizycznego tenanta, ze wspólnym Hubem. Chart nie zawiera już chartów Bitnami dla PostgreSQL, Elasticsearch i Keycloak, więc te zależności dostarcza się osobno, najlepiej jako usługi zarządzane albo przez operatory, których zespół platformowy już używa. Zalecany jest Helm 4, a wsparcie dla Helma 3 kończy się w lutym 2027; Camunda Helm Toolkit pomaga migrować i walidować pliki wartości między wersjami.
+
+<Rule>
+Elasticsearch, OpenSearch albo relacyjną bazę traktuj jako osobny system, z własnym właścicielem, kopiami zapasowymi i monitorowaniem.
+</Rule>
+
+## Wymiarowanie
+
+Główne decyzje przy wymiarowaniu klastra orkiestracji dotyczą liczby brokerów, liczby partycji i współczynnika replikacji. Współczynnik replikacji równy trzy toleruje utratę jednego brokera na partycję. Liczba partycji ogranicza równoległość, bo każdą partycję przetwarza jeden lider, i warto ją dobrać z myślą o wzroście: typowy start to trzy brokery i od trzech do sześciu partycji, a potem pomiar pod realistycznym obciążeniem. Secondary storage wymaga osobnego wymiarowania, zależnego od liczby przechowywanych instancji i okresu retencji, i często to on wymaga najwięcej uwagi, gdy dane się gromadzą. Camunda publikuje wyniki benchmarków i wskazówki wymiarowania; jedyną wiarygodną odpowiedzią dla konkretnego procesu jest test obciążeniowy z tym procesem.
+
+## Kopie zapasowe, wiele regionów i monitorowanie
+
+Spójna kopia zapasowa musi obejmować zarówno stan klastra orkiestracji, jak i secondary storage. Camunda udostępnia API kopii zapasowych, które wykonuje skoordynowane kopie obu części i zapisuje je w magazynie obiektów, takim jak S3, Google Cloud Storage czy Azure Blob Storage, a ich odtworzenie we właściwej kolejności przywraca klaster do jednego punktu w czasie.
+
+Dla wyższej dostępności Camunda wspiera wdrożenia w wielu regionach. Wersja 8.10 wprowadza rozmieszczanie replik partycji według domen awarii i synchroniczną replikację między regionami z docelowym punktem odtworzenia równym zeru dla stanu klastra, a także konfigurację active-active w trzech regionach z relacyjnym secondary storage, replikowanym asynchronicznie. Te konfiguracje są wymagające i opłacają się tylko wtedy, gdy biznes naprawdę ich potrzebuje.
+
+Każdy komponent udostępnia metryki Prometheusa na swoim porcie zarządzania, a Camunda dostarcza do nich dashboardy Grafany. Sygnały, na które patrzę najpierw, to zaległości w przetwarzaniu i eksporcie dla każdej partycji, odsetek żądań odrzuconych przez flow control, opóźnienie aktywacji jobów, zajętość dysków brokerów i kondycja secondary storage.
+
+## Aktualizacje
+
+<Steps>
+
+1. **Najpierw przeczytaj ogłoszenia.** Każda wersja minor wymienia zmiany niezgodne wstecz i usunięte funkcje; 8.10 usunęła między innymi API v1 komponentów, Zeebe Process Test i stary klient Javy.
+
+2. **Aktualizuj o jedną wersję minor na raz.** W Self-Managed pomijanie wersji minor nie jest wspierane; przejście z 8.8 na 8.10 oznacza przejście przez 8.9.
+
+3. **Aktualizuj klientów i zależności razem z platformą.** Klient Javy, starter Spring Boot i CPT podążają za wersją platformy, a secondary storage musi być we wspieranej wersji.
+
+4. **Przećwicz to na środowisku nieprodukcyjnym.** Przeprowadź aktualizację na danych i wartościach Helma podobnych do produkcyjnych, migrując wartości przy pomocy Helm Toolkit.
+
+5. **Zrób kopię zapasową, zaktualizuj i obserwuj metryki.** Brokery aktualizuje się restartem kroczącym, a pierwsze godziny po aktualizacji zasługują na baczniejsze obserwowanie zaległości i opóźnień.
+
+</Steps>
+
+## Źródła
+
+- [Self-Managed overview](https://docs.camunda.io/docs/self-managed/about-self-managed/)
+- [Camunda 8 Run](https://docs.camunda.io/docs/self-managed/quickstart/developer-quickstart/c8run/)
+- [Helm chart i wdrożenie na Kubernetes](https://docs.camunda.io/docs/self-managed/deployment/helm/)
+- [Backup and restore](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/backup-and-restore/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

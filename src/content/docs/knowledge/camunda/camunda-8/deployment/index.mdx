@@ -1,0 +1,90 @@
+---
+title: "Deployment and operations"
+description: "Running Camunda 8.10: SaaS or Self-Managed, local setups with Camunda 8 Run and Docker Compose, Kubernetes with the Helm chart and its topology modes, sizing, backups and multiple regions, monitoring and upgrades."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 8 can be used as a service or run on your own infrastructure, and the choice shapes the work of the team for years. This chapter describes both options, the ways to run Camunda locally, the Kubernetes setup recommended for production, and the operational tasks that come with it: sizing, backups, monitoring and upgrades. It complements the [architecture chapter](/knowledge/camunda/camunda-8/architecture/), which explains what the components are, with how to run them.
+
+<AtAGlance facts={[
+  { term: 'Options', value: '<strong>SaaS</strong> run by Camunda, or <strong>Self-Managed</strong> on your infrastructure' },
+  { term: 'Local', value: 'Camunda 8 Run (with its own Java runtime since 8.10) or Docker Compose' },
+  { term: 'Production', value: 'Kubernetes with the Helm chart; one image <code>camunda/camunda</code> for the orchestration cluster' },
+  { term: 'Licence', value: 'Self-Managed in production requires an enterprise licence since 8.6' },
+]} />
+
+## SaaS or Self-Managed
+
+<Compare kind="options" wrong="SaaS" right="Self-Managed">
+  <div slot="weaker">
+    <p>Camunda runs the clusters, the Hub and Optimize in chosen regions, and handles upgrades, backups and scaling. The team creates clusters and client credentials and connects its workers over the internet or private connectivity. It is the fastest way to production and the natural choice when there is no strong reason to host it yourself.</p>
+  </div>
+  <div slot="better">
+    <p>You run everything on your own Kubernetes or servers, which gives full control over data location, network, versions and integration with internal identity and monitoring. It is the choice for strict data residency, air-gapped environments or existing platform teams, and it brings the full operational responsibility with it.</p>
+  </div>
+</Compare>
+
+Workers and the rest of the application run on your side in both cases, because they are clients of the engine. The difference is only who runs the orchestration cluster and the tools around it.
+
+## Running Camunda locally
+
+| Option | What it is | Good for |
+| --- | --- | --- |
+| Camunda 8 Run | A single download that starts the orchestration cluster, connectors and the web apps on your machine; since 8.10 it brings its own Java runtime | Development, workshops, CPT tests in remote mode |
+| Docker Compose | Compose files with the orchestration cluster, connectors, secondary storage and optionally the Hub, Optimize and an identity provider | A more complete local stack, demos, integration tests |
+| Kind or Minikube with Helm | The production Helm chart on a local Kubernetes cluster | Testing Helm values and upgrades before they reach a shared environment |
+
+For daily development, Camunda 8 Run is usually enough. It starts in seconds, uses an embedded secondary storage suitable for development, and exposes the same APIs and web apps as a production cluster, so code written against it runs unchanged later.
+
+## Kubernetes and the Helm chart
+
+The Helm chart is the supported way to run Self-Managed Camunda in production. Since 8.8 the orchestration cluster ships as a single image, `camunda/camunda`, which contains Zeebe, Operate, Tasklist and Admin; the separate images of those components are no longer produced in 8.10. The chart deploys it as a stateful set, together with the connector runtime, optionally the Hub, Management Identity and Optimize.
+
+Version 8.10 adds topology modes to the chart. In the default `combined` mode, one release contains everything. In the other modes, `hub`, `orchestration` and `optimize`, separate releases run the Hub, one or more orchestration clusters, and Optimize, which fits organisations that run several clusters, for example per environment or per physical tenant, with one shared Hub. The chart no longer bundles Bitnami charts for PostgreSQL, Elasticsearch and Keycloak, so these dependencies are provided separately, ideally as managed services or by operators the platform team already uses. Helm 4 is recommended, and support for Helm 3 ends in February 2027; the Camunda Helm Toolkit helps migrate and validate values files between versions.
+
+<Rule>
+Treat Elasticsearch, OpenSearch or the relational database as a system of its own, with its own owner, backups and monitoring.
+</Rule>
+
+## Sizing
+
+The main sizing decisions for the orchestration cluster are the number of brokers, the number of partitions and the replication factor. A replication factor of three tolerates the loss of one broker per partition. The partition count limits parallelism, because each partition is processed by one leader, and it should be chosen with growth in mind: a common start is three brokers and three to six partitions, then measured under realistic load. Secondary storage needs its own sizing, driven by the number of instances kept and the retention period, and it is often the component that needs the most attention once data accumulates. Camunda publishes benchmark results and sizing guidance; the only reliable answer for a specific process is a load test with that process.
+
+## Backups, multiple regions and monitoring
+
+A consistent backup must cover both the state of the orchestration cluster and the secondary storage. Camunda provides a backup API that takes coordinated backups of both, stored in an object store such as S3, Google Cloud Storage or Azure Blob Storage, and restoring them in the right order brings the cluster back to one point in time.
+
+For higher availability, Camunda supports deployments across regions. Version 8.10 introduces placement of partition replicas by failure domain and synchronous replication across regions with a recovery point objective of zero for the cluster state, as well as an active-active setup in three regions with relational secondary storage, which is replicated asynchronously. These setups are demanding and worth it only when the business really needs them.
+
+Every component exposes Prometheus metrics on its management port, and Camunda provides Grafana dashboards for them. The signals I watch first are the processing and exporting backlog per partition, the rate of rejected requests caused by flow control, job activation latency, disk usage of brokers and the health of secondary storage.
+
+## Upgrades
+
+<Steps>
+
+1. **Read the announcements first.** Every minor version lists breaking changes and removed features; 8.10 removed, among others, the v1 component APIs, Zeebe Process Test and the old Java client.
+
+2. **Upgrade one minor version at a time.** Skipping minor versions is not supported for Self-Managed; going from 8.8 to 8.10 means passing through 8.9.
+
+3. **Upgrade clients and dependencies with the platform.** The Java client, the Spring Boot starter and CPT follow the platform version, and secondary storage must be at a supported version.
+
+4. **Rehearse in a non-production environment.** Run the upgrade with production-like data and Helm values, using the Helm Toolkit to migrate values.
+
+5. **Take a backup, upgrade, and watch the metrics.** Brokers are upgraded with a rolling restart, and the first hours after an upgrade deserve closer monitoring of backlog and latency.
+
+</Steps>
+
+## Sources
+
+- [Self-Managed overview](https://docs.camunda.io/docs/self-managed/about-self-managed/)
+- [Camunda 8 Run](https://docs.camunda.io/docs/self-managed/quickstart/developer-quickstart/c8run/)
+- [Helm chart and Kubernetes deployment](https://docs.camunda.io/docs/self-managed/deployment/helm/)
+- [Backup and restore](https://docs.camunda.io/docs/self-managed/operational-guides/backup-restore/backup-and-restore/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
