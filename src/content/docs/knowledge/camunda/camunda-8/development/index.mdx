@@ -1,0 +1,133 @@
+---
+title: "Development"
+description: "Building applications on Camunda 8.10: how job workers fetch and complete work, the CamundaClient and the Spring Boot starter, the Orchestration Cluster REST API and the SDKs for other languages."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+In Camunda 8 your code never runs inside the engine. The engine keeps the state of every process instance and decides what has to happen next, and your application connects to it from outside, as a client, over the network. This one fact shapes everything a developer does: how a service task is implemented, how errors are reported, how transactions work and how an application is tested. This chapter explains the model and the tools that Camunda 8.10 offers for it, starting with the job worker, which is the piece most of your code will be written around.
+
+<AtAGlance facts={[
+  { term: 'Unit of work', value: 'a <strong>job</strong>, created by the engine for a service task and taken by a worker' },
+  { term: 'Java', value: '<code>CamundaClient</code> and <code>camunda-spring-boot-starter</code> (Spring Boot 4.1 by default)' },
+  { term: 'Main API', value: 'Orchestration Cluster REST API (v2), the default protocol of the clients since 8.8' },
+  { term: 'Other languages', value: 'official SDKs for TypeScript and Python, C# reaching full support; Go and Rust in technical preview' },
+]} />
+
+## The job worker model
+
+When a token reaches a service task, Zeebe does not call anything. It creates a job of the type defined in the model, for example `charge-card`, and waits. A job worker is a piece of your application that has said "I handle jobs of type `charge-card`". It asks the engine for such jobs, does the work and reports the result. Between those two moments the engine knows only that the job is taken and for how long.
+
+<Steps>
+
+1. **The worker activates jobs.** It asks the cluster for up to a given number of jobs of its type. By default the client polls with long polling; with job streaming enabled, the gateway pushes new jobs to the worker as soon as they are created, which lowers latency.
+
+2. **The job is locked for a timeout.** An activated job belongs to this worker for the configured timeout, five minutes by default. No other worker receives it during that time.
+
+3. **The worker does its work.** It reads the variables it fetched, calls the external system, and builds a result. This part is ordinary application code.
+
+4. **The worker reports the outcome.** It completes the job with output variables, fails it with a decreased retry count and an optional backoff, or throws a BPMN error that a boundary event in the model can catch.
+
+5. **The engine moves on or tries again.** A completed job lets the token continue. A failed job with retries left is offered again after the backoff; with no retries left, an incident is raised in Operate. A job whose timeout expired without an answer becomes available to other workers.
+
+</Steps>
+
+The last step has an important consequence. If a worker finishes its work but crashes before the completion reaches the engine, or the timeout expires first, the job is handed out again and the work is done twice. Camunda 8 guarantees at-least-once execution, not exactly-once, so workers must be idempotent.
+
+<Compare wrong="A worker that assumes it runs once" right="An idempotent worker">
+  <div slot="weaker">
+    <p>The worker charges the customer&apos;s card every time it receives the job. After a network glitch during completion, the job is retried and the customer is charged twice. The bug appears only under load or during incidents, which is exactly when it is hardest to investigate.</p>
+  </div>
+  <div slot="better">
+    <p>The worker sends the payment provider an idempotency key built from the process instance and the job, or it first checks whether the payment already exists. A repeated job returns the same result without side effects, and retries become safe.</p>
+  </div>
+</Compare>
+
+<Rule>
+Every job may be executed more than once, so every worker should be safe to run more than once.
+</Rule>
+
+## Java: CamundaClient and the Spring Boot starter
+
+For Java, Camunda 8.10 provides the `CamundaClient` library and a Spring Boot starter built on top of it. Both replace `ZeebeClient` and the Spring Zeebe SDK, which were deprecated in 8.8 and should not be used for new code; teams upgrading to 8.10 have to move to the new names. The starter is published as `io.camunda:camunda-spring-boot-starter` and targets Spring Boot 4.1, with a separate `camunda-spring-boot-3-starter` for applications still on Spring Boot 3.5. It requires Java 17 or newer.
+
+With the starter, a worker is an annotated method. The job type defaults to the method name, variables are injected by name, and the job is completed automatically when the method returns.
+
+```java
+@Component
+public class PaymentWorker {
+
+    private final PaymentService payments;
+
+    public PaymentWorker(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @JobWorker(type = "charge-card")
+    public Map<String, Object> chargeCard(@Variable String orderId,
+                                          @Variable BigDecimal amount) {
+        try {
+            String paymentId = payments.charge(orderId, amount); // idempotent on orderId
+            return Map.of("paymentId", paymentId);
+        } catch (CardDeclinedException e) {
+            // a business outcome: the model decides what happens next
+            throw CamundaError.bpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+The example shows the distinction I find most important in worker code. A declined card is a business outcome that the process should handle, so it becomes a BPMN error caught by a boundary event. A timeout of the payment provider is a technical problem, so the exception simply propagates, the starter fails the job, and the retries defined on the task take care of it. Deciding which exceptions belong to which group is part of designing the process, not an implementation detail.
+
+The rest of the configuration lives in `application.yaml` under `camunda.client`: the cluster address, authentication, and worker defaults such as the number of jobs activated at once (32), the timeout (five minutes) and whether streaming is enabled (off by default). Process models can be deployed at start-up with `@Deployment`, which is convenient for development; in production I prefer deploying models through a pipeline, so that a model version is not tied to an application restart.
+
+## How it differs from Camunda 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+The worker runs in your application and talks to the cluster over the network. Completing a job and committing your database transaction are two separate steps, so there is no shared transaction: if your database commit succeeds and the completion fails, the job is retried, which is another reason for idempotency. Scaling means starting more instances of the worker application, independently of the engine.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+A `JavaDelegate` runs inside the engine, in the same thread and usually the same database transaction as the engine&apos;s own state change. An exception rolls back both, which makes simple cases easy and hides the cost of long-running calls, because they hold an engine thread and a database transaction. External tasks in Camunda 7 are the closest equivalent of Camunda 8 workers, and code written as external tasks migrates most easily.
+
+</TabItem>
+</Tabs>
+
+## The Orchestration Cluster REST API
+
+Since 8.8 the main API of Camunda 8 is the Orchestration Cluster REST API, also called API v2. One API covers what used to be spread across several: deploying resources, starting and modifying process instances, publishing messages, activating and completing jobs, working with user tasks, and searching the data that Operate and Tasklist show. The Java client uses REST by default and falls back to gRPC only where needed, and you can switch it to prefer gRPC with a single property. The older per-component APIs of Operate and Tasklist (v1) were deprecated in 8.8, and new code should use only v2.
+
+Because the API is described by an OpenAPI specification, any language with an HTTP client can use it directly. In practice, for anything beyond a few calls, an SDK saves work: it handles authentication, retries and backpressure, and it provides a worker loop.
+
+## SDKs for other languages
+
+| Language | Status in 8.10 | Notes |
+| --- | --- | --- |
+| Java | Official | `CamundaClient` and the Spring Boot starter; versioned together with the platform |
+| TypeScript / Node.js | Official | The newer SDK is generated from the REST API specification; the older `@camunda8/sdk` package is still maintained |
+| Python | Official since 8.9 | Generated from the REST API specification |
+| C# | Full support announced for 8.10 | Was a technical preview in 8.9 |
+| Go | Technical preview | Generated REST client plus a worker based on job streaming |
+| Rust | Technical preview | Generated REST client plus a hand-written runtime |
+
+The generated SDKs follow the platform closely: their major version matches the Camunda minor version, so version 10 of an SDK corresponds to Camunda 8.10. Community clients for Go and Rust from the Zeebe era still exist, but they are not part of the product and lag behind the REST API.
+
+## Where to go next
+
+The [Reliability](/knowledge/camunda/camunda-8/reliability/) chapter goes deeper into retries, incidents and backpressure, and the [Testing](/knowledge/camunda/camunda-8/testing/) chapter shows how to test workers and models together with Camunda Process Test. Runnable examples for this chapter will be published in a separate repository and linked here.
+
+## Sources
+
+- [Camunda Spring Boot Starter: getting started and configuration](https://docs.camunda.io/docs/apis-tools/camunda-spring-boot-starter/getting-started/)
+- [Job workers](https://docs.camunda.io/docs/components/concepts/job-workers/)
+- [Camunda 8.8 APIs and tools migration guide](https://docs.camunda.io/docs/8.8/apis-tools/migration-manuals/)
+- [Introducing the enhanced Camunda SDK portfolio](https://camunda.com/blog/2026/04/introducing-camunda-enhanced-sdk-portfolio/) (Camunda blog, April 2026)
