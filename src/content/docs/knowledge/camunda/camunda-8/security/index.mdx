@@ -1,0 +1,97 @@
+---
+title: "Security and multi-tenancy"
+description: "How Camunda 8.10 decides who may do what: authentication with OIDC, users, groups, roles and mapping rules, fine-grained authorizations, Management Identity, logical and physical tenants, and secrets."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+A process engine sees a lot: customer data in variables, decisions about money, tasks that only certain people may complete. Security in Camunda 8 is therefore not one setting but a few layers that answer different questions. Who is this, a person or an application? What may they see and do? Which part of the data belongs to which organisation or team? And where do passwords and keys for other systems live? This chapter describes how Camunda 8.10 answers each of them, with the changes that came with the unified identity model of 8.8 and the physical tenants of 8.10.
+
+<AtAGlance facts={[
+  { term: 'Authentication', value: 'OIDC with your identity provider in production; basic authentication for development' },
+  { term: 'In the cluster', value: '<strong>Admin</strong> manages users, groups, roles, mapping rules, authorizations and tenants' },
+  { term: 'Outside the cluster', value: '<strong>Management Identity</strong> secures the Hub, Optimize and the management components' },
+  { term: 'Tenancy', value: 'logical tenants inside one cluster; physical tenants with full isolation since 8.10' },
+]} />
+
+## From request to permission
+
+Every call to the orchestration cluster, whether it comes from a person in Operate or a worker using the REST API, goes through the same chain.
+
+<Steps>
+
+1. **Authentication.** The caller presents a token from the identity provider, issued through OIDC, or basic credentials in a development setup. People log in through the browser; applications use the client credentials flow.
+
+2. **Mapping to identities.** Mapping rules turn claims in the token, such as a group or an application ID, into membership in Camunda groups and roles. This is how an Entra ID or Keycloak group becomes "claims handlers" in Camunda without maintaining users twice.
+
+3. **Authorization.** The cluster checks whether one of the caller&apos;s users, groups, roles or mapping rules holds a permission for the resource: for example, creating instances of a given process definition, reading its instances, or completing user tasks.
+
+4. **Tenant check.** If multi-tenancy is enabled, the request is limited to the tenants assigned to the caller.
+
+</Steps>
+
+Since 8.10, the cluster also starts when the identity provider is temporarily unavailable, and OIDC diagnostics can be enabled to explain why a token is rejected, which saves a lot of time during the first setup with a corporate identity provider.
+
+## Authorizations
+
+Authorizations are fine-grained: they combine an owner (user, group, role, mapping rule or application), a resource type with a specific resource or a wildcard, and a set of permissions. The table shows typical combinations for an ordinary team.
+
+| Who | Resource | Permissions | Why |
+| --- | --- | --- | --- |
+| Order service (application) | Process definition `order` | Create process instance | It may start orders, nothing else |
+| Payment worker (application) | Process definitions used by payment tasks | Update process instance for jobs | Activate and complete its jobs |
+| Claims handlers (group) | Process definition `claim` | Read user tasks, update user tasks | Work on their tasks in Tasklist |
+| Operations team (role) | All process definitions | Read instances, update instances | Repair incidents in Operate |
+| Analysts (role) | All process definitions | Read only | Look, but not change |
+
+<Rule>
+Give each application its own client and only the permissions its job requires; never share one client between services.
+</Rule>
+
+A separate client per service has a second benefit: logs and audit entries show which application did what, and a leaked credential can be revoked without touching the others.
+
+## Management Identity
+
+The components outside the orchestration cluster, the Hub, Optimize and, in Self-Managed, the management side of the platform, are secured by Management Identity, which works with Keycloak or directly with an external OIDC provider. It manages access to these applications and their roles. In SaaS, the roles at organisation level in 8.10 are Member, Analyst, Organization Admin and DevOps, and each cluster can use its own identity provider.
+
+## Logical and physical tenants
+
+Multi-tenancy is about separating data of different customers, business units or countries that share a platform. Camunda 8.10 offers two models.
+
+<Compare kind="options" wrong="Logical tenants" right="Physical tenants">
+  <div slot="weaker">
+    <p>One cluster, with a tenant ID on every deployed resource, instance and task. Applications and users are assigned to tenants and see only their data. It is light and cheap: one cluster to operate, one set of web apps. The isolation is in the data, not in the runtime, so a noisy tenant can affect the others, and all tenants share one identity setup.</p>
+  </div>
+  <div slot="better">
+    <p>New in 8.10: each tenant has its own APIs, web apps, roles, mapping rules and identity provider, served under its own path. The isolation is much stronger, closer to separate clusters, while the platform is still operated as one installation and appears in the Hub as separate environments. It suits regulated industries and service providers that host Camunda for several clients.</p>
+  </div>
+</Compare>
+
+Whichever model is used, tenancy has to be designed together with the processes: the tenant determines where a process is deployed, which workers serve it and which messages may reach it. Adding it to a running platform later is possible, but it touches every client.
+
+## Secrets
+
+Passwords and keys for other systems, used mainly by connectors, are never stored in models. In Self-Managed 8.10 they can come from AWS Secrets Manager or Google Cloud Secret Manager through workload identity, with a file-based provider meant for development; HashiCorp Vault and Azure Key Vault are not yet supported. In SaaS, secrets are managed in the console. The [integrations chapter](/knowledge/camunda/camunda-8/integrations/#secrets-and-credentials) shows how models refer to them.
+
+## Common security mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| One client with full rights for all services | A leak in one service exposes everything | One client per service, minimal permissions |
+| Personal data in variables without need | It is visible in Operate, exported to secondary storage and kept for the retention period | Store references, mask or encrypt sensitive fields |
+| Users maintained by hand in Camunda | Leavers keep access | Map identity provider groups with mapping rules |
+| Logical tenants used where contracts require hard isolation | Audit findings, costly redesign | Use physical tenants or separate clusters from the start |
+| Basic authentication left on outside development | Weak, unaudited access | Use OIDC in every shared environment |
+
+## Sources
+
+- [Orchestration Cluster identity and authorizations](https://docs.camunda.io/docs/components/concepts/access-control/authorizations/)
+- [Mapping rules](https://docs.camunda.io/docs/components/concepts/access-control/mapping-rules/)
+- [Multi-tenancy](https://docs.camunda.io/docs/components/concepts/multi-tenancy/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

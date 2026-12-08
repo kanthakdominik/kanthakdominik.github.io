@@ -1,0 +1,97 @@
+---
+title: "Bezpieczeństwo i multi-tenancy"
+description: "Jak Camunda 8.10 decyduje, kto może co zrobić: uwierzytelnianie przez OIDC, użytkownicy, grupy, role i reguły mapowania, szczegółowe autoryzacje, Management Identity, tenanci logiczni i fizyczni oraz sekrety."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Silnik procesów widzi dużo: dane klientów w zmiennych, decyzje o pieniądzach, zadania, które mogą wykonać tylko określone osoby. Bezpieczeństwo w Camundzie 8 nie jest więc jednym ustawieniem, tylko kilkoma warstwami, które odpowiadają na różne pytania. Kto to jest, człowiek czy aplikacja? Co może zobaczyć i zrobić? Która część danych należy do której organizacji albo którego zespołu? I gdzie żyją hasła i klucze do innych systemów? Ten rozdział opisuje, jak Camunda 8.10 odpowiada na każde z nich, razem ze zmianami, które przyniósł ujednolicony model tożsamości z 8.8 i fizyczni tenanci z 8.10.
+
+<AtAGlance facts={[
+  { term: 'Uwierzytelnianie', value: 'OIDC z twoim dostawcą tożsamości na produkcji; uwierzytelnianie basic do programowania' },
+  { term: 'W klastrze', value: '<strong>Admin</strong> zarządza użytkownikami, grupami, rolami, regułami mapowania, autoryzacjami i tenantami' },
+  { term: 'Poza klastrem', value: '<strong>Management Identity</strong> zabezpiecza Hub, Optimize i komponenty zarządzające' },
+  { term: 'Tenancy', value: 'tenanci logiczni w jednym klastrze; fizyczni z pełną izolacją od 8.10' },
+]} />
+
+## Od żądania do uprawnienia
+
+Każde wywołanie klastra orkiestracji, niezależnie od tego, czy pochodzi od człowieka w Operate, czy od workera korzystającego z REST API, przechodzi przez ten sam łańcuch.
+
+<Steps>
+
+1. **Uwierzytelnienie.** Wywołujący przedstawia token od dostawcy tożsamości wydany przez OIDC albo, w konfiguracji deweloperskiej, dane logowania basic. Ludzie logują się przez przeglądarkę; aplikacje używają przepływu client credentials.
+
+2. **Mapowanie na tożsamości.** Reguły mapowania zamieniają roszczenia (claims) w tokenie, takie jak grupa czy ID aplikacji, na członkostwo w grupach i rolach Camundy. Tak grupa z Entra ID albo Keycloaka staje się w Camundzie „obsługą reklamacji” bez podwójnego utrzymywania użytkowników.
+
+3. **Autoryzacja.** Klaster sprawdza, czy któryś z użytkowników, grup, ról lub reguł mapowania wywołującego ma uprawnienie do zasobu: na przykład do tworzenia instancji danej definicji procesu, odczytu jej instancji albo kończenia zadań użytkownika.
+
+4. **Sprawdzenie tenanta.** Jeśli multi-tenancy jest włączone, żądanie zostaje ograniczone do tenantów przypisanych wywołującemu.
+
+</Steps>
+
+Od 8.10 klaster startuje także wtedy, gdy dostawca tożsamości jest chwilowo niedostępny, a diagnostykę OIDC można włączyć, żeby wyjaśniała, dlaczego token został odrzucony, co oszczędza mnóstwo czasu przy pierwszej konfiguracji z firmowym dostawcą tożsamości.
+
+## Autoryzacje
+
+Autoryzacje są szczegółowe: łączą właściciela (użytkownika, grupę, rolę, regułę mapowania albo aplikację), typ zasobu z konkretnym zasobem albo symbolem wieloznacznym oraz zestaw uprawnień. Tabela pokazuje typowe połączenia dla zwykłego zespołu.
+
+| Kto | Zasób | Uprawnienia | Po co |
+| --- | --- | --- | --- |
+| Usługa zamówień (aplikacja) | Definicja procesu `order` | Tworzenie instancji procesu | Może uruchamiać zamówienia i nic więcej |
+| Worker płatności (aplikacja) | Definicje procesów używane przez zadania płatności | Aktualizacja instancji procesu dla jobów | Aktywowanie i kończenie swoich jobów |
+| Obsługa reklamacji (grupa) | Definicja procesu `claim` | Odczyt i aktualizacja zadań użytkownika | Praca nad swoimi zadaniami w Tasklist |
+| Zespół utrzymania (rola) | Wszystkie definicje procesów | Odczyt i aktualizacja instancji | Naprawa incydentów w Operate |
+| Analitycy (rola) | Wszystkie definicje procesów | Tylko odczyt | Patrzeć, ale nie zmieniać |
+
+<Rule>
+Każda aplikacja powinna mieć własnego klienta i tylko te uprawnienia, których wymaga jej zadanie; nigdy nie współdziel jednego klienta między usługami.
+</Rule>
+
+Osobny klient dla każdej usługi ma drugą zaletę: logi i wpisy audytu pokazują, która aplikacja co zrobiła, a wyciekłe poświadczenie można unieważnić bez ruszania pozostałych.
+
+## Management Identity
+
+Komponenty poza klastrem orkiestracji, czyli Hub, Optimize oraz w Self-Managed część zarządzająca platformą, zabezpiecza Management Identity, które współpracuje z Keycloakiem albo bezpośrednio z zewnętrznym dostawcą OIDC. Zarządza ono dostępem do tych aplikacji i ich rolami. W SaaS role na poziomie organizacji w 8.10 to Member, Analyst, Organization Admin i DevOps, a każdy klaster może korzystać z własnego dostawcy tożsamości.
+
+## Tenanci logiczni i fizyczni
+
+Multi-tenancy służy do rozdzielenia danych różnych klientów, jednostek biznesowych albo krajów, które dzielą jedną platformę. Camunda 8.10 oferuje dwa modele.
+
+<Compare kind="options" wrong="Tenanci logiczni" right="Tenanci fizyczni">
+  <div slot="weaker">
+    <p>Jeden klaster, z ID tenanta na każdym wdrożonym zasobie, instancji i zadaniu. Aplikacje i użytkownicy są przypisani do tenantów i widzą tylko swoje dane. To rozwiązanie lekkie i tanie: jeden klaster do utrzymania, jeden zestaw aplikacji webowych. Izolacja dotyczy danych, a nie środowiska uruchomieniowego, więc hałaśliwy tenant może wpływać na pozostałych, a wszyscy dzielą jedną konfigurację tożsamości.</p>
+  </div>
+  <div slot="better">
+    <p>Nowość w 8.10: każdy tenant ma własne API, aplikacje webowe, role, reguły mapowania i dostawcę tożsamości, udostępniane pod własną ścieżką. Izolacja jest znacznie silniejsza, bliższa osobnym klastrom, a platforma nadal jest utrzymywana jako jedna instalacja i pojawia się w Hubie jako osobne środowiska. Pasuje do branż regulowanych i dostawców usług, którzy hostują Camundę dla kilku klientów.</p>
+  </div>
+</Compare>
+
+Niezależnie od modelu tenancy trzeba projektować razem z procesami: tenant określa, gdzie proces jest wdrażany, które workery go obsługują i które komunikaty mogą do niego dotrzeć. Dodanie go później do działającej platformy jest możliwe, ale dotyka każdego klienta.
+
+## Sekrety
+
+Hasła i klucze do innych systemów, używane głównie przez konektory, nigdy nie są przechowywane w modelach. W Self-Managed 8.10 mogą pochodzić z AWS Secrets Manager albo Google Cloud Secret Manager przez workload identity, a dostawca oparty na plikach jest przeznaczony do programowania; HashiCorp Vault i Azure Key Vault nie są jeszcze wspierane. W SaaS sekrety zarządza się w konsoli. [Rozdział o integracjach](/pl/knowledge/camunda/camunda-8/integrations/#sekrety-i-poświadczenia) pokazuje, jak modele się do nich odwołują.
+
+## Typowe błędy bezpieczeństwa
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Jeden klient z pełnymi prawami dla wszystkich usług | Wyciek w jednej usłudze odsłania wszystko | Jeden klient na usługę, minimalne uprawnienia |
+| Dane osobowe w zmiennych bez potrzeby | Są widoczne w Operate, eksportowane do secondary storage i przechowywane przez cały okres retencji | Przechowywać odwołania, maskować albo szyfrować wrażliwe pola |
+| Użytkownicy utrzymywani ręcznie w Camundzie | Osoby, które odeszły, zachowują dostęp | Mapować grupy dostawcy tożsamości regułami mapowania |
+| Tenanci logiczni tam, gdzie umowy wymagają twardej izolacji | Uwagi audytu, kosztowne przeprojektowanie | Od początku użyć tenantów fizycznych albo osobnych klastrów |
+| Uwierzytelnianie basic pozostawione poza programowaniem | Słaby, nieaudytowany dostęp | Używać OIDC w każdym współdzielonym środowisku |
+
+## Źródła
+
+- [Tożsamość i autoryzacje w Orchestration Cluster](https://docs.camunda.io/docs/components/concepts/access-control/authorizations/)
+- [Mapping rules](https://docs.camunda.io/docs/components/concepts/access-control/mapping-rules/)
+- [Multi-tenancy](https://docs.camunda.io/docs/components/concepts/multi-tenancy/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
