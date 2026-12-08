@@ -1,0 +1,107 @@
+---
+title: "Adopting Camunda"
+description: "How an organisation gets from a first Camunda project to process orchestration as a shared capability: the stages, the six areas that decide success, the platform team, measuring value and introducing AI agents."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Most Camunda projects that disappoint do not fail because of the engine. They fail because the first project was chosen badly, because nobody owned the platform after go-live, or because two years later nobody could say what the automation had achieved. This page is about that side of the work: how an organisation moves from one team trying Camunda to process orchestration as something many teams use with confidence. It is written from what I have seen in projects and in conversations with clients, and it is deliberately opinionated.
+
+<AtAGlance facts={[
+  { term: 'Typical path', value: 'First project → second and third team → shared platform → orchestration as a standard capability' },
+  { term: 'What decides success', value: 'Vision, people, platform, delivery, measurement and, increasingly, AI' },
+  { term: 'Most common mistake', value: 'Choosing a first project that is either trivial or the most critical process in the company' },
+  { term: 'Who owns the platform', value: 'A small platform team or centre of excellence, not every project on its own' },
+]} />
+
+## The stages of adoption
+
+Organisations rarely plan their adoption in stages, but almost all of them go through the same ones. Knowing where you are helps to decide what to invest in next, because what helps in one stage is a waste in another.
+
+<Steps>
+
+1. **The first project proves that it works.** One team automates one process end to end and takes it to production. The goal is not scale but evidence: a running process, a measurable result and a team that has learned the tool.
+
+2. **The second and third teams start, and copy the first.** Other teams see the result and start their own projects. This is the stage where inconsistent models, duplicated integration code and several small clusters appear, unless someone shares what the first team learned.
+
+3. **A shared platform and a small central team emerge.** The organisation decides to run Camunda once, for everybody, and assigns a few people to own the platform, templates, guidelines and training. Projects get faster because they stop solving the same problems.
+
+4. **Orchestration becomes a standard capability.** New projects consider process orchestration as a matter of course, business and IT discuss processes in BPMN, and the value of the automated processes is reported regularly. At this stage the central team mostly enables others and rarely builds processes itself.
+
+</Steps>
+
+Skipping stages almost never works. A large organisation that starts with a central team, a platform and guidelines before a single process runs in production usually builds a platform for imagined needs. A company that stays in stage two for years ends up with a dozen inconsistent installations that nobody wants to upgrade.
+
+## Six areas that decide success
+
+Looking back at projects, I find that the outcome is decided in six areas. The table describes each one with the question I ask in a first workshop and the sign that the area is in trouble.
+
+| Area | The question to ask | A sign of trouble |
+| --- | --- | --- |
+| Vision | Which business outcome should orchestration improve in the next year, and who sponsors it? | "We want to use Camunda" is the goal, not a result for the business |
+| People | Who owns each process, who owns the platform, and who speaks for orchestration in the business? | Process ownership ends at go-live; nobody can change a model without the original developer |
+| Technology | Is there one platform with shared templates, connectors and guidelines, or does each team start from zero? | Several clusters in different versions, each team with its own worker framework |
+| Delivery | How does a process get from an idea to production, and how is it operated afterwards? | Models are drawn once for requirements and never match the running process |
+| Measurement | Which numbers show that the automated processes are better than before? | Nobody can say how long a case took before automation, so no improvement can be shown |
+| AI and automation | Where can AI agents take over work, and how are they controlled? | Agents are tried in isolated experiments with no orchestration, monitoring or human fallback |
+
+The areas depend on each other. Measurement needs a vision that says what to measure; a platform needs people who own it; and AI agents without a delivery process and monitoring stay experiments. That is why I rarely recommend working on only one area at a time.
+
+## Choosing the first project
+
+The first project shapes how the organisation sees Camunda for years, so it deserves more care than it usually gets. A good first project is a process that matters to the business, so that success is noticed, but is not so critical that every delay becomes an escalation. It involves a few systems and some human work, so that the team learns integration and user tasks, and it can reach production within a few months.
+
+<Compare wrong="A showcase or a crown jewel" right="A real, bounded process">
+  <div slot="weaker">
+    <p>Either a toy process that proves nothing, such as a two-step approval nobody needed, or the most critical and most complex process in the company, where a learning team meets the highest expectations. Both leave the organisation without a convincing result.</p>
+  </div>
+  <div slot="better">
+    <p>A process with visible pain today, for example long cycle times or many manual hand-overs, with three to six systems and a business owner who wants it fixed. It goes live in three to six months and gives numbers that can be compared with the time before.</p>
+  </div>
+</Compare>
+
+## The platform team
+
+From the third or fourth project on, someone has to own Camunda as a platform. In most organisations this is a small team of two to five people, sometimes called a centre of excellence. Its job is not to build every process but to make building processes easy: it runs the clusters, maintains element templates and shared connectors, writes the modelling and coding guidelines, reviews the first models of new teams and trains people. How much it does itself and how much it leaves to project teams is the main design decision.
+
+<Compare wrong="Central delivery" right="Enablement" kind="options">
+  <div slot="weaker">
+    <p>The central team builds the processes for the business units. This gives consistent quality early on and suits organisations with few, large processes, but the team becomes a bottleneck as demand grows.</p>
+  </div>
+  <div slot="better">
+    <p>Project teams build their own processes on the shared platform, and the central team provides tools, guidelines, reviews and help. This scales better and suits organisations with many teams, but needs mature teams and good guidelines.</p>
+  </div>
+</Compare>
+
+Most organisations I work with start closer to central delivery and move towards enablement as more teams become able to work on their own. The mistake is not choosing one model; it is never deciding and leaving each project to work out who is responsible for the platform.
+
+<Rule>
+A platform without an owner becomes a liability at the first upgrade. Assign the owner before the second team goes to production.
+</Rule>
+
+## Measuring value
+
+Process orchestration has one advantage over many other IT investments: the engine records every step of every case, so the data for measuring value exists by default. What is often missing is a baseline from before automation and an agreement on which numbers matter. The numbers I use most are cycle time from start to end, the share of cases that finish without human intervention, the number of incidents and manual repairs, and the time spent by people per case. Optimize can report all of them for automated processes; the hard part is collecting comparable numbers for the old way of working before it disappears.
+
+That is why I ask for a baseline at the start of every first project, even a rough one taken from tickets, emails or a sample of cases. Six months later, "cycle time went from eleven days to two" convinces a sponsor far more than any description of the architecture.
+
+## Introducing AI agents
+
+Since Camunda added AI agents as part of BPMN processes, adoption has a new dimension. The tempting approach is to let agents do whole processes on their own. The approach that works is to let them do well-defined parts of processes that the engine controls: an agent classifies a document, gathers information or drafts a reply, while the process decides what happens with the result, when a person has to look at it, and what happens if the agent fails or takes too long. Agents also need the same things as other parts of a process, namely tests, monitoring and a person responsible, and in addition a budget for model usage and clear rules about which data they may see.
+
+The [agentic orchestration](/knowledge/camunda/camunda-8/ai-agents/) chapter of the Camunda 8 knowledge base explains how this is modelled and built. For adoption, the important point is that AI does not replace the other five areas. It depends on them: without a platform, a delivery process and measurement, agents remain demos.
+
+## Further reading
+
+Camunda publishes its own adoption framework, organised around similar drivers, together with free courses in Camunda Academy; it is a useful complement to this page. The [decision guide](/knowledge/camunda/decision-guide/) covers the questions that come before adoption, and the Camunda 8 chapters on [Optimize](/knowledge/camunda/camunda-8/optimize/) and [good practices](/knowledge/camunda/camunda-8/good-practices/) go deeper into measurement and into the guidelines that a platform team maintains.
+
+## Sources
+
+- [Camunda Academy](https://academy.camunda.com/), courses on the Camunda adoption framework
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/) (agent monitoring in Operate and Optimize)

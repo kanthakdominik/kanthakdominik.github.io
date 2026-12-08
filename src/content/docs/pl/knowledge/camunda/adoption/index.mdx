@@ -1,0 +1,107 @@
+---
+title: "Wdrażanie Camundy w organizacji"
+description: "Jak organizacja przechodzi od pierwszego projektu z Camundą do orkiestracji procesów jako wspólnej kompetencji: etapy, sześć obszarów, które decydują o sukcesie, zespół platformowy, mierzenie wartości i wprowadzanie agentów AI."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Większość projektów z Camundą, które rozczarowują, nie zawodzi przez silnik. Zawodzą, bo źle wybrano pierwszy projekt, bo po starcie produkcyjnym nikt nie był właścicielem platformy albo bo dwa lata później nikt nie potrafił powiedzieć, co automatyzacja dała. Ta strona dotyczy właśnie tej strony pracy: jak organizacja przechodzi od jednego zespołu, który próbuje Camundy, do orkiestracji procesów, z której wiele zespołów korzysta pewnie. Jest napisana na podstawie tego, co widziałem w projektach i w rozmowach z klientami, i celowo przedstawia konkretne stanowisko.
+
+<AtAGlance facts={[
+  { term: 'Typowa droga', value: 'Pierwszy projekt → drugi i trzeci zespół → wspólna platforma → orkiestracja jako standardowa kompetencja' },
+  { term: 'Co decyduje o sukcesie', value: 'Wizja, ludzie, platforma, dostarczanie, mierzenie i coraz częściej AI' },
+  { term: 'Najczęstszy błąd', value: 'Pierwszy projekt albo trywialny, albo najbardziej krytyczny proces w firmie' },
+  { term: 'Kto jest właścicielem platformy', value: 'Mały zespół platformowy albo centrum kompetencji, a nie każdy projekt z osobna' },
+]} />
+
+## Etapy wdrażania
+
+Organizacje rzadko planują wdrożenie etapami, ale prawie wszystkie przechodzą przez te same etapy. Wiedza o tym, gdzie się jest, pomaga zdecydować, w co inwestować dalej, bo to, co pomaga na jednym etapie, na innym jest stratą.
+
+<Steps>
+
+1. **Pierwszy projekt udowadnia, że to działa.** Jeden zespół automatyzuje jeden proces od początku do końca i wprowadza go na produkcję. Celem nie jest skala, lecz dowód: działający proces, mierzalny wynik i zespół, który nauczył się narzędzia.
+
+2. **Startują drugi i trzeci zespół i kopiują pierwszy.** Inne zespoły widzą efekt i zaczynają własne projekty. To etap, na którym pojawiają się niespójne modele, zdublowany kod integracji i kilka małych klastrów, chyba że ktoś dzieli się tym, czego nauczył się pierwszy zespół.
+
+3. **Powstaje wspólna platforma i mały zespół centralny.** Organizacja decyduje, że Camunda działa raz, dla wszystkich, i wyznacza kilka osób jako właścicieli platformy, szablonów, wytycznych i szkoleń. Projekty przyspieszają, bo przestają rozwiązywać te same problemy.
+
+4. **Orkiestracja staje się standardową kompetencją.** Nowe projekty naturalnie rozważają orkiestrację procesów, biznes i IT rozmawiają o procesach w BPMN, a wartość zautomatyzowanych procesów jest regularnie raportowana. Na tym etapie zespół centralny głównie umożliwia pracę innym i rzadko sam buduje procesy.
+
+</Steps>
+
+Przeskakiwanie etapów prawie nigdy się nie udaje. Duża organizacja, która zaczyna od zespołu centralnego, platformy i wytycznych, zanim jakikolwiek proces działa na produkcji, zwykle buduje platformę pod wyobrażone potrzeby. Firma, która latami zostaje na drugim etapie, kończy z tuzinem niespójnych instalacji, których nikt nie chce aktualizować.
+
+## Sześć obszarów, które decydują o sukcesie
+
+Patrząc wstecz na projekty, widzę, że o wyniku decyduje sześć obszarów. Tabela opisuje każdy z nich pytaniem, które zadaję na pierwszych warsztatach, i sygnałem, że w obszarze jest problem.
+
+| Obszar | Pytanie | Sygnał problemu |
+| --- | --- | --- |
+| Wizja | Który wynik biznesowy ma poprawić orkiestracja w najbliższym roku i kto jest sponsorem? | Celem jest „chcemy używać Camundy”, a nie wynik dla biznesu |
+| Ludzie | Kto jest właścicielem każdego procesu, kto platformy i kto mówi w imieniu orkiestracji w biznesie? | Odpowiedzialność za proces kończy się na starcie produkcyjnym; nikt nie zmieni modelu bez pierwotnego autora |
+| Technologia | Czy jest jedna platforma ze wspólnymi szablonami, konektorami i wytycznymi, czy każdy zespół zaczyna od zera? | Kilka klastrów w różnych wersjach, każdy zespół z własnym frameworkiem workerów |
+| Dostarczanie | Jak proces przechodzi od pomysłu do produkcji i jak jest potem utrzymywany? | Modele rysuje się raz na potrzeby wymagań i nigdy nie odpowiadają działającemu procesowi |
+| Mierzenie | Które liczby pokazują, że zautomatyzowane procesy są lepsze niż wcześniej? | Nikt nie wie, ile trwała sprawa przed automatyzacją, więc nie da się pokazać poprawy |
+| AI i automatyzacja | Gdzie agenci AI mogą przejąć pracę i jak są kontrolowani? | Agentów testuje się w odizolowanych eksperymentach, bez orkiestracji, monitoringu i ścieżki dla człowieka |
+
+Obszary zależą od siebie. Mierzenie wymaga wizji, która mówi, co mierzyć; platforma wymaga ludzi, którzy są jej właścicielami; a agenci AI bez procesu dostarczania i monitoringu pozostają eksperymentami. Dlatego rzadko polecam pracę nad tylko jednym obszarem naraz.
+
+## Wybór pierwszego projektu
+
+Pierwszy projekt na lata kształtuje to, jak organizacja postrzega Camundę, więc zasługuje na więcej uwagi, niż zwykle dostaje. Dobry pierwszy projekt to proces ważny dla biznesu, żeby sukces został zauważony, ale nie tak krytyczny, żeby każde opóźnienie stawało się eskalacją. Obejmuje kilka systemów i trochę pracy ludzkiej, żeby zespół nauczył się integracji i zadań użytkownika, i może trafić na produkcję w ciągu kilku miesięcy.
+
+<Compare wrong="Wizytówka albo klejnot w koronie" right="Prawdziwy, ograniczony proces">
+  <div slot="weaker">
+    <p>Albo zabawkowy proces, który niczego nie dowodzi, na przykład dwuetapowa akceptacja, której nikt nie potrzebował, albo najbardziej krytyczny i najbardziej złożony proces w firmie, w którym uczący się zespół trafia na najwyższe oczekiwania. Oba zostawiają organizację bez przekonującego wyniku.</p>
+  </div>
+  <div slot="better">
+    <p>Proces, który dziś wyraźnie boli, na przykład długim czasem realizacji albo wieloma ręcznymi przekazaniami, z trzema do sześciu systemów i właścicielem biznesowym, który chce go naprawić. Trafia na produkcję w trzy do sześciu miesięcy i daje liczby, które da się porównać z wcześniejszym stanem.</p>
+  </div>
+</Compare>
+
+## Zespół platformowy
+
+Od trzeciego czy czwartego projektu ktoś musi być właścicielem Camundy jako platformy. W większości organizacji jest to mały zespół, od dwóch do pięciu osób, czasem nazywany centrum kompetencji. Jego zadaniem nie jest budowanie każdego procesu, lecz ułatwienie ich budowania: utrzymuje klastry, szablony elementów i wspólne konektory, pisze wytyczne modelowania i programowania, przegląda pierwsze modele nowych zespołów i szkoli ludzi. Główna decyzja projektowa dotyczy tego, ile robi sam, a ile zostawia zespołom projektowym.
+
+<Compare wrong="Dostarczanie centralne" right="Umożliwianie" kind="options">
+  <div slot="weaker">
+    <p>Zespół centralny buduje procesy dla jednostek biznesowych. Daje to od początku spójną jakość i pasuje organizacjom z kilkoma dużymi procesami, ale wraz ze wzrostem zapotrzebowania zespół staje się wąskim gardłem.</p>
+  </div>
+  <div slot="better">
+    <p>Zespoły projektowe budują własne procesy na wspólnej platformie, a zespół centralny zapewnia narzędzia, wytyczne, przeglądy i pomoc. To skaluje się lepiej i pasuje organizacjom z wieloma zespołami, ale wymaga dojrzałych zespołów i dobrych wytycznych.</p>
+  </div>
+</Compare>
+
+Większość organizacji, z którymi pracuję, zaczyna bliżej dostarczania centralnego i przesuwa się w stronę umożliwiania, w miarę jak kolejne zespoły potrafią pracować samodzielnie. Błędem nie jest wybór któregoś modelu; błędem jest nigdy go nie wybrać i zostawić każdemu projektowi ustalanie, kto odpowiada za platformę.
+
+<Rule>
+Platforma bez właściciela staje się obciążeniem przy pierwszej aktualizacji. Wyznacz właściciela, zanim drugi zespół wejdzie na produkcję.
+</Rule>
+
+## Mierzenie wartości
+
+Orkiestracja procesów ma jedną przewagę nad wieloma innymi inwestycjami w IT: silnik zapisuje każdy krok każdej sprawy, więc dane do mierzenia wartości istnieją domyślnie. Często brakuje natomiast punktu odniesienia sprzed automatyzacji i uzgodnienia, które liczby się liczą. Najczęściej używam czasu realizacji od początku do końca, odsetka spraw kończących się bez udziału człowieka, liczby incydentów i ręcznych napraw oraz czasu pracy ludzi na sprawę. Optimize potrafi raportować je wszystkie dla zautomatyzowanych procesów; trudność polega na zebraniu porównywalnych liczb dla starego sposobu pracy, zanim on zniknie.
+
+Dlatego na początku każdego pierwszego projektu proszę o punkt odniesienia, nawet przybliżony, zebrany ze zgłoszeń, maili albo próbki spraw. Pół roku później zdanie „czas realizacji spadł z jedenastu dni do dwóch” przekonuje sponsora znacznie bardziej niż jakikolwiek opis architektury.
+
+## Wprowadzanie agentów AI
+
+Odkąd Camunda dodała agentów AI jako część procesów BPMN, wdrażanie ma nowy wymiar. Kuszące podejście to pozwolić agentom samodzielnie wykonywać całe procesy. Podejście, które działa, to powierzać im dobrze określone części procesów kontrolowanych przez silnik: agent klasyfikuje dokument, zbiera informacje albo przygotowuje szkic odpowiedzi, a proces decyduje, co dzieje się z wynikiem, kiedy musi spojrzeć na niego człowiek i co się dzieje, gdy agent zawiedzie albo działa za długo. Agenci potrzebują tego samego co inne części procesu, czyli testów, monitoringu i osoby odpowiedzialnej, a dodatkowo budżetu na użycie modeli i jasnych zasad, jakie dane mogą widzieć.
+
+Rozdział [Agentic orchestration](/pl/knowledge/camunda/camunda-8/ai-agents/) w bazie wiedzy Camundy 8 wyjaśnia, jak się to modeluje i buduje. Dla wdrażania ważne jest to, że AI nie zastępuje pozostałych pięciu obszarów. Zależy od nich: bez platformy, procesu dostarczania i mierzenia agenci pozostają demonstracjami.
+
+## Dalsza lektura
+
+Camunda publikuje własny framework wdrażania, zbudowany wokół podobnych obszarów, razem z darmowymi kursami w Camunda Academy; to dobre uzupełnienie tej strony. [Przewodnik decyzyjny](/pl/knowledge/camunda/decision-guide/) omawia pytania poprzedzające wdrażanie, a rozdziały Camundy 8 o [Optimize](/pl/knowledge/camunda/camunda-8/optimize/) i [dobrych praktykach](/pl/knowledge/camunda/camunda-8/good-practices/) wchodzą głębiej w mierzenie i w wytyczne, które utrzymuje zespół platformowy.
+
+## Źródła
+
+- [Camunda Academy](https://academy.camunda.com/), kursy o frameworku wdrażania Camundy
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/) (monitoring agentów w Operate i Optimize)
