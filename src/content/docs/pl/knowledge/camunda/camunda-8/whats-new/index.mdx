@@ -1,0 +1,102 @@
+---
+title: "Co nowego"
+description: "Co przyniosła każda wersja Camundy 8, od 8.0 w 2022 roku do 8.10 w 2026, co szczegółowo zmieniło się w 8.10, co usunięto oraz które wersje Javy, Spring Boota, wyszukiwarek i Helma wspiera 8.10."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import Timeline from '../../../../../../../components/Timeline.astro';
+
+Camunda 8 zmieniła się w cztery lata bardziej niż wiele produktów w dziesięć. Rdzeń silnika pozostał ten sam, ale platformę wokół niego przebudowano: aplikacje webowe połączyły się w jeden klaster orkiestracji, API zostały ujednolicone, klient Javy zmienił nazwę, relacyjna baza danych stała się opcją, a agenci AI stali się częścią modelu. Dla każdego, kto dołącza do projektu na starszej wersji albo planuje aktualizację, wiedza o tym, co pojawiło się kiedy, wyjaśnia wiele z tego, co znajduje w kodzie i konfiguracji. Ten rozdział jest aktualizowany z każdą nową wersją minor.
+
+<AtAGlance facts={[
+  { term: 'Bieżąca wersja', value: 'Camunda 8.10, wydana 13 października 2026' },
+  { term: 'Rytm', value: 'nowa wersja minor każdego kwietnia i października, każda utrzymywana przez 18 miesięcy' },
+  { term: 'Nadal utrzymywane', value: '8.8 do kwietnia 2027, 8.9 do października 2027, 8.10 do kwietnia 2028' },
+  { term: 'Ścieżka aktualizacji', value: 'w Self-Managed o jedną wersję minor na raz' },
+]} />
+
+## Wersja po wersji
+
+<Timeline items={[
+  { date: 'Kwiecień 2022', track: 'c8', title: 'Camunda 8.0', text: 'Ogólna dostępność jako SaaS i Self-Managed: Zeebe z DMN, Operate, Tasklist, Optimize, Identity oparte na Keycloaku, oficjalne charty Helm i pierwsze konektory jako developer preview.' },
+  { date: 'Październik 2022', track: 'c8', title: 'Camunda 8.1', text: 'Bramka inkluzywna i końcowe zdarzenie zakończenia, modyfikacja instancji w Operate, Connector SDK, eksperymentalne kopie zapasowe na gorąco i Web Modeler dla Self-Managed w wersji beta.' },
+  { date: 'Kwiecień 2023', track: 'c8', title: 'Camunda 8.2', text: 'Przychodzące konektory webhook, gotowy na produkcję Web Modeler Self-Managed, obrazy ARM64, wsparcie Helma na Azure i Google Cloud oraz tryb Play w modelerze w wersji alfa.' },
+  { date: 'Październik 2023', track: 'c8', title: 'Camunda 8.3', text: 'Multi-tenancy dla Self-Managed, Camunda Marketplace, API Tasklist dla własnych interfejsów zadań, publiczne formularze startowe i API Web Modelera dla CI/CD.' },
+  { date: 'Styczeń 2024', track: 'c8', title: 'Camunda 8.4', text: 'Migracja instancji procesów, wsparcie Amazon OpenSearch, własny dostawca OIDC do uwierzytelniania, skalowanie brokerów oraz formularze podpinane po ID z nowymi komponentami.' },
+  { date: 'Kwiecień 2024', track: 'c8', title: 'Camunda 8.5', text: 'Zdarzenia kompensacji, konfiguracja w dwóch regionach, aktualizacje kroczące Zeebe, Console dla Self-Managed i Spring Zeebe SDK jako oficjalnie wspierana biblioteka.' },
+  { date: 'Październik 2024', track: 'c8', title: 'Camunda 8.6', text: 'Listenery wykonania, version tagi z wiązaniem wdrożeń, nowe REST API, priorytety zadań użytkownika, Camunda 8 Run, pierwsza alfa Camunda Process Test i wymóg klucza licencyjnego dla Self-Managed na produkcji.' },
+  { date: 'Kwiecień 2025', track: 'c8', title: 'Camunda 8.7', text: 'Podprocesy ad hoc, Camunda RPA, inteligentne przetwarzanie dokumentów i obsługa dokumentów na produkcji, funkcje Copilot w SaaS oraz integracja z SAP.' },
+  { date: 'Październik 2025', track: 'c8', title: 'Camunda 8.8', text: 'Klaster orkiestracji łączy Zeebe, Operate, Tasklist i tożsamość za jednym REST API; CamundaClient i nowy starter Spring Boot; konektory AI Agent i klienta MCP.' },
+  { date: 'Kwiecień 2026', track: 'c8', title: 'Camunda 8.9', text: 'Relacyjne bazy danych jako secondary storage, dziennik audytu, zdarzenia warunkowe, serwer MCP w klastrze orkiestracji, globalne listenery zadań użytkownika i wsparcie Helma 4.' },
+  { date: 'Październik 2026', track: 'c8', title: 'Camunda 8.10', text: 'Camunda Hub, natywni agenci AI z widocznością w Operate, tenanci fizyczni, Business ID, odporność wieloregionowa oraz usunięcie API i bibliotek oznaczonych jako przestarzałe w 8.8.' },
+]} />
+
+Trzy wersje wyróżniają się jako punkty zwrotne. 8.6 zmieniła licencję na produkcyjne użycie Self-Managed i wprowadziła REST API, które później stało się głównym API. 8.8 zmieniła kształt platformy, dlatego aktualizacje z 8.7 do 8.8 wymagają najwięcej pracy. 8.10 dokończyła to, co zaczęła 8.8, usuwając stare API i biblioteki, więc kod, który ignorował ostrzeżenia o przestarzałych elementach, przestaje działać.
+
+## Camunda 8.10 w szczegółach
+
+| Obszar | Co się zmieniło | Gdzie przeczytać więcej |
+| --- | --- | --- |
+| Modelowanie i współpraca | Camunda Hub zastępuje Web Modeler i Console; workspace’y, projekty i środowiska; katalog szablonów elementów; dashboard wartości biznesowej | [Hub i Modeler](/pl/knowledge/camunda/camunda-8/hub-and-modeler/) |
+| Dane procesu | Business ID: wyszukiwalny identyfikator domenowy, opcjonalnie unikalny w obrębie procesu | [Modelowanie pod Zeebe](/pl/knowledge/camunda/camunda-8/modelling/#business-id) |
+| Programowanie | Oficjalne wsparcie SDK dla C#; SDK dla Go i Rusta w technical preview; priorytety jobów pobieranych przez workery | [Programowanie](/pl/knowledge/camunda/camunda-8/development/) |
+| Zadania ludzkie | Operate, Tasklist i Admin jako jedna aplikacja; integracje ze Slackiem i Microsoft Teams | [Zadania ludzkie](/pl/knowledge/camunda/camunda-8/human-tasks/) |
+| Agenci AI | AI Agent Task i AI Agent Sub-process; widoczność agentów w Operate; dashboard agentowy w Optimize; procesy jako narzędzia MCP | [Agentic orchestration](/pl/knowledge/camunda/camunda-8/ai-agents/) |
+| Utrzymanie | Stany oczekiwania, wstrzymywanie i wznawianie, zbiorcze usuwanie zakończonych instancji | [Operate](/pl/knowledge/camunda/camunda-8/operate/) |
+| Testowanie | Przypadki testowe z Modelera uruchamiane w CPT; asercje z sędzią i podobieństwem dla agentów | [Testowanie](/pl/knowledge/camunda/camunda-8/testing/) |
+| Wdrożenie | Tryby topologii Helma, zalecany Helm 4, brak dołączonych chartów Bitnami, jeden obraz Dockera dla klastra orkiestracji, wiele regionów z RPO równym zeru | [Wdrożenie](/pl/knowledge/camunda/camunda-8/deployment/) |
+| Bezpieczeństwo | Tenanci fizyczni, chmurowe menedżery sekretów, start klastra bez dostawcy tożsamości | [Bezpieczeństwo](/pl/knowledge/camunda/camunda-8/security/) |
+
+## Usunięte w 8.10
+
+Te elementy oznaczono jako przestarzałe w 8.8, a w 8.10 zniknęły. Kod i konfigurację, które wciąż od nich zależą, trzeba zmienić przed aktualizacją.
+
+| Usunięte | Zamiennik |
+| --- | --- |
+| API v1 Operate i Tasklist oraz zależne od nich funkcje Tasklist | Orchestration Cluster REST API (v2) |
+| `ZeebeClient` i Spring Zeebe SDK | `CamundaClient` i Camunda Spring Boot starter |
+| Zeebe Process Test | Camunda Process Test |
+| Obrazy Dockera `camunda/zeebe`, `camunda/operate`, `camunda/tasklist` | `camunda/camunda` |
+| Podcharty Bitnami dla PostgreSQL, Elasticsearch i Keycloaka w charcie Helm | Zależności dostarczane osobno |
+| Osobne wdrożenie Console w Helmie | Camunda Hub |
+
+Oznaczone jako przestarzałe w 8.10 i przewidziane do usunięcia później: wcześniejsze szablony konektora AI Agent, osadzone formularze startowe, API Web Modelera v1 (planowane usunięcie w 8.12) i API Console Self-Managed.
+
+<Compare wrong="Aktualizacja na podstawie bloga o wydaniu" right="Aktualizacja na podstawie ogłoszeń">
+  <div slot="weaker">
+    <p>Blog o wydaniu wymienia nowe funkcje, przez co aktualizacja wygląda na łatwą. Usunięte API i zmienione ustawienia domyślne wychodzą na jaw dopiero wtedy, gdy aplikacja pada na środowisku testowym albo, co gorsza, na produkcji.</p>
+  </div>
+  <div slot="better">
+    <p>Najpierw czyta się ogłoszenia każdej wersji minor między bieżącą a docelową, a każde usunięcie i zmienione ustawienie domyślne staje się zadaniem w planie aktualizacji. Nowe funkcje są dodatkiem, a nie planem.</p>
+  </div>
+</Compare>
+
+## Kompatybilność 8.10
+
+| Komponent | Wspierane |
+| --- | --- |
+| Klaster orkiestracji i Optimize | OpenJDK 21 albo 25 |
+| Elasticsearch | 8.19 lub nowszy, 9.4 lub nowszy |
+| OpenSearch | 2.19 lub nowszy, 3.6 lub nowszy |
+| Relacyjne secondary storage | PostgreSQL, MySQL, MariaDB, Microsoft SQL Server i Oracle, w wersjach z polityki wsparcia RDBMS; nie dla Optimize |
+| Camunda Spring Boot starter | Java 17 lub nowsza; Spring Boot 4.1 albo 3.5 z osobnym starterem |
+| Connector SDK i Management Identity | Java 17 lub nowsza; Keycloak 26 dla Management Identity |
+| Helm | Chart 15.x; zalecany Helm 4, Helm 3.10 lub nowszy wspierany do 10 lutego 2027 |
+| Kubernetes | Wersje w oficjalnym cyklu wsparcia Kubernetesa; testowane na EKS, AKS, GKE i OpenShift |
+| Obrazy Dockera | linux/amd64 i linux/arm64 |
+
+<Rule>
+Przed każdą aktualizacją sprawdź wspierane środowiska: aktualizacja Camundy często pociąga za sobą aktualizację Javy, Elasticsearch albo Helma.
+</Rule>
+
+## Źródła
+
+- [Announcements and release notes overview](https://docs.camunda.io/docs/reference/announcements-release-notes/overview/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/), [8.9](https://docs.camunda.io/docs/reference/announcements-release-notes/890/whats-new-in-89/) i [8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/whats-new-in-88/)
+- [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/)
+- Wpisy o wydaniach na blogu Camundy: [8.0](https://camunda.com/blog/2022/04/camunda-platform-8-0-released-whats-new/), [8.1](https://camunda.com/blog/2022/10/camunda-platform-8-1-released-whats-new/), [8.2](https://camunda.com/blog/2023/04/camunda-platform-8-2-key-to-scaling-automation/), [8.3](https://camunda.com/blog/2023/10/camunda-8-3-scaling-automation-maximize-value/), [8.4](https://camunda.com/blog/2024/01/camunda-8-4-simplifying-installation-enhancing-user-experience/), [8.6](https://camunda.com/blog/2024/10/camunda-8-6-release/), [8.7](https://camunda.com/blog/2025/04/camunda-8-7-release/)
