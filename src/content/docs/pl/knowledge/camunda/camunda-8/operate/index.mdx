@@ -1,0 +1,103 @@
+---
+title: "Operate"
+description: "Monitorowanie i naprawa działających procesów w Operate w Camundzie 8.10: co pokazuje widok instancji, wyszukiwanie instancji, rozwiązywanie incydentów, modyfikacja, migracja i wstrzymywanie instancji oraz operacje zbiorcze."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Operate to narzędzie dla ludzi, którzy utrzymują procesy w ruchu: programistów na dyżurze, zespołów utrzymania i coraz częściej pracowników wsparcia biznesowego. Pokazuje każdą instancję procesu na jej diagramie, wyjaśnia, dlaczego instancja się zatrzymała, i oferuje operacje potrzebne do jej naprawy bez pisania ani jednej linii kodu przeciwko API. Wszystko, co robi Operate, jest też dostępne przez Orchestration Cluster REST API, więc rutynowe naprawy można oskryptować, ale w trakcie incydentu widok graficzny jest zwykle najszybszym sposobem, by zrozumieć, co się stało. Ten rozdział opisuje Operate w wersji 8.10, w której dzieli jedną aplikację z Tasklist i Admin.
+
+<AtAGlance facts={[
+  { term: 'Źródło danych', value: 'secondary storage (Elasticsearch, OpenSearch albo relacyjna baza danych), zasilane przez eksporter klastra' },
+  { term: 'Naprawy', value: 'ponowienie, edycja zmiennych, modyfikacja, migracja, wstrzymanie i wznowienie, anulowanie' },
+  { term: 'Skala', value: 'operacje zbiorcze na tysiącach instancji wybranych filtrem' },
+  { term: 'Nowość w 8.10', value: 'stany oczekiwania, wstrzymywanie i wznawianie, wyszukiwanie po Business ID, widoczność agentów' },
+]} />
+
+## Co pokazuje jedna instancja
+
+Otwarcie instancji procesu w Operate daje jedną stronę, która odpowiada na prawie każde pierwsze pytanie o nią. Punkty poniżej opisują tę stronę od góry do dołu.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Nagłówek', text: 'Nazwa i wersja procesu, klucz instancji, Business ID, jeśli jest ustawiony, stan oraz instancja nadrzędna, gdy proces uruchomiła call activity.' },
+  { n: 2, title: 'Diagram z tokenami', text: 'Model BPMN z oznaczeniami pokazującymi, gdzie są teraz tokeny, ile razy wykonał się każdy element i gdzie są incydenty.' },
+  { n: 3, title: 'Historia instancji', text: 'Drzewo wszystkich instancji elementów w kolejności wykonania, łącznie z każdą iteracją pętli i każdym wywołaniem narzędzia przez agenta AI.' },
+  { n: 4, title: 'Zmienne', text: 'Zmienne wybranego zakresu, które można edytować albo dodawać, dopóki instancja jest aktywna.' },
+  { n: 5, title: 'Stan oczekiwania', text: 'Nowość w 8.10: dla aktywnego elementu to, na co czeka, na przykład termin timera, nazwa i klucz komunikatu albo stan joba.' },
+  { n: 6, title: 'Incydenty', text: 'Lista otwartych incydentów z typem, komunikatem błędu i elementem, w którym wystąpiły.' },
+]} />
+
+Widok stanu oczekiwania zasługuje na osobną wzmiankę, bo zamyka lukę, która dotąd odsyłała ludzi do logów. Przed 8.10 Operate pokazywał, że token czeka na zdarzeniu przechwytującym komunikat, ale nie pokazywał, na jaki klucz korelacji; teraz pokazuje samą subskrypcję, więc niezgodność między kluczem, którego oczekuje proces, a kluczem używanym przez nadawcę widać na pierwszy rzut oka.
+
+## Wyszukiwanie instancji
+
+Listę instancji można filtrować po procesie i wersji, stanie, elemencie, typie incydentu, dacie startu i końca, wartościach zmiennych, a od 8.10 także po Business ID. Kilka filtrów zmiennych można łączyć, a wynikowa lista jest punktem wyjścia dla operacji zbiorczych. Przy pytaniach, które wracają codziennie, na przykład „zamówienia starsze niż dwa dni wciąż czekające na płatność”, zapisany w zakładkach link z filtrem w Operate (filtry są przechowywane w adresie URL) albo zapytanie przez search API są szybsze niż każdorazowe przeklikiwanie diagramu.
+
+## Rozwiązywanie incydentów
+
+[Rozdział o niezawodności](/pl/knowledge/camunda/camunda-8/reliability/#incydenty) opisuje incydenty i kolejność postępowania z nimi. W Operate operacje są konkretne: przy nieudanym jobie ponowienie nadaje mu nowe ponowienia; przy wyrażeniu albo brakującej zmiennej edycja lub dodanie zmiennej, a potem ponowienie, pozwala silnikowi obliczyć je jeszcze raz. Gdy ten sam incydent występuje w wielu instancjach, filtr po typie incydentu i elemencie zaznacza je wszystkie, a jedno zbiorcze ponowienie naprawia je, gdy przyczyna zostanie usunięta.
+
+## Zmiana działającej instancji
+
+Czasem ponowienie nie wystarcza, bo instancja jest w złym miejscu albo błędny był sam model. Operate oferuje do tego trzy narzędzia, które różnią się głębokością ingerencji.
+
+| Operacja | Co robi | Kiedy jej użyć | Na co uważać |
+| --- | --- | --- | --- |
+| Modyfikacja | Przesuwa tokeny: anuluje token na jednym elemencie i aktywuje inny albo dodaje token | Krok trzeba powtórzyć albo pominąć w jednej instancji | Pominięte kroki się nie wykonują, więc ich zmienne trzeba ustawić ręcznie |
+| Migracja | Przenosi działające instancje do innej wersji procesu | Błąd w modelu poprawiono w nowej wersji | Elementy mapuje się jawnie i nie każdą zmianę da się zmigrować |
+| Wstrzymanie i wznowienie | Zatrzymuje instancję, tak że żaden element nie postępuje, a potem ją wznawia | System zależny jest zepsuty i instancje nie powinny w niego uderzać | Timery i komunikaty z czasu wstrzymania są obsługiwane po wznowieniu |
+
+Modyfikacja i migracja mają dużą siłę i obie najlepiej wykonywać według planu. Przy migracji Operate prosi o zmapowanie każdego aktywnego elementu starej wersji na element nowej, pokazuje podsumowanie, a potem migruje instancje; instancje, których stanu nie da się zmapować, zostają nietknięte i są raportowane.
+
+<Steps>
+
+1. **Wdróż poprawioną wersję.** Nowa wersja musi zachować elementy, na których czekają działające instancje, albo mieć dla nich wyraźne odpowiedniki.
+
+2. **Wybierz instancje.** Przefiltruj po procesie, starej wersji i w razie potrzeby po elemencie, na którym czekają instancje.
+
+3. **Zmapuj elementy.** Operate proponuje mapowania dla elementów o tym samym ID; sprawdź je i uzupełnij resztę.
+
+4. **Uruchom migrację i sprawdź wynik.** Przejrzyj podsumowanie operacji zbiorczej i otwórz kilka zmigrowanych instancji, by zobaczyć tokeny na nowym diagramie.
+
+</Steps>
+
+<Compare wrong="Anulować i uruchomić od nowa" right="Naprawić na miejscu">
+  <div slot="weaker">
+    <p>Zepsutą instancję się anuluje i uruchamia nową z tymi samymi danymi. Historia rozpada się na dwie instancje, kroki, które już się wykonały, mogą wykonać się ponownie, a timery i terminy liczą się od zera. Wygląda to prosto, ale w długim procesie często wyrządza więcej szkody niż pierwotny problem.</p>
+  </div>
+  <div slot="better">
+    <p>Instancję naprawia się tam, gdzie stoi: poprawia się zmienne, przesuwa token albo migruje instancję do poprawionej wersji. Historia zostaje w jednym miejscu, zakończone kroki się nie powtarzają, a audytor widzi dokładnie, co zmieniono i kto to zrobił.</p>
+  </div>
+</Compare>
+
+<Rule>
+Naprawiaj instancję tam, gdzie stoi; anuluj i uruchamiaj od nowa tylko wtedy, gdy sama instancja nie ma już wartości.
+</Rule>
+
+## Operacje zbiorcze
+
+Każdą operację, która ma sens dla jednej instancji, można zastosować do wielu: ponowienie, anulowanie, modyfikację przez przeniesienie tokenów z jednego elementu na inny, migrację, a od 8.10 także wstrzymanie, wznowienie i usunięcie zakończonych instancji. Operacja zbiorcza działa w tle, jej postęp widać w Operate, a wynik pokazuje, które instancje się udały, a które nie. Przy dużych naprawach zalecam najpierw przetestować operację na kilku instancjach, a dopiero potem zastosować ją do całego filtra.
+
+## Typowe błędy w Operate
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Ponowienie przed usunięciem przyczyny | Ten sam incydent wraca po kilku sekundach | Najpierw naprawić workera, dane albo system zewnętrzny |
+| Edycja zmiennych bez zapisania powodu | Nikt potem nie potrafi wyjaśnić zmiany | Dokumentować zmiany w zgłoszeniu i ograniczyć, kto może edytować |
+| Pominięcie kroku modyfikacją bez ustawienia jego wyniku | Kolejne kroki padają na brakujących zmiennych | Dodać zmienne, które ustawiłby pominięty krok |
+| Migracja bez sprawdzenia mapowania | Tokeny lądują w złym miejscu | Przejrzeć mapowanie i przetestować na kilku instancjach |
+| Pełne uprawnienia w Operate dla wszystkich | Przypadkowe anulowania na produkcji | Używać ról w Admin: większość tylko do odczytu, prawa naprawy dla nielicznych |
+
+## Źródła
+
+- [Operate introduction](https://docs.camunda.io/docs/components/operate/operate-introduction/)
+- [Process instance modification](https://docs.camunda.io/docs/components/operate/userguide/process-instance-modification/)
+- [Process instance migration](https://docs.camunda.io/docs/components/operate/userguide/process-instance-migration/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)

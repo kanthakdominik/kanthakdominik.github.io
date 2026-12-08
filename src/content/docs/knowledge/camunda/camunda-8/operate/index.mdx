@@ -1,0 +1,103 @@
+---
+title: "Operate"
+description: "Monitoring and repairing running processes with Operate in Camunda 8.10: what an instance view shows, finding instances, resolving incidents, modifying, migrating and suspending instances, and batch operations."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Operate is the tool for the people who keep processes running: developers on call, operations teams and, increasingly, business support staff. It shows every process instance on its diagram, explains why an instance stopped, and offers the operations needed to repair it without writing a single line of code against the API. Everything Operate does is also available through the Orchestration Cluster REST API, so routine repairs can be scripted, but in an incident the visual view is usually the fastest way to understand what happened. This chapter describes Operate as it works in 8.10, where it shares one application with Tasklist and Admin.
+
+<AtAGlance facts={[
+  { term: 'Data source', value: 'secondary storage (Elasticsearch, OpenSearch or a relational database), filled by the cluster&apos;s exporter' },
+  { term: 'Repairs', value: 'retry, edit variables, modify, migrate, suspend and resume, cancel' },
+  { term: 'Scale', value: 'batch operations on thousands of instances selected by a filter' },
+  { term: 'New in 8.10', value: 'wait states, suspend and resume, Business ID search, agent visibility' },
+]} />
+
+## What one instance shows
+
+Opening a process instance in Operate gives a single page that answers almost every first question about it. The points below follow that page from top to bottom.
+
+<DiagramLegend items={[
+  { n: 1, title: 'Header', text: 'The process name and version, the instance key, the Business ID if one is set, the state and the parent instance when it was started by a call activity.' },
+  { n: 2, title: 'Diagram with tokens', text: 'The BPMN model with badges showing where tokens are now, how many times each element ran, and where incidents are.' },
+  { n: 3, title: 'Instance history', text: 'A tree of all element instances in the order they ran, including every iteration of a loop and every tool call of an AI agent.' },
+  { n: 4, title: 'Variables', text: 'The variables of the selected scope, which can be edited or added while the instance is active.' },
+  { n: 5, title: 'Wait state', text: 'New in 8.10: for an active element, what it is waiting for, such as the due date of a timer, the name and key of a message, or the state of a job.' },
+  { n: 6, title: 'Incidents', text: 'The list of open incidents with their type, the error message and the element where they occurred.' },
+]} />
+
+The wait state view deserves a special mention, because it closes a gap that used to send people to the logs. Before 8.10, Operate showed that a token was waiting at a message catch event, but not for which correlation key; now it shows the subscription itself, so a mismatch between the key the process expects and the key the sender uses is visible at a glance.
+
+## Finding instances
+
+The instance list can be filtered by process and version, state, element, incident type, start and end date, variable values and, since 8.10, by Business ID. Several variable filters can be combined, and the result list is the starting point for batch operations. For questions that come back every day, such as "orders older than two days still waiting for payment", a bookmarked filter link in Operate (filters are kept in the URL) or a query through the search API is faster than clicking through the diagram each time.
+
+## Resolving incidents
+
+The [reliability chapter](/knowledge/camunda/camunda-8/reliability/#incidents) describes incidents and the order in which to deal with them. In Operate the operations are concrete: for a failed job, retrying it gives it new retries; for an expression or a missing variable, editing or adding the variable and then retrying lets the engine evaluate it again. When the same incident occurs in many instances, a filter by incident type and element selects them all and a single batch retry repairs them once the cause is fixed.
+
+## Changing a running instance
+
+Sometimes retrying is not enough, because the instance is in the wrong place or the model itself was wrong. Operate offers three tools for that, which differ in how deep they reach.
+
+| Operation | What it does | Use it when | Be careful with |
+| --- | --- | --- | --- |
+| Modification | Moves tokens: cancels the token on one element and activates another, or adds a token | A step must be repeated or skipped in one instance | Skipped steps do not run, so their variables must be set by hand |
+| Migration | Moves running instances to another version of the process | A bug in the model is fixed in a new version | Elements are mapped explicitly, and not every change can be migrated |
+| Suspend and resume | Pauses an instance so that no element progresses, and later continues it | A downstream system is broken and instances should not run into it | Timers and messages that occur during suspension are handled after resume |
+
+Modification and migration are powerful, and both are best done with a plan. For a migration, Operate asks you to map each active element in the old version to an element in the new one, shows a summary, and then migrates the instances; instances whose state cannot be mapped are left untouched and reported.
+
+<Steps>
+
+1. **Deploy the fixed version.** The new version must keep the elements that running instances are waiting in, or have clear counterparts for them.
+
+2. **Select the instances.** Filter by process, old version and, if needed, by the element where instances wait.
+
+3. **Map the elements.** Operate proposes mappings for elements with the same ID; check them and add the rest.
+
+4. **Run the migration and check the result.** Review the batch operation summary and open a few migrated instances to see the tokens in the new diagram.
+
+</Steps>
+
+<Compare wrong="Cancel and start again" right="Repair in place">
+  <div slot="weaker">
+    <p>The broken instance is cancelled and a new one is started with the same data. History is split across two instances, the steps that already ran may run again, and any timers or deadlines start from zero. It looks simple, but in a long process it often causes more damage than the original problem.</p>
+  </div>
+  <div slot="better">
+    <p>The instance is repaired where it stands: variables corrected, the token moved or the instance migrated to a fixed version. History stays in one place, completed steps are not repeated, and an auditor can see exactly what was changed and by whom.</p>
+  </div>
+</Compare>
+
+<Rule>
+Repair an instance where it stands; cancel and restart only when the instance itself has no value any more.
+</Rule>
+
+## Batch operations
+
+Every operation that makes sense for one instance can be applied to many: retry, cancel, modify by moving tokens from one element to another, migrate, and since 8.10 suspend, resume and delete completed instances. A batch operation runs in the background, its progress is visible in Operate, and its result lists which instances succeeded and which did not. For large repairs I recommend testing the operation on a few instances first and only then applying it to the whole filter.
+
+## Common mistakes in Operate
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Retrying before fixing the cause | The same incident appears again within seconds | Fix the worker, the data or the external system first |
+| Editing variables without noting why | Nobody can later explain the change | Document changes in the incident ticket, and limit who may edit |
+| Skipping a step by modification without setting its output | Later steps fail on missing variables | Add the variables the skipped step would have set |
+| Migrating without checking the mapping | Tokens end up in the wrong place | Review the mapping and test on a few instances |
+| Giving everybody full rights in Operate | Accidental cancellations in production | Use roles in Admin: read-only for most, repair rights for a few |
+
+## Sources
+
+- [Operate introduction](https://docs.camunda.io/docs/components/operate/operate-introduction/)
+- [Process instance modification](https://docs.camunda.io/docs/components/operate/userguide/process-instance-modification/)
+- [Process instance migration](https://docs.camunda.io/docs/components/operate/userguide/process-instance-migration/)
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
