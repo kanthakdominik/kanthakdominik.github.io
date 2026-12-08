@@ -1,0 +1,100 @@
+---
+title: "Modelowanie pod Camundę 7"
+description: "Co się zmienia, gdy model BPMN ma działać na Camundzie 7: wykonywane elementy, atrybuty rozszerzeń camunda:, wyrażenia JUEL i skrypty, zmienne, listenery wykonania i zadań oraz formularze."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Camunda 7 wykonuje dużą część BPMN, w niektórych miejscach szerszą niż Camunda 8, i łączy modele z Javą przez zestaw atrybutów rozszerzeń w przestrzeni nazw `camunda:`. Model dla Camundy 7 jest więc jednocześnie diagramem i fragmentem konfiguracji: mówi, która klasa implementuje zadanie serwisowe, gdzie kończą się transakcje, kto może pracować nad zadaniem użytkownika i jak zmienne przepływają do wywołanego procesu. Ten rozdział opisuje te rozszerzenia i nawyki, dzięki którym takie modele pozostają łatwe w utrzymaniu.
+
+<AtAGlance facts={[
+  { term: 'Przestrzeń nazw rozszerzeń', value: '<code>camunda:</code> w XML BPMN' },
+  { term: 'Język wyrażeń', value: 'JUEL, zapisywany jako <code>${...}</code>; skrypty w Groovy albo JavaScripcie' },
+  { term: 'Zmienne', value: 'typowane wartości Javy: proste typy, daty, JSON i XML przez Spin, serializowane obiekty' },
+  { term: 'Wykonuje też', value: 'modele spraw CMMN 1.1 i decyzje DMN 1.3' },
+]} />
+
+## Które elementy BPMN wykonuje Camunda 7
+
+| Rodzina | Wykonywane przez Camundę 7 | Niewykonywane |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> Zadania | Serwisowe, użytkownika, wysyłające, odbierające, skryptowe, reguł biznesowych, ręczne i nieokreślone | – |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Bramki | Rozłączna, równoległa, inkluzywna i oparta na zdarzeniach | <BpmnSymbol name="gateway-complex" size={22} /> Bramka złożona |
+| <BpmnSymbol name="subprocess" size={26} /> Podprocesy | Osadzony, zdarzeniowy, call activity, podproces transakcyjny | Podproces ad hoc jako konstrukcja wykonywalna |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Znaczniki | Równoległe i sekwencyjne multi-instance, kompensacja | <BpmnSymbol name="task-loop" size={22} /> Standardowa pętla |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> Zdarzenia | Brak, komunikat, timer, sygnał, warunkowe, błąd, eskalacja, kompensacja, łącze, zakończenie, anulowanie | <BpmnSymbol name="event-start-multiple" size={22} /> Wielokrotne i równoległe wielokrotne |
+
+W porównaniu z Camundą 8 różnice idą w obie strony. Camunda 7 wykonuje podprocesy transakcyjne i zdarzenia anulowania, których Camunda 8 nie ma, a Camunda 8 wykonuje podprocesy ad hoc, których nie ma Camunda 7. Modele opierające się na transakcjach należą więc do pierwszych rzeczy do przeprojektowania przed migracją.
+
+## Rozszerzenia camunda:, które mają znaczenie
+
+| Atrybut albo element | Gdzie | Co robi |
+| --- | --- | --- |
+| `camunda:class`, `camunda:delegateExpression`, `camunda:expression` | Zadania serwisowe, wysyłające i reguł biznesowych, listenery | Łączą zadanie z kodem Javy |
+| `camunda:type="external"` z `camunda:topic` | Zadania serwisowe | Zamieniają zadanie w external task pobierany przez workery |
+| `camunda:asyncBefore`, `camunda:asyncAfter` | Każda aktywność, bramka albo zdarzenie | Tworzą punkt zapisu i przekazują kontynuację job executorowi |
+| `camunda:failedJobRetryTimeCycle` | Aktywności asynchroniczne | Polityka ponowień nieudanych jobów, na przykład `R5/PT10M` |
+| `camunda:assignee`, `camunda:candidateGroups`, `camunda:dueDate` | Zadania użytkownika | Kto pracuje nad zadaniem i do kiedy |
+| `camunda:formKey`, `camunda:formRef` | Zadania użytkownika, zdarzenia startowe | Jaki formularz pokazać |
+| `camunda:inputOutput` | Aktywności | Mapowania wejściowe i wyjściowe, podobne do mapowań w Camundzie 8 |
+| `camunda:in`, `camunda:out` | Call activity | Które zmienne przechodzą do wywołanego procesu i z powrotem |
+| `camunda:historyTimeToLive` | Definicje procesów | Jak długo historia zakończonych instancji jest przechowywana przed czyszczeniem |
+
+`camunda:historyTimeToLive` zasługuje na dodatkową uwagę: nowsze wersje odmawiają wdrożenia procesu bez tego atrybutu, chyba że wyłączy się to sprawdzenie, co jest celowym naciskiem na planowanie czyszczenia historii od początku.
+
+## Łączenie modeli z kodem
+
+<Compare wrong="camunda:class z pełną nazwą klasy" right="camunda:delegateExpression z beanem Springa">
+  <div slot="weaker">
+    <p><code>camunda:class="com.acme.payment.ChargeCardDelegate"</code> sprawia, że silnik sam tworzy instancję klasy. Model zależy teraz od nazwy pakietu, zmiana nazwy klasy psuje działające instancje, a delegat nie może dostać zależności przez wstrzykiwanie.</p>
+  </div>
+  <div slot="better">
+    <p><code>camunda:delegateExpression="${chargeCard}"</code> rozwiązuje bean Springa po nazwie. Model odwołuje się do stabilnego beana o biznesowej nazwie, klasę można swobodnie refaktoryzować, a bean jest zwykłym komponentem Springa ze wstrzykniętymi serwisami, łatwym do testowania.</p>
+  </div>
+</Compare>
+
+Wyrażenia JUEL pojawiają się w modelach Camundy 7 wszędzie: w warunkach na przepływach (`${amount > 1000}`), w przypisaniach (`${initiator}`) i jako wywołania metod beanów (`${orderService.isPriority(order)}`). Mają dużą siłę, bo mogą wywołać dowolny bean, i to jest właśnie ich ryzyko: logika biznesowa ukryta w wyrażeniach na przepływach jest niewidoczna w przeglądach kodu i trudna do testowania. Wyrażenia powinny być krótkie, a decyzje warto przenosić do nazwanych beanów albo do tabel DMN, gdy mają je czytać ludzie z biznesu.
+
+<Rule>
+Model powinien nazywać, co się dzieje; kod za beanem albo tabela decyzyjna powinny mówić, jak.
+</Rule>
+
+## Zmienne
+
+Zmienne w Camundzie 7 są typowane. Tekst, liczby, wartości logiczne i daty są przechowywane natywnie; wartości JSON i XML obsługuje biblioteka Spin; dowolne obiekty Javy można zapisywać jako wartości serializowane, serializacją Javy albo jako JSON. Serializowane obiekty Javy są na początku wygodne, a później bolesne: wiążą zapisane dane z wersjami klas, są nieczytelne w Cockpicie i blokują migrację, bo żaden inny silnik ich nie odczyta. Lepiej wybierać wartości proste i JSON, a zmienne utrzymywać małe z tych samych powodów co w Camundzie 8.
+
+## Listenery
+
+Listenery wykonania działają przy starcie i końcu aktywności oraz na przechodzonych przepływach sekwencji; task listenery działają, gdy zadanie użytkownika jest tworzone, przypisywane, aktualizowane, kończone, usuwane albo osiąga timeout. Oba rodzaje działają w transakcji silnika i mogą zmieniać zmienne, co przydaje się do spraw technicznych, takich jak audyt czy wyliczenie terminu.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+Listenery to klasy Javy, wyrażenia delegatów, wyrażenia albo skrypty wykonywane synchronicznie w transakcji silnika. Mogą czytać i ustawiać zmienne procesu, a wyjątek wycofuje całą transakcję.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+Listenery to joby obsługiwane przez workery poza silnikiem, które blokują element do czasu zakończenia. Listenery wykonania mogą ustawiać zmienne, a listenery zadań użytkownika mogą poprawiać atrybuty zadania albo odmówić operacji, ale nie mogą ustawiać zmiennych procesu. Kod, który polegał na tym, że listenery w Camundzie 7 zmieniają zmienne podczas kończenia zadania, trzeba przeprojektować.
+
+</TabItem>
+</Tabs>
+
+## Formularze
+
+Camunda 7 zna kilka rodzajów formularzy. Osadzone formularze HTML to pliki wdrażane razem z procesem i wyświetlane przez Tasklist za pomocą dyrektyw opartych na AngularJS; formularze generowane powstają z definicji pól w modelu; Camunda Forms, czyli formularze JSON używane też przez Camundę 8, są wspierane w późniejszych wersjach 7.x i wskazywane przez `camunda:formRef`; a klucz formularza może też wskazywać dowolną zewnętrzną aplikację. W nowych pracach na Camundzie 7 najlepszym wyborem są Camunda Forms, bo przechodzą do Camundy 8 bez zmian.
+
+## Źródła
+
+- [BPMN 2.0 implementation reference](https://docs.camunda.org/manual/latest/reference/bpmn20/)
+- [Extension elements and attributes](https://docs.camunda.org/manual/latest/reference/bpmn20/custom-extensions/)
+- [Expression language](https://docs.camunda.org/manual/latest/user-guide/process-engine/expression-language/)
+- [Process variables](https://docs.camunda.org/manual/latest/user-guide/process-engine/variables/)
+- [User task forms](https://docs.camunda.org/manual/latest/user-guide/task-forms/)

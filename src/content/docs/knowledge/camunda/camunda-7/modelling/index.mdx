@@ -1,0 +1,100 @@
+---
+title: "Modelling for Camunda 7"
+description: "What changes when a BPMN model is meant to run on Camunda 7: the elements it executes, the camunda: extension attributes, JUEL expressions and scripts, variables, execution and task listeners, and forms."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 7 executes a wide part of BPMN, wider in some places than Camunda 8, and it connects models to Java through a set of extension attributes in the `camunda:` namespace. A model for Camunda 7 is therefore both a diagram and a piece of configuration: it says which class implements a service task, where transactions end, who may work on a user task and how variables flow into a called process. This chapter describes those extensions and the habits that keep such models maintainable.
+
+<AtAGlance facts={[
+  { term: 'Extension namespace', value: '<code>camunda:</code> in the BPMN XML' },
+  { term: 'Expression language', value: 'JUEL, written as <code>${...}</code>; scripts in Groovy or JavaScript' },
+  { term: 'Variables', value: 'typed Java values: primitives, dates, JSON and XML through Spin, serialised objects' },
+  { term: 'Also executes', value: 'CMMN 1.1 case models and DMN 1.3 decisions' },
+]} />
+
+## Which BPMN elements Camunda 7 executes
+
+| Family | Executed by Camunda 7 | Not executed |
+| --- | --- | --- |
+| <BpmnSymbol name="task-service" size={26} /> Tasks | Service, user, send, receive, script, business rule, manual and undefined tasks | – |
+| <BpmnSymbol name="gateway-exclusive" size={26} /> Gateways | Exclusive, parallel, inclusive and event-based | <BpmnSymbol name="gateway-complex" size={22} /> Complex gateway |
+| <BpmnSymbol name="subprocess" size={26} /> Sub-processes | Embedded, event sub-process, call activity, transaction sub-process | Ad-hoc sub-process as an executable construct |
+| <BpmnSymbol name="task-mi-parallel" size={26} /> Markers | Parallel and sequential multi-instance, compensation | <BpmnSymbol name="task-loop" size={22} /> Standard loop |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> Events | None, message, timer, signal, conditional, error, escalation, compensation, link, terminate, cancel | <BpmnSymbol name="event-start-multiple" size={22} /> Multiple and parallel multiple |
+
+Compared with Camunda 8 the differences run both ways. Camunda 7 executes transaction sub-processes and cancel events, which Camunda 8 does not, while Camunda 8 executes ad-hoc sub-processes, which Camunda 7 does not. Models that rely on transactions are therefore among the first things to redesign before a migration.
+
+## The camunda: extensions that matter
+
+| Attribute or element | Where | What it does |
+| --- | --- | --- |
+| `camunda:class`, `camunda:delegateExpression`, `camunda:expression` | Service, send and business rule tasks, listeners | Connect the task to Java code |
+| `camunda:type="external"` with `camunda:topic` | Service tasks | Make the task an external task fetched by workers |
+| `camunda:asyncBefore`, `camunda:asyncAfter` | Any activity, gateway or event | Create a save point and hand the continuation to the job executor |
+| `camunda:failedJobRetryTimeCycle` | Asynchronous activities | Retry policy for failed jobs, such as `R5/PT10M` |
+| `camunda:assignee`, `camunda:candidateGroups`, `camunda:dueDate` | User tasks | Who works on the task and by when |
+| `camunda:formKey`, `camunda:formRef` | User tasks, start events | Which form to show |
+| `camunda:inputOutput` | Activities | Input and output mappings, similar to Camunda 8 mappings |
+| `camunda:in`, `camunda:out` | Call activities | Which variables pass to and from the called process |
+| `camunda:historyTimeToLive` | Process definitions | How long history of finished instances is kept before cleanup |
+
+`camunda:historyTimeToLive` deserves an extra note: recent versions refuse to deploy a process without it unless the check is switched off, which is a deliberate push towards planning history cleanup from the start.
+
+## Connecting models to code
+
+<Compare wrong="camunda:class with a fully qualified class name" right="camunda:delegateExpression with a Spring bean">
+  <div slot="weaker">
+    <p><code>camunda:class="com.acme.payment.ChargeCardDelegate"</code> makes the engine instantiate the class itself. The model now depends on a package name, renaming the class breaks running instances, and the delegate cannot receive dependencies through injection.</p>
+  </div>
+  <div slot="better">
+    <p><code>camunda:delegateExpression="${chargeCard}"</code> resolves a Spring bean by name. The model refers to a stable, business-named bean, the class can be refactored freely, and the bean is a normal Spring component with injected services that is easy to test.</p>
+  </div>
+</Compare>
+
+JUEL expressions appear everywhere in Camunda 7 models: in conditions on sequence flows (`${amount > 1000}`), in assignments (`${initiator}`), and as method calls on beans (`${orderService.isPriority(order)}`). They are powerful, because they can call any bean, and that is exactly their risk: business logic hidden in expressions on flows is invisible in code reviews and hard to test. Keep expressions short and move decisions into beans with names, or into DMN tables when business people should read them.
+
+<Rule>
+A model should name what happens; the code behind a bean or a decision table should say how.
+</Rule>
+
+## Variables
+
+Variables in Camunda 7 are typed. Strings, numbers, booleans and dates are stored natively; JSON and XML values are handled through the Spin library; arbitrary Java objects can be stored as serialised values, in Java serialisation or as JSON. Serialised Java objects are convenient at first and painful later: they tie the stored data to class versions, are unreadable in Cockpit and block migration, since no other engine can read them. Prefer primitive values and JSON, and keep variables small for the same reasons as in Camunda 8.
+
+## Listeners
+
+Execution listeners run on the start and end of activities and on taken sequence flows; task listeners run when a user task is created, assigned, updated, completed, deleted or reaches a timeout. Both run inside the engine transaction and can change variables, which makes them handy for technical concerns such as auditing or calculating a due date.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+Listeners are Java classes, delegate expressions, expressions or scripts executed synchronously in the engine transaction. They can read and set process variables, and an exception rolls back the whole transaction.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+Listeners are jobs handled by workers outside the engine and block the element until they complete. Execution listeners can set variables, user task listeners can correct task attributes or deny an operation but cannot set process variables. Code that relied on Camunda 7 listeners changing variables during task completion has to be redesigned.
+
+</TabItem>
+</Tabs>
+
+## Forms
+
+Camunda 7 knows several kinds of forms. Embedded HTML forms are files deployed with the process and rendered by Tasklist with AngularJS-based directives; generated forms are built from form field definitions in the model; Camunda Forms, the JSON forms also used by Camunda 8, are supported in later 7.x versions and referenced with `camunda:formRef`; and a form key can also point to any external application. For new work in Camunda 7, Camunda Forms are the best choice, because they carry over to Camunda 8 unchanged.
+
+## Sources
+
+- [BPMN 2.0 implementation reference](https://docs.camunda.org/manual/latest/reference/bpmn20/)
+- [Extension elements and attributes](https://docs.camunda.org/manual/latest/reference/bpmn20/custom-extensions/)
+- [Expression language](https://docs.camunda.org/manual/latest/user-guide/process-engine/expression-language/)
+- [Process variables](https://docs.camunda.org/manual/latest/user-guide/process-engine/variables/)
+- [User task forms](https://docs.camunda.org/manual/latest/user-guide/task-forms/)
