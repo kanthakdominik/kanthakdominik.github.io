@@ -1,0 +1,118 @@
+---
+title: "Testing"
+description: "Testing Camunda 7 processes: the in-memory engine and the JUnit 5 extension, Camunda BPM Assert, mocking delegates, scenario tests, Spring Boot tests and coverage, with a comparison to testing in Camunda 8."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Testing was always one of the pleasant sides of Camunda 7. Because the engine is a library, a test can start a complete engine with an in-memory H2 database inside the JUnit process in a fraction of a second, deploy a model, drive an instance through it and check where it stands, all synchronously and without any container. The community built a rich set of libraries on top of this, and a well-tested Camunda 7 project usually has more process tests than any other kind.
+
+<AtAGlance facts={[
+  { term: 'Engine in tests', value: 'in-memory engine with H2, started by the JUnit 5 extension or by Spring Boot' },
+  { term: 'Assertions', value: 'Camunda BPM Assert: <code>assertThat(instance).isWaitingAt(...)</code> and helpers' },
+  { term: 'Mocks', value: 'delegates replaced through the expression manager, for example with camunda-bpm-mockito' },
+  { term: 'Community', value: 'Camunda Platform Scenario for scenario tests, process test coverage reports' },
+]} />
+
+## Which library for what
+
+| Library | Role | Note |
+| --- | --- | --- |
+| `camunda-bpm-junit5` | Starts the engine for a test class and deploys resources named in `@Deployment` | Part of the platform |
+| Camunda BPM Assert | Fluent assertions on instances, tasks and jobs, plus helpers such as `complete(task())` and `execute(job())` | Part of the platform |
+| camunda-bpm-mockito | Registers mocks for beans referenced by expressions and delegate expressions | Community extension |
+| Camunda Platform Scenario | Describes how each wait state should be handled and runs the whole process, including timers | Community extension |
+| Process test coverage | Reports which flow nodes and sequence flows the tests reached | Community extension |
+
+## A process test
+
+```java
+@ExtendWith(ProcessEngineExtension.class)
+@Deployment(resources = "order.bpmn")
+class OrderProcessTest {
+
+    @BeforeEach
+    void mockDelegates() {
+        Mocks.register("reserveStock", (JavaDelegate) execution -> {});
+        Mocks.register("chargeCard", (JavaDelegate) execution ->
+            execution.setVariable("paymentId", "P-1"));
+    }
+
+    @Test
+    void highValueOrderNeedsApproval() {
+        ProcessInstance instance = runtimeService()
+            .startProcessInstanceByKey("order", "A-17", withVariables("amount", 25_000));
+
+        assertThat(instance).isWaitingAt("Task_Reserve");   // asyncBefore
+        execute(job());
+
+        assertThat(instance).isWaitingAt("Task_Check").task().hasCandidateGroup("sales");
+        complete(task(), withVariables("approved", true));
+
+        execute(job());                                     // asyncBefore on Task_Ship
+        assertThat(instance).isEnded().hasPassed("Task_Charge", "Task_Ship");
+    }
+}
+```
+
+<Steps>
+
+1. **The extension starts an engine.** It reads `camunda.cfg.xml` from the test resources, usually configured with H2 in memory and the job executor switched off.
+
+2. **The model is deployed.** `@Deployment` deploys the listed files for this test and removes them afterwards.
+
+3. **Delegates are replaced.** Mocks registered by name answer the delegate expressions, so the test runs only the model.
+
+4. **The test drives the instance.** Execution is synchronous up to each wait state; asynchronous continuations and timers wait as jobs until the test executes them.
+
+5. **Assertions check the state.** `isWaitingAt`, `hasPassed`, `isEnded` and the task assertions read the engine directly, without waiting.
+
+</Steps>
+
+Because the job executor is off, the test decides when each job runs. This is what makes Camunda 7 tests deterministic, and it also shows the transaction boundaries of the model: every `execute(job())` in a test corresponds to a save point in the [transactions chapter](/knowledge/camunda/camunda-7/transactions/) sense.
+
+## Spring Boot tests
+
+In a Spring Boot application, a test annotated with `@SpringBootTest` starts the engine together with the application context, usually against H2. This tests the real beans behind the delegate expressions and is valuable as an integration test, but it is slow compared with the plain extension and tempts teams to test everything through the full context.
+
+<Compare wrong="Every test boots the whole application" right="Process tests separate from integration tests">
+  <div slot="weaker">
+    <p>Each process test starts the Spring context, connects to an embedded database and runs real delegates that call mocked HTTP endpoints. The suite takes minutes, tests fail for reasons unrelated to the model, and developers stop running them locally.</p>
+  </div>
+  <div slot="better">
+    <p>Most tests use the JUnit extension with mocked delegates and run in milliseconds; delegates and services have their own unit tests; a few Spring Boot tests check that the beans and the model fit together.</p>
+  </div>
+</Compare>
+
+<Rule>
+Test the model with mocks, the code without the engine, and the combination only a few times.
+</Rule>
+
+## How it differs from Camunda 8
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 7">
+
+An embedded engine with H2 runs inside the test JVM; execution is synchronous until a wait state; jobs run when the test executes them; delegates are mocked through the expression manager. Tests are very fast but use a different database than production.
+
+</TabItem>
+<TabItem label="Camunda 8">
+
+Camunda Process Test runs a real engine in a container or in Camunda 8 Run; execution is asynchronous, so assertions wait; workers are mocked by job type and time is moved with a test clock. The [Camunda 8 testing chapter](/knowledge/camunda/camunda-8/testing/) describes it. When migrating, process tests are a valuable asset: the scenarios stay the same, only the API changes.
+
+</TabItem>
+</Tabs>
+
+## Sources
+
+- [Testing](https://docs.camunda.org/manual/latest/user-guide/testing/)
+- [Camunda BPM Assert](https://docs.camunda.org/manual/latest/user-guide/testing/#camunda-assertions)
+- [Camunda Platform Scenario](https://github.com/camunda-community-hub/camunda-platform-scenario)
+- [camunda-bpm-mockito](https://github.com/camunda-community-hub/camunda-platform-7-mockito)
+- [Process test coverage](https://github.com/camunda-community-hub/camunda-process-test-coverage)
