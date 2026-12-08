@@ -1,0 +1,121 @@
+---
+title: "Błędy i niezawodność"
+description: "Jak Camunda 8.10 radzi sobie, gdy coś idzie nie tak: awarie techniczne i ponowienia, błędy BPMN i eskalacje, incydenty i ich rozwiązywanie, idempotentne workery oraz to, jak klaster chroni się pod obciążeniem."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Proces, który trwa całymi dniami, spotka każdy rodzaj awarii: usługę niedostępną przez godzinę, odrzuconą płatność, błąd w workerze, wdrożenie w środku pracowitego popołudnia. Wartość silnika procesów w dużej mierze polega na tym, jak spokojnie przechodzi przez takie chwile. Ten rozdział dzieli awarie na grupy, które Camunda 8 traktuje różnie, i dla każdej opisuje, co silnik robi sam, a o czym muszą zdecydować programista i operator.
+
+<AtAGlance facts={[
+  { term: 'Awaria techniczna', value: 'worker <strong>zgłasza niepowodzenie joba</strong>; Zeebe ponawia go, dopóki są ponowienia' },
+  { term: 'Wynik biznesowy', value: 'worker <strong>rzuca błąd BPMN</strong>; model obsługuje go zdarzeniem brzegowym' },
+  { term: 'Gdy nic nie działa', value: '<strong>incydent</strong> zatrzymuje instancję w tym miejscu, dopóki ktoś go nie rozwiąże' },
+  { term: 'Gwarancja dostarczenia', value: 'co najmniej raz, więc workery muszą być idempotentne' },
+]} />
+
+## Trzy rodzaje kłopotów
+
+Pierwsza i najważniejsza decyzja przy pisaniu workera to rozpoznanie, z jakim rodzajem problemu mamy do czynienia. Silnik oferuje na każdy inną reakcję, a ich pomylenie jest najczęstszą przyczyną procesów, które trudno utrzymać.
+
+| Co się stało | Przykład | Jak zgłasza to worker | Co robi silnik |
+| --- | --- | --- | --- |
+| Chwilowy problem techniczny | Operator płatności nie odpowiada w czasie | Zgłasza niepowodzenie joba ze zmniejszoną liczbą ponowień i opcjonalnym odstępem | Wydaje job ponownie po odstępie, aż ponowienia spadną do zera |
+| Oczekiwany wynik biznesowy | Karta zostaje odrzucona | Rzuca błąd BPMN z kodem błędu | Szuka przechwytującego zdarzenia błędu; o dalszym kroku decyduje model |
+| Trwały problem techniczny | Błąd w kodzie, brak konfiguracji, niepoprawne dane | Zgłasza niepowodzenie joba bez pozostałych ponowień | Tworzy incydent i czeka na człowieka |
+
+Granica między pierwszym a trzecim wierszem nie zawsze jest ostra i to nie problem: chwilowa awaria, która trwa dłużej niż wszystkie ponowienia, też kończy się incydentem. Ważne jest to, by drugi wiersz nigdy nie przechodził przez ponowienia. Odrzucona karta zostanie odrzucona również minutę później, a ponawianie tylko opóźnia moment, w którym proces może zaproponować klientowi inną metodę płatności.
+
+<Compare wrong="Wyniki biznesowe jako wyjątki" right="Wyniki biznesowe w modelu">
+  <div slot="weaker">
+    <p>Worker rzuca wyjątek w każdym nieszczęśliwym przypadku. Odrzucone karty lądują jako incydenty w Operate obok prawdziwych awarii, operatorzy ponawiają je ręcznie, a wiedza o tym, co ma się stać po odrzuceniu, żyje w wiki zespołu wsparcia zamiast w procesie.</p>
+  </div>
+  <div slot="better">
+    <p>Worker rzuca błąd BPMN z kodem, na przykład <code>CARD_DECLINED</code>, a brzegowe zdarzenie błędu prowadzi do zadania, które prosi o inną metodę płatności. Incydenty w Operate znaczą wtedy tylko jedno: coś jest technicznie zepsute.</p>
+  </div>
+</Compare>
+
+## Ponowienia i odstępy
+
+Liczbę ponowień ustawia się na zadaniu w modelu, domyślnie są to trzy. Za każdym razem, gdy worker zgłasza niepowodzenie joba, podaje, ile ponowień zostało, zwykle o jedno mniej niż poprzednio, i może dodać odstęp (backoff): czas, przez który job nie jest wydawany żadnemu workerowi. Bez odstępu job wraca niemal natychmiast, więc trzy ponowienia wobec niedziałającej usługi zużywają się w ciągu sekundy, a instancja trafia do incydentu z powodu awarii, która minęłaby sama.
+
+<Rule>
+Każde ponowienie powinno mieć odstęp dłuższy niż typowa awaria systemu, który wywołuje worker.
+</Rule>
+
+Przy wywołaniach systemów zewnętrznych dobrze sprawdza się rosnący odstęp, na przykład dziesięć sekund, potem minuta, potem dziesięć minut. Worker wylicza go z liczby pozostałych ponowień, więc polityka żyje w kodzie i może się różnić między typami jobów. Osobnym ustawieniem jest timeout: określa, jak długo worker może trzymać job, zanim silnik uzna, że workera już nie ma. Powinien wyraźnie przekraczać czas najwolniejszego udanego wykonania, inaczej wolne, ale zdrowe wywołanie skończy się dwukrotnym przetworzeniem tego samego joba.
+
+## Błędy BPMN i eskalacje
+
+Błąd BPMN rzucony przez workera niesie kod błędu oraz opcjonalnie komunikat i zmienne. Zeebe szuka przechwytującego zdarzenia błędu z pasującym kodem: najpierw na samym zadaniu, potem na otaczających je podprocesach, a na końcu w podprocesach zdarzeniowych i w procesach nadrzędnych, które uruchomiły bieżący przez call activity. Jeśli nic go nie przechwyci, błąd staje się incydentem, bo nieprzechwycony błąd biznesowy oznacza, że w modelu brakuje ścieżki. Eskalacje działają podobnie, ale służą do sygnału „ktoś wyżej powinien o tym wiedzieć”, a nie „ta ścieżka się skończyła”; nieprzerywająca eskalacja pozwala pierwotnej pracy trwać dalej, podczas gdy zakres nadrzędny reaguje.
+
+Symboli związanych z tym rozdziałem jest niewiele, a [rozdział BPMN o zdarzeniach błędu](/pl/knowledge/bpmn/events/error-events/) opisuje je szczegółowo:
+
+| Element | Rola w obsłudze błędów |
+| --- | --- |
+| <BpmnSymbol name="event-boundary-error" size={26} /> Brzegowe zdarzenie błędu | Przechwytuje błąd BPMN rzucony przez zadanie lub podproces, do którego jest przypięte |
+| <BpmnSymbol name="event-end-error" size={26} /> Końcowe zdarzenie błędu | Kończy podproces błędem, który może przechwycić zakres nadrzędny |
+| <BpmnSymbol name="event-start-error" size={26} /> Startowe zdarzenie błędu | Uruchamia podproces zdarzeniowy obsługujący błędy w całym swoim zakresie |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> Brzegowe zdarzenie kompensacji | Przypina akcję cofającą do zakończonego zadania, uruchamianą później rzuceniem kompensacji |
+
+## Incydenty
+
+Incydent oznacza, że silnik nie może bez pomocy kontynuować instancji procesu w danym elemencie. Typowe przyczyny to job bez pozostałych ponowień, nieprzechwycony błąd BPMN, wyrażenie, którego nie da się obliczyć (na przykład z powodu nieistniejącej zmiennej), albo bramka, na której żaden warunek nie jest prawdziwy, a nie ma przepływu domyślnego. Instancja nie ginie i nic poza nią nie jest dotknięte: inne gałęzie tej samej instancji działają dalej, a wszystkie pozostałe instancje również. Operate pokazuje incydenty z przyczyną i elementem, w którym wystąpiły.
+
+<Steps>
+
+1. **Znajdź przyczynę.** Operate pokazuje komunikat błędu wysłany przez workera albo wyrażenie, które się nie powiodło. Większość incydentów wyjaśnia ten komunikat razem ze zmiennymi instancji.
+
+2. **Napraw to, co zepsute poza instancją.** Wdróż poprawionego workera, przywróć brakującą konfigurację albo poczekaj, aż system zewnętrzny wróci. Ponawianie przed usunięciem przyczyny daje tylko ten sam incydent jeszcze raz.
+
+3. **W razie potrzeby popraw instancję.** Jeśli dane są błędne, zmień zmienne w Operate. Jeśli błędny jest sam model, wdróż poprawioną wersję i zmigruj instancję albo zmodyfikuj ją, przenosząc token do innego elementu.
+
+4. **Ponów.** Przy incydencie joba nadaj mu nowe ponowienia; przy pozostałych incydentach rozwiąż incydent. Silnik kontynuuje dokładnie od miejsca, w którym się zatrzymał.
+
+</Steps>
+
+Gdy ten sam incydent pojawia się w setkach instancji, na przykład po nocy, w której system zależny był niedostępny, Operate potrafi rozwiązywać incydenty zbiorczo, a te same operacje są dostępne przez REST API dla skryptów.
+
+## Idempotencja
+
+Rozdział [Programowanie](/pl/knowledge/camunda/camunda-8/development/) wyjaśnia, dlaczego job może wykonać się więcej niż raz. Z punktu widzenia niezawodności to cena projektu, który nigdy nie gubi pracy: jeśli silnik nie ma pewności, że job został zakończony, wydaje go ponownie. Typowe techniki to klucz idempotencji przekazywany do systemu zewnętrznego, sprawdzenie przed działaniem („czy ta płatność już istnieje?”) albo operacja z natury idempotentna, na przykład ustawienie statusu zamiast zwiększania licznika. Korelacja komunikatów ma podobną właściwość po stronie wejściowej, bo komunikat jest korelowany najwyżej raz na instancję procesu.
+
+## Jak klaster zachowuje niezawodność
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+Stan każdej instancji procesu należy do jednej partycji, a każda partycja jest replikowana na kilka brokerów protokołem Raft, zwykle na trzy. Jeden broker jest liderem partycji i przetwarza jej polecenia; polecenie uznaje się za zapisane, gdy ma je większość replik. Gdy lider padnie, pozostałe repliki w ciągu kilku sekund wybierają nowego i przetwarzanie trwa dalej bez utraty danych. Pod dużym obciążeniem klaster chroni się mechanizmem flow control: gdy partycja dostaje więcej żądań, niż może przetworzyć, albo zapisuje więcej, niż może wyeksportować, nowe żądania są odrzucane błędem „resource exhausted”, a klienci powinni ponowić je z opóźnieniem. Oficjalni klienci robią to przy aktywacji jobów; twój własny kod, który uruchamia instancje albo publikuje komunikaty, też powinien.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+Camunda 7 opiera trwałość i współbieżność na relacyjnej bazie danych. Niezawodność zapewniają transakcje bazodanowe i kontynuacje asynchroniczne, które tworzą punkty zapisu, więc awaria cofa stan tylko do ostatniego z nich. Nieudane joby ponawia job executor (domyślnie trzy razy, konfigurowalne cyklem ponowień, na przykład <code>R5/PT5M</code>), a incydent powstaje, gdy ponowienia się wyczerpią. Wysoka dostępność oznacza kilka węzłów silnika pracujących na tej samej, wysoko dostępnej bazie.
+
+</TabItem>
+</Tabs>
+
+## Typowe błędy w obszarze niezawodności
+
+| Błąd | Co się dzieje | Jak go uniknąć |
+| --- | --- | --- |
+| Ponowienia bez odstępu | Krótka awaria zamienia się w setki incydentów | Zawsze ustawiać odstęp, rosnący z każdym ponowieniem |
+| Timeout joba krótszy niż najwolniejsze wywołanie | Job wykonuje się dwa razy równolegle | Zmierzyć najwolniejsze wywołanie i ustawić timeout wyraźnie powyżej |
+| Wyniki biznesowe zgłaszane jako niepowodzenia | Operatorzy widzą incydenty, które nie są techniczne | Rzucać błędy BPMN i modelować ścieżkę |
+| Brzegowe zdarzenie błędu łapiące wszystko | Prawdziwe błędy cicho trafiają na ścieżkę biznesową | Przechwytywać tylko konkretne kody błędów |
+| Ignorowanie odpowiedzi „resource exhausted” | Żądania giną przy szczytowym obciążeniu | Ponawiać z opóźnieniem albo zostawić to oficjalnemu klientowi |
+
+## Źródła
+
+- [Incidents](https://docs.camunda.io/docs/components/concepts/incidents/)
+- [Job workers: kończenie i niepowodzenie jobów](https://docs.camunda.io/docs/components/concepts/job-workers/)
+- [Error events](https://docs.camunda.io/docs/components/modeler/bpmn/error-events/)
+- [Configure flow control](https://docs.camunda.io/docs/self-managed/operational-guides/configure-flow-control/)
+- [Zeebe internal processing](https://docs.camunda.io/docs/components/zeebe/technical-concepts/internal-processing/)

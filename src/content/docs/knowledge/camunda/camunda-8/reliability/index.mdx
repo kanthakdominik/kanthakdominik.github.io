@@ -1,0 +1,121 @@
+---
+title: "Errors and reliability"
+description: "How Camunda 8.10 deals with things going wrong: technical failures and retries, BPMN errors and escalations, incidents and how to resolve them, idempotent workers, and how the cluster protects itself under load."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+A process that runs for days will meet every kind of failure: a service that is down for an hour, a payment that is declined, a bug in a worker, a deployment in the middle of a busy afternoon. The value of a process engine lies largely in how calmly it handles these moments. This chapter sorts failures into the groups that Camunda 8 treats differently and describes, for each of them, what the engine does on its own and what the developer and the operator have to decide.
+
+<AtAGlance facts={[
+  { term: 'Technical failure', value: 'the worker <strong>fails the job</strong>; Zeebe retries it until retries run out' },
+  { term: 'Business outcome', value: 'the worker <strong>throws a BPMN error</strong>; the model handles it with a boundary event' },
+  { term: 'When nothing works', value: 'an <strong>incident</strong> stops the instance at that point until someone resolves it' },
+  { term: 'Delivery guarantee', value: 'at least once, so workers must be idempotent' },
+]} />
+
+## Three kinds of trouble
+
+The first and most important decision when writing a worker is to recognise which kind of problem has occurred. The engine offers a different reaction to each, and mixing them up is the most common cause of processes that are hard to operate.
+
+| What happened | Example | How the worker reports it | What the engine does |
+| --- | --- | --- | --- |
+| A temporary technical problem | The payment provider times out | Fails the job, with retries decreased and an optional backoff | Offers the job again after the backoff, until retries reach zero |
+| An expected business outcome | The card is declined | Throws a BPMN error with an error code | Looks for a catching error event; the model decides the next step |
+| A permanent technical problem | A bug, missing configuration, invalid data | Fails the job with no retries left | Raises an incident and waits for a person |
+
+The line between the first and the third row is not always sharp, and that is fine: a temporary problem that lasts longer than all retries becomes an incident too. What matters is that the second row never travels through retries. A declined card will be declined again a minute later, and retrying it only delays the moment when the process can offer the customer another payment method.
+
+<Compare wrong="Business outcomes as exceptions" right="Business outcomes in the model">
+  <div slot="weaker">
+    <p>The worker throws an exception for every unhappy case. Declined cards end up as incidents in Operate next to real outages, operators retry them by hand, and the knowledge of what should happen after a decline lives in a support wiki instead of in the process.</p>
+  </div>
+  <div slot="better">
+    <p>The worker throws a BPMN error with a code such as <code>CARD_DECLINED</code>, and an error boundary event leads to a task that asks for another payment method. Incidents in Operate then mean only one thing: something is technically broken.</p>
+  </div>
+</Compare>
+
+## Retries and backoff
+
+The number of retries is set on the task in the model, three by default. Each time a worker fails a job it reports how many retries remain, normally one fewer than before, and it can add a backoff: a duration during which the job is not offered to any worker. Without a backoff, a failed job comes back almost immediately, so three retries against a service that is down are used up within a second, and the instance lands in an incident for an outage that would have passed on its own.
+
+<Rule>
+Give every retry a backoff that is longer than a typical outage of the system the worker calls.
+</Rule>
+
+A growing backoff, for example ten seconds, then one minute, then ten minutes, works well for calls to external systems. The worker calculates it from the remaining retries, so the policy lives in code and can differ between job types. Timeouts are a separate setting: the job timeout says how long a worker may hold a job before the engine assumes the worker is gone, and it should comfortably exceed the slowest successful run, otherwise a slow but healthy call leads to the same job being processed twice.
+
+## BPMN errors and escalations
+
+A BPMN error thrown by a worker carries an error code and optionally a message and variables. Zeebe looks for a catching error event with a matching code, first on the task itself, then on the enclosing sub-processes, and finally in event sub-processes and in parent processes that started this one through a call activity. If nothing catches it, the error becomes an incident, because an uncaught business error means the model is missing a path. Escalations work in a similar way but are meant for "someone above should know about this" rather than "this path has ended"; a non-interrupting escalation lets the original work continue while a parent scope reacts.
+
+The symbols that belong to this chapter are few, and the [BPMN chapter on error events](/knowledge/bpmn/events/error-events/) describes them in detail:
+
+| Element | Role in error handling |
+| --- | --- |
+| <BpmnSymbol name="event-boundary-error" size={26} /> Error boundary event | Catches a BPMN error thrown by the task or sub-process it is attached to |
+| <BpmnSymbol name="event-end-error" size={26} /> Error end event | Ends a sub-process with an error that the parent scope can catch |
+| <BpmnSymbol name="event-start-error" size={26} /> Error start event | Starts an event sub-process that handles errors for its whole scope |
+| <BpmnSymbol name="event-boundary-compensation" size={26} /> Compensation boundary event | Attaches the undo action for a completed task, triggered later by a compensation throw |
+
+## Incidents
+
+An incident means that the engine cannot continue a process instance at a certain element without help. Typical causes are a job with no retries left, an uncaught BPMN error, an expression that fails to evaluate (for example, a variable that does not exist), or a gateway where no condition is true and there is no default flow. The instance is not lost and nothing else is affected: other branches of the same instance continue, and all other instances keep running. Operate lists incidents with their cause and the element where they happened.
+
+<Steps>
+
+1. **Find the cause.** Operate shows the error message the worker sent or the expression that failed. Most incidents are explained by that message and the variables of the instance.
+
+2. **Fix what is broken outside the instance.** Deploy the corrected worker, restore the missing configuration or wait until the external system is back. Retrying before the cause is fixed only produces the same incident again.
+
+3. **Fix the instance if needed.** If the data is wrong, edit the variables in Operate. If the model itself is wrong, deploy a corrected version and migrate the instance, or modify it to move the token to another element.
+
+4. **Retry.** For a job incident, give the job new retries; for other incidents, resolve the incident. The engine continues from the exact point where it stopped.
+
+</Steps>
+
+When the same incident appears in hundreds of instances, for instance after a downstream system was unavailable for a whole night, Operate can resolve incidents in batches, and the same operations are available through the REST API for scripts.
+
+## Idempotency
+
+The [Development chapter](/knowledge/camunda/camunda-8/development/) explains why a job may be executed more than once. In reliability terms this is the price of a design that never loses work: if the engine is not sure that a job was completed, it hands it out again. The usual techniques are an idempotency key passed to the external system, a check before acting ("does this payment already exist?"), or an operation that is naturally idempotent, such as setting a status rather than incrementing a counter. Message correlation has a similar property on the inbound side, since a message is correlated at most once per process instance.
+
+## How the cluster stays reliable
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+The state of every process instance belongs to one partition, and each partition is replicated to several brokers with the Raft protocol, typically three. One broker is the leader of the partition and processes its commands; a command counts as written once a majority of replicas has it. If the leader fails, the remaining replicas elect a new one within seconds and processing continues without data loss. Under heavy load, the cluster protects itself with flow control: when a partition receives more requests than it can process, or writes more than it can export, new requests are rejected with a "resource exhausted" error, and clients are expected to retry with a delay. The official clients do that for job activation; your own code that starts instances or publishes messages should do it as well.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+Camunda 7 relies on the relational database for both durability and concurrency. Reliability comes from database transactions and from asynchronous continuations, which create save points so that a failure rolls back only to the last one. Failed jobs are retried by the job executor (three times by default, configurable with a retry cycle such as <code>R5/PT5M</code>), and an incident is created when retries run out. High availability means running several engine nodes against the same, highly available database.
+
+</TabItem>
+</Tabs>
+
+## Common reliability mistakes
+
+| Mistake | What happens | How to avoid it |
+| --- | --- | --- |
+| Retries without backoff | A short outage turns into hundreds of incidents | Always set a backoff, growing with each retry |
+| Job timeout shorter than the slowest call | The job runs twice in parallel | Measure the slowest call and set the timeout well above it |
+| Business outcomes reported as failures | Operators see incidents that are not technical | Throw BPMN errors and model the path |
+| A catch-all error boundary event | Real bugs are silently routed into a business path | Catch specific error codes only |
+| Ignoring "resource exhausted" responses | Requests are lost under peak load | Retry with a delay, or let the official client do it |
+
+## Sources
+
+- [Incidents](https://docs.camunda.io/docs/components/concepts/incidents/)
+- [Job workers: completing or failing jobs](https://docs.camunda.io/docs/components/concepts/job-workers/)
+- [Error events](https://docs.camunda.io/docs/components/modeler/bpmn/error-events/)
+- [Configure flow control](https://docs.camunda.io/docs/self-managed/operational-guides/configure-flow-control/)
+- [Zeebe internal processing](https://docs.camunda.io/docs/components/zeebe/technical-concepts/internal-processing/)
