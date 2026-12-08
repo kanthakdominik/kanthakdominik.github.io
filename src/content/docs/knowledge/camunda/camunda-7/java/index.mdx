@@ -1,0 +1,129 @@
+---
+title: "Java development"
+description: "Programming Camunda 7 from Java: the engine services, Java delegates and expressions, external tasks, the REST API, the Spring Boot starter and engine plugins."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+For a Java developer, Camunda 7 feels like any other framework: you add a dependency, inject a service and call it. The engine runs in your JVM, calls your beans when a service task is reached, and shares your transaction. That closeness is what made Camunda 7 popular, and it is also what makes the code around it easy to entangle. This chapter describes the tools Camunda 7 offers to Java code and how to use them so that the result stays testable and, if needed, migratable.
+
+<AtAGlance facts={[
+  { term: 'Java API', value: 'engine services: <code>RuntimeService</code>, <code>TaskService</code>, <code>RepositoryService</code>, <code>HistoryService</code> and more' },
+  { term: 'Service tasks', value: 'Java delegates and expressions inside the engine, or external tasks outside it' },
+  { term: 'Spring Boot', value: 'the Camunda starter with optional web applications and REST API' },
+  { term: 'Extension points', value: 'process engine plugins, parse listeners, custom incident handlers' },
+]} />
+
+## The engine services
+
+| Service | What it is for | Typical calls |
+| --- | --- | --- |
+| `RuntimeService` | Running instances and messages | Start an instance by key, correlate a message, set variables |
+| `TaskService` | User tasks | Query tasks for a user or group, claim, complete |
+| `RepositoryService` | Deployments and definitions | Deploy models, query process definitions, suspend a definition |
+| `HistoryService` | What already happened | Query finished instances, activities and variable history |
+| `ManagementService` | Jobs and the job executor | Query and execute jobs, set retries, read metrics |
+| `ExternalTaskService` | External tasks from Java | Fetch and lock, complete, handle failures |
+| `DecisionService` | Stand-alone decisions | Evaluate a DMN decision with variables |
+| `IdentityService`, `AuthorizationService` | Users, groups and permissions | Manage identities and authorizations |
+
+All services offer a fluent query API, such as `taskService.createTaskQuery().taskCandidateGroup("claims").orderByDueDate().asc().list()`, which is the main way applications read engine data. Message correlation deserves a special mention: `runtimeService.createMessageCorrelation("PaymentReceived").processInstanceBusinessKey(orderId).correlate()` finds the waiting instance by business key, which is how most Camunda 7 applications connect incoming events to processes.
+
+## Service tasks: delegate or external task
+
+<Tabs>
+<TabItem label="Java delegate">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+    private final PaymentService payments;
+
+    public ChargeCardDelegate(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        String orderId = (String) execution.getVariable("orderId");
+        BigDecimal amount = (BigDecimal) execution.getVariable("amount");
+        try {
+            execution.setVariable("paymentId", payments.charge(orderId, amount));
+        } catch (CardDeclinedException e) {
+            throw new BpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+Referenced from the model as `camunda:delegateExpression="${chargeCard}"`. It runs in the engine thread and transaction; an exception other than `BpmnError` rolls the transaction back to the last save point.
+
+</TabItem>
+<TabItem label="External task worker">
+
+```java
+ExternalTaskClient client = ExternalTaskClient.create()
+    .baseUrl("http://localhost:8080/engine-rest")
+    .asyncResponseTimeout(10_000)
+    .build();
+
+client.subscribe("charge-card")
+    .lockDuration(60_000)
+    .handler((task, service) -> {
+        String orderId = task.getVariable("orderId");
+        try {
+            String paymentId = payments.charge(orderId, task.getVariable("amount"));
+            service.complete(task, Map.of("paymentId", paymentId));
+        } catch (CardDeclinedException e) {
+            service.handleBpmnError(task, "CARD_DECLINED", e.getMessage());
+        }
+    })
+    .open();
+```
+
+Referenced from the model as `camunda:type="external" camunda:topic="charge-card"`. It runs in its own process, fetches tasks with long polling and reports the result over REST, just like a Camunda 8 job worker.
+
+</TabItem>
+</Tabs>
+
+Both examples treat a declined card as a business outcome, a BPMN error the model catches, and let technical exceptions lead to retries and incidents. The external task version has one more advantage that is easy to miss: its structure matches a Camunda 8 job worker almost line by line, so it is the safer choice for any code that may one day migrate.
+
+<Compare wrong="A delegate that does everything" right="A thin delegate over a service">
+  <div slot="weaker">
+    <p>The delegate reads ten variables, calls two systems, writes to the database and sets eight variables. It can only be tested with a running engine, and the business logic is tied to <code>DelegateExecution</code>.</p>
+  </div>
+  <div slot="better">
+    <p>The delegate maps variables to the arguments of an ordinary service method and maps the result back. The service is tested with plain unit tests, and the delegate is a few lines that can be replaced by a worker or another engine later.</p>
+  </div>
+</Compare>
+
+<Rule>
+Keep engine classes at the edge of your code: delegates and workers translate, services decide.
+</Rule>
+
+## The REST API
+
+The REST API exposes almost everything the Java services offer, over HTTP, at a path such as `/engine-rest`. It is used by the web applications, by external task workers, by front ends that list and complete tasks, and by non-Java services that start processes or correlate messages. In an embedded Spring Boot setup it is added with a separate starter; in Camunda Run it is always on. Because the REST API can do everything, including deleting deployments, it must be protected with authentication and authorizations as soon as it is reachable from anywhere but localhost.
+
+## Spring Boot
+
+The Camunda Spring Boot starter creates the process engine from the application configuration, connects it to the application&apos;s data source and transaction manager, and deploys the models found in `src/main/resources`. Further starters add the REST API and the web applications. Configuration lives under the `camunda.bpm` prefix in `application.yaml`, for example the admin user, the history level, the job executor settings and whether models are deployed automatically. The starter versions follow the Camunda version, and each Camunda 7 minor release supports specific Spring Boot versions, which matters for planning upgrades; the final 7.24 line was updated in 2026 to support Spring Boot 4.1 for enterprise customers.
+
+## Extending the engine
+
+When configuration is not enough, the engine offers extension points. A process engine plugin can change the engine configuration before it starts, for example to register custom variable serializers, history event handlers or incident handlers. A BPMN parse listener can add listeners to every element of a given type when a model is deployed, which is a common way to add auditing or metrics without touching each model. These tools are powerful and are among the hardest parts to migrate, so it is worth documenting every plugin an installation uses.
+
+## Sources
+
+- [Process engine API](https://docs.camunda.org/manual/latest/user-guide/process-engine/process-engine-api/)
+- [Delegation code](https://docs.camunda.org/manual/latest/user-guide/process-engine/delegation-code/)
+- [External tasks](https://docs.camunda.org/manual/latest/user-guide/process-engine/external-tasks/) and the [Java external task client](https://docs.camunda.org/manual/latest/user-guide/ext-client/)
+- [Spring Boot integration](https://docs.camunda.org/manual/latest/user-guide/spring-boot-integration/)
+- [REST API reference](https://docs.camunda.org/rest/camunda-bpm-platform/7.24/)

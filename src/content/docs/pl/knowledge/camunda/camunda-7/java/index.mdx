@@ -1,0 +1,129 @@
+---
+title: "Programowanie w Javie"
+description: "Programowanie Camundy 7 w Javie: serwisy silnika, delegaty Javy i wyrażenia, external tasks, REST API, starter Spring Boot i wtyczki silnika."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Dla programisty Javy Camunda 7 wygląda jak każdy inny framework: dodajesz zależność, wstrzykujesz serwis i go wywołujesz. Silnik działa w twojej JVM, wywołuje twoje beany, gdy dochodzi do zadania serwisowego, i dzieli z tobą transakcję. Ta bliskość sprawiła, że Camunda 7 stała się popularna, i to ona sprawia, że kod wokół niej łatwo splątać. Ten rozdział opisuje narzędzia, które Camunda 7 daje kodowi w Javie, i sposób korzystania z nich tak, by wynik pozostał testowalny i w razie potrzeby możliwy do zmigrowania.
+
+<AtAGlance facts={[
+  { term: 'API Javy', value: 'serwisy silnika: <code>RuntimeService</code>, <code>TaskService</code>, <code>RepositoryService</code>, <code>HistoryService</code> i inne' },
+  { term: 'Zadania serwisowe', value: 'delegaty Javy i wyrażenia wewnątrz silnika albo external tasks poza nim' },
+  { term: 'Spring Boot', value: 'starter Camundy z opcjonalnymi aplikacjami webowymi i REST API' },
+  { term: 'Punkty rozszerzeń', value: 'wtyczki silnika, parse listenery, własne obsługi incydentów' },
+]} />
+
+## Serwisy silnika
+
+| Serwis | Do czego służy | Typowe wywołania |
+| --- | --- | --- |
+| `RuntimeService` | Działające instancje i komunikaty | Uruchomienie instancji po kluczu, korelacja komunikatu, ustawienie zmiennych |
+| `TaskService` | Zadania użytkownika | Wyszukanie zadań użytkownika lub grupy, przejęcie, zakończenie |
+| `RepositoryService` | Wdrożenia i definicje | Wdrażanie modeli, wyszukiwanie definicji procesów, wstrzymanie definicji |
+| `HistoryService` | To, co już się wydarzyło | Wyszukiwanie zakończonych instancji, aktywności i historii zmiennych |
+| `ManagementService` | Joby i job executor | Wyszukiwanie i wykonywanie jobów, ustawianie ponowień, odczyt metryk |
+| `ExternalTaskService` | External tasks z poziomu Javy | Pobranie z blokadą, zakończenie, obsługa niepowodzeń |
+| `DecisionService` | Samodzielne decyzje | Obliczenie decyzji DMN ze zmiennymi |
+| `IdentityService`, `AuthorizationService` | Użytkownicy, grupy i uprawnienia | Zarządzanie tożsamościami i autoryzacjami |
+
+Wszystkie serwisy oferują płynne API zapytań, na przykład `taskService.createTaskQuery().taskCandidateGroup("claims").orderByDueDate().asc().list()`, które jest głównym sposobem odczytu danych silnika przez aplikacje. Osobnej wzmianki wymaga korelacja komunikatów: `runtimeService.createMessageCorrelation("PaymentReceived").processInstanceBusinessKey(orderId).correlate()` znajduje czekającą instancję po business key, i tak większość aplikacji na Camundzie 7 łączy przychodzące zdarzenia z procesami.
+
+## Zadania serwisowe: delegat czy external task
+
+<Tabs>
+<TabItem label="Delegat Javy">
+
+```java
+@Component("chargeCard")
+public class ChargeCardDelegate implements JavaDelegate {
+
+    private final PaymentService payments;
+
+    public ChargeCardDelegate(PaymentService payments) {
+        this.payments = payments;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        String orderId = (String) execution.getVariable("orderId");
+        BigDecimal amount = (BigDecimal) execution.getVariable("amount");
+        try {
+            execution.setVariable("paymentId", payments.charge(orderId, amount));
+        } catch (CardDeclinedException e) {
+            throw new BpmnError("CARD_DECLINED", e.getMessage());
+        }
+    }
+}
+```
+
+W modelu wskazywany jako `camunda:delegateExpression="${chargeCard}"`. Działa w wątku i transakcji silnika; wyjątek inny niż `BpmnError` wycofuje transakcję do ostatniego punktu zapisu.
+
+</TabItem>
+<TabItem label="Worker external task">
+
+```java
+ExternalTaskClient client = ExternalTaskClient.create()
+    .baseUrl("http://localhost:8080/engine-rest")
+    .asyncResponseTimeout(10_000)
+    .build();
+
+client.subscribe("charge-card")
+    .lockDuration(60_000)
+    .handler((task, service) -> {
+        String orderId = task.getVariable("orderId");
+        try {
+            String paymentId = payments.charge(orderId, task.getVariable("amount"));
+            service.complete(task, Map.of("paymentId", paymentId));
+        } catch (CardDeclinedException e) {
+            service.handleBpmnError(task, "CARD_DECLINED", e.getMessage());
+        }
+    })
+    .open();
+```
+
+W modelu wskazywany jako `camunda:type="external" camunda:topic="charge-card"`. Działa we własnym procesie, pobiera zadania przez long polling i zgłasza wynik przez REST, dokładnie jak job worker w Camundzie 8.
+
+</TabItem>
+</Tabs>
+
+Oba przykłady traktują odrzuconą kartę jako wynik biznesowy, czyli błąd BPMN przechwytywany przez model, a wyjątki techniczne prowadzą do ponowień i incydentów. Wersja z external task ma jeszcze jedną zaletę, łatwą do przeoczenia: jej struktura niemal linia po linii odpowiada job workerowi z Camundy 8, więc to bezpieczniejszy wybór dla każdego kodu, który kiedyś może być migrowany.
+
+<Compare wrong="Delegat, który robi wszystko" right="Cienki delegat nad serwisem">
+  <div slot="weaker">
+    <p>Delegat czyta dziesięć zmiennych, wywołuje dwa systemy, zapisuje do bazy i ustawia osiem zmiennych. Da się go przetestować tylko z działającym silnikiem, a logika biznesowa jest związana z <code>DelegateExecution</code>.</p>
+  </div>
+  <div slot="better">
+    <p>Delegat mapuje zmienne na argumenty zwykłej metody serwisu i mapuje wynik z powrotem. Serwis testuje się zwykłymi testami jednostkowymi, a delegat to kilka linii, które później można zastąpić workerem albo innym silnikiem.</p>
+  </div>
+</Compare>
+
+<Rule>
+Klasy silnika trzymaj na brzegu kodu: delegaty i workery tłumaczą, serwisy decydują.
+</Rule>
+
+## REST API
+
+REST API udostępnia przez HTTP niemal wszystko, co oferują serwisy Javy, pod ścieżką taką jak `/engine-rest`. Korzystają z niego aplikacje webowe, workery external tasks, front-endy wyświetlające i kończące zadania oraz usługi spoza Javy, które uruchamiają procesy albo korelują komunikaty. W osadzonej konfiguracji ze Spring Bootem dodaje się je osobnym starterem; w Camunda Run jest zawsze włączone. Ponieważ REST API potrafi wszystko, łącznie z usuwaniem wdrożeń, trzeba je zabezpieczyć uwierzytelnianiem i autoryzacjami, gdy tylko jest osiągalne skądkolwiek poza localhostem.
+
+## Spring Boot
+
+Starter Camundy dla Spring Boot tworzy silnik procesów na podstawie konfiguracji aplikacji, łączy go ze źródłem danych i menedżerem transakcji aplikacji i wdraża modele znalezione w `src/main/resources`. Kolejne startery dodają REST API i aplikacje webowe. Konfiguracja znajduje się pod prefiksem `camunda.bpm` w `application.yaml`, na przykład użytkownik administracyjny, poziom historii, ustawienia job executora i automatyczne wdrażanie modeli. Wersje startera podążają za wersją Camundy, a każde wydanie minor Camundy 7 wspiera określone wersje Spring Boota, co ma znaczenie przy planowaniu aktualizacji; ostatnia linia 7.24 została w 2026 roku zaktualizowana o wsparcie Spring Boota 4.1 dla klientów Enterprise.
+
+## Rozszerzanie silnika
+
+Gdy konfiguracja nie wystarcza, silnik oferuje punkty rozszerzeń. Wtyczka silnika (process engine plugin) może zmienić konfigurację silnika przed jego startem, na przykład zarejestrować własne serializatory zmiennych, obsługę zdarzeń historii albo obsługę incydentów. Parse listener BPMN może przy wdrożeniu modelu dodać listenery do każdego elementu danego typu, co jest popularnym sposobem dodania audytu albo metryk bez dotykania każdego modelu. Te narzędzia mają dużą siłę i należą do najtrudniejszych do zmigrowania części, więc warto udokumentować każdą wtyczkę używaną w instalacji.
+
+## Źródła
+
+- [Process engine API](https://docs.camunda.org/manual/latest/user-guide/process-engine/process-engine-api/)
+- [Delegation code](https://docs.camunda.org/manual/latest/user-guide/process-engine/delegation-code/)
+- [External tasks](https://docs.camunda.org/manual/latest/user-guide/process-engine/external-tasks/) i [klient external tasks w Javie](https://docs.camunda.org/manual/latest/user-guide/ext-client/)
+- [Spring Boot integration](https://docs.camunda.org/manual/latest/user-guide/spring-boot-integration/)
+- [REST API reference](https://docs.camunda.org/rest/camunda-bpm-platform/7.24/)
