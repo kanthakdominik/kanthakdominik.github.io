@@ -1,0 +1,132 @@
+---
+title: "Testowanie"
+description: "Testowanie rozwiązań na Camundzie 8.10: co testować na którym poziomie, Camunda Process Test ze środowiskami uruchomieniowymi, mockami, kontrolą czasu i asercjami, przypadki testowe nagrane w Modelerze, pokrycie oraz testowanie agentów AI."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Model procesu to kod. Decyduje o tym, co dzieje się z prawdziwymi zamówieniami, reklamacjami i klientami, a błędny warunek na bramce wyrządza tyle samo szkody co błędna linia w Javie. Mimo to wiele zespołów starannie testuje workery, a modeli wcale, bo testowanie modelu wydawało się ciężkie. W Camundzie 8.10 już takie nie jest: Camunda Process Test uruchamia prawdziwy silnik w kontenerze albo korzysta z lokalnej Camundy 8 Run, daje kontrolę nad czasem i każdym workerem, a jego asercje same czekają na asynchroniczny silnik. Ten rozdział opisuje, jak podzielić testy między poziomy i jak pisać testy procesów, które pozostają szybkie i czytelne.
+
+<AtAGlance facts={[
+  { term: 'Biblioteka', value: '<strong>Camunda Process Test</strong> (CPT), następca Zeebe Process Test, który usunięto w 8.10' },
+  { term: 'Środowisko', value: 'domyślnie Testcontainers albo zdalna Camunda 8 Run dla szybszej pracy lokalnej' },
+  { term: 'Kontrola', value: 'mockowane workery, procesy potomne i decyzje; zegar testowy; kończenie zadań użytkownika' },
+  { term: 'Poza kodem', value: 'przypadki testowe JSON wspólne z trybem testowym Modelera, raporty pokrycia, asercje z sędzią AI' },
+]} />
+
+## Co testować na którym poziomie
+
+| Poziom | Co sprawdza | Narzędzie | Szybkość |
+| --- | --- | --- | --- |
+| Test jednostkowy workera | Logikę jednego workera: mapowanie, wywołania, kody błędów | JUnit i mocki, bez silnika | Milisekundy |
+| Test procesu | Model: ścieżki, warunki, timery, komunikaty, obsługę błędów, mapowania | Camunda Process Test z mockowanymi workerami | Sekundy |
+| Test integracyjny | Model razem z prawdziwymi workerami aplikacji | Camunda Process Test z kontekstem Springa | Od sekund do kilkudziesięciu sekund |
+| Test eksploracyjny w Modelerze | Model w trakcie budowy, na przykładowych danych | Play i tryb testowy w Modelerze i Hubie | Interaktywnie |
+| Test end-to-end | Wdrożone rozwiązanie z prawdziwymi systemami sąsiednimi | Środowisko testowe, proces uruchamiany przez API | Minuty |
+
+Największą wartość daje drugi wiersz. Testy procesu z mockowanymi workerami sprawdzają dokładnie to, o czym decyduje model, działają szybko i nie psują się, gdy system zależny jest niedostępny. Workery testuje się osobno jak zwykły kod, a kilka testów integracyjnych pokazuje, że jedno pasuje do drugiego.
+
+## Test procesu z Camunda Process Test
+
+Ze starterem Spring Boot test procesu to test Spring Boot z jedną adnotacją więcej. Test poniżej sprawdza, że zamówienie o wysokiej wartości czeka na zatwierdzenie i że po dwóch dniach bez reakcji wysyłane jest przypomnienie.
+
+```java
+@SpringBootTest
+@CamundaSpringProcessTest
+class OrderProcessTest {
+
+    @Autowired private CamundaClient client;
+    @Autowired private CamundaProcessTestContext process;
+
+    @Test
+    void highValueOrderWaitsForApprovalAndSendsReminder() {
+        process.mockJobWorker("check-stock").thenComplete(Map.of("inStock", true));
+        process.mockJobWorker("send-reminder").thenComplete();
+
+        var instance = client.newCreateInstanceCommand()
+            .bpmnProcessId("order")
+            .latestVersion()
+            .variables(Map.of("order", Map.of("id", "A-17", "total", 25_000)))
+            .send()
+            .join();
+
+        assertThat(instance).hasActiveElements("ApproveOrder");
+
+        process.increaseTime(Duration.ofDays(2));
+        assertThat(instance).hasCompletedElements("SendReminder");
+
+        process.completeUserTask("ApproveOrder", Map.of("approved", true));
+        assertThat(instance)
+            .isCompleted()
+            .hasCompletedElementsInOrder("ApproveOrder", "ShipOrder")
+            .hasVariable("approved", true);
+    }
+}
+```
+
+<Steps>
+
+1. **Środowisko startuje raz na klasę testową.** CPT uruchamia Camundę w kontenerze albo w trybie zdalnym łączy się z działającą Camundą 8 Run i wdraża modele aplikacji.
+
+2. **Test zastępuje to, czego nie chce uruchamiać.** Workery mockuje się po typie joba, można też mockować procesy potomne uruchamiane przez call activity i decyzje DMN, a konektory są wyłączone, dopóki test ich nie włączy.
+
+3. **Test prowadzi instancję.** Uruchamia proces, kończy zadania użytkownika, publikuje komunikaty i przesuwa zegar zamiast czekać.
+
+4. **Asercje czekają na silnik.** `assertThat` ponawia sprawdzenie, aż osiągnie oczekiwany stan albo minie limit czasu, więc testy nie potrzebują uśpień.
+
+5. **Dane są czyszczone po każdym teście.** Zegar wraca do stanu wyjściowego, a dane środowiska są usuwane, więc testy nie wpływają na siebie.
+
+</Steps>
+
+Czekające asercje sprawiają, że testy CPT pisze się przyjemnie. Silnik działa asynchronicznie, a naiwny test, który sprawdza stan zaraz po uruchomieniu instancji, losowo się wywraca. CPT ukrywa to za asercjami, które domyślnie czekają do dziesięciu sekund, co wystarcza lokalnie i w CI.
+
+<Compare wrong="Testowanie tylko ścieżki szczęśliwej" right="Jeden test na każdą decyzję w modelu">
+  <div slot="weaker">
+    <p>Jeden test uruchamia proces na typowych danych i sprawdza, że się kończy. Dowodzi, że model da się wdrożyć, ale nic nie mówi o ścieżce odrzucenia, timeoucie, zdarzeniu brzegowym błędu czy kompensacji, czyli dokładnie o tych częściach, które wykonują się rzadko i psują się niezauważone.</p>
+  </div>
+  <div slot="better">
+    <p>Każde wyjście bramki, każde zdarzenie brzegowe i każdy komunikat ma co najmniej jeden test, który je wymusza: mockowany worker rzucający błąd BPMN, zegar przesunięty za termin, komunikat, który przychodzi za wcześnie. Raport pokrycia pokazuje, do których elementów nie dotarł żaden test.</p>
+  </div>
+</Compare>
+
+<Rule>
+Każda ścieżka, którą narysowano w modelu, zasługuje na test, który ją przejdzie.
+</Rule>
+
+## Przypadki testowe z Modelera i pokrycie
+
+Od 8.10 testy nagrane w trybie testowym Desktop Modelera albo Huba zapisuje się jako pliki JSON w tym samym schemacie, który rozumie CPT. Analityk biznesowy może przeklikać scenariusz w Modelerze, plik trafia do repozytorium, a CI uruchamia go jako sparametryzowany test JUnit obok testów w Javie. Daje to analitykom bezpośredni sposób na dokładanie testów bez pisania kodu, a programiści nadal przeglądają je jak każdą inną zmianę.
+
+Po uruchomieniu testów CPT zapisuje raport pokrycia w HTML i JSON, który dla każdego procesu i każdej decyzji pokazuje, do których elementów i przepływów dotarł co najmniej jeden test. Traktuję go jako mapę nieprzetestowanych ścieżek, a nie procent do wyśrubowania: brakujące zdarzenie brzegowe błędu jest warte testu, brakująca adnotacja nie.
+
+## Testowanie agentów AI
+
+Agentów trudno testować dokładnymi asercjami, bo ten sam prompt może dać różne sformułowania. CPT radzi sobie z tym na dwa sposoby. Po pierwsze, narzędzia agenta są zwykłymi jobami, więc test może je zakończyć ustalonymi wynikami i sprawdzić, jak proces idzie dalej. Po drugie, zmienne wytworzone przez agenta można sprawdzać podobieństwem semantycznym, które porównuje znaczenie przez model embeddingów, albo sędzią, który pyta model językowy, czy wartość spełnia opisane oczekiwanie, i zwraca ocenę porównywaną z progiem. Oba wymagają skonfigurowanego dostawcy modelu, więc takie testy zwykle działają w osobnym etapie CI.
+
+## Czym to się różni od Camundy 7
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+Testy rozmawiają z prawdziwym silnikiem działającym w kontenerze albo w Camundzie 8 Run, przez tego samego klienta co aplikacja. Wykonanie jest asynchroniczne, więc asercje czekają. Workery mockuje się po typie joba, a czasem steruje zegar testowy.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+Testy zwykle uruchamiają osadzony silnik z bazą H2 w pamięci, wewnątrz procesu JUnit, a wykonanie jest synchroniczne aż do pierwszego stanu oczekiwania. Asercje pochodzą z Camunda BPM Assert, a testy scenariuszowe ze społecznościowej biblioteki Camunda Platform Scenario. Delegaty zastępuje się mockami przez expression manager. Testy są szybkie, ale nie korzystają z produkcyjnej bazy, a kod działający w delegatach jest testowany razem z silnikiem.
+
+</TabItem>
+</Tabs>
+
+## Źródła
+
+- [Camunda Process Test: getting started](https://docs.camunda.io/docs/apis-tools/testing/getting-started/)
+- [Assertions](https://docs.camunda.io/docs/apis-tools/testing/assertions/) i [utilities](https://docs.camunda.io/docs/apis-tools/testing/utilities/)
+- [JSON test cases](https://docs.camunda.io/docs/apis-tools/testing/json-test-cases/)
+- [Testing connectors](https://docs.camunda.io/docs/apis-tools/testing/connectors/)
