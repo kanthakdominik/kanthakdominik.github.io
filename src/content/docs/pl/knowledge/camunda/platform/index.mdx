@@ -30,7 +30,7 @@ Camunda 8 to nie jedna aplikacja, lecz zestaw komponentów, które obejmują cyk
 <ElementCards items={[
   { title: 'Camunda Hub', text: 'Webowa przestrzeń robocza, w której zespoły wspólnie modelują BPMN, DMN i formularze, organizują projekty, zarządzają środowiskami i wdrażają. Od 8.10 zastępuje Web Modeler i Console.' },
   { title: 'Desktop Modeler', text: 'Darmowa, otwarta aplikacja do modelowania na Windows, macOS i Linuksa. Działa z Camundą 7 i Camundą 8 i pasuje programistom, którzy trzymają modele obok kodu.' },
-  { title: 'Klaster orkiestracji', text: 'Środowisko uruchomieniowe Camundy 8: silnik Zeebe razem z Operate, Tasklistem i Identity, od 8.8 dostarczane jako jedna aplikacja z jednym REST API.' },
+  { title: 'Klaster orkiestracji', text: 'Środowisko uruchomieniowe Camundy 8: silnik Zeebe razem z Operate, Tasklistem i Adminem (przed 8.10 nazywanym Identity), od 8.8 dostarczane razem z jednym REST API.' },
   { title: 'Konektory', text: 'Gotowe integracje z REST, systemami komunikatów, usługami chmurowymi i aplikacjami biznesowymi oraz SDK do pisania własnych. Działają w osobnym środowisku konektorów.' },
   { title: 'Operate i Tasklist', text: 'Operate pokazuje działające i zakończone instancje i pozwala je naprawiać; Tasklist to gotowa skrzynka zadań użytkownika.' },
   { title: 'Optimize', text: 'Raporty, dashboardy i alerty na danych procesów, używane do mierzenia czasów realizacji, poziomu automatyzacji, a od 8.10 także zachowania agentów AI.' },
@@ -46,7 +46,7 @@ Camunda 7 ma własny, mniejszy zestaw narzędzi, który opisuje [baza wiedzy Cam
 | Modelowanie | Desktop Modeler | Camunda Hub i Desktop Modeler |
 | Monitorowanie i naprawa instancji | Cockpit | Operate |
 | Zadania ludzkie | Tasklist (Camunda 7) | Tasklist (Camunda 8) albo własne UI na API |
-| Użytkownicy i uprawnienia | Admin i własna usługa tożsamości silnika | Identity, zwykle podłączone do dostawcy OIDC |
+| Użytkownicy i uprawnienia | Admin i własna usługa tożsamości silnika | Admin w klastrze i Management Identity, podłączone do dostawcy OIDC |
 | Analityka | Optimize | Optimize |
 | Integracje | Kod Javy, external tasks, konektory społeczności | Konektory i job workery w dowolnym języku |
 

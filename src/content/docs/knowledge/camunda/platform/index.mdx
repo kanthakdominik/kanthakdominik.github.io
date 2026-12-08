@@ -30,7 +30,7 @@ Camunda 8 is not one application but a set of components that cover the lifecycl
 <ElementCards items={[
   { title: 'Camunda Hub', text: 'The web workspace where teams model BPMN, DMN and forms together, organise projects, manage environments and deploy. Since 8.10 it replaces Web Modeler and Console.' },
   { title: 'Desktop Modeler', text: 'The free, open source modelling application for Windows, macOS and Linux. It works with Camunda 7 and Camunda 8 and suits developers who keep models next to code.' },
-  { title: 'Orchestration cluster', text: 'The runtime of Camunda 8: the Zeebe engine together with Operate, Tasklist and Identity, packaged as one application with one REST API since 8.8.' },
+  { title: 'Orchestration cluster', text: 'The runtime of Camunda 8: the Zeebe engine together with Operate, Tasklist and Admin (called Identity before 8.10), delivered together with one REST API since 8.8.' },
   { title: 'Connectors', text: 'Ready-made integrations with REST, messaging, cloud services and business applications, plus an SDK for writing your own. They run in a separate connector runtime.' },
   { title: 'Operate and Tasklist', text: 'Operate shows running and finished instances and lets you repair them; Tasklist is the out-of-the-box inbox for user tasks.' },
   { title: 'Optimize', text: 'Reports, dashboards and alerts on process data, used to measure cycle times, automation rates and, since 8.10, the behaviour of AI agents.' },
@@ -46,7 +46,7 @@ Camunda 7 has its own, smaller set of tools that the [Camunda 7 knowledge base](
 | Modelling | Desktop Modeler | Camunda Hub and Desktop Modeler |
 | Monitoring and repairing instances | Cockpit | Operate |
 | Human tasks | Tasklist (Camunda 7) | Tasklist (Camunda 8), or a custom UI on the API |
-| Users and permissions | Admin and the engine&apos;s own identity service | Identity, typically connected to an OIDC provider |
+| Users and permissions | Admin and the engine&apos;s own identity service | Admin in the cluster and Management Identity, connected to an OIDC provider |
 | Analytics | Optimize | Optimize |
 | Integrations | Java code, external tasks, community connectors | Connectors and job workers in any language |
 

@@ -1,0 +1,101 @@
+---
+title: "Architecture"
+description: "How Camunda 8.10 is built: the orchestration cluster with its gateway, brokers and web applications, how Zeebe partitions and replicates state, how data reaches secondary storage, and what this architecture means for the applications you build on it."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import C8Architecture from '../../../../../../components/C8Architecture.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Almost every practical question about Camunda 8, from "why does Operate not show my instance yet?" to "why did my worker run twice?", has its answer in the architecture. This chapter explains it from the outside in: first the parts and how they connect, then what happens inside the engine, then where the data goes after the engine has processed it. It describes the Self-Managed distribution of version 8.10; SaaS runs the same components, but Camunda operates them and most of the internals are not visible to you.
+
+<AtAGlance facts={[
+  { term: 'Core', value: 'The orchestration cluster: Zeebe engine, Operate, Tasklist, Admin and the APIs' },
+  { term: 'Primary state', value: 'An append-only log per partition, replicated with Raft, with RocksDB on each broker' },
+  { term: 'Queryable data', value: 'Exported to secondary storage: Elasticsearch, OpenSearch or, since 8.9, a relational database' },
+  { term: 'Around the cluster', value: 'Camunda Hub, the connectors runtime, Optimize and Management Identity' },
+]} />
+
+## The big picture
+
+The diagram is my own simplified drawing of a Self-Managed installation. It leaves out load balancers, Kubernetes objects and the details of authentication, and shows only the parts that a developer or operator has to reason about.
+
+<C8Architecture />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Hub deploys models', text: 'Processes, decisions and forms are modelled in Camunda Hub or Desktop Modeler and deployed to the cluster through its API, which also works from a CI pipeline.' },
+  { n: 2, title: 'Applications use the gateway', text: 'Your services start instances, correlate messages and run job workers by calling the gateway, usually through the REST API or an SDK.' },
+  { n: 3, title: 'Brokers own the state', text: 'Each partition is led by one broker and replicated to others. All changes to a process instance happen on the partition that owns it.' },
+  { n: 4, title: 'Exporters copy records', text: 'After the engine has processed a record, an exporter writes it to secondary storage, where it can be searched.' },
+  { n: 5, title: 'Web apps read storage', text: 'Operate, Tasklist and Admin, as well as the search endpoints of the API, read from secondary storage, not from the brokers.' },
+  { n: 6, title: 'Connectors are clients too', text: 'The connectors runtime is a separate application that behaves like any other job worker and also receives inbound events such as webhooks.' },
+]} />
+
+## The orchestration cluster
+
+Until version 8.7, a Camunda 8 installation consisted of separate applications for the engine, Operate, Tasklist and Identity, each with its own API and its own configuration. Since 8.8 these parts are delivered together as the orchestration cluster, with one REST API that covers everything from deploying a model to searching for user tasks. In 8.10 the part that manages users, groups and authorizations inside the cluster is called Admin; it used to be called the orchestration cluster Identity. A separate application, Management Identity, still exists for the components outside the cluster, such as Hub and Optimize, and both connect to the organisation&apos;s OIDC provider.
+
+Inside the cluster there are two kinds of nodes. Gateways are stateless entry points: they accept requests, find out which partition is responsible, and forward the request to the broker that leads that partition. Brokers do the actual work: they process commands, keep the state of process instances, hand out jobs and run the exporters. Because gateways hold no state, they can be scaled and restarted freely; brokers are the part that needs care.
+
+## Inside Zeebe: partitions, the log and replication
+
+Zeebe does not store process instances in tables. Each partition keeps an append-only log of records, and the current state is built from that log and kept in RocksDB, an embedded key-value store, on the broker. When a command arrives, for example "complete this job", the leader of the partition appends it to the log, sends it to the followers, and waits until a majority of the replicas has written it. Only then is the command processed and its result, such as "the job is completed and the instance moved to the next task", appended as new events. This is the Raft protocol, and it is the reason Zeebe survives the loss of a broker without losing data: as long as a majority of the replicas of a partition is available, the partition keeps working.
+
+Partitions are the unit of scaling. A process instance lives on exactly one partition for its whole life, and all its state changes are processed there, one after another. More partitions allow more instances to be processed in parallel, and more brokers spread the partitions over more machines. The number of partitions is chosen when a cluster is set up and is hard to change later, which is why sizing is one of the first decisions of a Self-Managed project. The replication factor, typically three, decides how many copies of each partition exist; odd numbers are used because Raft needs a majority.
+
+<Compare wrong="One partition, three brokers" right="Several partitions, spread over brokers" kind="options">
+  <div slot="weaker">
+    <p>Every instance is processed by the same leader. The cluster survives the loss of a broker, but throughput is limited to what one partition can process. Suitable for small installations and development.</p>
+  </div>
+  <div slot="better">
+    <p>Instances are distributed over partitions, and each broker leads some partitions and follows others. Throughput grows with the number of partitions and brokers, and the loss of a broker moves leadership to another replica.</p>
+  </div>
+</Compare>
+
+When a partition receives more commands than it can process, Zeebe protects itself with backpressure: the gateway rejects new requests with a "resource exhausted" error instead of queueing them without limit. Clients are expected to retry with a delay. A sudden wave of such rejections is one of the first signs that a cluster is undersized or that a worker is flooding it with requests.
+
+## Exporters and secondary storage
+
+The log on the brokers is optimised for processing, not for searching. Questions such as "show me all instances of this process with an incident" are answered from secondary storage, which receives the records from exporters running on the brokers. Since 8.9, secondary storage can be either a document store, meaning Elasticsearch or OpenSearch, or a relational database. The table summarises the options as of 8.10.
+
+| Option | Typical use | What to keep in mind |
+| --- | --- | --- |
+| Elasticsearch or OpenSearch | The established choice, and the one most installations use | An additional cluster to operate, size and back up; required if you use Optimize |
+| Relational database (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle) | Organisations that already run a database platform and prefer not to operate a search cluster | Supported for production since 8.9; Optimize does not support it, and some limits on string length and sorting differ from the document store |
+| H2 | Local development and tests | Not for production |
+| No secondary storage | Special cases, development and tests | The engine and outbound connectors work, but Operate, Tasklist, Admin, Optimize, inbound connectors and the search API do not |
+
+The data in secondary storage is not a copy of the engine&apos;s state but a projection made for reading, and it is always slightly behind the engine, usually by well under a second, more under load. This is the most important consequence of the architecture for application developers, and it is the subject of the rule below.
+
+<Rule>
+Decide in the engine, read from storage. Use the response of a command to know what happened, and never search for an instance right after changing it and expect to see the change.
+</Rule>
+
+## Around the cluster
+
+Four components sit outside the orchestration cluster. **Camunda Hub** is the workspace for modelling, testing and deploying, which replaced Web Modeler and Console in 8.10; it connects to one or more clusters as environments. The **connectors runtime** runs the out-of-the-box and custom connectors. For outbound connectors it is just a job worker that subscribes to the connector job types; for inbound connectors it also receives webhooks, polls systems or consumes messages and starts or correlates instances. **Optimize** builds reports and dashboards from exported data and requires Elasticsearch or OpenSearch. **Management Identity** handles access to the components outside the cluster and is connected, like Admin, to an OIDC provider such as Keycloak or Microsoft Entra ID.
+
+## What the architecture means for your applications
+
+The table collects the consequences that I explain most often in reviews of Camunda 8 projects. Each of them follows directly from one of the parts described above, and each is covered in more detail in a later chapter.
+
+| Property of the architecture | What it means for you |
+| --- | --- |
+| The engine hands out jobs and waits for workers | Workers are clients that can fail at any time; a job may be delivered more than once, so workers must be idempotent. |
+| An instance lives on one partition | Very hot single instances, for example one instance with thousands of parallel branches, do not scale; many smaller instances do. |
+| Messages are correlated on the partition chosen by the correlation key | The same correlation key always reaches the same partition, so the key has to be chosen with care and should be unique per business case. |
+| Every state change goes through the replicated log | Large variables make every step slower; keep payloads small and store documents elsewhere. |
+| Secondary storage is eventually consistent | User interfaces and tests that read right after writing need to wait or use the command response. |
+| Backpressure rejects work under load | Clients need retries with backoff, and sizing has to consider peaks, not averages. |
+
+## Sources
+
+- [Zeebe architecture](https://docs.camunda.io/docs/components/zeebe/technical-concepts/architecture/), [clustering](https://docs.camunda.io/docs/components/zeebe/technical-concepts/clustering/) and [partitions](https://docs.camunda.io/docs/components/zeebe/technical-concepts/partitions/)
+- [Orchestration cluster overview](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/overview) and [about Self-Managed](https://docs.camunda.io/docs/self-managed/about-self-managed/)
+- [Secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/), [running without secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/no-secondary-storage/) and [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)

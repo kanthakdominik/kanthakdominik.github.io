@@ -1,0 +1,101 @@
+---
+title: "Architektura"
+description: "Jak zbudowana jest Camunda 8.10: klaster orkiestracji z gatewayem, brokerami i aplikacjami webowymi, jak Zeebe partycjonuje i replikuje stan, jak dane trafiają do drugiego magazynu i co ta architektura oznacza dla aplikacji, które na niej budujesz."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import C8Architecture from '../../../../../../../components/C8Architecture.astro';
+import DiagramLegend from '../../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Niemal każde praktyczne pytanie o Camundę 8, od „dlaczego Operate jeszcze nie pokazuje mojej instancji?” po „dlaczego mój worker uruchomił się dwa razy?”, ma odpowiedź w architekturze. Ten rozdział wyjaśnia ją od zewnątrz do środka: najpierw części i ich połączenia, potem to, co dzieje się wewnątrz silnika, a na końcu to, dokąd trafiają dane, gdy silnik już je przetworzy. Opisuje dystrybucję Self-Managed w wersji 8.10; SaaS uruchamia te same komponenty, ale utrzymuje je Camunda i większość wnętrza nie jest dla Ciebie widoczna.
+
+<AtAGlance facts={[
+  { term: 'Rdzeń', value: 'Klaster orkiestracji: silnik Zeebe, Operate, Tasklist, Admin i API' },
+  { term: 'Stan główny', value: 'Log tylko do dopisywania na każdej partycji, replikowany przez Raft, z RocksDB na każdym brokerze' },
+  { term: 'Dane do zapytań', value: 'Eksportowane do drugiego magazynu: Elasticsearch, OpenSearch albo, od 8.9, relacyjnej bazy danych' },
+  { term: 'Wokół klastra', value: 'Camunda Hub, środowisko konektorów, Optimize i Management Identity' },
+]} />
+
+## Ogólny obraz
+
+Diagram to mój własny, uproszczony rysunek instalacji Self-Managed. Pomija load balancery, obiekty Kubernetesa i szczegóły uwierzytelniania, a pokazuje tylko te części, o których programista albo zespół utrzymania musi myśleć.
+
+<C8Architecture />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Hub wdraża modele', text: 'Procesy, decyzje i formularze modeluje się w Camunda Hub albo Desktop Modelerze i wdraża do klastra przez jego API, co działa też z pipeline\'u CI.' },
+  { n: 2, title: 'Aplikacje używają gatewaya', text: 'Twoje usługi uruchamiają instancje, korelują wiadomości i uruchamiają job workery, wywołując gateway, zwykle przez REST API albo SDK.' },
+  { n: 3, title: 'Brokery są właścicielami stanu', text: 'Każdą partycję prowadzi jeden broker, a inne ją replikują. Wszystkie zmiany instancji procesu odbywają się na partycji, która jest jej właścicielem.' },
+  { n: 4, title: 'Eksportery kopiują rekordy', text: 'Gdy silnik przetworzy rekord, eksporter zapisuje go w drugim magazynie, gdzie można go wyszukać.' },
+  { n: 5, title: 'Aplikacje web czytają magazyn', text: 'Operate, Tasklist i Admin, a także endpointy wyszukiwania API, czytają z drugiego magazynu, a nie z brokerów.' },
+  { n: 6, title: 'Konektory też są klientami', text: 'Środowisko konektorów to osobna aplikacja, która działa jak każdy inny job worker, a dodatkowo odbiera zdarzenia przychodzące, takie jak webhooki.' },
+]} />
+
+## Klaster orkiestracji
+
+Do wersji 8.7 instalacja Camundy 8 składała się z osobnych aplikacji dla silnika, Operate, Tasklista i Identity, każda z własnym API i własną konfiguracją. Od 8.8 te części są dostarczane razem jako klaster orkiestracji, z jednym REST API, które obejmuje wszystko od wdrożenia modelu po wyszukiwanie zadań użytkownika. W 8.10 część, która zarządza użytkownikami, grupami i autoryzacjami wewnątrz klastra, nazywa się Admin; wcześniej nazywała się Identity klastra orkiestracji. Dla komponentów poza klastrem, takich jak Hub i Optimize, nadal istnieje osobna aplikacja Management Identity, a obie łączą się z dostawcą OIDC organizacji.
+
+W klastrze są dwa rodzaje węzłów. Gatewaye to bezstanowe punkty wejścia: przyjmują żądania, ustalają, która partycja jest odpowiedzialna, i przekazują żądanie do brokera, który ją prowadzi. Brokery wykonują właściwą pracę: przetwarzają komendy, przechowują stan instancji procesów, wydają joby i uruchamiają eksportery. Ponieważ gatewaye nie trzymają stanu, można je swobodnie skalować i restartować; to brokery wymagają uwagi.
+
+## Wnętrze Zeebe: partycje, log i replikacja
+
+Zeebe nie przechowuje instancji procesów w tabelach. Każda partycja prowadzi log rekordów tylko do dopisywania, a bieżący stan jest budowany z tego logu i przechowywany w RocksDB, osadzonym magazynie klucz–wartość na brokerze. Gdy przychodzi komenda, na przykład „zakończ ten job”, lider partycji dopisuje ją do logu, wysyła do followerów i czeka, aż zapisze ją większość replik. Dopiero wtedy komenda jest przetwarzana, a jej wynik, na przykład „job zakończony, instancja przeszła do następnego zadania”, zostaje dopisany jako nowe zdarzenia. To protokół Raft i właśnie dlatego Zeebe przeżywa utratę brokera bez utraty danych: dopóki dostępna jest większość replik partycji, partycja działa dalej.
+
+Partycje są jednostką skalowania. Instancja procesu przez całe życie należy do dokładnie jednej partycji i tam, jedna po drugiej, przetwarzane są wszystkie jej zmiany stanu. Więcej partycji pozwala przetwarzać więcej instancji równolegle, a więcej brokerów rozkłada partycje na więcej maszyn. Liczbę partycji wybiera się przy zakładaniu klastra i trudno ją później zmienić, dlatego sizing to jedna z pierwszych decyzji w projekcie Self-Managed. Współczynnik replikacji, zwykle trzy, określa, ile kopii każdej partycji istnieje; używa się liczb nieparzystych, bo Raft potrzebuje większości.
+
+<Compare wrong="Jedna partycja, trzy brokery" right="Kilka partycji rozłożonych na brokery" kind="options">
+  <div slot="weaker">
+    <p>Każdą instancję przetwarza ten sam lider. Klaster przeżyje utratę brokera, ale przepustowość jest ograniczona do tego, co przetworzy jedna partycja. Pasuje do małych instalacji i do rozwoju.</p>
+  </div>
+  <div slot="better">
+    <p>Instancje są rozłożone na partycje, a każdy broker prowadzi część partycji i replikuje inne. Przepustowość rośnie z liczbą partycji i brokerów, a utrata brokera przenosi przywództwo na inną replikę.</p>
+  </div>
+</Compare>
+
+Gdy partycja dostaje więcej komend, niż potrafi przetworzyć, Zeebe chroni się mechanizmem backpressure: gateway odrzuca nowe żądania błędem „resource exhausted”, zamiast kolejkować je bez końca. Od klientów oczekuje się ponowienia z opóźnieniem. Nagła fala takich odrzuceń to jeden z pierwszych sygnałów, że klaster jest za mały albo że jakiś worker zalewa go żądaniami.
+
+## Eksportery i drugi magazyn danych
+
+Log na brokerach jest zoptymalizowany pod przetwarzanie, a nie wyszukiwanie. Na pytania takie jak „pokaż wszystkie instancje tego procesu z incydentem” odpowiada drugi magazyn danych, do którego rekordy trafiają przez eksportery działające na brokerach. Od 8.9 drugim magazynem może być magazyn dokumentów, czyli Elasticsearch albo OpenSearch, albo relacyjna baza danych. Tabela zbiera opcje według stanu na 8.10.
+
+| Opcja | Typowe użycie | O czym pamiętać |
+| --- | --- | --- |
+| Elasticsearch albo OpenSearch | Sprawdzony wybór, używany przez większość instalacji | Dodatkowy klaster do utrzymania, wymiarowania i backupu; wymagany, jeśli używasz Optimize |
+| Relacyjna baza danych (PostgreSQL, MySQL, MariaDB, SQL Server, Oracle) | Organizacje, które już utrzymują platformę bazodanową i wolą nie utrzymywać klastra wyszukiwania | Wspierana produkcyjnie od 8.9; Optimize jej nie obsługuje, a część limitów długości tekstów i sortowania różni się od magazynu dokumentów |
+| H2 | Lokalny rozwój i testy | Nie na produkcję |
+| Bez drugiego magazynu | Przypadki specjalne, rozwój i testy | Silnik i konektory outbound działają, ale Operate, Tasklist, Admin, Optimize, konektory inbound i API wyszukiwania nie |
+
+Dane w drugim magazynie nie są kopią stanu silnika, lecz projekcją przygotowaną do odczytu, i zawsze lekko spóźniają się za silnikiem, zwykle znacznie poniżej sekundy, pod obciążeniem bardziej. To najważniejsza konsekwencja architektury dla programistów aplikacji i jej dotyczy zasada poniżej.
+
+<Rule>
+Decyduj w silniku, czytaj z magazynu. Wynik komendy mówi, co się stało; nigdy nie wyszukuj instancji tuż po jej zmianie w oczekiwaniu, że zobaczysz tę zmianę.
+</Rule>
+
+## Wokół klastra
+
+Poza klastrem orkiestracji są cztery komponenty. **Camunda Hub** to przestrzeń robocza do modelowania, testowania i wdrażania, która w 8.10 zastąpiła Web Modeler i Console; łączy się z jednym lub kilkoma klastrami jako środowiskami. **Środowisko konektorów** uruchamia gotowe i własne konektory. Dla konektorów outbound to po prostu job worker subskrybujący typy jobów konektorów; dla konektorów inbound dodatkowo odbiera webhooki, odpytuje systemy albo konsumuje komunikaty i uruchamia lub koreluje instancje. **Optimize** buduje raporty i dashboardy z wyeksportowanych danych i wymaga Elasticsearch albo OpenSearch. **Management Identity** obsługuje dostęp do komponentów poza klastrem i jest połączone, tak jak Admin, z dostawcą OIDC, takim jak Keycloak albo Microsoft Entra ID.
+
+## Co architektura oznacza dla Twoich aplikacji
+
+Tabela zbiera konsekwencje, które najczęściej wyjaśniam przy przeglądach projektów na Camundzie 8. Każda wynika bezpośrednio z jednej z opisanych części i każdą dokładniej omawia któryś z dalszych rozdziałów.
+
+| Cecha architektury | Co oznacza dla Ciebie |
+| --- | --- |
+| Silnik wydaje joby i czeka na workery | Workery to klienci, którzy mogą paść w każdej chwili; job może zostać dostarczony więcej niż raz, więc workery muszą być idempotentne. |
+| Instancja żyje na jednej partycji | Bardzo „gorące” pojedyncze instancje, na przykład jedna instancja z tysiącami równoległych gałęzi, nie skalują się; wiele mniejszych instancji tak. |
+| Wiadomości są korelowane na partycji wybranej przez klucz korelacji | Ten sam klucz zawsze trafia na tę samą partycję, więc klucz trzeba wybrać starannie i powinien być unikalny dla sprawy biznesowej. |
+| Każda zmiana stanu przechodzi przez replikowany log | Duże zmienne spowalniają każdy krok; trzymaj payload mały, a dokumenty przechowuj gdzie indziej. |
+| Drugi magazyn jest ostatecznie spójny | Interfejsy i testy, które czytają tuż po zapisie, muszą poczekać albo użyć odpowiedzi na komendę. |
+| Backpressure odrzuca pracę pod obciążeniem | Klienci potrzebują ponowień z backoffem, a sizing musi uwzględniać szczyty, a nie średnie. |
+
+## Źródła
+
+- [Zeebe architecture](https://docs.camunda.io/docs/components/zeebe/technical-concepts/architecture/), [clustering](https://docs.camunda.io/docs/components/zeebe/technical-concepts/clustering/) i [partitions](https://docs.camunda.io/docs/components/zeebe/technical-concepts/partitions/)
+- [Orchestration cluster overview](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/overview) i [about Self-Managed](https://docs.camunda.io/docs/self-managed/about-self-managed/)
+- [Secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/), [running without secondary storage](https://docs.camunda.io/docs/self-managed/concepts/secondary-storage/no-secondary-storage/) i [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/)
+- [What&apos;s different in the orchestration cluster in Camunda 8.8](https://camunda.com/blog/2025/11/whats-different-orchestration-cluster-camunda-88/)
