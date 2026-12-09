@@ -147,6 +147,14 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
     C7 course file is the shell and `build.py` translates its interface for English.
   - After any of these builds, run `python3 scripts/course-chrome.py` again.
+- Visuals in lessons (Dominik 2026-12-09: only where they help understand something complex, not in
+  every lesson): helpers in `tools/course-visuals/vis.py` (terminal, container list, app window,
+  flow diagram, sequence diagram, BPMN strip), one file per module with
+  `VIS = [(lesson, block, pl_html, en_html)]`. C8: `tools/course-visuals/c8/mNN.py`, inserted by
+  `tools/course-c8/build.py`. C7: `tools/course-visuals/c7/mNN.py`, applied to both C7 files by
+  `python3 tools/course-visuals/apply_c7.py .` (after `build_en.py`, before `course-chrome.py`);
+  a negative block number replaces that block (used to swap the old ASCII diagrams for drawings).
+  The CSS for these blocks lives in `scripts/course-chrome.py`.
 
 ### Playground
 
