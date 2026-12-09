@@ -1,0 +1,244 @@
+---
+title: "Droga komendy przez Zeebe"
+description: "Animowany przegląd działania Zeebe: jak komenda przechodzi od klienta przez gateway do lidera partycji, jak jest replikowana, zatwierdzana, przetwarzana i eksportowana, oraz co się dzieje, gdy broker pada, klaster jest przeciążony albo eksporter stoi."
+sidebar:
+  order: 1
+---
+
+import ZeebeFlow from '../../../../../../../components/ZeebeFlow.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+[Przegląd architektury](/pl/knowledge/camunda/camunda-8/architecture/) opisuje części Camundy 8 i ich połączenia. Ta strona pokazuje je w działaniu. Animacja poniżej śledzi jedną komendę od chwili, gdy job worker ją wysyła, aż do momentu, w którym zmiana pojawia się w Operate, oraz trzy sytuacje, które prędzej czy później spotyka każdy zespół utrzymujący Zeebe: awarię brokera, klaster, który dostaje więcej pracy, niż potrafi przetworzyć, i eksporter, który nie może zapisywać. Każdy scenariusz biegnie krok po kroku, więc można zatrzymać się w dowolnym miejscu i przeczytać, co się dzieje.
+
+Rysunek jest celowo uproszczony. Pokazuje jedną partycję ze współczynnikiem replikacji trzy, czyli jednego lidera i dwóch followerów, a eksporter, procesor strumienia i stan lidera umieszcza w jednym prostokącie. Prawdziwy klaster ma kilka partycji, każdy broker jest liderem jednych i followerem innych, a dla każdej partycji, którą przechowuje, uruchamia te same części.
+
+## Animacja
+
+Wybierz scenariusz, a potem naciśnij **Odtwórz** albo przechodź przez kroki przyciskami **Dalej** i **Wstecz**. Każda mała komórka w brokerze to jeden rekord w logu partycji: zielona jest zatwierdzona, przerywana została zapisana przez lidera, ale większość replik jeszcze jej nie potwierdziła.
+
+<ZeebeFlow
+  caption="Droga komendy przez Zeebe, jedna partycja z trzema replikami"
+  scenarios={[
+    {
+      name: 'Zakończenie joba',
+      steps: [
+        {
+          title: 'Worker zgłasza, że skończył pracę',
+          text: 'Job worker wykonał swoje zadanie, na przykład obciążył kartę płatniczą, i wywołuje API, żeby zakończyć joba. Żądanie trafia do gatewaya, który jest jedynym wejściem klientów do klastra. Log partycji ma już trzy zatwierdzone rekordy z wcześniejszych kroków tej instancji procesu.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway', label: 'CompleteJob' }],
+          log: { b1: 3, b2: 3, b3: 3 },
+          commit: { b1: 3, b2: 3, b3: 3 },
+        },
+        {
+          title: 'Gateway znajduje partycję i jej lidera',
+          text: 'Gateway nie przechowuje własnego stanu. Numer partycji odczytuje z klucza joba, bo każdy klucz nadany przez Zeebe zawiera partycję, do której należy, a z topologii klastra wie, który broker jest teraz jej liderem. Przekazuje żądanie do tego brokera i czeka na odpowiedź.',
+          active: ['gateway', 'b1'],
+          packets: [{ from: 'gateway', to: 'b1', label: 'komenda' }],
+        },
+        {
+          title: 'Lider dopisuje komendę i ją replikuje',
+          text: 'Lider jeszcze nie wykonuje komendy. Najpierw dopisuje ją do logu partycji jako nowy rekord i wysyła ten rekord do obu followerów. W tej chwili rekord istnieje tylko u lidera, dlatego jest narysowany przerywaną linią: gdyby lider teraz padł, rekord mógłby zginąć, a klient zobaczyłby błąd albo przekroczenie czasu.',
+          active: ['b1', 'b2', 'b3'],
+          packets: [{ from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }],
+          log: { b1: 4, b2: 4, b3: 4 },
+          commit: { b1: 3, b2: 3, b3: 3 },
+        },
+        {
+          title: 'Większość potwierdza i rekord zostaje zatwierdzony',
+          text: 'Gdy tylko większość replik zapisze rekord, co przy trzech replikach oznacza lidera i jednego followera, rekord jest zatwierdzony. Od tej chwili przetrwa utratę dowolnego pojedynczego brokera. Trzecia replika nie musi być szybka: potwierdza chwilę później, a partycja działa dalej nawet wtedy, gdy ta replika w ogóle nie odpowiada.',
+          active: ['b1', 'b2'],
+          packets: [{ from: 'b2', to: 'b1', label: 'ack' }],
+          commit: { b1: 4, b2: 4, b3: 4 },
+        },
+        {
+          title: 'Procesor strumienia wykonuje komendę',
+          text: 'Procesor strumienia czyta zatwierdzone rekordy jeden po drugim. Sprawdza komendę względem bieżącego stanu: jeśli job już nie istnieje, bo został anulowany albo zakończony przez kogoś innego, komenda jest odrzucana, a klient dostaje błąd. Tutaj jest poprawna, więc procesor aktualizuje stan w RocksDB i zapisuje rekordy następcze: job zakończony, zadanie serwisowe zakończone, następny element aktywowany i, jeśli jest to kolejne zadanie serwisowe, nowy job utworzony.',
+          active: ['proc', 'state'],
+          packets: [{ from: 'b1', to: 'proc' }, { from: 'proc', to: 'state' }],
+          log: { b1: 7, b2: 4, b3: 4 },
+          commit: { b1: 4, b2: 4, b3: 4 },
+        },
+        {
+          title: 'Klient dostaje odpowiedź, nowe rekordy są replikowane',
+          text: 'Po przetworzeniu komendy lider odpowiada przez gateway i worker wie, że jego job jest zakończony. Rekordy następcze wędrują do followerów tak samo jak wcześniej komenda i stają się zatwierdzone, gdy ma je większość. Odpowiedź mówi klientowi, co zdecydował silnik; nie oznacza, że ktokolwiek widzi już tę zmianę w Operate.',
+          active: ['client', 'gateway', 'b1', 'b2', 'b3'],
+          packets: [{ from: 'proc', to: 'gateway', label: 'odpowiedź' }, { from: 'gateway', to: 'client' }, { from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }],
+          log: { b1: 7, b2: 7, b3: 7 },
+          commit: { b1: 7, b2: 7, b3: 7 },
+        },
+        {
+          title: 'Eksporter kopiuje rekordy do drugiego magazynu',
+          text: 'Eksporter na liderze czyta rekordy partycji po kolei i zapisuje je w drugim magazynie danych, na przykład w Elasticsearch albo w relacyjnej bazie danych. Operate, Tasklist i endpointy wyszukiwania w API czytają wyłącznie stamtąd. Przy normalnym obciążeniu trwa to znacznie poniżej sekundy, ale jest to osobny krok wykonywany po odpowiedzi, dlatego wyszukiwanie tuż po komendzie może jeszcze pokazać stary stan.',
+          active: ['exp', 'storage', 'operate'],
+          packets: [{ from: 'b1', to: 'exp' }, { from: 'exp', to: 'storage', label: 'eksport' }, { from: 'storage', to: 'operate' }],
+        },
+      ],
+    },
+    {
+      name: 'Awaria brokera',
+      steps: [
+        {
+          title: 'Normalna praca',
+          text: 'Broker 1 jest liderem partycji, a obaj followerzy mają te same pięć zatwierdzonych rekordów. Klienci wysyłają komendy przez gateway, a lider przetwarza je tak, jak w pierwszym scenariuszu.',
+          active: ['b1', 'b2', 'b3'],
+          log: { b1: 5, b2: 5, b3: 5 },
+          commit: { b1: 5, b2: 5, b3: 5 },
+          leader: 'b1',
+          down: [],
+        },
+        {
+          title: 'Lider znika',
+          text: 'Broker 1 przestaje działać, na przykład dlatego, że wymieniono węzeł Kubernetesa, na którym działał. Komenda, która była właśnie w drodze do niego, nie dostaje odpowiedzi, a klient widzi błąd albo przekroczenie czasu. Klient nie wie, czy komenda została przetworzona przed awarią, czy nie, i to jest główny powód, dla którego job workery i inni klienci muszą bezpiecznie znosić ponowienia.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1', label: 'brak odpowiedzi', bad: true }],
+          down: ['b1'],
+        },
+        {
+          title: 'Followerzy wybierają nowego lidera',
+          text: 'Followerzy zauważają, że lider przestał wysyłać regularne sygnały życia. Jeden z nich rozpoczyna wybory i prosi drugiego o głos. Kandydat może wygrać tylko wtedy, gdy jego log zawiera wszystkie zatwierdzone rekordy, więc broker, któremu część rekordów umknęła, nie zostanie liderem. Broker 2 dostaje głos i przejmuje partycję.',
+          active: ['b2', 'b3'],
+          packets: [{ from: 'b2', to: 'b3', label: 'głos na mnie?' }, { from: 'b3', to: 'b2' }],
+        },
+        {
+          title: 'Nowy lider odbudowuje stan',
+          text: 'Broker 2 ma wszystkie zatwierdzone rekordy, ale jako follower ich nie przetwarzał. Zanim przyjmie komendy, odtwarza stan z ostatniego snapshotu i przetwarza rekordy zapisane po nim. Przez ten krótki czas, zwykle kilka sekund, partycja jest niedostępna, ale nic, co zostało zatwierdzone, nie ginie.',
+          active: ['b2'],
+          leader: 'b2',
+        },
+        {
+          title: 'Gateway kieruje żądania do nowego lidera',
+          text: 'Gateway poznaje nową topologię i wysyła komendy dla tej partycji do brokera 2. Klient ponawia żądanie, które się nie powiodło, i tym razem się udaje. Jeśli pierwsza próba jednak została przetworzona, ponowienie zostanie odrzucone albo powtórzy pracę, która już się wykonała, zależnie od komendy, więc kod klienta musi obsłużyć oba wyniki.',
+          active: ['client', 'gateway', 'b2'],
+          packets: [{ from: 'client', to: 'gateway', label: 'ponowienie' }, { from: 'gateway', to: 'b2' }],
+          log: { b1: 5, b2: 6, b3: 6 },
+          commit: { b1: 5, b2: 6, b3: 6 },
+        },
+        {
+          title: 'Dawny lider wraca jako follower',
+          text: 'Gdy broker 1 znów startuje, dołącza do partycji jako follower. Nowy lider wysyła mu rekordy, które go ominęły, albo snapshot, jeśli różnica jest zbyt duża, i partycja znów ma trzy kompletne repliki.',
+          active: ['b1', 'b2'],
+          packets: [{ from: 'b2', to: 'b1', label: 'nadrabianie' }],
+          down: [],
+          log: { b1: 6, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+        },
+      ],
+    },
+    {
+      name: 'Za dużo pracy',
+      steps: [
+        {
+          title: 'Szczyt żądań',
+          text: 'Wielu klientów wysyła komendy w tej samej chwili, na przykład zadanie wsadowe, które uruchamia tysiące instancji procesów, albo duża grupa workerów odpytujących jednocześnie. Wszystkie żądania dla partycji trafiają do jej lidera.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway', count: 6 }],
+          log: { b1: 4, b2: 4, b3: 4 },
+          commit: { b1: 4, b2: 4, b3: 4 },
+          leader: 'b1',
+          down: [],
+          warn: [],
+        },
+        {
+          title: 'Lider jest na granicy możliwości',
+          text: 'Lider przyjmuje tylko tyle komend, ile zdąży dopisać, zreplikować i przetworzyć w rozsądnym czasie. Mierzy, jak długo trwa przetwarzanie, i dopasowuje do tego liczbę żądań przyjmowanych naraz. Partycja doszła właśnie do tej granicy.',
+          active: ['gateway', 'b1'],
+          packets: [{ from: 'gateway', to: 'b1', count: 6 }],
+          log: { b1: 8, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+          warn: ['b1'],
+        },
+        {
+          title: 'Backpressure: nowe żądania są odrzucane',
+          text: 'Zamiast kolejkować pracę bez końca, broker odrzuca żądania ponad limit, a klient dostaje błąd backpressure: RESOURCE_EXHAUSTED przez gRPC albo odpowiedź HTTP 429 lub 503 przez REST. Dla tych żądań nic nie zostało zapisane, więc można je bezpiecznie wysłać ponownie.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'b1', to: 'gateway', bad: true }, { from: 'gateway', to: 'client', label: 'RESOURCE_EXHAUSTED', count: 3, bad: true }],
+        },
+        {
+          title: 'Klienci zwalniają, klaster nadrabia',
+          text: 'Dobrze napisani klienci czekają i ponawiają z rosnącym opóźnieniem; oficjalne SDK robią to same i dodatkowo ograniczają własne żądania, dopóki sygnał trwa. Lider przerabia zaległości i ponowione żądania zostają przyjęte. Jeśli odrzucenia pojawiają się codziennie, a nie tylko przy rzadkich szczytach, klaster potrzebuje więcej partycji albo zasobów, a nie więcej ponowień.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'client', to: 'gateway', label: 'ponów później' }, { from: 'gateway', to: 'b1' }],
+          log: { b1: 8, b2: 8, b3: 8 },
+          commit: { b1: 8, b2: 8, b3: 8 },
+          warn: [],
+        },
+      ],
+    },
+    {
+      name: 'Zablokowany eksporter',
+      steps: [
+        {
+          title: 'Eksporter nadąża',
+          text: 'W normalnej pracy eksporter zapisuje każdy rekord w drugim magazynie i zgłasza pozycję, do której już wyeksportował. Rekordy, które minęły wszystkie eksportery i które obejmuje snapshot stanu, nie są już potrzebne i znikają z logu. Dzięki temu log pozostaje mały.',
+          active: ['exp', 'storage'],
+          packets: [{ from: 'exp', to: 'storage', label: 'eksport' }],
+          log: { b1: 2, b2: 2, b3: 2 },
+          commit: { b1: 2, b2: 2, b3: 2 },
+          leader: 'b1',
+          down: [],
+          warn: [],
+        },
+        {
+          title: 'Drugi magazyn przestaje być dostępny',
+          text: 'Elasticsearch kończy się miejsce na dysku albo baza danych jest wyłączona na czas prac serwisowych. Eksporter nie może zapisywać, ponawia próby, a jego pozycja przestaje się przesuwać. Operate i Tasklist nadal odpowiadają, ale pokazują dane, które z każdą minutą są starsze.',
+          active: ['exp'],
+          packets: [{ from: 'exp', to: 'storage', label: 'zapis nieudany', bad: true }],
+          down: ['storage'],
+          warn: ['exp', 'operate'],
+        },
+        {
+          title: 'Silnik pracuje dalej',
+          text: 'Silnik nie zależy od drugiego magazynu, więc komendy są nadal przyjmowane i przetwarzane, a instancje procesów idą dalej. To dobrze dla biznesu, ale każdy nowy rekord zostaje w logu, bo eksporter jeszcze go nie minął i nie można go usunąć.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1' }],
+          log: { b1: 6, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+        },
+        {
+          title: 'Dyski brokerów się zapełniają',
+          text: 'Jeśli problem trwa wystarczająco długo, log rośnie, aż brokery dojdą do limitu miejsca na dysku. Wtedy Zeebe, żeby się chronić, przestaje przyjmować nowe komendy, i awaria komponentu tylko do odczytu zamienia się w awarię silnika. Monitorowanie pozycji eksportera i wolnego miejsca na dyskach brokerów wyłapuje to dużo wcześniej.',
+          active: ['b1', 'b2', 'b3'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1', label: 'odrzucone', bad: true }],
+          log: { b1: 8, b2: 8, b3: 8 },
+          commit: { b1: 8, b2: 8, b3: 8 },
+          warn: ['exp', 'operate', 'b1', 'b2', 'b3'],
+        },
+        {
+          title: 'Magazyn wraca, eksporter nadrabia',
+          text: 'Gdy drugi magazyn znów działa, eksporter kontynuuje od ostatniej pozycji i przerabia zaległości. Kiedy minie stare rekordy i powstanie nowy snapshot, log zostaje skompaktowany, miejsce na dysku się zwalnia, a Operate znów pokazuje bieżący stan.',
+          active: ['exp', 'storage', 'operate'],
+          packets: [{ from: 'exp', to: 'storage', label: 'nadrabianie', count: 4 }, { from: 'storage', to: 'operate' }],
+          down: [],
+          warn: [],
+          log: { b1: 2, b2: 2, b3: 2 },
+          commit: { b1: 2, b2: 2, b3: 2 },
+        },
+      ],
+    },
+  ]}
+/>
+
+## Co widać w praktyce
+
+Te cztery scenariusze wyjaśniają większość pytań, które zespoły zadają o zachowanie Camundy 8 na produkcji. Tabela łączy to, co obserwujesz, z krokiem animacji, z którego to wynika.
+
+| Co obserwujesz | Skąd to się bierze | Co zrobić |
+| --- | --- | --- |
+| Operate albo wyszukiwanie nie pokazuje instancji tuż po jej uruchomieniu | Eksporter zapisuje dopiero po odpowiedzi silnika (scenariusz 1, krok 7) | Korzystaj z odpowiedzi komendy; w testach czekaj na oczekiwany stan zamiast czytać jeden raz |
+| Job wykonuje się dwa razy | Komenda zginęła albo nie dostała odpowiedzi przy zmianie lidera, albo job przekroczył timeout (scenariusz 2) | Pisz idempotentne workery, na przykład sprawdzaj klucz biznesowy przed efektem ubocznym |
+| Krótka seria błędów i kilka sekund bez postępu | Broker się zrestartował, a partycję przejął nowy lider (scenariusz 2, krok 4) | Pozwól klientom ponawiać; alarmuj dopiero, gdy trwa to dłużej niż zwykłe wybory |
+| RESOURCE_EXHAUSTED, HTTP 429 albo 503 | Backpressure na partycji (scenariusz 3) | Ponawiaj z rosnącym opóźnieniem; jeśli zdarza się często, dodaj partycje albo zasoby |
+| Operate pokazuje stare dane, choć procesy działają normalnie | Eksporter nie może zapisywać w drugim magazynie (scenariusz 4) | Napraw magazyn; obserwuj pozycję eksportera i zajętość dysków brokerów |
+| Brokery odrzucają komendy, choć CPU jest niskie | Dysk jest pełny, bo logu nie da się skompaktować (scenariusz 4, krok 4) | Znajdź eksporter, który zostaje w tyle, zanim dołożysz miejsca na dysku |
+
+<Rule>
+Odpowiedź na komendę jest prawdą; wszystko, co czytasz później, jest jej lekko opóźnioną kopią.
+</Rule>
+
+## Źródła
+
+- [Internal processing](https://docs.camunda.io/docs/components/zeebe/technical-concepts/internal-processing/), [clustering](https://docs.camunda.io/docs/components/zeebe/technical-concepts/clustering/) i [partitions](https://docs.camunda.io/docs/components/zeebe/technical-concepts/partitions/) w dokumentacji Camundy
+- [Exporters](https://docs.camunda.io/docs/self-managed/concepts/exporters/), w tym to, jak pozycje eksporterów ograniczają kompaktowanie logu
+- Obsługa backpressure w SDK [TypeScript](https://docs.camunda.io/docs/apis-tools/typescript/backpressure/) i [Python](https://docs.camunda.io/docs/apis-tools/python-sdk/backpressure/)
+- Algorytm konsensusu Raft: [raft.github.io](https://raft.github.io/)

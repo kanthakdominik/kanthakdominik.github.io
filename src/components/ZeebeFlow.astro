@@ -1,0 +1,683 @@
+---
+/**
+ * Animated, step-by-step diagram of how records move through Zeebe: a client, the gateway,
+ * the leader of one partition (log, stream processor, state, exporter), two followers,
+ * secondary storage and Operate. Texts and scenarios come from the page (EN and PL pages
+ * pass their own); the component only owns the node labels and the controls.
+ *
+ *   <ZeebeFlow scenarios={[{ name: 'Complete a job', steps: [{ title, text, active, packets, log, commit }] }]} />
+ *
+ * Step fields (all optional except title and text):
+ *   active   node ids to highlight: client gateway b1 b2 b3 proc state exp storage operate
+ *   packets  [{ from, to, label?, count?, bad? }] moving dots; `bad` draws them in the caution colour
+ *   log      { b1: 4, b2: 4, b3: 3 } records in each broker's log (max 8)
+ *   commit   { b1: 3, ... } how many of them are committed
+ *   leader   'b1' | 'b2' | 'b3' (default 'b1')
+ *   down     node ids shown as unavailable
+ *   warn     node ids outlined in the caution colour
+ * Missing log/commit/leader/down/warn values carry over from the previous step.
+ */
+interface Packet {
+	from: string;
+	to: string;
+	label?: string;
+	count?: number;
+	bad?: boolean;
+}
+interface Step {
+	title: string;
+	text: string;
+	active?: string[];
+	packets?: Packet[];
+	log?: Record<string, number>;
+	commit?: Record<string, number>;
+	leader?: string;
+	down?: string[];
+	warn?: string[];
+}
+interface Scenario {
+	name: string;
+	steps: Step[];
+}
+interface Props {
+	scenarios: Scenario[];
+	caption?: string;
+}
+const { scenarios, caption } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const t =
+	lang === 'pl'
+		? {
+				client: 'Klient',
+				clientSub: 'job worker, aplikacja',
+				gateway: 'Gateway',
+				gatewaySub: 'bezstanowy',
+				broker: 'Broker',
+				leader: 'lider',
+				follower: 'follower',
+				down: 'niedostępny',
+				log: 'Log partycji 1',
+				proc: 'Procesor',
+				state: 'Stan',
+				stateSub: 'RocksDB',
+				exp: 'Eksporter',
+				storage: 'Drugi magazyn',
+				storageSub: 'ES, OS albo RDBMS',
+				operate: 'Operate',
+				operateSub: 'i API wyszukiwania',
+				play: 'Odtwórz',
+				pause: 'Pauza',
+				prev: 'Wstecz',
+				next: 'Dalej',
+				step: 'Krok',
+				of: 'z',
+				scenario: 'Scenariusz',
+				legendCommitted: 'zatwierdzony rekord',
+				legendAppended: 'dopisany, jeszcze niezatwierdzony',
+			}
+		: {
+				client: 'Client',
+				clientSub: 'job worker, application',
+				gateway: 'Gateway',
+				gatewaySub: 'stateless',
+				broker: 'Broker',
+				leader: 'leader',
+				follower: 'follower',
+				down: 'unavailable',
+				log: 'Log of partition 1',
+				proc: 'Processor',
+				state: 'State',
+				stateSub: 'RocksDB',
+				exp: 'Exporter',
+				storage: 'Secondary storage',
+				storageSub: 'ES, OS or RDBMS',
+				operate: 'Operate',
+				operateSub: 'and the search API',
+				play: 'Play',
+				pause: 'Pause',
+				prev: 'Back',
+				next: 'Next',
+				step: 'Step',
+				of: 'of',
+				scenario: 'Scenario',
+				legendCommitted: 'committed record',
+				legendAppended: 'appended, not yet committed',
+			};
+
+// Boxes: id, x, y, w, h, title, subtitle
+const boxes: [string, number, number, number, number, string, string][] = [
+	['client', 20, 40, 160, 64, t.client, t.clientSub],
+	['gateway', 230, 40, 140, 64, t.gateway, t.gatewaySub],
+	['operate', 20, 236, 160, 64, t.operate, t.operateSub],
+	['storage', 230, 236, 140, 64, t.storage, t.storageSub],
+];
+const inner: [string, number, number, string, string][] = [
+	['exp', 436, 112, t.exp, ''],
+	['proc', 548, 112, t.proc, ''],
+	['state', 660, 112, t.state, t.stateSub],
+];
+const followers: [string, number][] = [
+	['b2', 420],
+	['b3', 610],
+];
+---
+
+<zeebe-flow
+	class="zf not-content"
+	data-scenarios={JSON.stringify(scenarios)}
+	data-t={JSON.stringify({ leader: t.leader, follower: t.follower, down: t.down, play: t.play, pause: t.pause })}
+>
+	{
+		scenarios.length > 1 && (
+			<div class="zf-tabs" role="group" aria-label={t.scenario}>
+				{scenarios.map((s, i) => (
+					<button type="button" class="zf-tab" data-scenario={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+						{s.name}
+					</button>
+				))}
+			</div>
+		)
+	}
+
+	<figure>
+		<svg viewBox="0 0 800 320" role="img" aria-label={caption ?? 'Zeebe'}>
+			<!-- static connectors -->
+			<g class="zf-wires">
+				<path d="M180,72 H230" />
+				<path d="M370,72 H420" />
+				<path d="M505,186 V214 M695,186 V214" />
+				<path d="M300,236 V104" class="faint" />
+				<path d="M488,168 L370,250" />
+				<path d="M230,268 H180" />
+			</g>
+
+			{
+				boxes.map(([id, x, y, w, h, title, sub]) => (
+					<g class="zf-node" data-node={id}>
+						<rect x={x} y={y} width={w} height={h} rx="10" />
+						<text x={x + w / 2} y={y + 28} class="zf-title">
+							{title}
+						</text>
+						<text x={x + w / 2} y={y + 47} class="zf-sub">
+							{sub}
+						</text>
+						<path class="zf-cross" d={`M${x + 8},${y + 8} L${x + w - 8},${y + h - 8} M${x + w - 8},${y + 8} L${x + 8},${y + h - 8}`} />
+					</g>
+				))
+			}
+
+			<!-- broker 1 with its internals -->
+			<g class="zf-node zf-broker" data-node="b1">
+				<rect x="420" y="12" width="360" height="174" rx="12" />
+				<text x="436" y="36" class="zf-title start">{t.broker} 1</text>
+				<text x="764" y="36" class="zf-role" data-role="b1">{t.leader}</text>
+				<text x="436" y="56" class="zf-sub start">{t.log}</text>
+				<g class="zf-log" data-log="b1">
+					{Array.from({ length: 8 }, (_, i) => <rect x={436 + i * 41} y="64" width="35" height="24" rx="4" />)}
+				</g>
+				<path class="zf-cross" d="M428,20 L772,178 M772,20 L428,178" />
+			</g>
+			{
+				inner.map(([id, x, y, title, sub]) => (
+					<g class="zf-node zf-inner" data-node={id}>
+						<rect x={x} y={y} width="104" height="58" rx="8" />
+						<text x={x + 52} y={y + (sub ? 25 : 34)} class="zf-title small">
+							{title}
+						</text>
+						{sub && (
+							<text x={x + 52} y={y + 43} class="zf-sub">
+								{sub}
+							</text>
+						)}
+					</g>
+				))
+			}
+
+			{
+				followers.map(([id, x]) => (
+					<g class="zf-node zf-broker" data-node={id}>
+						<rect x={x} y="214" width="170" height="92" rx="12" />
+						<text x={x + 12} y="236" class="zf-title start small">
+							{t.broker} {id.slice(1)}
+						</text>
+						<text x={x + 158} y="236" class="zf-role" data-role={id}>
+							{t.follower}
+						</text>
+						<g class="zf-log" data-log={id}>
+							{Array.from({ length: 8 }, (_, i) => (
+								<rect x={x + 12 + i * 19} y="256" width="15" height="18" rx="3" />
+							))}
+						</g>
+						<path class="zf-cross" d={`M${x + 8},222 L${x + 162},298 M${x + 162},222 L${x + 8},298`} />
+					</g>
+				))
+			}
+
+			<g class="zf-packets" aria-hidden="true"></g>
+		</svg>
+		<figcaption>
+			<span class="zf-key committed"></span>{t.legendCommitted}
+			<span class="zf-key appended"></span>{t.legendAppended}
+		</figcaption>
+	</figure>
+
+	<div class="zf-panel">
+		<div class="zf-controls">
+			<button type="button" class="zf-btn" data-act="prev" aria-label={t.prev}>‹ {t.prev}</button>
+			<button type="button" class="zf-btn primary" data-act="play">{t.play}</button>
+			<button type="button" class="zf-btn" data-act="next" aria-label={t.next}>{t.next} ›</button>
+			<span class="zf-count">
+				{t.step} <span data-cur>1</span> {t.of} <span data-total>1</span>
+			</span>
+		</div>
+		<div class="zf-dots" aria-hidden="true"></div>
+		<div class="zf-text" aria-live="polite">
+			<p class="zf-step-title"></p>
+			<p class="zf-step-text"></p>
+		</div>
+	</div>
+</zeebe-flow>
+
+<script>
+	type Packet = { from: string; to: string; label?: string; count?: number; bad?: boolean };
+	type Step = {
+		title: string;
+		text: string;
+		active?: string[];
+		packets?: Packet[];
+		log?: Record<string, number>;
+		commit?: Record<string, number>;
+		leader?: string;
+		down?: string[];
+		warn?: string[];
+	};
+	type Scenario = { name: string; steps: Step[] };
+
+	const CENTRES: Record<string, [number, number]> = {
+		client: [100, 72],
+		gateway: [300, 72],
+		operate: [100, 268],
+		storage: [300, 268],
+		b1: [600, 76],
+		exp: [488, 141],
+		proc: [600, 141],
+		state: [712, 141],
+		b2: [505, 265],
+		b3: [695, 265],
+	};
+	const SVGNS = 'http://www.w3.org/2000/svg';
+
+	class ZeebeFlow extends HTMLElement {
+		scenarios: Scenario[] = [];
+		sc = 0;
+		idx = 0;
+		playing = false;
+		timer = 0;
+		frames: number[] = [];
+		t: Record<string, string> = {};
+		reduced = false;
+
+		connectedCallback() {
+			this.scenarios = JSON.parse(this.dataset.scenarios || '[]');
+			this.t = JSON.parse(this.dataset.t || '{}');
+			this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			this.querySelectorAll<HTMLButtonElement>('.zf-tab').forEach((b) =>
+				b.addEventListener('click', () => {
+					this.sc = Number(b.dataset.scenario);
+					this.querySelectorAll('.zf-tab').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+					this.stop();
+					this.show(0);
+				}),
+			);
+			this.btn('prev').addEventListener('click', () => {
+				this.stop();
+				this.show(Math.max(0, this.idx - 1));
+			});
+			this.btn('next').addEventListener('click', () => {
+				this.stop();
+				this.show(Math.min(this.steps.length - 1, this.idx + 1));
+			});
+			this.btn('play').addEventListener('click', () => (this.playing ? this.stop() : this.play()));
+			this.show(0);
+		}
+
+		get steps() {
+			return this.scenarios[this.sc]?.steps ?? [];
+		}
+		btn(act: string) {
+			return this.querySelector(`[data-act="${act}"]`) as HTMLButtonElement;
+		}
+
+		play() {
+			this.playing = true;
+			this.btn('play').textContent = this.t.pause;
+			if (this.idx >= this.steps.length - 1) this.show(0);
+			else this.show(this.idx + 1);
+		}
+		stop() {
+			this.playing = false;
+			window.clearTimeout(this.timer);
+			this.btn('play').textContent = this.t.play;
+		}
+
+		/** State of a step with carried-over values from earlier steps. */
+		resolved(i: number) {
+			const st = { log: {} as Record<string, number>, commit: {} as Record<string, number>, leader: 'b1', down: [] as string[], warn: [] as string[] };
+			for (let k = 0; k <= i; k++) {
+				const s = this.steps[k];
+				Object.assign(st.log, s.log);
+				Object.assign(st.commit, s.commit);
+				if (s.leader) st.leader = s.leader;
+				if (s.down) st.down = s.down;
+				if (s.warn) st.warn = s.warn;
+			}
+			return st;
+		}
+
+		show(i: number) {
+			this.idx = i;
+			const step = this.steps[i];
+			if (!step) return;
+			const st = this.resolved(i);
+			const active = new Set(step.active ?? []);
+			this.querySelectorAll<SVGGElement>('[data-node]').forEach((g) => {
+				const id = g.dataset.node!;
+				g.classList.toggle('active', active.has(id));
+				g.classList.toggle('down', st.down.includes(id));
+				g.classList.toggle('warn', st.warn.includes(id));
+			});
+			for (const b of ['b1', 'b2', 'b3']) {
+				const role = this.querySelector(`[data-role="${b}"]`);
+				if (role) role.textContent = st.down.includes(b) ? this.t.down : b === st.leader ? this.t.leader : this.t.follower;
+				const cells = this.querySelectorAll(`[data-log="${b}"] rect`);
+				const n = st.log[b] ?? 0;
+				const c = Math.min(st.commit[b] ?? 0, n);
+				cells.forEach((cell, k) => {
+					cell.classList.toggle('committed', k < c);
+					cell.classList.toggle('appended', k >= c && k < n);
+				});
+			}
+			(this.querySelector('.zf-step-title') as HTMLElement).textContent = step.title;
+			(this.querySelector('.zf-step-text') as HTMLElement).innerHTML = step.text;
+			(this.querySelector('[data-cur]') as HTMLElement).textContent = String(i + 1);
+			(this.querySelector('[data-total]') as HTMLElement).textContent = String(this.steps.length);
+			const dots = this.querySelector('.zf-dots') as HTMLElement;
+			dots.replaceChildren(
+				...this.steps.map((_, k) => {
+					const d = document.createElement('span');
+					if (k === i) d.className = 'on';
+					else if (k < i) d.className = 'done';
+					return d;
+				}),
+			);
+			this.btn('prev').disabled = i === 0;
+			this.btn('next').disabled = i === this.steps.length - 1;
+			this.animate(step.packets ?? []);
+			window.clearTimeout(this.timer);
+			if (this.playing) {
+				if (i < this.steps.length - 1) this.timer = window.setTimeout(() => this.playing && this.show(i + 1), 6500);
+				else this.timer = window.setTimeout(() => this.stop(), 2500);
+			}
+		}
+
+		animate(packets: Packet[]) {
+			this.frames.forEach((f) => cancelAnimationFrame(f));
+			this.frames = [];
+			const layer = this.querySelector('.zf-packets') as SVGGElement;
+			layer.replaceChildren();
+			const st = this.resolved(this.idx);
+			const at = (id: string) => CENTRES[id === 'leader' ? st.leader : id];
+			packets.forEach((p, pi) => {
+				const a = at(p.from);
+				const b = at(p.to);
+				if (!a || !b) return;
+				const count = p.count ?? 1;
+				if (p.label) {
+					const label = document.createElementNS(SVGNS, 'text');
+					// Put the label in free space: near the box outside broker 1, or in the gap above the followers.
+					const big = ['b1', 'proc', 'exp', 'state'];
+					const fromBig = big.includes(p.from === 'leader' ? st.leader : p.from);
+					const toBig = big.includes(p.to === 'leader' ? st.leader : p.to);
+					let f = fromBig && !toBig ? 0.65 : toBig && !fromBig ? 0.35 : 0.5;
+					let y0 = (a[1] + b[1]) / 2 - 12;
+					if (a[1] !== b[1] && Math.min(a[1], b[1]) < 200 && Math.max(a[1], b[1]) > 214 && (fromBig || toBig) && /^b[23]$|^b1$/.test(p.from) && /^b[23]$|^b1$/.test(p.to)) {
+						f = (204 - a[1]) / (b[1] - a[1]);
+						y0 = 204;
+					} else if (fromBig !== toBig) {
+						y0 = a[1] + (b[1] - a[1]) * f - 12;
+					} else if (a[1] === b[1] && a[1] > 214 && a[0] > 400) {
+						y0 = 205;
+					} else if (a[1] === b[1]) {
+						y0 = a[1] - 40;
+					}
+					label.setAttribute('x', String(a[0] + (b[0] - a[0]) * f));
+					label.setAttribute('y', String(y0));
+					label.setAttribute('class', 'zf-plabel' + (p.bad ? ' bad' : ''));
+					label.textContent = p.label;
+					layer.append(label);
+				}
+				for (let k = 0; k < count; k++) {
+					const dot = document.createElementNS(SVGNS, 'circle');
+					dot.setAttribute('r', '7');
+					dot.setAttribute('class', 'zf-dot' + (p.bad ? ' bad' : ''));
+					layer.append(dot);
+					const place = (f: number) => {
+						dot.setAttribute('cx', String(a[0] + (b[0] - a[0]) * f));
+						dot.setAttribute('cy', String(a[1] + (b[1] - a[1]) * f));
+					};
+					if (this.reduced) {
+						place(1);
+						continue;
+					}
+					const delay = pi * 700 + k * 160;
+					const dur = 1100;
+					let start = 0;
+					place(0);
+					dot.style.opacity = '0';
+					const tick = (now: number) => {
+						if (!start) start = now;
+						const e = now - start - delay;
+						if (e < 0) {
+							this.frames.push(requestAnimationFrame(tick));
+							return;
+						}
+						const f = Math.min(1, e / dur);
+						const eased = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+						dot.style.opacity = '1';
+						place(eased);
+						if (f < 1) this.frames.push(requestAnimationFrame(tick));
+					};
+					this.frames.push(requestAnimationFrame(tick));
+				}
+			});
+		}
+	}
+	customElements.define('zeebe-flow', ZeebeFlow);
+</script>
+
+<style>
+	.zf {
+		display: block;
+		margin: 1.5rem 0 2rem;
+	}
+	.zf-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.zf-tab,
+	.zf-btn {
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		border: 1px solid var(--sl-color-gray-5);
+		background: var(--fj-card);
+		color: var(--sl-color-gray-2);
+		border-radius: 999px;
+		padding: 0.3rem 0.85rem;
+		cursor: pointer;
+	}
+	.zf-tab[aria-pressed='true'] {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		font-weight: 600;
+	}
+	.zf-btn.primary {
+		border-color: var(--fj-p);
+		color: var(--fj-p-text);
+		font-weight: 600;
+		min-width: 6rem;
+	}
+	.zf-btn:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	figure {
+		margin: 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--fj-card);
+		padding: 0.75rem;
+	}
+	svg {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+	figcaption {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem 0.5rem;
+		justify-content: center;
+		margin-top: 0.4rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+	}
+	.zf-key {
+		display: inline-block;
+		width: 0.9rem;
+		height: 0.65rem;
+		border-radius: 2px;
+		margin-left: 0.6rem;
+	}
+	.zf-key.committed {
+		background: var(--fj-a);
+	}
+	.zf-key.appended {
+		background: var(--fj-p-low);
+		border: 1px dashed var(--fj-p);
+	}
+	.zf-wires path {
+		fill: none;
+		stroke: var(--sl-color-gray-5);
+		stroke-width: 1.4;
+	}
+	.zf-wires path.faint {
+		stroke-dasharray: 4 4;
+	}
+	.zf-node rect {
+		fill: var(--fj-card);
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1.2;
+		transition:
+			stroke 0.3s,
+			fill 0.3s,
+			opacity 0.3s;
+	}
+	.zf-broker > rect {
+		fill: var(--fj-p-low);
+		fill-opacity: 0.35;
+	}
+	.zf-node.active > rect {
+		stroke: var(--fj-p);
+		stroke-width: 2.2;
+		fill: var(--fj-p-low);
+		fill-opacity: 1;
+	}
+	.zf-node.warn > rect {
+		stroke: var(--fj-b);
+		stroke-width: 2.4;
+		fill: var(--fj-b-low);
+		fill-opacity: 1;
+	}
+	.zf-node.down {
+		opacity: 0.4;
+	}
+	.zf-cross {
+		display: none;
+		stroke: var(--fj-b);
+		stroke-width: 2;
+	}
+	.zf-node.down .zf-cross {
+		display: inline;
+	}
+	.zf-log rect {
+		fill: transparent;
+		stroke: var(--sl-color-gray-5);
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+	}
+	.zf-log rect.appended {
+		fill: var(--fj-p-low);
+		fill-opacity: 1;
+		stroke: var(--fj-p);
+		stroke-dasharray: 3 2;
+	}
+	.zf-log rect.committed {
+		fill: var(--fj-a);
+		fill-opacity: 0.85;
+		stroke: var(--fj-a);
+		stroke-dasharray: none;
+	}
+	.zf-title {
+		font-size: 14px;
+		font-weight: 600;
+		text-anchor: middle;
+		fill: var(--sl-color-white);
+	}
+	.zf-title.small {
+		font-size: 13px;
+	}
+	.zf-title.start,
+	.zf-sub.start {
+		text-anchor: start;
+	}
+	.zf-sub {
+		font-size: 11.5px;
+		text-anchor: middle;
+		fill: var(--sl-color-gray-3);
+	}
+	.zf-role {
+		font-size: 11.5px;
+		font-weight: 600;
+		text-anchor: end;
+		fill: var(--fj-p-text);
+	}
+	:global(.zf-dot) {
+		fill: var(--fj-p);
+		stroke: var(--fj-card);
+		stroke-width: 2;
+	}
+	:global(.zf-dot.bad) {
+		fill: var(--fj-b);
+	}
+	:global(.zf-plabel) {
+		font-size: 12px;
+		font-weight: 600;
+		text-anchor: middle;
+		fill: var(--fj-p-text);
+		paint-order: stroke;
+		stroke: var(--fj-card);
+		stroke-width: 4px;
+	}
+	:global(.zf-plabel.bad) {
+		fill: var(--fj-b-text);
+	}
+	.zf-panel {
+		margin-top: 0.75rem;
+	}
+	.zf-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.zf-count {
+		margin-left: auto;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.zf-dots {
+		display: flex;
+		gap: 0.3rem;
+		margin: 0.6rem 0 0.2rem;
+	}
+	.zf-dots :global(span) {
+		flex: 1;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--sl-color-gray-5);
+	}
+	.zf-dots :global(span.done) {
+		background: var(--fj-a);
+	}
+	.zf-dots :global(span.on) {
+		background: var(--fj-p);
+	}
+	.zf-text {
+		min-height: 7.5rem;
+	}
+	.zf-step-title {
+		margin: 0.6rem 0 0.25rem;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.zf-step-text {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+</style>

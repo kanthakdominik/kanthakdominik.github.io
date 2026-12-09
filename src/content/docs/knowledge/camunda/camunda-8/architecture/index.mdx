@@ -72,6 +72,8 @@ The log on the brokers is optimised for processing, not for searching. Questions
 
 The data in secondary storage is not a copy of the engine&apos;s state but a projection made for reading, and it is always slightly behind the engine, usually by well under a second, more under load. This is the most important consequence of the architecture for application developers, and it is the subject of the rule below.
 
+The page [The path of a command through Zeebe](/knowledge/camunda/camunda-8/architecture/record-flow/) shows this delay, a leader change, backpressure and a stuck exporter as step-by-step animations.
+
 <Rule>
 Decide in the engine, read from storage. Use the response of a command to know what happened, and never search for an instance right after changing it and expect to see the change.
 </Rule>

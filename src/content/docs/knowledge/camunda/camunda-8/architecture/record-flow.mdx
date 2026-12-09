@@ -1,0 +1,244 @@
+---
+title: "The path of a command through Zeebe"
+description: "An animated walk through Zeebe: how a command travels from a client through the gateway to the partition leader, how it is replicated, committed, processed and exported, and what happens when a broker fails, the cluster is overloaded or an exporter gets stuck."
+sidebar:
+  order: 1
+---
+
+import ZeebeFlow from '../../../../../../components/ZeebeFlow.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+The [architecture overview](/knowledge/camunda/camunda-8/architecture/) describes the parts of Camunda 8 and how they are connected. This page shows them at work. The animation below follows one command, from the moment a job worker sends it until the change appears in Operate, and three situations that every team running Zeebe meets sooner or later: a broker that fails, a cluster that receives more work than it can process, and an exporter that cannot write. Each scenario runs step by step, so you can stop at any point and read what is happening.
+
+The drawing is simplified on purpose. It shows a single partition with a replication factor of three, so there is one leader and two followers, and it puts the exporter, the stream processor and the state of the leader inside one box. A real cluster has several partitions, each broker leads some of them and follows others, and every broker runs the same parts for every partition it hosts.
+
+## The animation
+
+Choose a scenario, then press **Play** or move through the steps with **Next** and **Back**. Each small cell in a broker is one record in the log of the partition: a green cell is committed, a dashed one has been written by the leader but not yet confirmed by a majority.
+
+<ZeebeFlow
+  caption="The path of a command through Zeebe, one partition with three replicas"
+  scenarios={[
+    {
+      name: 'Completing a job',
+      steps: [
+        {
+          title: 'The worker reports that its job is done',
+          text: 'A job worker has finished its work, for example it has charged a credit card, and calls the API to complete the job. The request goes to the gateway, which is the only entry point of the cluster for clients. The log of the partition already holds three committed records from earlier steps of this process instance.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway', label: 'CompleteJob' }],
+          log: { b1: 3, b2: 3, b3: 3 },
+          commit: { b1: 3, b2: 3, b3: 3 },
+        },
+        {
+          title: 'The gateway finds the partition and its leader',
+          text: 'The gateway keeps no state of its own. It reads the partition from the key of the job, because every key that Zeebe hands out encodes the partition it belongs to, and it knows from the cluster topology which broker currently leads that partition. It forwards the request to that broker and waits for the answer.',
+          active: ['gateway', 'b1'],
+          packets: [{ from: 'gateway', to: 'b1', label: 'command' }],
+        },
+        {
+          title: 'The leader appends the command and replicates it',
+          text: 'The leader does not execute the command yet. It first appends it to the log of the partition as a new record and sends this record to both followers. At this moment the record exists only on the leader, so it is drawn as dashed: if the leader failed now, the record could be lost, and the client would see an error or a timeout.',
+          active: ['b1', 'b2', 'b3'],
+          packets: [{ from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }],
+          log: { b1: 4, b2: 4, b3: 4 },
+          commit: { b1: 3, b2: 3, b3: 3 },
+        },
+        {
+          title: 'A majority confirms, and the record is committed',
+          text: 'As soon as a majority of the replicas has written the record, which with three replicas means the leader and one follower, the record is committed. From now on it survives the loss of any single broker. The third replica does not have to be fast: it confirms a moment later, and the partition keeps working even if it does not answer at all.',
+          active: ['b1', 'b2'],
+          packets: [{ from: 'b2', to: 'b1', label: 'ack' }],
+          commit: { b1: 4, b2: 4, b3: 4 },
+        },
+        {
+          title: 'The stream processor applies the command',
+          text: 'The stream processor reads committed records one after another. It checks the command against the current state: if the job no longer exists, because it was cancelled or completed by someone else, the command is rejected and the client gets an error. Here it is valid, so the processor updates the state in RocksDB and writes the follow-up records: the job is completed, the service task is completed, the next element is activated and, if that element is another service task, a new job is created.',
+          active: ['proc', 'state'],
+          packets: [{ from: 'b1', to: 'proc' }, { from: 'proc', to: 'state' }],
+          log: { b1: 7, b2: 4, b3: 4 },
+          commit: { b1: 4, b2: 4, b3: 4 },
+        },
+        {
+          title: 'The client gets its answer, the new records are replicated',
+          text: 'Once the command has been processed, the leader answers through the gateway, and the worker knows that its job is completed. The follow-up records travel to the followers in the same way as the command did and become committed when a majority has them. The answer tells the client what the engine decided; it does not mean that anybody can already see the change in Operate.',
+          active: ['client', 'gateway', 'b1', 'b2', 'b3'],
+          packets: [{ from: 'proc', to: 'gateway', label: 'response' }, { from: 'gateway', to: 'client' }, { from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }],
+          log: { b1: 7, b2: 7, b3: 7 },
+          commit: { b1: 7, b2: 7, b3: 7 },
+        },
+        {
+          title: 'The exporter copies the records to secondary storage',
+          text: 'The exporter on the leader reads the records of the partition in order and writes them to secondary storage, for example Elasticsearch or a relational database. Operate, Tasklist and the search endpoints of the API read only from there. Under normal load this takes well under a second, but it is a separate step that happens after the answer, which is why a search right after a command can still show the old state.',
+          active: ['exp', 'storage', 'operate'],
+          packets: [{ from: 'b1', to: 'exp' }, { from: 'exp', to: 'storage', label: 'export' }, { from: 'storage', to: 'operate' }],
+        },
+      ],
+    },
+    {
+      name: 'A broker fails',
+      steps: [
+        {
+          title: 'Normal operation',
+          text: 'Broker 1 leads the partition and both followers hold the same five committed records. Clients send their commands through the gateway, and the leader processes them as described in the first scenario.',
+          active: ['b1', 'b2', 'b3'],
+          log: { b1: 5, b2: 5, b3: 5 },
+          commit: { b1: 5, b2: 5, b3: 5 },
+          leader: 'b1',
+          down: [],
+        },
+        {
+          title: 'The leader disappears',
+          text: 'Broker 1 stops, for example because its Kubernetes node was replaced. A command that was on its way to it is not answered, and the client gets an error or a timeout. The client cannot tell whether the command was processed before the failure or not, which is the main reason why job workers and other clients must be safe to retry.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1', label: 'no answer', bad: true }],
+          down: ['b1'],
+        },
+        {
+          title: 'The followers elect a new leader',
+          text: 'The followers notice that the leader has stopped sending its regular heartbeats. One of them starts an election and asks the other for its vote. A candidate wins only if its log contains every committed record, so a broker that has missed some records cannot become the leader. Broker 2 receives the vote and takes over.',
+          active: ['b2', 'b3'],
+          packets: [{ from: 'b2', to: 'b3', label: 'vote for me?' }, { from: 'b3', to: 'b2' }],
+        },
+        {
+          title: 'The new leader rebuilds its state',
+          text: 'Broker 2 has all committed records, but as a follower it did not process them. Before it accepts commands it restores the state from its latest snapshot and processes the records written after that snapshot. The partition is unavailable for this short time, usually a few seconds, and nothing that was committed is lost.',
+          active: ['b2'],
+          leader: 'b2',
+        },
+        {
+          title: 'The gateway routes to the new leader',
+          text: 'The gateway learns the new topology and sends commands for the partition to broker 2. The client retries the request that failed, and this time it succeeds. If the first attempt had in fact been processed, the retry is rejected or repeats work that has already been done, depending on the command, so the client code has to handle both outcomes.',
+          active: ['client', 'gateway', 'b2'],
+          packets: [{ from: 'client', to: 'gateway', label: 'retry' }, { from: 'gateway', to: 'b2' }],
+          log: { b1: 5, b2: 6, b3: 6 },
+          commit: { b1: 5, b2: 6, b3: 6 },
+        },
+        {
+          title: 'The old leader returns as a follower',
+          text: 'When broker 1 starts again, it joins the partition as a follower. The new leader sends it the records it has missed, or a snapshot if the gap is too large, and after that the partition again has three complete replicas.',
+          active: ['b1', 'b2'],
+          packets: [{ from: 'b2', to: 'b1', label: 'catch up' }],
+          down: [],
+          log: { b1: 6, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+        },
+      ],
+    },
+    {
+      name: 'Too much work',
+      steps: [
+        {
+          title: 'A peak of requests',
+          text: 'Many clients send commands at the same moment, for example a batch job that starts thousands of process instances or a large group of workers that all poll at once. All requests for the partition end up at its leader.',
+          active: ['client', 'gateway'],
+          packets: [{ from: 'client', to: 'gateway', count: 6 }],
+          log: { b1: 4, b2: 4, b3: 4 },
+          commit: { b1: 4, b2: 4, b3: 4 },
+          leader: 'b1',
+          down: [],
+          warn: [],
+        },
+        {
+          title: 'The leader is at its limit',
+          text: 'The leader accepts only as many commands as it can append, replicate and process in reasonable time. It measures how long processing takes and adapts the number of requests it accepts at once. The partition is now at that limit.',
+          active: ['gateway', 'b1'],
+          packets: [{ from: 'gateway', to: 'b1', count: 6 }],
+          log: { b1: 8, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+          warn: ['b1'],
+        },
+        {
+          title: 'Backpressure: new requests are rejected',
+          text: 'Instead of queueing more work without limit, the broker rejects the requests above the limit and the client receives a backpressure error: RESOURCE_EXHAUSTED over gRPC, or an HTTP 429 or 503 answer over REST. Nothing has been written for these requests, so they can safely be sent again.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'b1', to: 'gateway', bad: true }, { from: 'gateway', to: 'client', label: 'RESOURCE_EXHAUSTED', count: 3, bad: true }],
+        },
+        {
+          title: 'Clients back off, the cluster catches up',
+          text: 'Well-behaved clients wait and retry with a growing delay; the official SDKs do this for you and also slow down their own requests while the signal lasts. The leader works through its backlog, and the retried requests are accepted. If rejections appear every day and not only at rare peaks, the cluster needs more partitions or more resources, not more retries.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'client', to: 'gateway', label: 'retry later' }, { from: 'gateway', to: 'b1' }],
+          log: { b1: 8, b2: 8, b3: 8 },
+          commit: { b1: 8, b2: 8, b3: 8 },
+          warn: [],
+        },
+      ],
+    },
+    {
+      name: 'A stuck exporter',
+      steps: [
+        {
+          title: 'The exporter keeps pace',
+          text: 'In normal operation the exporter writes each record to secondary storage and reports the position up to which it has exported. Records that every exporter has passed, and that are covered by a snapshot of the state, are no longer needed and are deleted from the log. This is how the log stays small.',
+          active: ['exp', 'storage'],
+          packets: [{ from: 'exp', to: 'storage', label: 'export' }],
+          log: { b1: 2, b2: 2, b3: 2 },
+          commit: { b1: 2, b2: 2, b3: 2 },
+          leader: 'b1',
+          down: [],
+          warn: [],
+        },
+        {
+          title: 'Secondary storage becomes unavailable',
+          text: 'Elasticsearch runs out of disk space, or the database is down for maintenance. The exporter cannot write, keeps retrying, and its position stops moving. Operate and Tasklist still answer, but they show data that is getting older by the minute.',
+          active: ['exp'],
+          packets: [{ from: 'exp', to: 'storage', label: 'write fails', bad: true }],
+          down: ['storage'],
+          warn: ['exp', 'operate'],
+        },
+        {
+          title: 'The engine keeps working',
+          text: 'The engine does not depend on secondary storage, so commands are still accepted and processed, and process instances keep moving. This is good for the business, but every new record stays in the log, because the exporter has not passed it yet and it cannot be deleted.',
+          active: ['client', 'gateway', 'b1'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1' }],
+          log: { b1: 6, b2: 6, b3: 6 },
+          commit: { b1: 6, b2: 6, b3: 6 },
+        },
+        {
+          title: 'The disk of the brokers fills up',
+          text: 'If the problem lasts long enough, the log grows until the brokers reach their disk limit. Zeebe then stops accepting new commands to protect itself, and an outage of a read-only component has turned into an outage of the engine. Monitoring the exporter position and the free disk space of the brokers catches this long before it happens.',
+          active: ['b1', 'b2', 'b3'],
+          packets: [{ from: 'client', to: 'gateway' }, { from: 'gateway', to: 'b1', label: 'rejected', bad: true }],
+          log: { b1: 8, b2: 8, b3: 8 },
+          commit: { b1: 8, b2: 8, b3: 8 },
+          warn: ['exp', 'operate', 'b1', 'b2', 'b3'],
+        },
+        {
+          title: 'Storage returns, the exporter catches up',
+          text: 'When secondary storage is back, the exporter continues from its last position and works through the backlog. Once it has passed the old records and a new snapshot has been taken, the log is compacted, the disk space is freed, and Operate shows the current state again.',
+          active: ['exp', 'storage', 'operate'],
+          packets: [{ from: 'exp', to: 'storage', label: 'catch up', count: 4 }, { from: 'storage', to: 'operate' }],
+          down: [],
+          warn: [],
+          log: { b1: 2, b2: 2, b3: 2 },
+          commit: { b1: 2, b2: 2, b3: 2 },
+        },
+      ],
+    },
+  ]}
+/>
+
+## What you see in practice
+
+The four scenarios explain most of the questions that teams ask about the behaviour of Camunda 8 in production. The table connects what you observe with the step of the animation where it comes from.
+
+| What you observe | Where it comes from | What to do |
+| --- | --- | --- |
+| Operate or a search does not show an instance right after it was started | The exporter writes after the engine has answered (scenario 1, step 7) | Use the response of the command; in tests, wait for the expected state instead of reading once |
+| A job is executed twice | A command was lost or not answered during a leader change, or the job timed out (scenario 2) | Make workers idempotent, for example with a business key checked before the side effect |
+| A short burst of errors and a few seconds without progress | A broker restarted and a new leader took over the partition (scenario 2, step 4) | Let clients retry; alert only if it lasts longer than an election normally takes |
+| RESOURCE_EXHAUSTED, HTTP 429 or 503 | Backpressure on a partition (scenario 3) | Retry with backoff; if it is frequent, add partitions or resources |
+| Operate shows old data while processes run normally | The exporter cannot write to secondary storage (scenario 4) | Repair the storage; watch the exporter position and broker disk usage |
+| Brokers reject commands although CPU is low | The disk is full because the log cannot be compacted (scenario 4, step 4) | Find the exporter that is behind before adding disk space |
+
+<Rule>
+The answer to a command is the truth; everything you read afterwards is a slightly delayed copy.
+</Rule>
+
+## Sources
+
+- [Internal processing](https://docs.camunda.io/docs/components/zeebe/technical-concepts/internal-processing/), [clustering](https://docs.camunda.io/docs/components/zeebe/technical-concepts/clustering/) and [partitions](https://docs.camunda.io/docs/components/zeebe/technical-concepts/partitions/) in the Camunda documentation
+- [Exporters](https://docs.camunda.io/docs/self-managed/concepts/exporters/), including how exporter positions limit log compaction
+- Backpressure handling in the [TypeScript](https://docs.camunda.io/docs/apis-tools/typescript/backpressure/) and [Python](https://docs.camunda.io/docs/apis-tools/python-sdk/backpressure/) SDKs
+- The Raft consensus algorithm: [raft.github.io](https://raft.github.io/)

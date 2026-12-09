@@ -72,6 +72,8 @@ Log na brokerach jest zoptymalizowany pod przetwarzanie, a nie wyszukiwanie. Na 
 
 Dane w drugim magazynie nie są kopią stanu silnika, lecz projekcją przygotowaną do odczytu, i zawsze lekko spóźniają się za silnikiem, zwykle znacznie poniżej sekundy, pod obciążeniem bardziej. To najważniejsza konsekwencja architektury dla programistów aplikacji i jej dotyczy zasada poniżej.
 
+Strona [Droga komendy przez Zeebe](/pl/knowledge/camunda/camunda-8/architecture/record-flow/) pokazuje to opóźnienie, zmianę lidera, backpressure i zablokowany eksporter jako animacje krok po kroku.
+
 <Rule>
 Decyduj w silniku, czytaj z magazynu. Wynik komendy mówi, co się stało; nigdy nie wyszukuj instancji tuż po jej zmianie w oczekiwaniu, że zobaczysz tę zmianę.
 </Rule>
