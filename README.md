@@ -9,8 +9,3 @@ npm install
 npm run dev      # http://localhost:4321
 npm run build    # static output in dist/
 ```
-
-See [CLAUDE.md](CLAUDE.md) for structure and conventions.
-
-The personal knowledge bases (EiT, Fizyka, Elektryka, FPGA) are listed separately at
-https://kanthakdominik.github.io/bazy-wiedzy/.
