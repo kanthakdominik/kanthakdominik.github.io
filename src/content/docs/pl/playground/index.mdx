@@ -1,0 +1,35 @@
+---
+title: "Playground"
+description: "Interaktywne narzędzia do BPMN, DMN i FEEL działające w przeglądarce: symulacja tokenów, inspektor BPMN, przeglądarka DMN i plac zabaw FEEL."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import ElementCards from '../../../../components/ElementCards.astro';
+
+Baza wiedzy wyjaśnia, jak działają BPMN, DMN i FEEL, a plac zabaw pozwala sprawdzić to samemu. Każde narzędzie działa w całości w twojej przeglądarce. Niczego nie trzeba instalować, nic nie jest wysyłane na serwer, a otwarty plik zostaje na twoim komputerze. Narzędzia są zbudowane na otwartoźródłowych bibliotekach z [bpmn.io](https://bpmn.io/) i na feelin, czyli na tych samych klockach, z których korzystają modelery i formularze Camundy, więc to, co tu widzisz, zobaczyłbyś też w prawdziwym projekcie.
+
+<ElementCards items={[
+	{ href: '/pl/playground/token-simulation/', symbol: 'gateway-parallel', title: 'Symulacja tokenów', text: 'Uruchamiaj instancje siedmiu modeli z bazy wiedzy i patrz, jak tokeny przechodzą przez bramki, zdarzenia brzegowe i podprocesy, w tym przez dwa klasyczne błędy modelowania.' },
+	{ href: '/pl/playground/bpmn-viewer/', symbol: 'task-service', title: 'Przeglądarka BPMN', text: 'Otwórz przykład albo własny plik, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację Camundy 8 lub Camundy 7 oraz jego XML.' },
+	{ href: '/pl/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'Przeglądarka DMN', text: 'Przełączaj się między diagramem wymagań a każdą tabelą decyzyjną i wyrażeniem w pliku, z przewodnikiem po czytaniu tabel i wyborze polityki trafień.' },
+	{ href: '/pl/playground/feel/', symbol: 'conditional-flow', title: 'Plac zabaw FEEL', text: 'Obliczaj wyrażenia i testy unarne na własnych zmiennych w trakcie pisania, z szesnastoma przykładami z codziennego modelowania i krótkimi ćwiczeniami.' },
+]} />
+
+## Które narzędzie odpowiada na jakie pytanie
+
+| Twoje pytanie | Gdzie szukać |
+| --- | --- |
+| Czy ten model utknie albo wykona coś dwa razy? | [Symulacja tokenów](/pl/playground/token-simulation/) |
+| Co dokładnie dzieje się na złączeniu włączającym albo gdy zadziała timer brzegowy? | [Symulacja tokenów](/pl/playground/token-simulation/) |
+| Jaki typ joba, ponowienia albo mapowania ma to zadanie usługowe? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
+| Czy ten plik powstał dla Camundy 7 czy Camundy 8 i co musiałaby zmienić migracja? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
+| Jak decyzje w tym pliku DMN zależą od siebie? | [Przeglądarka DMN](/pl/playground/dmn-viewer/) |
+| Czy ta tabela decyzyjna powinna używać Unique czy First? | [Przeglądarka DMN](/pl/playground/dmn-viewer/) |
+| Dlaczego warunek mojej bramki nigdy nie jest prawdziwy? | [Plac zabaw FEEL](/pl/playground/feel/) |
+| Jak zapisać zakres, zaprzeczenie albo listę w komórce tabeli decyzyjnej? | [Plac zabaw FEEL](/pl/playground/feel/) |
+
+:::tip[Przynieś własne modele]
+Przeglądarki BPMN i DMN przyjmują własne pliki przez przycisk albo przeciągnięcie. To szybki sposób, żeby zajrzeć do modelu, który przysłał ci kolega, bez otwierania modelera, albo sprawdzić przed migracją, jakie ustawienia specyficzne dla silnika zawiera plik.
+:::

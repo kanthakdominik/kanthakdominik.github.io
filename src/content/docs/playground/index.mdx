@@ -1,0 +1,35 @@
+---
+title: "Playground"
+description: "Interactive tools for BPMN, DMN and FEEL that run in your browser: token simulation, a BPMN inspector, a DMN viewer and a FEEL playground."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import ElementCards from '../../../components/ElementCards.astro';
+
+The knowledge base explains how BPMN, DMN and FEEL work; the playground lets you check it with your own hands. Every tool here runs entirely in your browser. Nothing is installed, nothing is sent to a server, and a file you open stays on your computer. The tools are built on the open-source libraries from [bpmn.io](https://bpmn.io/) and on feelin, the same building blocks that Camunda's own modelers and forms use, so what you see here is what you would see in a real project.
+
+<ElementCards items={[
+	{ href: '/playground/token-simulation/', symbol: 'gateway-parallel', title: 'Token simulation', text: 'Start instances of seven models from the knowledge base and watch tokens move through gateways, boundary events and sub-processes, including two classic modelling mistakes.' },
+	{ href: '/playground/bpmn-viewer/', symbol: 'task-service', title: 'BPMN viewer', text: 'Open a sample or your own file, click any element and see its BPMN settings, its Camunda 8 or Camunda 7 configuration and its XML.' },
+	{ href: '/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'DMN viewer', text: 'Switch between the requirements diagram and every decision table and expression in a file, with a guide to reading tables and choosing a hit policy.' },
+	{ href: '/playground/feel/', symbol: 'conditional-flow', title: 'FEEL playground', text: 'Evaluate expressions and unary tests against your own variables as you type, with sixteen examples from everyday modelling and short exercises.' },
+]} />
+
+## Which tool answers which question
+
+| Your question | Where to look |
+| --- | --- |
+| Will this model get stuck, or run something twice? | [Token simulation](/playground/token-simulation/) |
+| What exactly happens at an inclusive join, or when a boundary timer fires? | [Token simulation](/playground/token-simulation/) |
+| Which job type, retries or mappings does this service task have? | [BPMN viewer](/playground/bpmn-viewer/) |
+| Was this file made for Camunda 7 or for Camunda 8, and what would a migration have to change? | [BPMN viewer](/playground/bpmn-viewer/) |
+| How do the decisions in this DMN file depend on each other? | [DMN viewer](/playground/dmn-viewer/) |
+| Should this decision table use Unique or First? | [DMN viewer](/playground/dmn-viewer/) |
+| Why does my gateway condition never become true? | [FEEL playground](/playground/feel/) |
+| How do I write a range, a negation or a list in a decision table cell? | [FEEL playground](/playground/feel/) |
+
+:::tip[Bring your own models]
+The BPMN and DMN viewers accept your own files by a button or by drag and drop. This is a quick way to look inside a model that a colleague sent you without opening a modeler, or to check which engine-specific settings a file carries before a migration.
+:::
