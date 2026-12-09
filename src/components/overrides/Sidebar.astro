@@ -1,0 +1,114 @@
+---
+/**
+ * Sidebar that shows where the reader is.
+ *
+ * - A section switcher at the top (BPMN, Camunda, Other engines, Playground, Blog): one button per
+ *   top-level sidebar group, the current section filled in the primary colour.
+ * - Below it only the current section's tree. Every group in it starts collapsed except the
+ *   groups on the path to the current page, so the reader sees the outline of the section and
+ *   the open branch they are in. Pages outside any section show all sections, collapsed.
+ * - The current page is highlighted (theme.css) and scrolled into view on load.
+ *
+ * Starlight's own SidebarPersister is left out on purpose: it restores groups that were opened
+ * or closed on earlier pages, which is exactly what made the sidebar lose the current page.
+ */
+import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
+import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
+
+type Entry = (typeof Astro.locals.starlightRoute.sidebar)[number];
+
+const route = Astro.locals.starlightRoute;
+const hasCurrent = (e: Entry): boolean => (e.type === 'link' ? e.isCurrent : e.entries.some(hasCurrent));
+const firstHref = (e: Entry): string | undefined =>
+	e.type === 'link' ? e.href : e.entries.map(firstHref).find(Boolean);
+const collapse = (entries: Entry[]): Entry[] =>
+	entries.map((e) => (e.type === 'group' ? { ...e, collapsed: true, entries: collapse(e.entries) } : e));
+
+const sections = route.sidebar.filter((e) => e.type === 'group');
+const current = sections.find(hasCurrent);
+const list = collapse(current ? current.entries : route.sidebar);
+const label = route.lang === 'pl' ? 'Działy strony' : 'Site sections';
+---
+
+<div class="section-head">
+	<nav class="section-switch" aria-label={label}>
+		{sections.map((s) => (
+			<a href={firstHref(s)} aria-current={s === current ? 'true' : undefined}>{s.label}</a>
+		))}
+	</nav>
+	{current && <p class="section-title">{current.label}</p>}
+</div>
+
+<div class="section-tree">
+	<SidebarSublist sublist={list} />
+</div>
+
+<script is:inline aria-hidden="true">
+	(() => {
+		const scroller = document.getElementById('starlight__sidebar');
+		const link = scroller && scroller.querySelector('.section-tree a[aria-current="page"]');
+		if (!scroller || !link) return;
+		// Centre the current page in the part of the sidebar below the sticky section switcher.
+		const head = scroller.querySelector('.section-head');
+		const headH = head ? head.offsetHeight : 0;
+		const top = link.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+		scroller.scrollTop = Math.max(0, top - headH - (scroller.clientHeight - headH) / 3);
+	})();
+</script>
+
+<div class="md:sl-hidden"><MobileMenuFooter /></div>
+
+<style>
+	/* Section switcher and section name stay visible while the tree scrolls. */
+	.section-head {
+		position: sticky;
+		top: -1rem;
+		z-index: 1;
+		margin: -1rem calc(-1 * var(--sl-sidebar-pad-x)) 0;
+		padding: 1rem var(--sl-sidebar-pad-x) 0.25rem;
+		background: color-mix(in srgb, var(--fj-tint) 82%, transparent);
+		backdrop-filter: blur(10px);
+		border-bottom: 1px solid var(--sl-color-hairline-light);
+	}
+	.section-switch {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		padding-bottom: 0.75rem;
+	}
+	.section-switch a {
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		line-height: 1;
+		padding: 0.45rem 0.65rem;
+		border-radius: 999px;
+		text-decoration: none;
+		color: var(--fj-p-text);
+		background: var(--fj-card);
+		border: 1px solid color-mix(in srgb, var(--fj-p) 45%, transparent);
+	}
+	.section-switch a:hover {
+		background: var(--fj-p-low);
+	}
+	.section-switch a[aria-current='true'] {
+		background: var(--fj-p);
+		border-color: var(--fj-p);
+		color: var(--sl-color-black);
+	}
+	.section-title {
+		margin: 0 0 0.5rem;
+		padding-inline: 0.5rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--fj-a-text);
+	}
+	/* Groups on the path to the current page: primary-coloured label and guide line. */
+	.section-tree :global(details:has(a[aria-current='page']) > summary .large) {
+		color: var(--fj-p-text);
+	}
+	.section-tree :global(details:has(a[aria-current='page']) > ul > li) {
+		border-inline-start-color: var(--fj-p);
+	}
+</style>
