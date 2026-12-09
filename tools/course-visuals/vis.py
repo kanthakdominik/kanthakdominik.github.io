@@ -129,6 +129,9 @@ ICONS = {
 }
 
 
+POS = []  # (x, width) of each element of the last bpmn() call, for extra drawings
+
+
 def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chrome=None, extra=''):
     """items: list of (kind, label[, opts]); kinds: start, end, task:<icon>, gw:x|+|o|e, timer, msg,
     msgend, error, sub (collapsed subprocess), call (call activity), boundary markers are drawn with
@@ -139,7 +142,7 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
     sizes = []
     for it in items:
         k = it[0]
-        sizes.append(140 if k.startswith(('task', 'sub', 'call')) else 36 if k in ('start', 'end', 'timer', 'msg', 'msgend', 'error', 'signal', 'escal', 'link') else 44)
+        sizes.append(140 if k.startswith(('task', 'sub', 'call')) else 44 if k.startswith('gw') else 36)
     total = sum(sizes) + gap * (len(items) - 1) + 60
     W = w or total
     x = 30 + (W - total) / 2
@@ -147,7 +150,9 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
     mid = _id('bm')
     out = [f'<svg viewBox="0 0 {W} {h}" role="img">', _marker(mid, 'var(--ink)'), _marker(mid + 'g', 'var(--ok)')]
     prev_right = None
+    POS.clear()
     for i, (it, sz) in enumerate(zip(items, sizes)):
+        POS.append((x, sz))
         k, label = it[0], it[1]
         opts = it[2] if len(it) > 2 else {}
         if prev_right is not None:
@@ -171,7 +176,8 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
             b = opts.get('boundary')
             if b:
                 bx, by = x + 110, cy + 35
-                out.append(f'<circle cx="{bx}" cy="{by}" r="13" class="bx" style="stroke-width:1.4"/><circle cx="{bx}" cy="{by}" r="10" class="bx" style="stroke-width:1.2"/>')
+                da = ';stroke-dasharray:3 2.5' if opts.get('nonint') else ''
+                out.append(f'<circle cx="{bx}" cy="{by}" r="13" class="bx" style="stroke-width:1.4{da}"/><circle cx="{bx}" cy="{by}" r="10" class="bx" style="stroke-width:1.2{da}"/>')
                 out.append(_sym(b, bx, by))
             right = x + 140
         elif k.startswith('gw'):
@@ -191,12 +197,13 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
         else:
             r = 18
             c = x + 18
-            thick = 3.5 if k in ('end', 'msgend') or k.endswith('end') else 1.6
+            thick = 3.5 if k.endswith('end') else 1.6
             out.append(f'<circle cx="{c}" cy="{cy}" r="{r}" class="bx" style="stroke-width:{thick}{";stroke:var(--ok)" if i < done else ""}"/>')
-            if k in ('timer', 'msg', 'error', 'signal', 'escal', 'msgend', 'link'):
-                if k not in ('msgend',) and opts.get('catch', True) and k not in ('error',):
+            base = k[:-3] if k.endswith('end') and k != 'end' else k
+            if base in ('timer', 'msg', 'error', 'signal', 'escal', 'link', 'comp'):
+                if not k.endswith('end') and opts.get('catch', True):
                     out.append(f'<circle cx="{c}" cy="{cy}" r="14.5" class="bx" style="stroke-width:1.2"/>')
-                out.append(_sym('msg' if k == 'msgend' else k, c, cy, filled=k == 'msgend'))
+                out.append(_sym(base, c, cy, filled=k.endswith('end')))
             if label:
                 out.append(_text(c, cy + 42, label, cls='mu', maxc=16))
             right = x + 36
@@ -209,12 +216,16 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
             out.append(f'<rect x="{tx - 16}" y="{cy - 50}" width="32" height="22" rx="11" style="fill:var(--bad)"/><text x="{tx}" y="{cy - 34.5}" text-anchor="middle" style="fill:#fff;font-size:12.5px" font-weight="700">!</text>')
         prev_right = right
         x += sz + gap
-    out.append(extra)
+    out.append(extra(POS, cy) if callable(extra) else extra)
     out.append('</svg>')
     svg = ''.join(out)
     if chrome:
         return svg
     return fig(svg, cap)
+
+
+def sym(kind, cx, cy, filled=False):
+    return _sym(kind, cx, cy, filled)
 
 
 def _sym(kind, cx, cy, filled=False):
@@ -228,6 +239,11 @@ def _sym(kind, cx, cy, filled=False):
         return f'<path d="M{cx - 6} {cy + 6}l3-11 3 6 3-7-2 12-3-6z" style="fill:var(--bg);stroke:var(--ink);stroke-width:1.3"/>'
     if kind == 'signal':
         return f'<path d="M{cx} {cy - 7}l7 12h-14z" style="fill:var(--bg);stroke:var(--ink);stroke-width:1.3"/>'
+    if kind == 'comp':
+        f = 'var(--ink)' if filled else 'var(--bg)'
+        return f'<path d="M{cx - 7} {cy}l6-5v10zM{cx - 1} {cy}l6-5v10z" style="fill:{f};stroke:var(--ink);stroke-width:1.2"/>'
+    if kind == 'error' and filled:
+        return f'<path d="M{cx - 6} {cy + 6}l3-11 3 6 3-7-2 12-3-6z" style="fill:var(--ink);stroke:var(--ink);stroke-width:1.3"/>'
     if kind == 'escal':
         return f'<path d="M{cx} {cy - 7}l5 13-5-4-5 4z" style="fill:var(--bg);stroke:var(--ink);stroke-width:1.3"/>'
     return ''
@@ -256,11 +272,15 @@ def flow(w, h, boxes, lines=(), cap=None, extra=''):
         dash = ' stroke-dasharray="5 4"' if st == 'mute' else ''
         out.append(f'<rect class="{cls}" x="{x}" y="{y}" width="{bw}" height="{bh}" rx="8"{dash}/>')
         maxc = max(8, int(bw / 8.6))
-        if sub:
-            out.append(_text(x + bw / 2, y + bh / 2 - 3, title, weight='600', maxc=maxc))
-            out.append(_text(x + bw / 2, y + bh / 2 + 15 + (len(_lines(title, maxc)) - 1) * 8, sub, cls='mu', maxc=int(bw / 7)))
-        else:
-            out.append(_text(x + bw / 2, y + bh / 2 + 5, title, weight='600', maxc=maxc))
+        tl = _lines(title, maxc)
+        sl = _lines(sub, int(bw / 7)) if sub else []
+        hgt = len(tl) * 17 + len(sl) * 15 + (4 if sl else 0)
+        y0 = y + (bh - hgt) / 2 + 12
+        for i, r in enumerate(tl):
+            out.append(f'<text x="{x + bw / 2}" y="{y0 + i * 17}" text-anchor="middle" font-weight="600">{E(r)}</text>')
+        y1 = y0 + len(tl) * 17 + 2
+        for i, r in enumerate(sl):
+            out.append(f'<text class="mu" x="{x + bw / 2}" y="{y1 + i * 15}" text-anchor="middle">{E(r)}</text>')
     out.append(extra)
     out.append('</svg>')
     return fig(''.join(out), cap)
