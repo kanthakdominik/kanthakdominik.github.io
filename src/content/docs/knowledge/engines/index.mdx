@@ -78,8 +78,13 @@ with paid extended support after that. This created a new generation of forks of
 - **CIB seven** (2024): maintained by the German company CIB software, which also sells support.
 - **Fluxnova** (announced October 2025): a FINOS / Linux Foundation project backed by banks
   such as Fidelity, NatWest, Deutsche Bank and Capital One, Apache 2.0.
+- **EximeeBPMS** (started March 2025): forked from Camunda 7.23 by Consdata, a Polish company
+  from Poznań, with a focus on regulated, mission-critical systems, Apache 2.0.
+- **OrqueIO** (started August 2025): a fork from a team in Paris, aimed at the newest Java and
+  Spring Boot versions, with long-term support promised until 2032, Apache 2.0.
 
-All three aim to run existing Camunda 7 models and code with little change.
+All five aim to run existing Camunda 7 models and code with little change. They are compared in
+detail on the page [Camunda 7 forks](/knowledge/engines/camunda-7-forks/).
 
 ### Written from scratch
 
@@ -89,7 +94,8 @@ Not everything is a fork:
   keeps its state in its own log-based storage instead of a relational database, and talks to
   workers over gRPC/REST. Camunda Platform 8 was launched in April 2022. It speaks the same
   BPMN, but it is a different engine with a different architecture, which is why going from 7
-  to 8 is a migration and not an upgrade.
+  to 8 is a migration and not an upgrade. Unlike Camunda 7, Zeebe has no widely used community
+  fork, even after Camunda 8.6 moved Self-Managed production use to a commercial licence.
 - **Temporal** is a fork of **Cadence**, the engine its founders (Maxim Fateev and Samar Abbas)
   had built at Uber. Before that, Samar Abbas worked on the Durable Task Framework at
   Microsoft, so the idea travelled with the people, not the code.
@@ -141,6 +147,7 @@ Status labels: **active** (developed and growing), **maintained** (patched, few 
 | Bizagi | Low-code BPM suite; its free BPMN modeller is widely used | Commercial | active |
 | ProcessMaker | BPMN-based low-code platform | Commercial | active |
 | Imixs-Workflow | Small open-source Java engine based on BPMN 2.0 | Open source | active, niche |
+| SpiffWorkflow | BPMN and DMN engine in pure Python from Sartography; the main choice outside Java | LGPL 3.0 | active |
 
 ### New Camunda 7 forks
 
@@ -149,6 +156,8 @@ Status labels: **active** (developed and growing), **maintained** (patched, few 
 | Operaton | Community fork of Camunda 7 | Apache 2.0 | active |
 | CIB seven | Vendor-backed fork of Camunda 7 | Open source + commercial support | active |
 | Fluxnova | FINOS fork of Camunda 7, backed by banks | Apache 2.0 | active, young |
+| EximeeBPMS | Fork of Camunda 7.23 by the Polish company Consdata | Apache 2.0 + paid support | active, young |
+| OrqueIO | Fork of Camunda 7 from a team in Paris | Apache 2.0 + paid support | active, young |
 
 ### Workflow-as-code
 
@@ -160,6 +169,7 @@ Status labels: **active** (developed and growing), **maintained** (patched, few 
 | AWS Step Functions | State machines as a managed AWS service | Cloud service | active |
 | Azure Logic Apps / Durable Functions | Microsoft's managed workflow options | Cloud service | active |
 | Dapr Workflow, Restate | Newer durable-execution runtimes | Open source | active, young |
+| LittleHorse | "Business-as-code" orchestration built on Kafka Streams, with SDKs for Java, Go, Python, .NET and JavaScript | AGPL 3.0 (server) | active, young |
 
 ### Rarely chosen today
 
@@ -194,7 +204,8 @@ first:
 1. **Do the business people need to read the process?** If yes, you want a BPMN engine or a
    suite. If only developers care, workflow-as-code is often simpler.
 2. **Is there a Camunda 7 system already?** Then the real options are Camunda 7 Enterprise,
-   moving to Camunda 8, or one of the forks (Operaton, CIB seven, Fluxnova). Each has a very
+   moving to Camunda 8, or one of the [forks](/knowledge/engines/camunda-7-forks/) (Operaton,
+   CIB seven, Fluxnova, EximeeBPMS, OrqueIO). Each has a very
    different cost and risk profile.
 3. **How much scale and availability do you need?** Thousands of instances a day are fine for an
    embedded engine. Very high throughput or strict availability point to Camunda 8 or Temporal.
@@ -218,6 +229,10 @@ by side on the [comparison](/knowledge/engines/comparison/) page.
 - [Camunda Platform 8: a 10-year journey, Camunda blog (April 2022)](https://camunda.com/blog/2022/04/camunda-platform-8-a-10-year-journey/)
 - [Operaton on GitHub](https://github.com/operaton/operaton)
 - [CIB seven](https://cibseven.org/en)
+- [EximeeBPMS](https://eximeebpms.org/)
+- [OrqueIO](https://www.orqueio.io/)
+- [SpiffWorkflow on GitHub](https://github.com/sartography/SpiffWorkflow)
+- [LittleHorse on GitHub](https://github.com/littlehorse-enterprises/littlehorse)
 - [FINOS launches Fluxnova, Linux Foundation (October 2025)](https://www.linuxfoundation.org/press/finos-launches-fluxnova-with-fidelity-investments-natwest-group-deutsche-bank-and-capital-one-an-open-source-orchestration-platform-to-scale-process-automation)
 - [Temporal vs. Cadence, Temporal](https://temporal.io/temporal-versus/cadence)
 - [From Azure to Cadence to Temporal, Temporal blog](https://temporal.io/blog/building-resilient-workflows-from-azure-to-cadence-to-temporal)

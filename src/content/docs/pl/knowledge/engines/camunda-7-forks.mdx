@@ -1,0 +1,114 @@
+---
+title: "Forki Camundy 7"
+description: "Porównanie pięciu rozwijanych forków Camundy 7 (Operaton, CIB seven, Fluxnova, EximeeBPMS i OrqueIO): kto za każdym stoi, od czego wyszedł, jakie wsparcie można kupić i jak daleko odszedł od Camundy 7."
+sidebar:
+  order: 6
+  label: "Forki Camundy 7"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../components/Rule.astro';
+import Timeline from '../../../../../components/Timeline.astro';
+
+Kiedy Camunda zakończyła edycję Community Camundy 7 wersją 7.24 w październiku 2025, kod nie zniknął. Był udostępniony na licencji Apache 2.0, a ta licencja pozwala każdemu go wziąć, zmienić nazwę i rozwijać dalej. Pod koniec 2026 roku robi to pięć grup, a każda wydała nową wersję w ostatnich tygodniach. Ta strona zestawia je obok siebie. [Mapa silników](/pl/knowledge/engines/) pokazuje, gdzie leżą na drzewie genealogicznym, a rozdział [Po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/) w sekcji Camunda wyjaśnia, kiedy przejście na fork w ogóle ma sens.
+
+<AtAGlance facts={[
+  { term: 'Forki z regularnymi wydaniami', value: 'pięć: Operaton, CIB seven, Fluxnova, EximeeBPMS i OrqueIO' },
+  { term: 'Co je łączy', value: 'licencja Apache 2.0, tabele bazy <code>ACT_</code>, API Javy i REST API Camundy 7' },
+  { term: 'Środowisko w grudniu 2026', value: 'wszystkie pięć działa już na Spring Boot 4 i Jakarta EE' },
+  { term: 'Czym się różnią', value: 'kto za nimi stoi, jakie wsparcie można kupić i jak daleko odchodzą od Camundy 7' },
+]} />
+
+## Jak powstawały forki
+
+Forki nie pojawiły się naraz. Dwa pierwsze ruszyły zaraz po ogłoszeniu końca edycji Community, a kolejne doszły, gdy stało się jasne, ile firm będzie potrzebować otwartego następcy dla swoich systemów na Camundzie 7.
+
+<Timeline items={[
+  { date: 'Marzec 2024', track: 'c7', title: 'Ogłoszenie końca edycji Community', text: 'Camunda zapowiada, że 7.24 będzie ostatnią wersją minor i że wraz z nią kończy się darmowa edycja.' },
+  { date: 'Październik 2024', track: 'general', title: 'Start Operatona i CIB seven', text: 'Repozytorium Operatona powstaje 15 października, a CIB seven 22 października, tydzień później.' },
+  { date: 'Marzec 2025', track: 'general', title: 'Start EximeeBPMS', text: 'Polska firma Consdata forkuje Camundę 7.23.0; wersja 1.0.0 ukazuje się w kwietniu 2025.' },
+  { date: 'Sierpień 2025', track: 'general', title: 'Start OrqueIO', text: 'Zespół z Paryża, założony przez byłych architektów Carrefoura, zaczyna własny fork.' },
+  { date: 'Październik 2025', track: 'c7', title: 'Camunda 7.24, ostatnie wydanie Community', text: 'Publiczne repozytorium Camundy 7 zostaje zarchiwizowane. W tym samym miesiącu FINOS ogłasza Fluxnovę, wspieraną przez kilka dużych banków.' },
+  { date: 'Listopad 2025', track: 'general', title: 'Pierwsze stabilne wydania', text: 'Ukazują się Operaton 1.0 i Fluxnova 1.0; od tej chwili każdy fork ma stabilną linię, na której można budować.' },
+  { date: '2026', track: 'general', title: 'Przejście na Spring Boot 4', text: 'W ciągu roku wszystkie pięć forków przechodzi na Spring Boot 4 i Jakarta EE, zanim zrobi to poprawka Camundy 7 Enterprise w październiku 2026.' },
+]} />
+
+## Pięć forków obok siebie
+
+Tabela pokazuje stan z grudnia 2026. Kolumna „ostatnie wydanie” pochodzi z Maven Central, a wersja Spring Boot to ta, którą deklaruje build tego wydania.
+
+| Fork | Kto za nim stoi | Punkt wyjścia | Płatne wsparcie | Ostatnie wydanie | Spring Boot |
+| --- | --- | --- | --- | --- | --- |
+| Operaton | Niezależna społeczność z uczestnikami z kilku firm, bez jednego dostawcy | Linia 1.x zachowuje zgodność z Camundą 7.24 | Brak edycji komercyjnej; wsparcie dają firmy partnerskie | 2.2.2, listopad 2026 | 4.1 |
+| CIB seven | CIB software GmbH, Niemcy | Camunda 7 Community; CIB wspiera też oryginalną linię 7.x | Edycje Community, Enterprise, LTS i OEM od CIB | 3.0.0, listopad 2026 | 4.1 |
+| Fluxnova | FINOS, część Linux Foundation, wspierana przez Fidelity, NatWest, Deutsche Bank, Capital One i BMO | Camunda 7; dokładna wersja nie jest podana | Zapowiedziane przez przeszkolonych partnerów | 3.1.1, październik 2026 | 4.0 |
+| EximeeBPMS | Consdata S.A., Poznań | Fork Camundy 7.23.0, później zsynchronizowany z kodem 7.24 | Wsparcie i SLA od Consdaty | 1.4.1, listopad 2026 | 4.1 |
+| OrqueIO | Zespół OrqueIO, Paryż | Camunda 7; dokładna wersja nie jest podana | Jedna darmowa edycja; wsparcie enterprise i usługi migracji na zapytanie | 2.2.0, grudzień 2026 | 4.1 |
+
+## Każdy fork dokładniej
+
+<Tabs>
+<TabItem label="Operaton">
+
+Operaton to fork z największą społecznością i jedyny, który celowo nie ma w centrum żadnego dostawcy. Działa jako otwarty projekt z uczestnikami z kilku firm konsultingowych i programistycznych, a decyzje zapadają publicznie na GitHubie. Linia 1.x była wierną kontynuacją Camundy 7.24 na Spring Boot 3.5, żeby zespoły mogły się przełączyć przy jak najmniejszych zmianach. Linia 2.x, rozpoczęta w marcu 2026, przeszła na Spring Boot 4 i Jakarta EE 11. Migrację ułatwia recepta OpenRewrite, która zmienia nazwy pakietów i zależności, a tabele bazy i REST API pozostają takie same.
+
+Ceną jest wsparcie: nie ma firmy Operaton, z którą można podpisać umowę, więc zespół potrzebujący SLA musi znaleźć jedną z firm partnerskich, które je oferują.
+
+</TabItem>
+<TabItem label="CIB seven">
+
+CIB seven rozwija CIB software, niemiecka firma, która od lat pracowała z Camundą 7 i postanowiła prowadzić ją dalej jako produkt. To najbardziej komercyjny z forków: kod jest otwarty, ale CIB sprzedaje edycje Enterprise i z długoterminowym wsparciem, a także licencję OEM dla dostawców, którzy wbudowują silnik we własne produkty. Od października 2025 CIB oferuje też wsparcie dla istniejących instalacji Camundy 7 Community, jeszcze przed ich przełączeniem na CIB seven. Wersja 2.2 przeszła na Spring Boot 4 w połowie 2026, a wersja 3.0 z końca 2026 działa na Javie 25 i Spring Boot 4.1. Podobnie jak Operaton, ma receptę OpenRewrite do przejścia.
+
+Ten fork pasuje do organizacji, które chcą licencji open source, ale też jednej firmy, która odbierze telefon.
+
+</TabItem>
+<TabItem label="Fluxnova">
+
+Fluxnova to fork branży finansowej. Jest projektem FINOS, fundacji fintechowej działającej w ramach Linux Foundation, i została ogłoszona w październiku 2025 razem z Fidelity Investments, NatWest, Deutsche Bankiem i Capital One; wśród wspierających wymieniany jest też BMO. Zarządzanie podlega zasadom fundacji, więc żaden pojedynczy członek nie jest jej właścicielem. Rozwija się szybko: wersja 3.0 z lipca 2026 przyniosła Spring Boot 4, a projekt stopniowo zastępuje części odziedziczone po Camundzie 7, na przykład własnym centrum sterowania zamiast Cockpitu. Narzędzie migracyjne konwertuje pakiety, zależności i modele, a w okresie przejściowym akceptowane są obie przestrzenie nazw, Camundy i Fluxnovy.
+
+Ten fork pasuje do zespołów z branż regulowanych, które cenią neutralne zarządzanie przez fundację i akceptują, że produkt będzie z czasem coraz bardziej odchodził od Camundy 7.
+
+</TabItem>
+<TabItem label="EximeeBPMS">
+
+EximeeBPMS to polski fork, rozwijany przez poznańską Consdatę, która od ponad dziesięciu lat pracuje z systemami BPM w bankach i ubezpieczeniach. Powstał z Camundy 7.23.0 w marcu 2025, a później przejął zmiany aż do kodu 7.24. Skupia się na systemach krytycznych i regulowanych, co widać w historii zmian: wersja 1.3 dodała bezpieczeństwo skryptów, które sprawdza skrypty i wyrażenia przy wdrożeniu modelu i w czasie działania, a wersja 1.4 dodała zdarzenia biznesowe publikowane przez transakcyjny outbox, na przykład do Kafki. To samo wydanie usunęło CMMN i stare buildy javax, więc fork już teraz odchudza to, co Camunda 7 utrzymywała dla zgodności. Migracja z Camundy 7 korzysta z narzędzia opartego na OpenRewrite, a REST API i schemat bazy pozostają zgodne.
+
+Ten fork pasuje do zespołów, które chcą aktywnie rozwijanej Camundy 7 z nowymi funkcjami dla utrzymania i bezpieczeństwa, i którym odpowiada projekt prowadzony przez jedną firmę.
+
+</TabItem>
+<TabItem label="OrqueIO">
+
+OrqueIO jest najmłodszy z piątki. Wystartował w sierpniu 2025 w Paryżu, a jego założyciele pracowali wcześniej jako architekci w Carrefourze. Przedstawia się jako jedna, w pełni otwarta edycja z długoterminowym wsparciem obiecanym do 2032 roku, a wsparcie enterprise i usługi migracji sprzedaje na zapytanie, zamiast osobnej płatnej edycji. Technicznie celuje w najnowszy stos: jego wydania działają na Spring Boot 4 i Javie 25, z odświeżonym interfejsem webowym. Społeczność jest wciąż mała, kilkadziesiąt gwiazdek na GitHubie wobec kilkuset u Operatona, więc najważniejsze pytanie dotyczy jego kondycji w dłuższym czasie.
+
+Ten fork pasuje do zespołów, które chcą nowoczesnego stosu i długiej obietnicy wsparcia, i są gotowe postawić na młody projekt.
+
+</TabItem>
+</Tabs>
+
+## Jak ocenić fork
+
+Wszystkie pięć forków wychodzi z tego samego kodu i na swoich stronach wyglądają podobnie, więc decyzja dotyczy bardziej projektu stojącego za kodem niż funkcji. Oto pytania, które bym zadał, i miejsca, gdzie szukać odpowiedzi.
+
+| Pytanie | Dlaczego to ważne | Gdzie sprawdzić |
+| --- | --- | --- |
+| Ile osób regularnie commituje i z ilu firm? | Fork utrzymywany przez dwie osoby z jednej firmy może się zatrzymać z dnia na dzień. | Wykres kontrybutorów i lista ostatnich pull requestów na GitHubie. |
+| Jak regularne są wydania i jak szybko przychodzą poprawki bezpieczeństwa? | Głównym powodem używania forka jest bycie na bieżąco z poprawkami. | Release notes, changelog i plik z polityką bezpieczeństwa. |
+| Kto może podpisać umowę wsparcia? | Systemy produkcyjne w firmach zwykle potrzebują SLA. | Strona projektu i lista partnerów. |
+| Jak daleko już odszedł od Camundy 7? | Im dalej, tym trudniej zmienić fork albo później przejść na Camundę 8. | Breaking changes w changelogu, przemianowane API, usunięte funkcje takie jak CMMN. |
+| Jakie wersje Javy i Spring Boot obsługuje? | Twoja aplikacja musi działać na tym samym stosie. | Nadrzędny POM ostatniego wydania i strona zgodności. |
+
+<Rule>
+Fork wybiera się po kondycji projektu, a nie po liście funkcji: pierwszego dnia kod był ten sam, różnicę robią ludzie i rytm wydań.
+</Rule>
+
+## Źródła
+
+- [Operaton na GitHubie](https://github.com/operaton/operaton)
+- [CIB seven](https://cibseven.org/en/)
+- [Fluxnova FAQ, FINOS](https://fluxnova.finos.org/faqs)
+- [FINOS ogłasza Fluxnovę, Linux Foundation (październik 2025)](https://www.linuxfoundation.org/press/finos-launches-fluxnova-with-fidelity-investments-natwest-group-deutsche-bank-and-capital-one-an-open-source-orchestration-platform-to-scale-process-automation)
+- [EximeeBPMS](https://eximeebpms.org/) i jego [changelog na GitHubie](https://github.com/EximeeBPMS/eximeebpms/blob/main/CHANGELOG.md)
+- [OrqueIO](https://www.orqueio.io/) i jego [repozytorium na GitHubie](https://github.com/OrqueIO/OrqueIO)
+- [Maven Central](https://repo1.maven.org/maven2/), dla ostatnich wersji i ich zależności od Spring Boot (sprawdzone w grudniu 2026)
+- [Camunda 7 CE forks compared](https://jpmrblood.codeberg.page/2026/06/55-camunda-7-ce-forks-comparison/) (czerwiec 2026, źródło wtórne)

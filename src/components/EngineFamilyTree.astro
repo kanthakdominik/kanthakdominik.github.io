@@ -27,18 +27,20 @@ const nodes: Node[] = [
 	{ id: 'activiti', col: 1, y: 200, name: 'Activiti', sub: { en: '2010, Alfresco, new code', pl: '2010, Alfresco, nowy kod' } },
 	{ id: 'activiti7', col: 2, y: 110, name: 'Activiti 6 → 8', sub: { en: 'Alfresco, Hyland since 2020', pl: 'Alfresco, od 2020 Hyland' } },
 	{ id: 'flowable', col: 2, y: 200, name: 'Flowable', sub: { en: 'fork, Oct 2016', pl: 'fork, X 2016' } },
-	{ id: 'c7', col: 2, y: 300, name: 'Camunda 7', sub: { en: 'fork, Mar 2013; CE ended 2025', pl: 'fork, III 2013; CE do 2025' }, accent: true },
-	{ id: 'operaton', col: 3, y: 240, name: 'Operaton', sub: { en: 'fork, Oct 2024, community', pl: 'fork, X 2024, społeczność' } },
-	{ id: 'cib', col: 3, y: 300, name: 'CIB seven', sub: { en: 'fork, 2024, CIB software', pl: 'fork, 2024, CIB software' } },
-	{ id: 'fluxnova', col: 3, y: 360, name: 'Fluxnova', sub: { en: 'Oct 2025, FINOS', pl: 'X 2025, FINOS' } },
+	{ id: 'c7', col: 2, y: 290, name: 'Camunda 7', sub: { en: 'fork, Mar 2013; CE ended 2025', pl: 'fork, III 2013; CE do 2025' }, accent: true },
+	{ id: 'operaton', col: 3, y: 170, name: 'Operaton', sub: { en: 'fork, Oct 2024, community', pl: 'fork, X 2024, społeczność' } },
+	{ id: 'cib', col: 3, y: 230, name: 'CIB seven', sub: { en: 'fork, Oct 2024, CIB software', pl: 'fork, X 2024, CIB software' } },
+	{ id: 'eximee', col: 3, y: 290, name: 'EximeeBPMS', sub: { en: 'fork, Mar 2025, Consdata (PL)', pl: 'fork, III 2025, Consdata' } },
+	{ id: 'orqueio', col: 3, y: 350, name: 'OrqueIO', sub: { en: 'fork, Aug 2025, Paris', pl: 'fork, VIII 2025, Paryż' } },
+	{ id: 'fluxnova', col: 3, y: 410, name: 'Fluxnova', sub: { en: 'fork, Oct 2025, FINOS', pl: 'fork, X 2025, FINOS' } },
 	// New code bases
-	{ id: 'zeebe', col: 0, y: 480, name: 'Zeebe', sub: { en: 'Camunda R&D, new engine', pl: 'R&D Camundy, nowy silnik' } },
-	{ id: 'c8', col: 1, y: 480, name: 'Camunda 8', sub: { en: 'Apr 2022, Zeebe inside', pl: 'IV 2022, w środku Zeebe' }, accent: true },
-	{ id: 'dtf', col: 0, y: 550, name: 'Durable Task Fw.', sub: { en: 'Microsoft', pl: 'Microsoft' } },
-	{ id: 'cadence', col: 1, y: 550, name: 'Cadence', sub: { en: 'Uber', pl: 'Uber' } },
-	{ id: 'temporal', col: 2, y: 550, name: 'Temporal', sub: { en: 'fork of Cadence, 2019', pl: 'fork Cadence, 2019' } },
-	{ id: 'conductor', col: 0, y: 620, name: 'Conductor', sub: { en: 'Netflix, open source 2016', pl: 'Netflix, open source 2016' } },
-	{ id: 'conductoross', col: 1, y: 620, name: 'Conductor OSS', sub: { en: 'Orkes, Dec 2023', pl: 'Orkes, XII 2023' } },
+	{ id: 'zeebe', col: 0, y: 530, name: 'Zeebe', sub: { en: 'Camunda R&D, new engine', pl: 'R&D Camundy, nowy silnik' } },
+	{ id: 'c8', col: 1, y: 530, name: 'Camunda 8', sub: { en: 'Apr 2022, Zeebe inside', pl: 'IV 2022, w środku Zeebe' }, accent: true },
+	{ id: 'dtf', col: 0, y: 600, name: 'Durable Task Fw.', sub: { en: 'Microsoft', pl: 'Microsoft' } },
+	{ id: 'cadence', col: 1, y: 600, name: 'Cadence', sub: { en: 'Uber', pl: 'Uber' } },
+	{ id: 'temporal', col: 2, y: 600, name: 'Temporal', sub: { en: 'fork of Cadence, 2019', pl: 'fork Cadence, 2019' } },
+	{ id: 'conductor', col: 0, y: 670, name: 'Conductor', sub: { en: 'Netflix, open source 2016', pl: 'Netflix, open source 2016' } },
+	{ id: 'conductoross', col: 1, y: 670, name: 'Conductor OSS', sub: { en: 'Orkes, Dec 2023', pl: 'Orkes, XII 2023' } },
 ];
 
 const edges: Edge[] = [
@@ -51,6 +53,8 @@ const edges: Edge[] = [
 	{ from: 'activiti', to: 'c7' },
 	{ from: 'c7', to: 'operaton' },
 	{ from: 'c7', to: 'cib' },
+	{ from: 'c7', to: 'eximee' },
+	{ from: 'c7', to: 'orqueio' },
 	{ from: 'c7', to: 'fluxnova' },
 	{ from: 'zeebe', to: 'c8' },
 	{ from: 'dtf', to: 'cadence', dashed: true },
@@ -84,7 +88,7 @@ const path = (e: Edge) => {
 
 <figure class="engine-tree">
 	<div class="scroll">
-		<svg viewBox="0 0 820 730" role="img" aria-labelledby="engine-tree-title">
+		<svg viewBox="0 0 820 780" role="img" aria-labelledby="engine-tree-title">
 			<title id="engine-tree-title">{t.title[lang]}</title>
 			<defs>
 				<marker id="engine-tree-arrow" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
@@ -93,8 +97,8 @@ const path = (e: Edge) => {
 			</defs>
 
 			<text x="8" y="12" class="section">{t.topLabel[lang]}</text>
-			<line x1="8" y1="440" x2="812" y2="440" class="divider"></line>
-			<text x="8" y="466" class="section">{t.bottomLabel[lang]}</text>
+			<line x1="8" y1="490" x2="812" y2="490" class="divider"></line>
+			<text x="8" y="516" class="section">{t.bottomLabel[lang]}</text>
 
 			{edges.map((e) => (
 				<path d={path(e)} class:list={['edge', { dashed: e.dashed }]} marker-end="url(#engine-tree-arrow)" />
@@ -108,7 +112,7 @@ const path = (e: Edge) => {
 				</g>
 			))}
 
-			<g transform="translate(8 700)" class="legend">
+			<g transform="translate(8 750)" class="legend">
 				<path d="M 0 0 L 40 0" class="edge" marker-end="url(#engine-tree-arrow)"></path>
 				<text x="52" y="4">{t.solid[lang]}</text>
 				<path d="M 300 0 L 340 0" class="edge dashed" marker-end="url(#engine-tree-arrow)"></path>

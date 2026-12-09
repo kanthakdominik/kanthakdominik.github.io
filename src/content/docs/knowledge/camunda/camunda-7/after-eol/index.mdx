@@ -1,6 +1,6 @@
 ---
 title: "After end of life"
-description: "What the end of Camunda 7 means in practice: the timeline from the announcement to the end of extended support, the four paths open to a Camunda 7 system, the community forks Operaton, CIB seven and Fluxnova, and how to decide."
+description: "What the end of Camunda 7 means in practice: the timeline from the announcement to the end of extended support, the four paths open to a Camunda 7 system, the community forks such as Operaton, CIB seven and Fluxnova, and how to decide."
 sidebar:
   order: 0
   label: "Overview"
@@ -18,7 +18,7 @@ import Timeline from '../../../../../../components/Timeline.astro';
   { term: 'Community Edition', value: 'ended with 7.24 on 14 October 2025; no further releases or security fixes' },
   { term: 'Enterprise Edition', value: 'supported until April 2030, including environment updates' },
   { term: 'Extended support', value: 'available for a fee until April 2032' },
-  { term: 'Forks', value: 'Operaton, CIB seven and Fluxnova continue the open-source code base' },
+  { term: 'Forks', value: 'Operaton, CIB seven, Fluxnova, EximeeBPMS and OrqueIO continue the open-source code base' },
 ]} />
 
 ## Timeline
@@ -49,6 +49,10 @@ When Camunda ended the Community Edition, several groups continued the code base
 | Operaton | An independent community, without a single vendor | 1.x keeps parity with 7.24 on Spring Boot 3.5; 2.x moved to Spring Boot 4 and Jakarta EE 11 | OpenRewrite recipe that renames packages; database schema and REST API stay compatible |
 | CIB seven | CIB software, a German software company, with community and commercial editions | Spring Boot 4 since 2.2, version 3.0 with Java 25 and Spring Boot 4.1 | OpenRewrite recipe; commercial support and long-term support editions available |
 | Fluxnova | A FINOS (Linux Foundation) project backed by several large banks | Spring Boot 4 since 3.0; gradually diverging from Camunda 7, with its own control center | A migrator for packages, dependencies and models |
+| EximeeBPMS | Consdata, a Polish software company, with paid support | Forked from 7.23; Spring Boot 4 since 1.2; adds script security and business events, removed CMMN in 1.4 | OpenRewrite-based migration tool; database schema and REST API stay compatible |
+| OrqueIO | A team in Paris, one free edition with paid support on request | Spring Boot 4 and Java 25; long-term support promised until 2032 | Migration offered as a service |
+
+All five are compared in more detail, with their latest releases, on the page [Camunda 7 forks](/knowledge/engines/camunda-7-forks/) in the engines section.
 
 Forks are a reasonable choice for systems that are valuable as they are and need security fixes and modern Java more than new features. Before choosing one, I would look at the number of active contributors, the release rhythm over the last year, who offers support, and how far the fork already diverges from Camunda 7, because divergence decides how easy it will be to leave the fork later.
 

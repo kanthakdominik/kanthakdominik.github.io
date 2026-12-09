@@ -1,6 +1,6 @@
 ---
 title: "Po końcu wsparcia"
-description: "Co w praktyce oznacza koniec Camundy 7: oś czasu od ogłoszenia do końca wsparcia rozszerzonego, cztery ścieżki dla systemu na Camundzie 7, forki społecznościowe Operaton, CIB seven i Fluxnova oraz sposób podjęcia decyzji."
+description: "Co w praktyce oznacza koniec Camundy 7: oś czasu od ogłoszenia do końca wsparcia rozszerzonego, cztery ścieżki dla systemu na Camundzie 7, forki społecznościowe, takie jak Operaton, CIB seven i Fluxnova, oraz sposób podjęcia decyzji."
 sidebar:
   order: 0
   label: "Przegląd"
@@ -18,7 +18,7 @@ import Timeline from '../../../../../../../components/Timeline.astro';
   { term: 'Edycja Community', value: 'zakończona wraz z 7.24 14 października 2025; bez kolejnych wydań i poprawek bezpieczeństwa' },
   { term: 'Edycja Enterprise', value: 'wspierana do kwietnia 2030, łącznie z aktualizacjami środowisk' },
   { term: 'Wsparcie rozszerzone', value: 'dostępne odpłatnie do kwietnia 2032' },
-  { term: 'Forki', value: 'Operaton, CIB seven i Fluxnova kontynuują otwarty kod' },
+  { term: 'Forki', value: 'Operaton, CIB seven, Fluxnova, EximeeBPMS i OrqueIO kontynuują otwarty kod' },
 ]} />
 
 ## Oś czasu
@@ -49,6 +49,10 @@ Gdy Camunda zakończyła edycję Community, kilka grup kontynuowało kod na lice
 | Operaton | Niezależna społeczność, bez jednego dostawcy | 1.x utrzymuje zgodność z 7.24 na Spring Boot 3.5; 2.x przeszła na Spring Boot 4 i Jakarta EE 11 | Recepta OpenRewrite zmieniająca nazwy pakietów; schemat bazy i REST API pozostają zgodne |
 | CIB seven | CIB software, niemiecka firma programistyczna, z edycjami społecznościowymi i komercyjnymi | Spring Boot 4 od 2.2, wersja 3.0 z Javą 25 i Spring Boot 4.1 | Recepta OpenRewrite; dostępne wsparcie komercyjne i edycje z długim wsparciem |
 | Fluxnova | Projekt FINOS (Linux Foundation) wspierany przez kilka dużych banków | Spring Boot 4 od 3.0; stopniowo odchodzi od Camundy 7, z własnym centrum sterowania | Migrator pakietów, zależności i modeli |
+| EximeeBPMS | Consdata, polska firma programistyczna, z płatnym wsparciem | Fork wersji 7.23; Spring Boot 4 od 1.2; dodaje bezpieczeństwo skryptów i zdarzenia biznesowe, w 1.4 usunął CMMN | Narzędzie migracyjne oparte na OpenRewrite; schemat bazy i REST API pozostają zgodne |
+| OrqueIO | Zespół z Paryża, jedna darmowa edycja i płatne wsparcie na zapytanie | Spring Boot 4 i Java 25; długoterminowe wsparcie obiecane do 2032 | Migracja oferowana jako usługa |
+
+Wszystkie pięć porównuje dokładniej, z ostatnimi wydaniami, strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/) w sekcji silników.
 
 Forki to rozsądny wybór dla systemów, które są wartościowe w obecnej postaci i bardziej niż nowych funkcji potrzebują poprawek bezpieczeństwa i nowoczesnej Javy. Przed wyborem przyjrzałbym się liczbie aktywnych kontrybutorów, rytmowi wydań z ostatniego roku, temu, kto oferuje wsparcie, i temu, jak daleko fork już odszedł od Camundy 7, bo to rozejście decyduje, jak łatwo będzie później z forka odejść.
 

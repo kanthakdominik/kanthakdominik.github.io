@@ -81,8 +81,13 @@ potem płatne wsparcie rozszerzone. To dało początek nowemu pokoleniu forków 
   wsparcie.
 - **Fluxnova** (ogłoszona w październiku 2025): projekt FINOS / Linux Foundation, wspierany przez
   banki, m.in. Fidelity, NatWest, Deutsche Bank i Capital One, Apache 2.0.
+- **EximeeBPMS** (start w marcu 2025): fork Camundy 7.23 od poznańskiej firmy Consdata,
+  nastawiony na systemy regulowane i krytyczne, Apache 2.0.
+- **OrqueIO** (start w sierpniu 2025): fork zespołu z Paryża, celujący w najnowsze wersje Javy
+  i Spring Boot, z długoterminowym wsparciem obiecanym do 2032 roku, Apache 2.0.
 
-Wszystkie trzy chcą uruchamiać istniejące modele i kod z Camundy 7 przy niewielkich zmianach.
+Wszystkie pięć chce uruchamiać istniejące modele i kod z Camundy 7 przy niewielkich zmianach.
+Szczegółowo porównuje je strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/).
 
 ### Napisane od zera
 
@@ -92,7 +97,9 @@ Nie wszystko jest forkiem:
   zera. Stan trzyma we własnym magazynie opartym na logu, a nie w relacyjnej bazie, a z
   workerami rozmawia przez gRPC/REST. Camunda Platform 8 wystartowała w kwietniu 2022. Mówi tym
   samym BPMN, ale to inny silnik o innej architekturze, dlatego przejście z 7 na 8 to migracja,
-  a nie aktualizacja.
+  a nie aktualizacja. W przeciwieństwie do Camundy 7, Zeebe nie ma szeroko używanego forka
+  społecznościowego, nawet po tym, jak Camunda 8.6 objęła produkcyjne użycie Self-Managed
+  licencją komercyjną.
 - **Temporal** to fork **Cadence**, silnika, który jego założyciele (Maxim Fateev i Samar Abbas)
   zbudowali w Uberze. Wcześniej Samar Abbas pracował w Microsofcie nad Durable Task Framework,
   więc pomysł wędrował razem z ludźmi, a nie z kodem.
@@ -144,6 +151,7 @@ Statusy: **aktywny** (rozwijany i rośnie), **utrzymywany** (łatany, mało nowy
 | Bizagi | Suita BPM low-code; jej darmowy modeler BPMN jest bardzo popularny | Komercyjna | aktywny |
 | ProcessMaker | Platforma low-code oparta na BPMN | Komercyjna | aktywny |
 | Imixs-Workflow | Mały silnik open source w Javie oparty na BPMN 2.0 | Open source | aktywny, niszowy |
+| SpiffWorkflow | Silnik BPMN i DMN w czystym Pythonie od Sartography; główny wybór poza Javą | LGPL 3.0 | aktywny |
 
 ### Nowe forki Camundy 7
 
@@ -152,6 +160,8 @@ Statusy: **aktywny** (rozwijany i rośnie), **utrzymywany** (łatany, mało nowy
 | Operaton | Społecznościowy fork Camundy 7 | Apache 2.0 | aktywny |
 | CIB seven | Fork Camundy 7 rozwijany przez firmę | Open source + płatne wsparcie | aktywny |
 | Fluxnova | Fork Camundy 7 w FINOS, wspierany przez banki | Apache 2.0 | aktywny, młody |
+| EximeeBPMS | Fork Camundy 7.23 od polskiej firmy Consdata | Apache 2.0 + płatne wsparcie | aktywny, młody |
+| OrqueIO | Fork Camundy 7 zespołu z Paryża | Apache 2.0 + płatne wsparcie | aktywny, młody |
 
 ### Workflow-as-code
 
@@ -163,6 +173,7 @@ Statusy: **aktywny** (rozwijany i rośnie), **utrzymywany** (łatany, mało nowy
 | AWS Step Functions | Maszyny stanów jako zarządzana usługa AWS | Usługa chmurowa | aktywny |
 | Azure Logic Apps / Durable Functions | Zarządzane opcje workflow Microsoftu | Usługa chmurowa | aktywny |
 | Dapr Workflow, Restate | Nowsze środowiska trwałego wykonania | Open source | aktywny, młody |
+| LittleHorse | Orkiestracja „business-as-code” zbudowana na Kafka Streams, z SDK dla Javy, Go, Pythona, .NET i JavaScriptu | AGPL 3.0 (serwer) | aktywny, młody |
 
 ### Dziś rzadko wybierane
 
@@ -196,7 +207,8 @@ Drzewo to historia, a wybór zależy od Twojej sytuacji. Te pytania zadaję na p
 1. **Czy ludzie z biznesu muszą czytać proces?** Jeśli tak, potrzebujesz silnika BPMN albo
    suity. Jeśli interesuje to tylko programistów, workflow-as-code bywa prostsze.
 2. **Czy jest już system na Camundzie 7?** Wtedy realne opcje to Camunda 7 Enterprise, przejście
-   na Camundę 8 albo jeden z forków (Operaton, CIB seven, Fluxnova). Każda ma zupełnie inny
+   na Camundę 8 albo jeden z [forków](/pl/knowledge/engines/camunda-7-forks/) (Operaton, CIB seven,
+   Fluxnova, EximeeBPMS, OrqueIO). Każda ma zupełnie inny
    profil kosztów i ryzyka.
 3. **Jakiej skali i dostępności potrzebujesz?** Tysiące instancji dziennie to nic trudnego dla
    wbudowanego silnika. Bardzo duża przepustowość albo wysokie wymagania dostępności wskazują
@@ -221,6 +233,10 @@ zestawić na stronie [porównania](/pl/knowledge/engines/comparison/).
 - [Camunda Platform 8: a 10-year journey, blog Camundy (kwiecień 2022)](https://camunda.com/blog/2022/04/camunda-platform-8-a-10-year-journey/)
 - [Operaton na GitHubie](https://github.com/operaton/operaton)
 - [CIB seven](https://cibseven.org/en)
+- [EximeeBPMS](https://eximeebpms.org/)
+- [OrqueIO](https://www.orqueio.io/)
+- [SpiffWorkflow na GitHubie](https://github.com/sartography/SpiffWorkflow)
+- [LittleHorse na GitHubie](https://github.com/littlehorse-enterprises/littlehorse)
 - [FINOS ogłasza Fluxnovę, Linux Foundation (październik 2025)](https://www.linuxfoundation.org/press/finos-launches-fluxnova-with-fidelity-investments-natwest-group-deutsche-bank-and-capital-one-an-open-source-orchestration-platform-to-scale-process-automation)
 - [Temporal vs. Cadence, Temporal](https://temporal.io/temporal-versus/cadence)
 - [From Azure to Cadence to Temporal, blog Temporala](https://temporal.io/blog/building-resilient-workflows-from-azure-to-cadence-to-temporal)
