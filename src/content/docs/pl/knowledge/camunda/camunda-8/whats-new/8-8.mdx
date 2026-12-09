@@ -1,0 +1,80 @@
+---
+title: "Camunda 8.8"
+description: "Camunda 8.8, październik 2025: klaster orkiestracji łączy Zeebe, Operate, Tasklist i Identity, jedno REST API, CamundaClient i starter Spring Boot, Camunda Process Test, nowy model tożsamości, konektory AI Agent i klienta MCP."
+sidebar:
+  order: 3
+  label: "8.8 (październik 2025)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Wersja 8.8 zmieniła kształt Camundy 8 bardziej niż jakiekolwiek wydanie od 8.0. Zeebe, Operate, Tasklist i Identity przestały być czterema aplikacjami wymieniającymi dane przez Elasticsearcha i stały się jednym wdrażanym artefaktem, klastrem orkiestracji, z jednym REST API przed nim. Klient Javy, biblioteka Springa i biblioteka testowa dostały następców, a tożsamość podzielono na część w klastrze i część dla narzędzi zarządczych. Jednocześnie 8.8 przyniosła agenta AI, zbudowanego na podprocesie ad hoc z 8.7. Aktualizacja z 8.7 do 8.8 wymaga więcej pracy niż jakikolwiek inny krok między dwiema wersjami minor.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '14 października 2025' },
+  { term: 'Utrzymywana do', value: '13 kwietnia 2027' },
+  { term: 'W jednym zdaniu', value: 'jeden klaster orkiestracji, jedno API, nowe biblioteki klienckie i agenci AI' },
+  { term: 'Wysiłek aktualizacji z 8.7', value: 'duży: migracja tożsamości, nowe biblioteki, zmienione ustawienia domyślne' },
+]} />
+
+## Przed i po
+
+| Obszar | Do 8.7 | Od 8.8 |
+| --- | --- | --- |
+| Wdrożenie | Zeebe, Operate, Tasklist i Identity jako osobne aplikacje i obrazy | Jeden klaster orkiestracji, jako jeden JAR albo obraz `camunda/camunda`; wszystkie części muszą mieć tę samą wersję minor i patch |
+| Dane dla aplikacji webowych | Zeebe eksportuje, Operate i Tasklist importują i przekształcają | Eksporter Camundy zapisuje bezpośrednio do secondary storage, więc dane szybciej trafiają do API wyszukiwania |
+| API | gRPC Zeebe, REST Zeebe, API Operate, REST i GraphQL Tasklist | Orchestration Cluster REST API; API komponentów v1 przestarzałe, API GraphQL Tasklist usunięte |
+| Klient Javy | `ZeebeClient` po gRPC | `CamundaClient`, domyślnie po REST, z możliwością gRPC |
+| Spring | Spring Zeebe SDK | Starter Camunda Spring Boot |
+| Testy | Zeebe Process Test | Camunda Process Test; Zeebe Process Test przestarzały |
+| Tożsamość | Jedno Identity oparte na Keycloaku do wszystkiego | Orchestration Cluster Identity w klastrze; Management Identity tylko dla Web Modelera, Console i Optimize |
+
+## Nowy model tożsamości
+
+W klastrze Orchestration Cluster Identity odpowiada za uwierzytelnianie i szczegółowe autoryzacje dla silnika, Operate, Tasklist i API klastra. Może działać bez uwierzytelniania, z uwierzytelnianiem podstawowym albo z dowolnym dostawcą OIDC; Keycloak stał się tylko jednym z możliwych dostawców. Autoryzacje definiuje się per zasób, na przykład per definicja procesu, i są sprawdzane spójnie w aplikacjach i w API. W klastrze zarządza się też tenantami. Management Identity, Keycloak i baza PostgreSQL za nim nie są już w ogóle potrzebne klastrowi orkiestracji; zostają tylko dla Web Modelera, Console i Optimize.
+
+## Agenci AI
+
+Konektor AI Agent łączy podproces ad hoc z modelem językowym: model rozumuje nad zadaniem, w razie potrzeby rozmawia z użytkownikiem i wybiera, które czynności podprocesu uruchomić jako narzędzia, w pętli aż do wykonania zadania. Konektor klienta MCP pozwala takiemu agentowi korzystać z narzędzi udostępnianych przez serwery Model Context Protocol, konektor rozwiązywania schematów przygotowuje definicje narzędzi, a konektor bazy wektorowej zapisuje i odczytuje embeddingi do wyszukiwania w dokumentach albo pamięci długoterminowej. Ponieważ agent działa wewnątrz modelu BPMN, otacza go to samo co każdą inną czynność: limity czasu, obsługa błędów, przegląd przez człowieka i pełny zapis w Operate.
+
+## Aktualizacja z 8.7
+
+<Steps>
+
+1. **Zaplanuj migrację tożsamości.** Role, uprawnienia i reguły mapowania przenosi się z Management Identity aplikacją Identity Migration App; tenantów dostarczanych przez interceptory trzeba utworzyć w klastrze na nowo, a użytkowników uwierzytelniania podstawowego zapisanych w Elasticsearchu odtworzyć z identycznymi nazwami.
+
+2. **Licz się z włączonymi autoryzacjami.** Klastry zaktualizowane chartem Helm mają domyślnie włączone autoryzacje, więc każdy użytkownik i klient potrzebuje uprawnień, z których faktycznie korzysta.
+
+3. **Sprawdź zmienione ustawienia domyślne.** Klient Javy i starter używają REST zamiast gRPC, indeksy Elasticsearcha i OpenSearcha dostają jedną replikę zamiast zera, a Web Modeler czyta nazwę użytkownika z `preferred_username`.
+
+4. **Przenieś kod na nowe biblioteki.** `ZeebeClient`, Spring Zeebe SDK i Zeebe Process Test działają jeszcze w 8.8, ale są przestarzałe i w 8.10 zostały usunięte, więc najlepiej zrobić zmianę od razu.
+
+5. **Zacznij używać nowego API.** Aplikacje wywołujące API v1 Operate albo Tasklist powinny przejść na Orchestration Cluster REST API, bo API v1 usunięto w 8.10.
+
+</Steps>
+
+<Compare wrong="Aktualizacja klastra, kod na później" right="Aktualizacja kodu w tym samym projekcie">
+  <div slot="weaker">
+    <p>Klaster przechodzi na 8.8, przestarzałe biblioteki klienckie i testowe nadal działają, a ostrzeżenia są ignorowane. Rok później aktualizacja do 8.10 się nie udaje, bo bibliotek już nie ma, i trzeba zrobić dwie migracje naraz.</p>
+  </div>
+  <div slot="better">
+    <p>Przejście na `CamundaClient`, starter, Camunda Process Test i API v2 jest częścią aktualizacji do 8.8. Kolejne aktualizacje znów stają się rutyną.</p>
+  </div>
+</Compare>
+
+## Także w 8.8
+
+Camunda opublikowała narzędzia do migracji z Camundy 7: Data Migrator, który kopiuje działające instancje, Diagram Converter, który analizuje i konwertuje pliki BPMN i DMN, oraz wzorce i receptury konwersji kodu. Usunięto rollover indeksów Optimize, uwierzytelnianie LDAP dla Operate i Tasklist oraz plan Starter w SaaS. W 8.8 przyszła tylko część ujednoliconej konfiguracji; reszta pojawiła się w 8.9.
+
+<Rule>
+8.8 to wersja, w której Camunda 8 dostała obecny kształt; wszystko, co napisano o Camundzie 8 przed nią, opisuje platformę, która w tej postaci już nie istnieje.
+</Rule>
+
+## Źródła
+
+- [What's new in Camunda 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/whats-new-in-88/)
+- [Ogłoszenia wydania 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/880-announcements/)
+- [Release notes 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/880-release-notes/)

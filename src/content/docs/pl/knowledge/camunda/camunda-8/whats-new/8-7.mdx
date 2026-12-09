@@ -1,0 +1,50 @@
+---
+title: "Camunda 8.7"
+description: "Camunda 8.7, kwiecień 2025: podprocesy ad hoc, RPA 1.0, obsługa dokumentów i inteligentne przetwarzanie dokumentów na produkcji, Camunda user tasks jako domyślne, funkcje Copilot w SaaS i integracja z SAP."
+sidebar:
+  order: 4
+  label: "8.7 (kwiecień 2025)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+
+Wersja 8.7 to ostatnie wydanie w starym kształcie platformy, w którym Zeebe, Operate, Tasklist i Identity były osobnymi aplikacjami. To także wydanie, które przygotowało grunt pod agentów AI: dodany tu podproces ad hoc jest elementem, na którym zbudowano agenta AI z 8.8. Wokół niego 8.7 wprowadziła na produkcję pracę z dokumentami, RPA i SAP, co poszerzyło zakres procesów, które Camunda 8 może zautomatyzować od początku do końca.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '8 kwietnia 2025' },
+  { term: 'Utrzymywana do', value: 'października 2026 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'ostatnia wersja przed jednym klastrem, z podprocesami ad hoc, dokumentami, RPA i SAP' },
+  { term: 'Przestarzałe', value: 'zadania użytkownika oparte na jobach, na rzecz Camunda user tasks' },
+]} />
+
+## Podprocesy ad hoc
+
+<BpmnSymbol name="ad-hoc" size={22} /> Podproces ad hoc zawiera czynności bez ustalonej kolejności: o tym, które z nich się wykonają i ile razy, decyduje się w czasie działania, a nie przepływami sekwencji. Zeebe zaczął je wykonywać w 8.7, Operate pokazuje, które czynności wewnętrzne już się wykonały, a które trwają, a modeler wspiera opcjonalny warunek zakończenia. Samo w sobie przydaje się to w pracy przypominającej prowadzenie sprawy, gdzie urzędnik wybiera kolejne kroki. Większą rolę odegrało pół roku później: agent AI z 8.8 używa podprocesu ad hoc jako swojej skrzynki narzędzi, a model językowy wybiera, które czynności uruchomić.
+
+## Dokumenty, RPA i IDP
+
+| Obszar | Stan w 8.7 |
+| --- | --- |
+| Obsługa dokumentów | Gotowa na produkcję: dokumenty w AWS S3 albo Google Cloud Storage, REST API do wgrywania, pobierania, usuwania i linkowania, wybór pliku i podgląd dokumentu w formularzach oraz obsługa dokumentów w ponad dziesięciu konektorach, takich jak Teams, Slack i e-mail |
+| Inteligentne przetwarzanie dokumentów | Gotowe na produkcję: dane wydobywane z dokumentów przez AWS Textract i modele językowe, konfigurowane i testowane w modelerze |
+| Robotic process automation | Camunda RPA 1.0, gotowa na produkcję: skrypty wdrażane i linkowane jak inne zasoby, z edytorem RPA w modelerze desktopowym |
+| Integracja z SAP | Odczyt i zapis w SAP przez OData i RFC, uruchamianie procesów z SAP i formularze Camundy wyświetlane w systemie projektowym SAP Fiori |
+
+## Modelowanie i współpraca
+
+Zadania użytkownika Zeebe przemianowano na Camunda user tasks i stały się domyślnym typem w modelerze, a zadania oparte na jobach oznaczono jako przestarzałe, z narzędziami do migracji. Web Modeler dostał pliki README w Markdownie, mapę tego, jak pliki BPMN projektu wywołują się nawzajem, projekty współdzielone z całą organizacją, krok przeglądu, który można wymagać przed wdrożeniem na produkcję, natywną synchronizację z GitLabem obok GitHuba oraz generator, który buduje szablony konektorów z definicji OpenAPI, Swagger albo Postman. Kamienie milowe przemianowano na wersje. W SaaS BPMN Copilot umiał naszkicować diagram z opisu i opisać istniejący diagram tekstem, a Play mógł nagrać instancję i odtworzyć ją jako scenariusz testowy z pokryciem elementów.
+
+## Przygotowanie do 8.8
+
+Ponieważ 8.8 zmieniła strukturę platformy, z 8.7 zaczyna się większość aktualizacji do nowego kształtu. Rozsądnym przygotowaniem w 8.7 było przeniesienie zadań użytkownika na Camunda user tasks, przejście z API komponentów Operate i Tasklist na REST API Camundy 8 oraz sprawdzenie, którzy tenanci są dostarczani przez interceptory, bo 8.8 ich nie wspiera. Po stronie silnika doszło anulowanie instancji, które silnik zablokował po nienaprawialnym błędzie.
+
+<Rule>
+Jeśli nadal jesteś na 8.7, traktuj przejście na 8.8 jak mały projekt migracyjny, a nie rutynową aktualizację; to największy krok między dwiema wersjami minor Camundy 8.
+</Rule>
+
+## Źródła
+
+- [Camunda 8.7 release](https://camunda.com/blog/2025/04/camunda-8-7-release/) (blog Camundy, 8 kwietnia 2025)
+- [What's new in Camunda 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/whats-new-in-88/)

@@ -1,0 +1,55 @@
+---
+title: "Camunda 8.2"
+description: "Camunda Platform 8.2, kwiecień 2023: przychodzące konektory webhook, gotowy na produkcję Web Modeler Self-Managed, autoryzacje na poziomie zasobów, obrazy ARM64, Helm na Azure i Google Cloud oraz tryb Play w wersji alfa."
+sidebar:
+  order: 9
+  label: "8.2 (kwiecień 2023)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+W 8.2 konektory przestały działać tylko w jedną stronę. Do tej pory konektor mógł jedynie coś wywołać z zadania serwisowego; teraz przychodzące żądanie HTTP mogło uruchomić proces, dzięki czemu Camunda 8 mogła być stroną odbierającą integrację bez pisania przed nią małej usługi webowej. To samo wydanie przygotowało Web Modeler na produkcję w instalacjach Self-Managed i dało operatorom dokładniejszą kontrolę nad tym, kto widzi które procesy.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '11 kwietnia 2023' },
+  { term: 'Utrzymywana do', value: 'października 2024 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'konektory przychodzące, Web Modeler na produkcji w Self-Managed, uprawnienia per proces' },
+  { term: 'Wysiłek aktualizacji', value: 'mały' },
+]} />
+
+## Konektory przychodzące
+
+Pierwszymi konektorami przychodzącymi były webhook HTTP i webhook GitHuba. Modelujący umieszcza konektor na zdarzeniu startowym, runtime konektorów otwiera punkt końcowy, a każde pasujące żądanie uruchamia nową instancję z treścią żądania zmapowaną na zmienne. Obok nich pojawiły się konektory wychodzące do brokerów wiadomości, czyli Apache Kafka, RabbitMQ, Amazon SQS, Amazon SNS i AWS Lambda, oraz trzy do narzędzi RPA: UiPath, Automation Anywhere i Microsoft Power Automate Desktop Flow.
+
+<Compare wrong="Mała usługa tylko po to, by startować procesy" right="Przychodzący konektor webhook">
+  <div slot="weaker">
+    <p>Przed 8.2 zespół, który chciał uruchamiać proces z webhooka zewnętrznego systemu, pisał i utrzymywał własną usługę: punkt HTTP, walidację, wywołanie klienta Zeebe, wdrożenie i monitoring, wszystko dla jednej linijki logiki biznesowej.</p>
+  </div>
+  <div slot="better">
+    <p>Od 8.2 webhook konfiguruje się na zdarzeniu startowym w modelu, razem z mapowaniem żądania na zmienne, i działa w runtime konektorów, który i tak jest częścią platformy. Własna usługa jest nadal właściwa, gdy żądanie wymaga prawdziwego przetworzenia przed startem procesu.</p>
+  </div>
+</Compare>
+
+## Uprawnienia i Identity
+
+Wersja 8.2 przyniosła uwierzytelnianie tokenami dla Zeebe, grupy użytkowników w Identity i autoryzacje na poziomie zasobów. Dzięki nim administrator może zdecydować, proces po procesie i decyzja po decyzji, kto co widzi w Operate i Tasklist, zamiast dawać dostęp do wszystkiego w klastrze. Miało to znaczenie w organizacjach, w których kilka zespołów dzieli jedną instalację, i było pierwszym krokiem do multi-tenancy, która przyszła pół roku później.
+
+## Modelowanie i testowanie przed wdrożeniem
+
+Web Modeler dostał osobne widoki do modelowania, implementacji i testowania, tak by analitycy biznesowi i programiści widzieli te właściwości, które ich dotyczą. Tryb Play pojawił się jako alfa: piaskownica w modelerze, która uruchamia proces na tymczasowym silniku, aby modelujący mógł przeklikać ścieżki, zakończyć zadania i wywołać zdarzenia, zanim cokolwiek zostanie wdrożone. Play stał się później jedną z najczęściej używanych części Web Modelera. Camunda Forms dostały wybór daty i godziny, wielowierszowe pole tekstowe, podgląd obrazu i tekst wypełniany z szablonu, razem z bardziej elastycznym układem, warunkowym wyświetlaniem pól i trybem podglądu.
+
+## Uruchamianie platformy
+
+Charty Helm były teraz oficjalnie wspierane na Azure i Google Cloud, a nie tylko na usługach wymienionych w 8.1. Obrazy Dockera publikowano także dla ARM64, co znacznie ułatwiło lokalną pracę na komputerach Apple z procesorami M1 i M2 oraz na AWS Graviton. Web Modeler dla Self-Managed był gotowy na produkcję, z własną konfiguracją Helm, dla klientów enterprise.
+
+W SaaS klienci wersji próbnej i edycji Professional mogli wybrać region w Ameryce Północnej, Europie albo Australii, klienci Enterprise mogli prosić o własne regiony, a klienci Professional dostali klastry deweloperskie. Optimize tworzył automatycznie dashboard z podglądem po wdrożeniu procesu, a dashboardy mogły zawierać tekst, linki i obrazy.
+
+<Rule>
+Konektor przychodzący pasuje, gdy żądanie ma tylko uruchomić albo kontynuować proces; gdy najpierw potrzebuje prawdziwej logiki, mała usługa jest nadal uczciwym projektem.
+</Rule>
+
+## Źródła
+
+- [Camunda Platform 8.2: key to scaling automation](https://camunda.com/blog/2023/04/camunda-platform-8-2-key-to-scaling-automation/) (blog Camundy, 11 kwietnia 2023)

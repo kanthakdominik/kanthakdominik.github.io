@@ -1,13 +1,13 @@
 ---
 title: "Co nowego"
-description: "Co przyniosła każda wersja Camundy 8, od 8.0 w 2022 roku do 8.10 w 2026, co szczegółowo zmieniło się w 8.10, co usunięto oraz które wersje Javy, Spring Boota, wyszukiwarek i Helma wspiera 8.10."
+description: "Co przyniosła każda wersja Camundy 8, od 8.0 w 2022 roku do 8.10 w 2026, ze stroną dla każdej wersji i oceną, jak trudna jest każda aktualizacja."
 sidebar:
   order: 0
   label: "Przegląd"
 ---
 
 import AtAGlance from '../../../../../../../components/AtAGlance.astro';
-import Compare from '../../../../../../../components/Compare.astro';
+import ElementCards from '../../../../../../../components/ElementCards.astro';
 import Rule from '../../../../../../../components/Rule.astro';
 import Timeline from '../../../../../../../components/Timeline.astro';
 
@@ -38,60 +38,39 @@ Camunda 8 zmieniła się w cztery lata bardziej niż wiele produktów w dziesię
 
 Trzy wersje wyróżniają się jako punkty zwrotne. 8.6 zmieniła licencję na produkcyjne użycie Self-Managed i wprowadziła REST API, które później stało się głównym API. 8.8 zmieniła kształt platformy, dlatego aktualizacje z 8.7 do 8.8 wymagają najwięcej pracy. 8.10 dokończyła to, co zaczęła 8.8, usuwając stare API i biblioteki, więc kod, który ignorował ostrzeżenia o przestarzałych elementach, przestaje działać.
 
-## Camunda 8.10 w szczegółach
+## Strona dla każdej wersji
 
-| Obszar | Co się zmieniło | Gdzie przeczytać więcej |
+Każda wersja ma własną stronę, która wyjaśnia, co przyniosła, dlaczego to było ważne i na co trzeba było uważać przy aktualizacji. Najnowsza wersja jest pierwsza.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-10/', title: '8.10, październik 2026', text: 'Camunda Hub, natywni agenci AI, tenanci fizyczni, wiele regionów i usunięcie elementów przestarzałych od 8.8.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-9/', title: '8.9, kwiecień 2026', text: 'Relacyjne bazy jako secondary storage, zdarzenia warunkowe, dziennik audytu, serwer MCP, wiele zmian w Helmie.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-8/', title: '8.8, październik 2025', text: 'Klaster orkiestracji, jedno REST API, nowe biblioteki klienta i testów, nowy model tożsamości, agenci AI.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-7/', title: '8.7, kwiecień 2025', text: 'Podprocesy ad hoc, dokumenty, IDP i RPA na produkcji, integracja z SAP, Camunda user tasks.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-6/', title: '8.6, październik 2024', text: 'Klucz licencyjny na produkcję, listenery wykonania, wiązanie wersji, REST API, Camunda 8 Run.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-5/', title: '8.5, kwiecień 2024', text: 'Kompensacja, zadania użytkownika w silniku, oficjalne Spring SDK, aktualizacje kroczące, dwa regiony.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-4/', title: '8.4, styczeń 2024', text: 'Migracja instancji procesów, skalowanie brokerów, OpenSearch, własny dostawca OIDC, formularze podpinane po ID.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-3/', title: '8.3, październik 2023', text: 'Multi-tenancy, Marketplace, API Tasklist, publiczne formularze startowe, API Web Modelera dla potoków.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-2/', title: '8.2, kwiecień 2023', text: 'Przychodzące konektory webhook, Web Modeler na produkcji w Self-Managed, uprawnienia per proces.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-1/', title: '8.1, październik 2022', text: 'Bramka inkluzywna i zdarzenie zakończenia, modyfikacja instancji w Operate, Connector SDK.' },
+  { href: '/pl/knowledge/camunda/camunda-8/whats-new/8-0/', title: '8.0, kwiecień 2022', text: 'Camunda Cloud staje się Camunda Platform 8, jako SaaS i Self-Managed, z DMN i chartami Helm.' },
+]} />
+
+## Jak trudna jest każda aktualizacja
+
+Wysiłek aktualizacji zależy mniej od liczby nowych funkcji, a bardziej od tego, co usunięto albo co zmieniło ustawienie domyślne. Tabela podaje moją przybliżoną ocenę każdego kroku dla typowej instalacji Self-Managed z workerami w Javie.
+
+| Krok | Wysiłek | Główny powód |
 | --- | --- | --- |
-| Modelowanie i współpraca | Camunda Hub zastępuje Web Modeler i Console; workspace’y, projekty i środowiska; katalog szablonów elementów; dashboard wartości biznesowej | [Hub i Modeler](/pl/knowledge/camunda/camunda-8/hub-and-modeler/) |
-| Dane procesu | Business ID: wyszukiwalny identyfikator domenowy, opcjonalnie unikalny w obrębie procesu | [Modelowanie pod Zeebe](/pl/knowledge/camunda/camunda-8/modelling/#business-id) |
-| Programowanie | Oficjalne wsparcie SDK dla C#; SDK dla Go i Rusta w technical preview; priorytety jobów pobieranych przez workery | [Programowanie](/pl/knowledge/camunda/camunda-8/development/) |
-| Zadania ludzkie | Operate, Tasklist i Admin jako jedna aplikacja; integracje ze Slackiem i Microsoft Teams | [Zadania ludzkie](/pl/knowledge/camunda/camunda-8/human-tasks/) |
-| Agenci AI | AI Agent Task i AI Agent Sub-process; widoczność agentów w Operate; dashboard agentowy w Optimize; procesy jako narzędzia MCP | [Agentic orchestration](/pl/knowledge/camunda/camunda-8/ai-agents/) |
-| Utrzymanie | Stany oczekiwania, wstrzymywanie i wznawianie, zbiorcze usuwanie zakończonych instancji | [Operate](/pl/knowledge/camunda/camunda-8/operate/) |
-| Testowanie | Przypadki testowe z Modelera uruchamiane w CPT; asercje z sędzią i podobieństwem dla agentów | [Testowanie](/pl/knowledge/camunda/camunda-8/testing/) |
-| Wdrożenie | Tryby topologii Helma, zalecany Helm 4, brak dołączonych chartów Bitnami, jeden obraz Dockera dla klastra orkiestracji, wiele regionów z RPO równym zeru | [Wdrożenie](/pl/knowledge/camunda/camunda-8/deployment/) |
-| Bezpieczeństwo | Tenanci fizyczni, chmurowe menedżery sekretów, start klastra bez dostawcy tożsamości | [Bezpieczeństwo](/pl/knowledge/camunda/camunda-8/security/) |
-
-## Usunięte w 8.10
-
-Te elementy oznaczono jako przestarzałe w 8.8, a w 8.10 zniknęły. Kod i konfigurację, które wciąż od nich zależą, trzeba zmienić przed aktualizacją.
-
-| Usunięte | Zamiennik |
-| --- | --- |
-| API v1 Operate i Tasklist oraz zależne od nich funkcje Tasklist | Orchestration Cluster REST API (v2) |
-| `ZeebeClient` i Spring Zeebe SDK | `CamundaClient` i Camunda Spring Boot starter |
-| Zeebe Process Test | Camunda Process Test |
-| Obrazy Dockera `camunda/zeebe`, `camunda/operate`, `camunda/tasklist` | `camunda/camunda` |
-| Podcharty Bitnami dla PostgreSQL, Elasticsearch i Keycloaka w charcie Helm | Zależności dostarczane osobno |
-| Osobne wdrożenie Console w Helmie | Camunda Hub |
-
-Oznaczone jako przestarzałe w 8.10 i przewidziane do usunięcia później: wcześniejsze szablony konektora AI Agent, osadzone formularze startowe, API Web Modelera v1 (planowane usunięcie w 8.12) i API Console Self-Managed.
-
-<Compare wrong="Aktualizacja na podstawie bloga o wydaniu" right="Aktualizacja na podstawie ogłoszeń">
-  <div slot="weaker">
-    <p>Blog o wydaniu wymienia nowe funkcje, przez co aktualizacja wygląda na łatwą. Usunięte API i zmienione ustawienia domyślne wychodzą na jaw dopiero wtedy, gdy aplikacja pada na środowisku testowym albo, co gorsza, na produkcji.</p>
-  </div>
-  <div slot="better">
-    <p>Najpierw czyta się ogłoszenia każdej wersji minor między bieżącą a docelową, a każde usunięcie i zmienione ustawienie domyślne staje się zadaniem w planie aktualizacji. Nowe funkcje są dodatkiem, a nie planem.</p>
-  </div>
-</Compare>
-
-## Kompatybilność 8.10
-
-| Komponent | Wspierane |
-| --- | --- |
-| Klaster orkiestracji i Optimize | OpenJDK 21 albo 25 |
-| Elasticsearch | 8.19 lub nowszy, 9.4 lub nowszy |
-| OpenSearch | 2.19 lub nowszy, 3.6 lub nowszy |
-| Relacyjne secondary storage | PostgreSQL, MySQL, MariaDB, Microsoft SQL Server i Oracle, w wersjach z polityki wsparcia RDBMS; nie dla Optimize |
-| Camunda Spring Boot starter | Java 17 lub nowsza; Spring Boot 4.1 albo 3.5 z osobnym starterem |
-| Connector SDK i Management Identity | Java 17 lub nowsza; Keycloak 26 dla Management Identity |
-| Helm | Chart 15.x; zalecany Helm 4, Helm 3.10 lub nowszy wspierany do 10 lutego 2027 |
-| Kubernetes | Wersje w oficjalnym cyklu wsparcia Kubernetesa; testowane na EKS, AKS, GKE i OpenShift |
-| Obrazy Dockera | linux/amd64 i linux/arm64 |
+| 8.4 → 8.5 | mały | chart Helm 10, zmienione nazwy kluczy values |
+| 8.5 → 8.6 | średni | klucz licencyjny, chart Helm 11, domyślnie trzy węzły Elasticsearcha |
+| 8.6 → 8.7 | mały | zadania użytkownika oparte na jobach przestarzałe, nic nie usunięto |
+| 8.7 → 8.8 | duży | nowy kształt klastra, migracja tożsamości, włączone autoryzacje, domyślnie REST |
+| 8.8 → 8.9 | średni | jawny typ secondary storage, sekrety, port 8080, Spring Boot 4 |
+| 8.9 → 8.10 | mały albo duży | mały, jeśli przestarzałe elementy z 8.8 obsłużono, duży, jeśli stare API i biblioteki są wciąż w użyciu |
 
 <Rule>
-Przed każdą aktualizacją sprawdź wspierane środowiska: aktualizacja Camundy często pociąga za sobą aktualizację Javy, Elasticsearch albo Helma.
+Aktualizuj o jedną wersję minor na raz, po drodze czytaj ogłoszenia każdej wersji i traktuj każde usunięcie jak zadanie w planie.
 </Rule>
 
 ## Źródła

@@ -1,0 +1,59 @@
+---
+title: "Camunda 8.1"
+description: "Camunda Platform 8.1, październik 2022: bramka inkluzywna i końcowe zdarzenie zakończenia, modyfikacja instancji w Operate, Connector SDK, kopie zapasowe na gorąco i Web Modeler Self-Managed w wersji beta."
+sidebar:
+  order: 10
+  label: "8.1 (październik 2022)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+
+Wersja 8.1 była pierwszym zwykłym półrocznym wydaniem Camundy 8 i dobrze pokazuje, czego platformie brakowało na starcie. Zeebe nauczył się dwóch elementów BPMN, których użytkownicy Camundy 7 brakowało najbardziej, operatorzy dostali sposób na ręczną naprawę działającej instancji, a konektory przestały być zamkniętą listą, bo każdy mógł teraz napisać własny w Javie. Dla Self-Managed było to wydanie, w którym uruchamianie platformy na popularnych usługach Kubernetesa stało się wspieraną ścieżką, a nie eksperymentem.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '11 października 2022' },
+  { term: 'Utrzymywana do', value: 'kwietnia 2024 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'brakujące elementy BPMN, ręczna naprawa instancji, własne konektory' },
+  { term: 'Wysiłek aktualizacji', value: 'mały; model integracji się nie zmienia' },
+]} />
+
+## Nowe BPMN w silniku
+
+| Element lub funkcja | Co umożliwił |
+| --- | --- |
+| <BpmnSymbol name="gateway-inclusive" size={22} /> Bramka inkluzywna (rozdzielanie) | Uruchomienie każdej ścieżki wyjściowej, której warunek jest prawdziwy, na przykład powiadomienie kilku działów naraz zależnie od sprawy |
+| <BpmnSymbol name="event-end-terminate" size={22} /> Końcowe zdarzenie zakończenia | Zakończenie całej instancji procesu albo podprocesu, w którym leży, gdy tylko dotrze do niego jedna ścieżka |
+| Start w dowolnym miejscu | Uruchomienie nowej instancji od wybranego elementu za pomocą instrukcji startowych, przydatne w testach i przy wznawianiu pracy w środku procesu |
+| Liczniki multi-instance | Użycie `numberOfInstances`, `numberOfActiveInstances`, `numberOfCompletedInstances` i `numberOfTerminatedInstances` w warunku zakończenia |
+| Timery | Cykle timerów zapisane w ISO 8601 albo jako wyrażenia CRON, także na startowych zdarzeniach czasowych |
+| Opóźnienie ponowienia | Opcjonalny czas oczekiwania, zanim nieudane zadanie zostanie ponownie zaoferowane workerom |
+
+W 8.1 pojawiła się tylko rozdzielająca strona bramki inkluzywnej. Model, który używał tej bramki do łączenia ścieżek, musiał czekać na późniejsze wersje i jest to jeden z powodów, dla których modeli z Camundy 7 nie zawsze dało się wtedy przenieść bez zmian.
+
+## Naprawa działających instancji
+
+Operate dostał modyfikację instancji procesu. Operator może przenieść token do innego elementu, dodać token przed elementem albo anulować token w elemencie, wszystko z interfejsu, bez pisania skryptu wobec API. W praktyce to narzędzie na instancję, która przez błąd w kodzie albo złe dane poszła złą ścieżką: zamiast ją anulować i uruchomić nową, co traci jej historię i powiązania z innymi systemami, operator przenosi ją tam, gdzie powinna być. Ta sama możliwość pojawiła się później w API, a w 8.6 także jako operacja zbiorcza dla wielu instancji.
+
+## Własne konektory
+
+Connector SDK pozwolił budować własne konektory w Javie i uruchamiać je w runtime konektorów obok silnika. Razem z nim przyszły nowe gotowe konektory do Slacka, Google Drive, Amazon SQS i AWS Lambda, a konektory dało się uruchomić w instalacjach Self-Managed, na przykład z obrazu connectors bundle. Od tej chwili zespół mógł raz opakować wewnętrzne API w konektor z szablonem elementu i pozwolić modelującym korzystać z niego bez pisania job workera dla każdego procesu.
+
+## Modelowanie i formularze
+
+Modelery dostały funkcje ułatwiające pracę z większymi modelami: zaznaczanie kilku elementów oraz ich wyrównywanie i rozmieszczanie, wybór szablonu procesu, powiązania z call activity do wywoływanego procesu i z zadania reguł biznesowych do jego decyzji, edytor FEEL z kolorowaniem składni, walidacją i podpowiedziami oraz problemy pokazywane bezpośrednio na diagramie. Web Modeler był dostępny dla Self-Managed jako beta dla klientów enterprise, jeszcze nie na produkcję.
+
+Camunda Forms mogły wypełniać opcje pola wyboru ze zmiennych procesu w czasie działania i dostały dwa nowe komponenty: listę pól wyboru dla krótkich list i listę tagów do wyszukiwania wśród tysięcy opcji.
+
+## Utrzymanie Self-Managed
+
+Dokumentacja instalacji objęła OpenShift i Amazon EKS z osobnymi przewodnikami, razem z wariantami takimi jak jedna domena dla wszystkich aplikacji webowych albo dostęp bez Ingressu. Kopie zapasowe na gorąco, które pozwalają wykonać spójną kopię bez zatrzymywania klastra, pojawiły się jako funkcja eksperymentalna, domyślnie wyłączona. API Operate i Tasklist przyjmowały tokeny maszyna–maszyna, a Identity mogło połączyć się z istniejącą instancją i realmem Keycloaka. Optimize trafił do chartu Helm i był publikowany jako obraz wieloarchitekturowy.
+
+<Rule>
+Od 8.1 odpowiedzią na „działająca instancja poszła złą ścieżką” jest modyfikacja w Operate, a nie anulowanie i ponowne uruchomienie.
+</Rule>
+
+## Źródła
+
+- [Camunda Platform 8.1 released: what's new](https://camunda.com/blog/2022/10/camunda-platform-8-1-released-whats-new/) (blog Camundy, 11 października 2022)

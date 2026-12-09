@@ -1,0 +1,56 @@
+---
+title: "Camunda 8.4"
+description: "Camunda 8.4, styczeń 2024: migracja instancji procesów, Amazon OpenSearch, własny dostawca OIDC, skalowanie brokerów, formularze podpinane po ID oraz chart Helm wersjonowany osobno od platformy."
+sidebar:
+  order: 7
+  label: "8.4 (styczeń 2024)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Wersja 8.4 to jedyne wydanie Camundy 8, które ukazało się w styczniu, a nie w kwietniu czy październiku; od 8.5 wrócił półroczny rytm. Jej głównym tematem była zmiana w czasie. Migracja instancji procesów dała sposób na przeniesienie działających instancji na nową wersję modelu, brokery można było dodawać do działającego klastra i z niego usuwać, a formularze podpinane po ID pozwoliły zmieniać formularz bez edycji pliku BPMN, który go używa. Dla Self-Managed wydanie otworzyło też dwie furtki, których potrzebowało wiele firm: OpenSearch zamiast Elasticsearcha i dostawcę tożsamości innego niż Keycloak.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '9 stycznia 2024' },
+  { term: 'Utrzymywana do', value: '9 lipca 2025' },
+  { term: 'W jednym zdaniu', value: 'działające instancje mogą przejść na nowy model, a klaster może rosnąć i się kurczyć' },
+  { term: 'Zmiana środowiska', value: 'tylko Elasticsearch 8.9 lub nowszy; chart Helm dostaje własną wersję, 9.0.0' },
+]} />
+
+## Migracja instancji procesów
+
+Długo działające procesy zawsze trafiają na ten sam problem: model się zmienia, a tysiące instancji wciąż działa na starej wersji. Przed 8.4 można było tylko pozwolić im dokończyć na starej wersji albo je anulować i uruchomić ponownie. Migracja pozwala operatorowi wybrać instancje w Operate, przypisać każdy aktywny element starej wersji do elementu nowej i przenieść instancje jedną operacją; to samo jest dostępne jako wywołanie `MigrateProcessInstance` w API Zeebe. Od początku dało się migrować instancje czekające w zadaniach serwisowych.
+
+Pierwsza wersja miała wyraźne ograniczenia. Wczesne wydanie 8.4.0 zawsze migrowało do najnowszej wersji procesu i nie umiało migrować wstecz przez kilka wersji, co naprawiono w 8.4.1, a wiele typów elementów nie było jeszcze wspieranych. Kolejne wersje rozszerzały ją krok po kroku: 8.5 dodała zadania użytkownika, podprocesy osadzone i brzegowe zdarzenia wiadomości, a 8.6 call activity, bramki, elementy multi-instance, podprocesy zdarzeniowe i automatyczne przypisanie elementów.
+
+<Compare wrong="Anulowanie i ponowny start na nowej wersji" right="Migracja działających instancji">
+  <div slot="weaker">
+    <p>Anulowanie instancji i uruchomienie nowej we właściwym elemencie traci jej historię, klucz i wszystkie powiązania, które przechowują inne systemy, a do tego trzeba to robić instancja po instancji ostrożnie napisanym skryptem.</p>
+  </div>
+  <div slot="better">
+    <p>Migracja zachowuje instancję, jej zmienne i klucz, a jej tokeny przenosi do przypisanych elementów nowej wersji. Wymaga przemyślanego przypisania i najpierw testu na kopii prawdziwych instancji.</p>
+  </div>
+</Compare>
+
+## Skalowanie klastra
+
+Brokery Zeebe można było teraz dodawać do działającego klastra i z niego usuwać, a partycje rozkładały się między nimi na nowo. Wcześniej jedynym sposobem na dodanie silnikowi mocy bez przebudowy klastra było przydzielenie każdemu brokerowi większych zasobów.
+
+## Tożsamość i wyszukiwanie
+
+W Self-Managed administrator mógł skonfigurować własnego dostawcę OpenID Connect, na przykład Microsoft Entra ID, bezpośrednio w charcie Helm, bez Keycloaka. W 8.4 dotyczyło to tylko uwierzytelniania: role, uprawnienia, multi-tenancy i konektory nadal wymagały Keycloaka, a pełne wsparcie przyszło w 8.5. Zeebe, Operate i Tasklist mogły przechowywać dane w Amazon OpenSearch 2.5, choć tylko w nowej instalacji, a Optimize jeszcze nie wspierał OpenSearcha. Zadania w Tasklist można było ograniczyć do grup użytkowników, a tenanci mogli używać zdarzeń sygnałowych i usuwać procesy.
+
+## Formularze podpinane po ID
+
+Zadanie użytkownika mogło teraz wskazywać formularz po jego identyfikatorze, zamiast nosić JSON formularza w pliku BPMN. Formularz wdraża się razem z procesem i można go zmieniać i wdrażać osobno. Osadzanie formularzy w modelu nadal działało, ale formularze podpinane stały się zalecanym sposobem, a w 8.10 osadzone formularze startowe oznaczono jako przestarzałe. Formularze dostały też tabelę ze stronicowaniem i sortowaniem, dynamiczną listę dla powtarzalnych grup pól i komponent iframe.
+
+<Rule>
+Migracja instancji procesów to krok wdrożenia jak każdy inny: zaplanuj przypisanie, przetestuj je na kopii instancji produkcyjnych i dopiero wtedy je uruchom.
+</Rule>
+
+## Źródła
+
+- [Camunda 8.4: simplifying installation and enhancing user experience](https://camunda.com/blog/2024/01/camunda-8-4-simplifying-installation-enhancing-user-experience/) (blog Camundy, 9 stycznia 2024)
+- [Ogłoszenia wydań 8.3–8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)

@@ -1,0 +1,73 @@
+---
+title: "Camunda 8.0"
+description: "Camunda Platform 8.0, kwiecień 2022: pierwsza ogólnodostępna wersja Camundy 8 z Zeebe, DMN, Operate, Tasklist, Optimize, Identity, chartami Helm i pierwszymi konektorami."
+sidebar:
+  order: 11
+  label: "8.0 (kwiecień 2022)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Camunda Platform 8.0 to moment, w którym Camunda Cloud, usługa zarządzana zbudowana od 2019 roku wokół silnika Zeebe, stała się pełnym produktem pod marką Camunda, dostępnym zarówno jako SaaS, jak i do uruchomienia na własnej infrastrukturze. Nie była kontynuacją Camundy 7, tylko stanęła obok niej: inny silnik, inny sposób podłączania kodu i inny model utrzymania. Większość tego, co dodały późniejsze wersje, opiera się na kształcie ustalonym w 8.0, więc ta wersja tłumaczy, dlaczego Camunda 8 wygląda tak, jak wygląda.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '12 kwietnia 2022' },
+  { term: 'Utrzymywana do', value: 'października 2023 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'Camunda Cloud staje się Camunda Platform 8, jako SaaS i Self-Managed' },
+  { term: 'Wysiłek aktualizacji z Camunda Cloud 1.3', value: 'mały: modele i workery przechodzą bez zmian, zmienia się ścieżka importu klienta Go' },
+]} />
+
+## Z czego składała się platforma
+
+Od pierwszej wersji Camunda 8 była zestawem współpracujących komponentów, a nie jedną aplikacją. Tabela podaje ich nazwy z wersji 8.0, bo kilka z nich później zmieniło nazwę albo połączyło się z innymi.
+
+| Komponent | Rola w 8.0 |
+| --- | --- |
+| Zeebe | Silnik procesów: klaster brokerów z partycjami i replikacją, do którego klienci łączą się przez gateway po gRPC |
+| Silnik DMN | Tabele decyzyjne i diagramy wymagań decyzyjnych wywoływane z BPMN przez zadania reguł biznesowych; silnik napisany w Scali, wcześniej rozwijany przez społeczność |
+| Operate | Monitorowanie instancji procesów i rozwiązywanie problemów, teraz także dla instancji decyzji, z nowym REST API do danych historycznych |
+| Tasklist | Praca z zadaniami użytkownika, z nowym API GraphQL do budowy własnych aplikacji zadań |
+| Optimize 3.8 | Raporty i dashboardy, z celami czasowymi dla czasu trwania procesu i raportami KPI |
+| Identity | Nowy komponent dla Self-Managed oparty na Keycloaku, zastępujący wcześniejszy IAM |
+| Web Modeler | Modelowanie w przeglądarce z komentarzami, kamieniami milowymi, porównaniem wersji i symulacją tokenów; tylko w SaaS |
+| Desktop Modeler 5.0 | Modeler desktopowy ze wsparciem Camundy 8, w tym DMN, i przebudowanym panelem właściwości |
+
+## Silnik w 8.0
+
+Zeebe miał już architekturę, która do dziś wyznacza Camundę 8: brokery, z których każdy jest liderem jednych partycji i followerem innych, dziennik tylko do dopisywania replikowany protokołem Raft oraz eksportery, które kopiują rekordy do Elasticsearcha dla aplikacji webowych. Wersja 8.0 dodała do tego kilka praktycznych szczegółów. Wyrażenia zwracające daty, godziny i okresy można było zapisać jako zmienne procesu. Ruch wewnątrz klastra można było kompresować algorytmem GZIP albo Snappy, co pomaga w wolnych sieciach. Klienci Javy i Go oraz narzędzie wiersza poleceń `zbctl` mogli nadpisać nazwę serwera w TLS, a Operate i Tasklist łączyły się z gatewayem po TLS.
+
+Nowe wywołanie `DeployResource` zastąpiło `DeployProcess`. Wdraża BPMN i DMN w jednym żądaniu i zwraca także klucze wdrożonych decyzji, dlatego późniejszy kod zawsze używa wdrażania zasobów. Zeebe Process Test, biblioteka JUnit 5 do testowania procesów na wbudowanym silniku, stała się oficjalnie wspierana; była standardowym sposobem testowania, dopóki nie zastąpiła jej Camunda Process Test.
+
+## Konektory jako developer preview
+
+Wersja 8.0 przyniosła dwa pierwsze konektory, oba dostępne w Web Modelerze w SaaS: konektor REST, który wywołuje punkt HTTP wybraną metodą, mapuje JSON na zmienne za pomocą FEEL i trzyma dane dostępowe jako sekrety, oraz konektor SendGrid do wysyłania poczty. Camunda dopuszczała te konektory na produkcji, ale mechanizm pisania własnych konektorów zapowiedziała dopiero na kolejną wersję. Pomysł, że zadanie serwisowe można skonfigurować zamiast je programować, który później rozrósł się do setek konektorów i agenta AI, zaczął się właśnie tutaj.
+
+## Uruchamianie we własnym zakresie
+
+Dla Self-Managed wersja 8.0 wprowadziła oficjalne charty Helm i zalecała je na produkcji w Kubernetesie. Identity zastąpiło wcześniejszy IAM i łączyło się z Keycloakiem, co dawało OpenID Connect, SAML i LDAP. W SaaS logowanie jednokrotne i wybór regionu były zarezerwowane dla edycji Enterprise, a obok właściciela i administratora pojawiły się nowe role, takie jak inżynier utrzymania, analityk i użytkownik zadań.
+
+Zeebe został opublikowany na licencji source-available, a nie jako open source w rozumieniu Open Source Initiative. Rozwój i testy były bezpłatne, ale to warunki tej licencji w wersji 8.6 przekształciły się w wymóg klucza licencyjnego dla Self-Managed na produkcji.
+
+<Compare wrong="Traktowanie 8.0 jak kolejnej wersji Camundy 7" right="Traktowanie 8.0 jak nowej platformy">
+  <div slot="weaker">
+    <p>Zespół oczekuje, że delegaty Javy, wspólna transakcja bazodanowa i tabele historii przejdą po zmianie konfiguracji. W 8.0 żadna z tych rzeczy nie istnieje, a danych bieżących i historycznych Camundy 7 nie da się w ogóle przenieść.</p>
+  </div>
+  <div slot="better">
+    <p>Zespół planuje zmianę jako migrację: modele dostosowuje do dialektu Zeebe, delegaty zamienia na job workery, a stara platforma działa, dopóki nie skończą się jej instancje. Ten sposób jest nadal właściwy w 8.10, tylko z dużo lepszymi narzędziami.</p>
+  </div>
+</Compare>
+
+## Aktualizacja do 8.0
+
+Dla użytkowników Camunda Cloud 1.x wersja 8.0 była kontynuacją: istniejące klastry, diagramy i workery działały dalej. Uwagi wymagały dwa szczegóły. Klient Go zmienił ścieżkę importu, która zawiera teraz `v8`, a instalacje Self-Managed ze starym IAM musiały przejść na Identity. Użytkownikom Camunda Platform 7 Camunda powiedziała jasno, że modele i kod można na ogół przenieść, ale danych bieżących i historycznych nie.
+
+<Rule>
+Camunda 8.0 była nową platformą obok Camundy 7, a nie jej następczynią w tym samym kodzie, i każda migracja od tamtej pory zaczyna się od tego faktu.
+</Rule>
+
+## Źródła
+
+- [Camunda Platform 8.0 released: what's new](https://camunda.com/blog/2022/04/camunda-platform-8-0-released-whats-new/) (blog Camundy, 12 kwietnia 2022)
+- [Przegląd ogłoszeń i release notes](https://docs.camunda.io/docs/reference/announcements-release-notes/overview/)

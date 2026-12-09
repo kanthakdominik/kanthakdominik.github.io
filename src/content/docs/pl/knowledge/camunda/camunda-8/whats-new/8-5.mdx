@@ -1,0 +1,55 @@
+---
+title: "Camunda 8.5"
+description: "Camunda 8.5, kwiecień 2024: zdarzenia kompensacji, zadania użytkownika Zeebe i REST API Zeebe, Spring Zeebe SDK jako wspierana biblioteka, aktualizacje kroczące, konfiguracja w dwóch regionach i Console dla Self-Managed."
+sidebar:
+  order: 6
+  label: "8.5 (kwiecień 2024)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+
+W wersji 8.5 zaczyna się kilka długich wątków Camundy 8. Zadaniami użytkownika zaczął zarządzać sam silnik, zamiast udawać je za pomocą jobów, Zeebe dostał pierwsze REST API, a biblioteka Springa, której używała większość zespołów Javy, stała się oficjalnie wspieraną częścią platformy. Pojawiła się kompensacja, dzięki której wzorzec sagi można wyrazić w samym modelu. Operatorom wydanie przyniosło aktualizacje bez przestoju i pierwszy wspierany sposób działania w dwóch regionach.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '9 kwietnia 2024' },
+  { term: 'Utrzymywana do', value: '14 października 2025' },
+  { term: 'W jednym zdaniu', value: 'silnik przejmuje zadania użytkownika, przychodzi kompensacja, a integracja z Javą staje się oficjalna' },
+  { term: 'Uwaga przy aktualizacji', value: 'chart Helm 10: od razu 10.0.2 lub nowszy; API beta Web Modelera usunięte' },
+]} />
+
+## Wątki, które zaczęły się tutaj
+
+| Wprowadzone w 8.5 | Czym było wtedy | Czym stało się później |
+| --- | --- | --- |
+| <BpmnSymbol name="task-user" size={22} /> Zadania użytkownika Zeebe | Zadania zarządzane przez silnik, z własnym stanem, osobą przypisaną, datami i grupami kandydatów | Przemianowane na Camunda user tasks i domyślne od 8.7, gdy zadania oparte na jobach oznaczono jako przestarzałe |
+| REST API Zeebe | Pierwsze REST API, dla zadań użytkownika, z uwierzytelnianiem i multi-tenancy | Camunda 8 REST API w 8.6 i Orchestration Cluster REST API w 8.8, główne API platformy |
+| Spring Zeebe SDK | Oficjalnie wspierana biblioteka Springa, działająca po gRPC albo REST | Zastąpiona w 8.8 starterem Camunda Spring Boot i usunięta w 8.10 |
+| Console Self-Managed | Konsola do obserwowania instalacji w Kubernetesie | Zastąpiona w 8.10 przez Camunda Hub |
+| Dwa regiony | Zeebe, Operate i Tasklist rozpięte na dwa regiony | Wiele regionów z replikacją synchroniczną w 8.10 |
+
+## Kompensacja
+
+Kompensacja pozwala procesowi wycofać pracę, którą już wykonał. Do zadania dołącza się <BpmnSymbol name="event-boundary-compensation" size={20} /> brzegowe zdarzenie kompensacji powiązane z czynnością kompensującą, a gdy proces dojdzie do wysyłającego zdarzenia kompensacji, silnik uruchamia czynności kompensujące zakończonych zadań w odwrotnej kolejności. To wzorzec sagi wyrażony w BPMN: zarezerwuj hotel, zarezerwuj lot, a jeśli płatność się nie uda, anuluj lot i hotel. Camunda 7 wspierała to od lat, więc 8.5 usunęła też jeden z powodów, dla których niektórych modeli nie dało się przenieść do Camundy 8 bez przeprojektowania. Desktop Modeler 5.22 dodał odpowiednie wsparcie modelowania.
+
+## Utrzymanie bez przestojów
+
+Aktualizacje kroczące Zeebe stały się oficjalnie wspierane: brokery aktualizuje się jeden po drugim, a klaster dalej przetwarza. Kopie zapasowe na gorąco można było zapisywać w magazynie Azure, obok wcześniej wspieranych magazynów chmurowych. Konfiguracja dwóch regionów pozwoliła rozpiąć Zeebe, Operate i Tasklist na dwa regiony, z przewodnikami instalacji i przełączania awaryjnego; Optimize, Identity i konektory nie były jeszcze objęte. Po stronie tożsamości role i multi-tenancy zaczęły działać także z własnym dostawcą OIDC, takim jak Entra ID, co dokończyło to, co zaczęła 8.4, a Camunda opublikowała obraz Keycloaka, który może łączyć się z PostgreSQL na AWS przez role IAM, bez hasła.
+
+## Zadania i formularze
+
+Tasklist dostał szczegóły, które zauważają codzienni użytkownicy: opis kontekstu zadania z zarezerwowanej zmiennej, własne filtry, powiadomienia przeglądarki o nowo przypisanych zadaniach, automatyczny wybór następnego zadania i linki otwierające bezpośrednio proces z formularzem startowym. API Tasklist mogło zmieniać terminy, daty przypomnienia i kandydatów nowych zadań użytkownika. Migracja instancji w Operate objęła aktywne zadania użytkownika, podprocesy osadzone i brzegowe zdarzenia wiadomości.
+
+## Na co uważać przy aktualizacji
+
+Dwa ogłoszenia wymagały działania. Do chartu Helm 10, wydanego z 8.5, nie dało się przejść z chartu 9 przez wersje 10.0.0 i 10.0.1, więc aktualizacja musiała iść od razu do 10.0.2 lub nowszej, a kilka kluczy pliku values zmieniło nazwy, przy czym stare usunięto w 8.6. API beta Web Modelera, oznaczone jako przestarzałe w 8.3, usunięto na rzecz API v1. Klient Go Zeebe wymagał też Go 1.21 lub nowszego.
+
+<Rule>
+Nowy kod pisany od 8.5 powinien używać zadań użytkownika zarządzanych przez silnik; zadania oparte na jobach to stary sposób i są już przestarzałe.
+</Rule>
+
+## Źródła
+
+- [Camunda 8.5 release](https://camunda.com/blog/2024/04/camunda-8-5-release/) (blog Camundy, 9 kwietnia 2024)
+- [Ogłoszenia wydań 8.3–8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)

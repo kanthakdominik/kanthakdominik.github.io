@@ -1,0 +1,57 @@
+---
+title: "Camunda 8.3"
+description: "Camunda 8.3, październik 2023: multi-tenancy dla Self-Managed, Camunda Marketplace, API Tasklist dla własnych aplikacji zadań, publiczne formularze startowe, konektory na zdarzeniach pośrednich i API Web Modelera dla CI/CD."
+sidebar:
+  order: 8
+  label: "8.3 (październik 2023)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Wersja 8.3 odpowiedziała na pytanie, które większe organizacje zadawały jako pierwsze: jak kilka zespołów może dzielić jedną instalację Camundy, nie widząc nawzajem swoich procesów. Odpowiedzią była multi-tenancy dla Self-Managed. Reszta wydania ułatwiła osadzenie platformy w istniejącym otoczeniu: API Tasklist do własnych aplikacji zadań, formularze startowe, które można opublikować poza Camundą, konektory na zdarzeniach pośrednich i API, przez które potok CI/CD pobiera modele z Web Modelera.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '10 października 2023' },
+  { term: 'Utrzymywana do', value: 'kwietnia 2025 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'kilka zespołów na jednym klastrze, a platforma otwiera się na własne interfejsy i potoki' },
+  { term: 'Przestarzałe', value: 'API beta Web Modelera, usunięte w 8.5' },
+]} />
+
+## Multi-tenancy
+
+Tenant to osobna przestrzeń w jednym klastrze: procesy, decyzje i formularze wdraża się dla tenanta, instancje do niego należą, a użytkownicy i klienci widzą tylko tenantów, do których są przypisani. W 8.3 było to dostępne tylko w Self-Managed. Elementy układają się tak.
+
+<Steps>
+
+1. **Tenantów definiuje się w Identity.** Administrator tworzy tenantów i przypisuje do nich użytkowników, grupy i aplikacje.
+
+2. **Wdrożenie podaje swojego tenanta.** Klient przekazuje identyfikator tenanta przy wdrażaniu zasobów i uruchamianiu instancji, więc ten sam identyfikator procesu może istnieć w dwóch tenantach bez konfliktu.
+
+3. **Workery pobierają zadania swoich tenantów.** Job worker aktywuje zadania tylko dla tenantów, których może obsługiwać, co rozdziela pracę różnych zespołów.
+
+4. **Operate i Tasklist filtrują po tenancie.** Użytkownicy widzą tylko dane swoich tenantów, a operator z dostępem do kilku tenantów może obsługiwać incydenty w każdym z nich.
+
+</Steps>
+
+Część funkcji przyszła później: zdarzenia sygnałowe z tenantami w 8.4, a SaaS długo nie oferował tenantów; nawet w 8.8 nie były tam jeszcze dostępne. W 8.8 zarządzanie tenantami przeniosło się do klastra orkiestracji, a w 8.10 obok tych logicznych tenantów pojawili się tenanci fizyczni.
+
+## Własne interfejsy
+
+API Tasklist pozwoliło zbudować aplikację zadań „bez głowy”: istniejący portal listuje, przejmuje i kończy zadania przez API, a sam Tasklist nigdy nie jest pokazywany użytkownikom. Formularze startowe można było upublicznić i osadzić na zewnętrznej stronie, tak by formularz wypełniony przez klienta od razu uruchamiał proces. API Operate rozszerzono o diagramy wymagań decyzyjnych, definicje decyzji i instancje decyzji, a operatorzy mogli usuwać pojedyncze wersje definicji procesu lub decyzji razem z ich zakończonymi instancjami.
+
+## Integracja i dostarczanie
+
+Konektory wyszły poza zdarzenia startowe i zadania serwisowe. Konektory przychodzące mogły stać na pośrednich zdarzeniach odbierających, wychodzące na zdarzeniach wysyłających, a przychodzący konektor na zdarzeniu pośrednim mógł odpytywać źródło w zadanym odstępie czasu. Nowe konektory przychodzące objęły Amazon DynamoDB, Amazon EventBridge, Amazon SNS, Amazon SQS i Twilio, a nowe wychodzące Blue Prism, Google Sheets, Twilio i WhatsApp. Camunda Marketplace stał się katalogiem konektorów dostępnym z Web Modelera, a organizacje mogły publikować własne szablony konektorów dla wszystkich swoich projektów.
+
+API Web Modelera pozwoliło potokowi, na przykład w Jenkinsie albo Azure DevOps, pobierać modele i je wdrażać, a wdrożenie mogło uruchamiać się po kamieniu milowym z określoną etykietą. Administratorzy mogli ograniczyć, kto w ogóle może wdrażać. Formularze można było wygenerować z opisu w zwykłym języku, co było jedną z pierwszych funkcji AI w produkcie.
+
+<Rule>
+Multi-tenancy rozdziela dane zespołów, które dzielą klaster; nie rozdziela ich obciążenia, więc hałaśliwy tenant nadal spowalnia pozostałych.
+</Rule>
+
+## Źródła
+
+- [Camunda 8.3: scaling automation and maximising value](https://camunda.com/blog/2023/10/camunda-8-3-scaling-automation-maximize-value/) (blog Camundy, 10 października 2023)
+- [Ogłoszenia wydań 8.3–8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)

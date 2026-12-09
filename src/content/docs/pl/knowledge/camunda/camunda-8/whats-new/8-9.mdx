@@ -1,0 +1,65 @@
+---
+title: "Camunda 8.9"
+description: "Camunda 8.9, kwiecień 2026: relacyjne bazy danych jako secondary storage, dziennik audytu, zdarzenia warunkowe, zmienne klastra, serwer MCP w klastrze orkiestracji, Identity przemianowane na Admin, Helm 4 i długa lista zmian łamiących w Helmie."
+sidebar:
+  order: 2
+  label: "8.9 (kwiecień 2026)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../../components/BpmnSymbol.astro';
+
+Wersja 8.9 dokończyła pracę zaczętą w 8.8 i usunęła jeden z najczęstszych zarzutów wobec Camundy 8: konieczność utrzymywania Elasticsearcha albo OpenSearcha. Od 8.9 dane widoczne w Operate i Tasklist oraz zwracane przez API wyszukiwania mogą leżeć w zwykłej relacyjnej bazie danych. Wydanie dodało też zdarzenia warunkowe BPMN, których używa wiele modeli z Camundy 7, dziennik audytu operacji użytkowników oraz serwer MCP, przez który narzędzia AI mogą czytać i używać klastra. Dla operatorów to wydanie z wieloma drobnymi zmianami łamiącymi w Helmie i konfiguracji, więc aktualizacja wymaga uważnej lektury ogłoszeń.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '14 kwietnia 2026' },
+  { term: 'Utrzymywana do', value: '12 października 2027' },
+  { term: 'W jednym zdaniu', value: 'relacyjna baza zamiast Elasticsearcha, zdarzenia warunkowe, dziennik audytu i serwer MCP' },
+  { term: 'Wysiłek aktualizacji z 8.8', value: 'średni: wiele zmian w Helmie i konfiguracji, mało zmian w kodzie' },
+]} />
+
+## Relacyjne secondary storage
+
+Secondary storage to miejsce, w którym klaster orkiestracji trzyma dane pokazywane w Operate i Tasklist i zwracane przez zapytania wyszukiwania; własny stan silnika zostaje w brokerach. Od 8.9 może to być PostgreSQL, Amazon Aurora PostgreSQL, MySQL, MariaDB, Microsoft SQL Server albo Oracle, a H2 do rozwoju i testów. REST API i model danych są takie same jak z Elasticsearchem czy OpenSearchem, więc aplikacje nie widzą różnicy. Polityka wersji określa, które wersje baz są wspierane, skrypty SQL i Liquibase są dostarczane z dystrybucją, a sterowniki JDBC dostarczane przez klienta trafiają do osobnego katalogu `driver-lib`. Wyjątkiem jest Optimize, który nadal potrzebuje Elasticsearcha albo OpenSearcha. Camunda 8 Run używa teraz domyślnie H2.
+
+## Nowości w modelu i w silniku
+
+| Funkcja | Co robi |
+| --- | --- |
+| <BpmnSymbol name="event-start-conditional" size={22} /> Zdarzenia warunkowe | Zdarzenia startowe, brzegowe i pośrednie odbierające, które zachodzą, gdy warunek FEEL na zmiennych procesu staje się prawdziwy |
+| Globalne listenery zadań użytkownika | Listenery dla wszystkich zadań użytkownika w klastrze, zdefiniowane w konfiguracji i aktywne od startu, z pełnym kontekstem zmiennych w danych zdarzenia |
+| Zmienne klastra | Wartości wspólne dla wszystkich procesów i dostępne w FEEL, na poziomie klastra, tenanta albo środowiska, tak by adres URL czy limit nie był kopiowany do każdego modelu |
+| Dziennik audytu | Zapis tego, kto wykonał którą operację, kiedy i na jakich obiektach |
+| Serwer MCP | Serwer Model Context Protocol w klastrze orkiestracji, przez który asystenci AI i aplikacje czytają i używają danych Camundy w standardowy sposób |
+| Admin | Orchestration Cluster Identity przemianowane na Admin; profil `admin`, ścieżki `/admin/*` i wartości Helma `orchestration.admin.*` zastępują odpowiedniki `identity`, które są przestarzałe |
+
+Konektory dostały limit czasu wywołania modelu dla agenta AI, długoterminowe klucze API dla Amazon Bedrock, własne parametry dla punktów zgodnych z OpenAI, uwierzytelnianie OAuth, kluczem API i nagłówkami dla klienta MCP oraz wątki wirtualne dla konektorów wychodzących.
+
+## Co łamie się przy aktualizacji
+
+Tabela zbiera zmiany, które najczęściej zatrzymują aktualizację z 8.8. Pełna lista w ogłoszeniach jest dużo dłuższa.
+
+| Zmiana | Co zrobić |
+| --- | --- |
+| Chart Helm nie zakłada już Elasticsearcha | Ustaw `orchestration.data.secondaryStorage.type` na `elasticsearch`, `opensearch` albo `rdbms`; bez tego instalacja nie przechodzi walidacji |
+| Chart nie generuje już sekretów, a klucze przestarzałe w 8.8 usunięto | Dostarcz sekrety przez `existingSecret` i `existingSecretKey` |
+| Port REST to 8080 zamiast 8090 | Popraw polityki sieciowe, Ingress i definicje usług, które podają port |
+| `extraConfiguration` to uporządkowana lista, nie mapa | Przepisz wartości, które z niej korzystają |
+| Starter domyślnie wymaga Spring Boota 4.0 | Przenieś aplikację na Spring Boota 4 przed aktualizacją albo razem z nią |
+| Camunda 8 Run straciła `--docker`; Docker Compose to osobne pobranie | Do konfiguracji kontenerowych użyj artefaktu Docker Compose |
+| `webapp` Web Modelera połączony z `restapi`, Log4j 2 zamiast Logbacka, Tomcat zamiast Undertow | Przenieś konfigurację i sprawdź narzędzia czytające jego logi |
+| Minimum to Elasticsearch 8.19 i OpenSearch 2.19; Keycloak 25 niewspierany | Zaktualizuj wyszukiwarkę przed Camundą |
+| Konektory domyślnie filtrują sekrety ściśle i używają prefiksu `SECRET_` | Sprawdź, jak nazywane i dostarczane są sekrety konektorów |
+
+Zalecaną wersją stał się Helm CLI 4; Helm 3.10 i nowszy jest wspierany do 10 lutego 2027. Architektury referencyjne dla AKS, EKS, OpenShift i Kind zastąpiły podcharty Bitnami operatorami, co przygotowało usunięcie tych podchartów w 8.10.
+
+<Rule>
+Wybierz secondary storage świadomie: relacyjna baza jest prostsza w utrzymaniu, ale Optimize nadal potrzebuje Elasticsearcha albo OpenSearcha.
+</Rule>
+
+## Źródła
+
+- [What's new in Camunda 8.9](https://docs.camunda.io/docs/reference/announcements-release-notes/890/whats-new-in-89/)
+- [Ogłoszenia wydania 8.9](https://docs.camunda.io/docs/reference/announcements-release-notes/890/890-announcements/)
+- [Release notes 8.9](https://docs.camunda.io/docs/reference/announcements-release-notes/890/890-release-notes/)

@@ -1,0 +1,64 @@
+---
+title: "Camunda 8.6"
+description: "Camunda 8.6, październik 2024: klucz licencyjny dla Self-Managed na produkcji, listenery wykonania, version tagi i wiązanie wdrożeń, REST API Camundy 8, Camunda 8 Run, modyfikacja zbiorcza i pierwsza alfa Camunda Process Test."
+sidebar:
+  order: 5
+  label: "8.6 (październik 2024)"
+---
+
+import AtAGlance from '../../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../../components/Compare.astro';
+import Rule from '../../../../../../../components/Rule.astro';
+
+Wersja 8.6 jest punktem zwrotnym z dwóch powodów, handlowego i technicznego. Handlowo była to pierwsza wersja, której użycie Self-Managed na produkcji wymagało klucza licencyjnego, co zmieniło rozmowę o używaniu Camundy 8 bez umowy. Technicznie wprowadziła REST API, które później stało się głównym sposobem komunikacji z platformą, a razem z nim listenery wykonania, version tagi i Camundę 8 Run, trzy funkcje, które zmieniły codzienne budowanie i testowanie procesów.
+
+<AtAGlance facts={[
+  { term: 'Wydana', value: '8 października 2024' },
+  { term: 'Utrzymywana do', value: 'kwietnia 2026 (18 miesięcy)' },
+  { term: 'W jednym zdaniu', value: 'nowa licencja na produkcję, REST API do prawie wszystkiego i listenery na dowolnym elemencie' },
+  { term: 'Uwaga przy aktualizacji', value: 'klucz licencyjny w values Helma; chart Helm 11; Elasticsearch domyślnie na trzech węzłach' },
+]} />
+
+## Licencja
+
+Od 8.6 uruchomienie Camundy 8 Self-Managed na produkcji wymaga licencji, a jedna wspólna licencja obejmuje wszystkie komponenty dystrybucji. Klucz przekazuje się instalacji, w Helmie przez wartości globalne. Rozwój i testy pozostają bezpłatne. W praktyce skończyło to popularne przekonanie, że Camundę 8 można za darmo używać na produkcji, o ile hostuje się ją samemu; dla zespołów bez umowy Enterprise realnymi opcjami są teraz licencja, SaaS albo pozostanie przy alternatywach rozwijanych przez społeczność, takich jak forki Camundy 7.
+
+## Modelowanie i silnik
+
+| Funkcja | Co zmieniła |
+| --- | --- |
+| Listenery wykonania | Kod uruchamiany na początku albo końcu dowolnego elementu, jako job; Operate pokazuje aktywne i zakończone listenery oraz ich incydenty. Zastąpiły wiele wzorców, które w Camundzie 7 korzystały z listenerów wykonania w Javie |
+| Version tag i wiązanie wdrożenia | Call activity, zadanie reguł biznesowych albo formularz zadania użytkownika może wiązać się z wersją wdrożoną razem z nim albo z konkretnym version tagiem, zamiast zawsze używać najnowszej wersji |
+| Korelacja wiadomości z wynikiem | Korelacja wiadomości zwraca, czy trafiła w czekającą instancję, i klucz tej instancji |
+| Priorytet zadania użytkownika | Priorytety ustawiane w modelu albo przez API; Tasklist je pokazuje, sortuje i filtruje |
+| Kontrola przepływu | Silnik ogranicza tempo zapisu, gdy eksport nie nadąża, zamiast pozwalać, by zaległości rosły bez końca |
+
+## REST API i nowe narzędzia programisty
+
+Większość operacji, które były dostępne tylko po gRPC, przeszła do REST API; główny wyjątek to streaming jobów. Klient Javy i Spring SDK mogły używać REST tam, gdzie sieć nie dopuszczała gRPC, co bardzo ułatwiło wprowadzenie Camundy 8 w firmach, których proxy i bramy obsługują tylko zwykłe HTTP. W 8.8 to API przemianowano i rozszerzono do Orchestration Cluster REST API, a klient Javy domyślnie przeszedł na REST.
+
+Camunda 8 Run to lekka dystrybucja lokalna, która potrzebuje tylko Javy: jedno pobranie, jedno polecenie i programista ma na laptopie silnik, Operate i Tasklist bez Dockera i Kubernetesa. Camunda Process Test pojawiła się jako alfa: nowa biblioteka testowa, która uruchamia proces na prawdziwym silniku w kontenerze i miała zastąpić Zeebe Process Test; zastąpiła ją w 8.8, a Zeebe Process Test usunięto w 8.10.
+
+<Compare wrong="Zawsze wywoływać najnowszą wersję" right="Wiązać się z wdrożeniem">
+  <div slot="weaker">
+    <p>Proces i decyzja, którą wywołuje, są wdrażane razem, ale wywołanie używa najnowszej decyzji. Późniejsze, niezwiązane wdrożenie decyzji zmienia zachowanie już działających procesów i nikt tego nie zauważa, dopóki jakaś sprawa nie zostanie rozstrzygnięta inaczej.</p>
+  </div>
+  <div slot="better">
+    <p>Zadanie reguł biznesowych wiąże się z decyzją wdrożoną w tym samym wdrożeniu albo z version tagiem. Proces i jego decyzja zmieniają się razem, celowo, a działająca instancja zachowuje logikę, z którą wystartowała.</p>
+  </div>
+</Compare>
+
+## Utrzymanie
+
+Operatorzy dostali modyfikację zbiorczą, która przenosi wiele instancji naraz do innego elementu, na przykład po masowym incydencie, a migracja objęła call activity, zadania skryptowe, reguł biznesowych i wysyłające, bramki, zdarzenia sygnałowe i błędów, elementy multi-instance i podprocesy zdarzeniowe, z automatycznym przypisaniem elementów. Diagram w Operate wyraźniej pokazuje, którą ścieżką poszła instancja i ile razy wykonał się element. Eksportery można było łagodnie wstrzymać, long polling stał się konfigurowalny po stronie serwera, a przełączanie między dwoma regionami i powrót uproszczono.
+
+Chart Helm przeszedł na wersję główną 11, z Elasticsearchem domyślnie na trzech węzłach i obrazem Keycloaka utrzymywanym przez Camundę. W SaaS klastry opisywano teraz typem (Basic, Standard, Advanced) i rozmiarem zamiast wcześniejszych S, M i L. Web Modeler dostał ręczną synchronizację z GitHubem, zbiorcze wersjonowanie aplikacji procesowych i listę zmian między wersjami, a Tasklist przetłumaczono na francuski, niemiecki i hiszpański.
+
+<Rule>
+Dla procesu, który wywołuje decyzję, podproces albo formularz, świadomie wybierz między „najnowszą”, „tym samym wdrożeniem” a version tagiem; ustawienie domyślne rzadko jest tym, czego potrzebuje długo działający proces.
+</Rule>
+
+## Źródła
+
+- [Camunda 8.6 release](https://camunda.com/blog/2024/10/camunda-8-6-release/) (blog Camundy, 8 października 2024)
+- [Przegląd ogłoszeń i release notes](https://docs.camunda.io/docs/reference/announcements-release-notes/overview/)
