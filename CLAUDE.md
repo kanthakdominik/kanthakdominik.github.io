@@ -118,31 +118,32 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
 - There is no separate "Courses" section. A course belongs to the knowledge area it teaches,
   so the site stays organised by topic: the area becomes a folder with an `index.md` overview,
   and the course file lives at `public/knowledge/<area>/course/index.html`, served unchanged at
-  `/knowledge/<area>/course/` (Camunda 7: `/knowledge/camunda/camunda-7/course/`). Keep it one
+  `/knowledge/<area>/course/` (Camunda 7: `/knowledge/camunda/camunda-7/course/`, Polish under `/pl/`). Keep it one
   file; external dependencies are limited to CDN assets (e.g. highlight.js from cdnjs, Google
   Fonts) and must load over https from any path.
-- One file per course, shared by both languages. Write `course-en/` or a language switch inside
-  the file only when a second language version actually exists.
-- The area's overview page (EN and PL) describes the course in prose and states its language,
-  and the area's sidebar group gets a link item to it in `astro.config.mjs`. Starlight prefixes
-  sidebar links with `/pl/` on Polish pages, so add a redirect from
-  `/pl/knowledge/<area>/course/` to the shared file in the `redirects` block, or the Polish
-  sidebar link 404s.
+- Each language version of a course is its own file: English at `public/knowledge/<area>/course/`,
+  Polish at `public/pl/knowledge/<area>/course/`. Starlight prefixes sidebar links with `/pl/` on
+  Polish pages, so this layout needs no redirect. The two files link to each other in the home
+  screen footer.
+- The area's overview page (EN and PL) describes the course in prose and links both language
+  versions, and the area's sidebar group gets a link item to it in `astro.config.mjs`.
 - Old `/courses/...` URLs redirect to the new locations; keep those redirects.
 - Each course's `localStorage` key must be unique (e.g. `c7course.v1`), since all courses
   share the site origin.
 - Same authorship rule as the rest of the site: own material, not copied from Camunda Academy
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
-- Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`; Camunda 8
-  (26 modules, as of 8.10) in two language versions: English at `public/knowledge/camunda/camunda-8/course/`
-  (key `c8course.en.v1`) and Polish at `public/pl/knowledge/camunda/camunda-8/course/` (key `c8course.v1`),
-  so Starlight's `/pl/` sidebar prefix finds the Polish file without a redirect. Both files are generated:
-  edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English) together, plus
-  `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the C7 course file is the shell
-  and `build.py` translates its interface for English.
-- Planned: an English version of the Camunda 7 course (same pattern: English at the root path, Polish
-  under `public/pl/`).
+- Current courses, both in English and Polish:
+  - Camunda 7 (20 modules), keys `c7course.en.v1` (EN) and `c7course.v1` (PL). The Polish file
+    `public/pl/knowledge/camunda/camunda-7/course/index.html` is hand-written and is the source of truth
+    for the shell (CSS + JS), lesson ids and reading times. The English file is generated: edit
+    `tools/course-c7/en/mNN.py` and `en/meta.py`, then run `python3 tools/course-c7/build_en.py .`
+    (`tools/course-c7/dump_pl.py . N` prints a Polish module in the same format). A content change in
+    the Polish file must be mirrored in `en/mNN.py`.
+  - Camunda 8 (26 modules, as of 8.10), keys `c8course.en.v1` (EN) and `c8course.v1` (PL). Both files
+    are generated: edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English)
+    together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
+    C7 course file is the shell and `build.py` translates its interface for English.
 
 ### Playground
 
