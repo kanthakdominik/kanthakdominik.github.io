@@ -21,6 +21,15 @@ shell = open(os.path.join(repo, 'public/pl/courses/camunda-7/index.html'), encod
 mods = []
 for f in sorted(glob.glob(os.path.join(src, 'm[0-9][0-9].py'))):
     mods.append(runpy.run_path(f)['M'])
+
+# Visuals (tools/course-visuals/c8/mNN.py): VIS = [(lesson, after_block, pl_html, en_html)], inserted
+# after the given top-level block of a lesson (counted from 1; 0 = at the top). Shared by both languages.
+sys.path.insert(0, os.path.join(os.path.dirname(here), 'course-visuals'))
+from blocks import insert_visuals
+for m in mods:
+    vf = os.path.join(os.path.dirname(here), 'course-visuals', 'c8', 'm%02d.py' % m['n'])
+    if os.path.exists(vf):
+        insert_visuals(m, runpy.run_path(vf)['VIS'], lang)
 mods.sort(key=lambda m: m['n'])
 meta = runpy.run_path(os.path.join(src, 'meta.py'))
 
