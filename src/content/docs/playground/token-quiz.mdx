@@ -1,0 +1,110 @@
+---
+title: "Where will the token go?"
+description: "Eleven short questions about gateways, boundary events, event sub-processes and terminate events: predict where the token goes, then see the answer on the diagram."
+sidebar:
+  order: 6
+---
+
+import TokenQuiz from '../../../components/TokenQuiz.astro';
+import Rule from '../../../components/Rule.astro';
+
+Reading a BPMN model well means being able to run it in your head: for any situation, you should be able to say where the tokens are and what happens next. This quiz trains exactly that. Each question shows a model from the knowledge base and describes a situation, such as the value of a variable or an event that has just occurred. You choose where the token goes, and after you answer, the relevant elements light up on the diagram and a short explanation tells you why.
+
+The questions start easy and get harder. Some of them are about behaviour that surprises experienced modellers, such as a condition that evaluates to null or a message that arrives too late.
+
+<TokenQuiz questions={[
+	{
+		src: '/diagrams/bpmn/exclusive-gateway.bpmn',
+		situation: 'A claim of 4,200 has just been assessed. The flows leave the gateway with the conditions shown on their labels, and "otherwise" is the default flow.',
+		question: 'Which task receives the token after "Claim amount?"',
+		options: [{ text: 'Pay out automatically' }, { text: 'Review by adjuster', correct: true }, { text: 'Refer to expert' }, { text: 'All three, because the gateway checks every condition' }],
+		explain: 'Only the condition "1,000 to 10,000" is true, so the exclusive gateway sends the single token along that flow. It never creates more than one token, even though it evaluates the conditions one by one.',
+		highlight: ['F_Adj', 'Adjuster'],
+	},
+	{
+		src: '/diagrams/bpmn/exclusive-gateway.bpmn',
+		situation: 'This time the claim is exactly 1,000. Look closely at the labels: "up to 1,000" and "1,000 to 10,000" both include 1,000.',
+		question: 'What does the exclusive gateway do?',
+		options: [{ text: 'It raises an error, because two conditions are true' }, { text: 'It takes the first flow whose condition is true, in the order the flows are defined', correct: true }, { text: 'It takes the default flow, because the situation is ambiguous' }, { text: 'It sends a token along both flows' }],
+		explain: 'An exclusive gateway checks its outgoing flows in order and takes the first one whose condition is true. In this file "up to 1,000" is defined first, so the claim is paid out automatically. The model works, but its behaviour now depends on the order of flows in the XML, which nobody sees in the diagram. Boundaries should be written so that exactly one condition can be true.',
+		highlight: ['F_Pay', 'PayOut'],
+	},
+	{
+		src: '/diagrams/bpmn/exclusive-gateway.bpmn',
+		situation: 'The assessor forgot to fill in the amount, so the variable does not exist when the token reaches the gateway.',
+		question: 'Where does the token go?',
+		options: [{ text: 'Nowhere: the engine raises an incident on the gateway' }, { text: 'To "Refer to expert", along the default flow', correct: true }, { text: 'To "Pay out automatically", because a missing amount counts as zero' }],
+		explain: 'A comparison with a missing variable gives null in FEEL, and null is not true, so neither condition holds. The gateway then takes its default flow. Here that happens to be safe, because an expert looks at the claim. Without a default flow, the same situation would end in an incident saying that no condition was fulfilled.',
+		highlight: ['F_Expert', 'Expert'],
+	},
+	{
+		src: '/diagrams/bpmn/inclusive-gateway.bpmn',
+		situation: 'The traveller needs a flight and a rental car, but already has a place to stay.',
+		question: 'Which tasks receive a token after "What to book?"',
+		options: [{ text: 'Book flight only' }, { text: 'Book flight and Rent car', correct: true }, { text: 'Book flight, Book hotel and Rent car' }, { text: 'Book hotel only, because it is the default' }],
+		explain: 'An inclusive gateway creates one token for every flow whose condition is true. The default flow to the hotel is taken only when no other condition holds, so it is skipped here. The joining gateway on the right waits for exactly these two tokens.',
+		highlight: ['F_Flight', 'Flight', 'F_Car', 'Car'],
+	},
+	{
+		src: '/diagrams/bpmn/inclusive-gateway.bpmn',
+		situation: 'The flight has been booked. The car rental is still in progress.',
+		question: 'What does the joining inclusive gateway on the right do with the token from the flight?',
+		options: [{ text: 'It lets it through at once, because one token is enough' }, { text: 'It waits for the token from the car rental, but not for one from the hotel', correct: true }, { text: 'It waits for tokens from all three branches' }],
+		explain: 'The inclusive join waits for every token that can still reach it. A token is on its way from the car rental, so the join waits. No token was sent to the hotel, so the join does not wait for that branch. This is what makes the inclusive join useful and also what makes it the most expensive gateway for an engine to evaluate.',
+		highlight: ['Join', 'Car'],
+	},
+	{
+		src: '/diagrams/bpmn/parallel-deadlock.bpmn',
+		situation: 'The goods are in stock, so the order is shipped from the warehouse.',
+		question: 'What happens after "Ship from warehouse"?',
+		options: [{ text: 'The invoice is sent and the order is completed' }, { text: 'The token waits at the parallel gateway forever, and the instance never completes', correct: true }, { text: 'The engine raises an error at the parallel gateway' }],
+		explain: 'A parallel join waits for a token on every incoming flow. The exclusive gateway sent only one token, so the second never comes. Engines do not report this as an error: the instance simply stays active, and you find it weeks later in Operate or Cockpit. The fix is an exclusive merge.',
+		highlight: ['Join', 'Warehouse'],
+	},
+	{
+		src: '/diagrams/bpmn/missing-synchronisation.bpmn',
+		situation: 'Both checks finish successfully, a few seconds apart.',
+		question: 'How many times is "Ship order" executed?',
+		options: [{ text: 'Once' }, { text: 'Twice', correct: true }, { text: 'Not at all, the merge waits for a decision' }],
+		explain: 'An exclusive merge passes on every token that reaches it and does not wait for anything. Two tokens arrive, one from each check, so "Ship order" runs twice and the end event is reached twice. Only a parallel join would turn the two tokens into one.',
+		highlight: ['Merge', 'Ship'],
+	},
+	{
+		src: '/diagrams/bpmn/boundary-events.bpmn',
+		situation: 'On day 2 a customer question arrives and is being answered. On day 5 the offer is still not ready, and the five-day timer fires.',
+		question: 'What happens when the timer fires?',
+		options: [{ text: 'Preparing the offer is cancelled, the offer is escalated, and answering the question continues', correct: true }, { text: 'Preparing the offer and answering the question are both cancelled' }, { text: 'The offer is escalated, but preparing it continues as well' }],
+		explain: 'The timer is interrupting, so it cancels "Prepare offer" and sends the token to the escalation. The question is different: its non-interrupting event created a separate token that already left the activity. Cancelling the activity does not reach that token, so the answer is still given.',
+		highlight: ['FiveDays', 'Escalate', 'AnswerQuestion'],
+	},
+	{
+		src: '/diagrams/bpmn/event-subprocess.bpmn',
+		situation: 'While the order is being prepared, the customer changes the address. A minute later, while the address is still being updated, the customer cancels the order.',
+		question: 'What happens to "Update address"?',
+		options: [{ text: 'It finishes first, then the order is cancelled' }, { text: 'It is cancelled together with "Prepare order"', correct: true }, { text: 'It continues, because it was started by a non-interrupting event' }],
+		explain: 'The cancellation starts an interrupting event sub-process, which ends everything else that is running in the same scope: the main flow and also the instance of the non-interrupting sub-process for the address. Non-interrupting only means that the address change did not stop the order; it does not protect the address change from being stopped itself.',
+		highlight: ['CancelSub', 'Prepare', 'UpdateAddr'],
+	},
+	{
+		src: '/diagrams/bpmn/terminate-events.bpmn',
+		situation: 'The customer sends the copy of the document while the archive is still being searched.',
+		question: 'What happens next?',
+		options: [{ text: 'The whole process instance ends' }, { text: 'The archive search is abandoned and the process continues with "Verify document"', correct: true }, { text: 'The process waits until the archive search also finishes' }],
+		explain: 'The terminate end event ends every token in its own scope, which is the sub-process. The archive search is therefore stopped at once. The process itself is a different scope, so it continues normally after the sub-process.',
+		highlight: ['CopyObtained', 'SearchArchive', 'Verify'],
+	},
+	{
+		src: '/diagrams/bpmn/event-based-gateway.bpmn',
+		situation: 'On day 10 the customer accepts the quote. On day 12, by mistake, the same customer also sends a rejection.',
+		question: 'What happens to the rejection?',
+		options: [{ text: 'It ends the deal as lost' }, { text: 'Nothing in this instance waits for it anymore, so it is not correlated', correct: true }, { text: 'It starts a second path next to the contract' }],
+		explain: 'An event-based gateway waits for the first of its events. When the acceptance arrives, the gateway removes the other subscriptions, the rejection and the timer, and the token moves on to the contract. A later rejection finds no subscription in this instance. Whether it is buffered or dropped depends on the engine and the message settings, but it can no longer change this decision.',
+		highlight: ['Accepted', 'Contract', 'Rejected'],
+	},
+]} />
+
+<Rule>
+For each gateway, ask what happens with the value you did not expect: a missing variable, a boundary value, or an event that comes too late.
+</Rule>
+
+If you want to see the behaviour from a question in motion, the same models run in the [token simulation](/playground/token-simulation/), where you can start instances and trigger the events yourself.

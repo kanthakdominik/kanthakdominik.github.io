@@ -1,0 +1,306 @@
+---
+/**
+ * Quiz "Where will the token go?": one question at a time, each with its own BPMN diagram, a
+ * situation, answer options and an explanation. After an answer the elements listed in
+ * `highlight` are marked on the diagram. Texts are passed from the page.
+ *
+ *   <TokenQuiz questions={[{
+ *     src: '/diagrams/bpmn/exclusive-gateway.bpmn',
+ *     situation: 'The claim amount is 4,200.',
+ *     question: 'Where does the token go after the gateway?',
+ *     options: [{ text: 'Pay out automatically' }, { text: 'Review by adjuster', correct: true }],
+ *     explain: 'Full sentences.', highlight: ['F_Adj', 'Adjuster'],
+ *   }]} />
+ */
+interface Question {
+	src: string;
+	situation: string;
+	question: string;
+	options: { text: string; correct?: boolean }[];
+	explain: string;
+	highlight?: string[];
+}
+interface Props {
+	questions: Question[];
+	height?: string;
+}
+const { questions, height = '300px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { q: 'Pytanie', of: 'z', score: 'Wynik', prev: 'Poprzednie', next: 'Następne', again: 'Zacznij od nowa', right: 'Dobrze.', wrong: 'Nie tym razem.', done: (s: number, n: number) => `Koniec. Poprawne odpowiedzi: ${s} z ${n}.` }
+	: { q: 'Question', of: 'of', score: 'Score', prev: 'Previous', next: 'Next', again: 'Start again', right: 'Correct.', wrong: 'Not this time.', done: (s: number, n: number) => `Done. Correct answers: ${s} of ${n}.` };
+---
+
+<token-quiz data-questions={JSON.stringify(questions)} data-t={JSON.stringify({ right: t.right, wrong: t.wrong, done: t.done(0, 0) })}>
+	<div class="tq not-content">
+		<div class="tq-head">
+			<span class="tq-count">{t.q} <b class="tq-i">1</b> {t.of} {questions.length}</span>
+			<span class="tq-dots" aria-hidden="true">{questions.map(() => <i></i>)}</span>
+			<span class="tq-score">{t.score}: <b>0</b></span>
+		</div>
+		<div class="tq-canvas" style={`height: ${height}`}></div>
+		<div class="tq-body">
+			<p class="tq-situation"></p>
+			<p class="tq-question"></p>
+			<div class="tq-options" role="group"></div>
+			<div class="tq-explain" aria-live="polite" hidden></div>
+			<div class="tq-nav">
+				<button type="button" data-nav="prev">{t.prev}</button>
+				<button type="button" data-nav="next">{t.next}</button>
+				<button type="button" data-nav="again" hidden>{t.again}</button>
+			</div>
+			<p class="tq-done" aria-live="polite"></p>
+		</div>
+	</div>
+</token-quiz>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+
+	interface Q {
+		src: string;
+		situation: string;
+		question: string;
+		options: { text: string; correct?: boolean }[];
+		explain: string;
+		highlight?: string[];
+	}
+
+	class TokenQuizElement extends HTMLElement {
+		private qs: Q[] = [];
+		private i = 0;
+		private answers: (number | null)[] = [];
+		private viewer: any;
+		private loaded = '';
+
+		connectedCallback() {
+			this.qs = JSON.parse(this.dataset.questions ?? '[]');
+			this.answers = this.qs.map(() => null);
+			this.viewer = new NavigatedViewer({ container: this.querySelector<HTMLElement>('.tq-canvas')! });
+			this.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
+				b.addEventListener('click', () => {
+					if (b.dataset.nav === 'prev') this.show(this.i - 1);
+					if (b.dataset.nav === 'next') this.show(this.i + 1);
+					if (b.dataset.nav === 'again') {
+						this.answers = this.qs.map(() => null);
+						this.show(0);
+					}
+				}),
+			);
+			const io = new IntersectionObserver((e) => {
+				if (e.some((x) => x.isIntersecting)) {
+					io.disconnect();
+					this.show(0);
+				}
+			}, { rootMargin: '300px' });
+			io.observe(this);
+		}
+
+		private async show(i: number) {
+			if (i < 0 || i >= this.qs.length) return;
+			this.i = i;
+			const q = this.qs[i];
+			const $ = (s: string) => this.querySelector<HTMLElement>(s)!;
+			$('.tq-i').textContent = String(i + 1);
+			$('.tq-situation').textContent = q.situation;
+			$('.tq-question').textContent = q.question;
+			const opts = $('.tq-options');
+			opts.innerHTML = '';
+			q.options.forEach((o, k) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.textContent = o.text;
+				b.addEventListener('click', () => this.answer(k));
+				opts.appendChild(b);
+			});
+			(this.querySelector('[data-nav="prev"]') as HTMLButtonElement).disabled = i === 0;
+			(this.querySelector('[data-nav="next"]') as HTMLButtonElement).disabled = i === this.qs.length - 1;
+			if (this.loaded !== q.src) {
+				try {
+					const res = await fetch(q.src);
+					await this.viewer.importXML(await res.text());
+					this.loaded = q.src;
+				} catch (err) {
+					$('.tq-canvas').textContent = (err as Error).message;
+					return;
+				}
+			}
+			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
+			this.paint();
+		}
+
+		private answer(k: number) {
+			if (this.answers[this.i] !== null) return;
+			this.answers[this.i] = k;
+			this.paint();
+		}
+
+		private paint() {
+			const q = this.qs[this.i];
+			const a = this.answers[this.i];
+			const T = JSON.parse(this.dataset.t ?? '{}');
+			const canvas = this.viewer.get('canvas');
+			const registry = this.viewer.get('elementRegistry');
+			registry.forEach((el: any) => canvas.removeMarker(el.id, 'tq-hl'));
+			this.querySelectorAll<HTMLButtonElement>('.tq-options button').forEach((b, k) => {
+				b.disabled = a !== null;
+				b.classList.toggle('tq-right', a !== null && !!q.options[k].correct);
+				b.classList.toggle('tq-wrong', a === k && !q.options[k].correct);
+			});
+			const ex = this.querySelector<HTMLElement>('.tq-explain')!;
+			ex.hidden = a === null;
+			if (a !== null) {
+				const ok = !!q.options[a].correct;
+				ex.dataset.ok = String(ok);
+				ex.innerHTML = '';
+				const lead = document.createElement('strong');
+				lead.textContent = ok ? T.right : T.wrong;
+				ex.append(lead, ' ', q.explain);
+				for (const id of q.highlight ?? []) if (registry.get(id)) canvas.addMarker(id, 'tq-hl');
+			}
+			const score = this.answers.filter((x, n) => x !== null && this.qs[n].options[x].correct).length;
+			this.querySelector('.tq-score b')!.textContent = String(score);
+			this.querySelectorAll<HTMLElement>('.tq-dots i').forEach((d, n) => {
+				const x = this.answers[n];
+				d.className = n === this.i ? 'cur' : x === null ? '' : this.qs[n].options[x].correct ? 'ok' : 'bad';
+			});
+			const all = this.answers.every((x) => x !== null);
+			const done = this.querySelector<HTMLElement>('.tq-done')!;
+			// The template from the server has 0 and 0 in place of the score and the number of questions.
+			done.textContent = all ? String(T.done).replace(/\d+(\D+)\d+/, `${score}$1${this.qs.length}`) : '';
+			(this.querySelector('[data-nav="again"]') as HTMLElement).hidden = !all;
+		}
+	}
+
+	if (!customElements.get('token-quiz')) customElements.define('token-quiz', TokenQuizElement);
+</script>
+
+<style>
+	.tq {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		background: var(--fj-card, var(--sl-color-bg));
+	}
+	.tq-head {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.5rem 0.9rem;
+		background: var(--sl-color-gray-6);
+		font-size: var(--sl-text-sm);
+	}
+	.tq-dots {
+		display: flex;
+		gap: 0.3rem;
+		flex: 1;
+	}
+	.tq-dots :global(i) {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--sl-color-gray-5);
+	}
+	.tq-dots :global(i.cur) {
+		box-shadow: 0 0 0 2px var(--fj-p);
+	}
+	.tq-dots :global(i.ok) {
+		background: var(--fj-a);
+	}
+	.tq-dots :global(i.bad) {
+		background: var(--fj-b);
+	}
+	.tq-canvas {
+		background: #fff;
+		color: #000;
+		border-top: 1px solid var(--sl-color-gray-5);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.tq-canvas :global(.tq-hl .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-width: 4px !important;
+	}
+	.tq-canvas :global(.tq-hl.djs-shape .djs-visual > :nth-child(1)) {
+		fill: #e4f1fc !important;
+	}
+	.tq-body {
+		padding: 0.9rem;
+	}
+	.tq-situation {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+	}
+	.tq-question {
+		margin: 0.4rem 0 0.75rem;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.tq-options {
+		display: grid;
+		gap: 0.4rem;
+	}
+	.tq-options :global(button) {
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.375rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.tq-options :global(button:hover:not(:disabled)) {
+		border-color: var(--fj-p);
+	}
+	.tq-options :global(button:disabled) {
+		cursor: default;
+	}
+	.tq-options :global(button.tq-right) {
+		border-color: var(--fj-a);
+		background: var(--fj-a-low);
+	}
+	.tq-options :global(button.tq-wrong) {
+		border-color: var(--fj-b);
+		background: var(--fj-b-low);
+	}
+	.tq-explain {
+		margin-top: 0.75rem;
+		padding: 0.6rem 0.8rem;
+		border-inline-start: 3px solid var(--fj-a);
+		border-radius: 0.25rem;
+		background: var(--fj-a-low);
+	}
+	.tq-explain[data-ok='false'] {
+		border-color: var(--fj-b);
+		background: var(--fj-b-low);
+	}
+	.tq-nav {
+		display: flex;
+		gap: 0.5rem;
+		margin-top: 0.75rem;
+	}
+	.tq-nav button {
+		padding: 0.25rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		cursor: pointer;
+	}
+	.tq-nav button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.tq-done {
+		margin: 0.6rem 0 0;
+		font-weight: 600;
+	}
+	.tq-done:empty {
+		display: none;
+	}
+</style>

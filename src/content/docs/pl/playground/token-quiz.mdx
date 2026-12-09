@@ -1,0 +1,110 @@
+---
+title: "Dokąd pójdzie token?"
+description: "Jedenaście krótkich pytań o bramki, zdarzenia brzegowe, podprocesy zdarzeniowe i zdarzenia terminate: przewidź, dokąd pójdzie token, a potem zobacz odpowiedź na diagramie."
+sidebar:
+  order: 6
+---
+
+import TokenQuiz from '../../../../components/TokenQuiz.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Dobre czytanie modelu BPMN oznacza umiejętność wykonania go w głowie: w każdej sytuacji powinieneś umieć powiedzieć, gdzie są tokeny i co stanie się dalej. Ten quiz ćwiczy właśnie to. Każde pytanie pokazuje model z bazy wiedzy i opisuje sytuację, na przykład wartość zmiennej albo zdarzenie, które właśnie nastąpiło. Wybierasz, dokąd pójdzie token, a po odpowiedzi odpowiednie elementy podświetlają się na diagramie, a krótkie wyjaśnienie mówi, dlaczego.
+
+Pytania zaczynają się łatwo i robią się trudniejsze. Część dotyczy zachowań, które zaskakują nawet doświadczonych modelujących, takich jak warunek zwracający null albo wiadomość, która przychodzi za późno.
+
+<TokenQuiz questions={[
+	{
+		src: '/diagrams/bpmn/exclusive-gateway-pl.bpmn',
+		situation: 'Właśnie oceniono szkodę na 4200. Przepływy wychodzą z bramki z warunkami z ich etykiet, a „w pozostałych przypadkach” to przepływ domyślny.',
+		question: 'Które zadanie dostanie token po bramce „Kwota szkody?”?',
+		options: [{ text: 'Wypłać automatycznie' }, { text: 'Weryfikacja likwidatora', correct: true }, { text: 'Przekaż rzeczoznawcy' }, { text: 'Wszystkie trzy, bo bramka sprawdza każdy warunek' }],
+		explain: 'Prawdziwy jest tylko warunek „od 1000 do 10 000”, więc bramka wykluczająca wysyła jedyny token tym przepływem. Nigdy nie tworzy więcej niż jednego tokenu, mimo że sprawdza warunki po kolei.',
+		highlight: ['F_Adj', 'Adjuster'],
+	},
+	{
+		src: '/diagrams/bpmn/exclusive-gateway-pl.bpmn',
+		situation: 'Tym razem szkoda wynosi dokładnie 1000. Przyjrzyj się etykietom: „do 1000” i „od 1000 do 10 000” obie obejmują 1000.',
+		question: 'Co zrobi bramka wykluczająca?',
+		options: [{ text: 'Zgłosi błąd, bo prawdziwe są dwa warunki' }, { text: 'Wybierze pierwszy przepływ z prawdziwym warunkiem, w kolejności, w jakiej przepływy są zdefiniowane', correct: true }, { text: 'Wybierze przepływ domyślny, bo sytuacja jest niejednoznaczna' }, { text: 'Wyśle token oboma przepływami' }],
+		explain: 'Bramka wykluczająca sprawdza przepływy wychodzące po kolei i wybiera pierwszy, którego warunek jest prawdziwy. W tym pliku „do 1000” jest zdefiniowany jako pierwszy, więc szkoda zostanie wypłacona automatycznie. Model działa, ale jego zachowanie zależy teraz od kolejności przepływów w XML, której nikt nie widzi na diagramie. Granice trzeba zapisywać tak, żeby prawdziwy mógł być dokładnie jeden warunek.',
+		highlight: ['F_Pay', 'PayOut'],
+	},
+	{
+		src: '/diagrams/bpmn/exclusive-gateway-pl.bpmn',
+		situation: 'Oceniający zapomniał wpisać kwotę, więc gdy token dochodzi do bramki, zmienna nie istnieje.',
+		question: 'Dokąd pójdzie token?',
+		options: [{ text: 'Nigdzie: silnik zgłosi incydent na bramce' }, { text: 'Do „Przekaż rzeczoznawcy”, przepływem domyślnym', correct: true }, { text: 'Do „Wypłać automatycznie”, bo brak kwoty liczy się jak zero' }],
+		explain: 'Porównanie z brakującą zmienną daje w FEEL null, a null nie jest prawdą, więc żaden warunek nie jest spełniony. Bramka wybiera wtedy przepływ domyślny. Tutaj akurat jest to bezpieczne, bo szkodę obejrzy rzeczoznawca. Bez przepływu domyślnego ta sama sytuacja zakończyłaby się incydentem z informacją, że żaden warunek nie został spełniony.',
+		highlight: ['F_Expert', 'Expert'],
+	},
+	{
+		src: '/diagrams/bpmn/inclusive-gateway-pl.bpmn',
+		situation: 'Podróżny potrzebuje lotu i samochodu, ale nocleg już ma.',
+		question: 'Które zadania dostaną token po bramce „Co zarezerwować?”?',
+		options: [{ text: 'Tylko Zarezerwuj lot' }, { text: 'Zarezerwuj lot i Wynajmij samochód', correct: true }, { text: 'Zarezerwuj lot, Zarezerwuj hotel i Wynajmij samochód' }, { text: 'Tylko Zarezerwuj hotel, bo to przepływ domyślny' }],
+		explain: 'Bramka włączająca tworzy jeden token dla każdego przepływu, którego warunek jest prawdziwy. Przepływ domyślny do hotelu jest wybierany tylko wtedy, gdy żaden inny warunek nie jest spełniony, więc tutaj zostaje pominięty. Bramka złączająca po prawej czeka dokładnie na te dwa tokeny.',
+		highlight: ['F_Flight', 'Flight', 'F_Car', 'Car'],
+	},
+	{
+		src: '/diagrams/bpmn/inclusive-gateway-pl.bpmn',
+		situation: 'Lot jest już zarezerwowany. Wynajem samochodu jeszcze trwa.',
+		question: 'Co zrobi złączająca bramka włączająca po prawej z tokenem z lotu?',
+		options: [{ text: 'Przepuści go od razu, bo jeden token wystarczy' }, { text: 'Poczeka na token z wynajmu samochodu, ale nie na token z hotelu', correct: true }, { text: 'Poczeka na tokeny ze wszystkich trzech gałęzi' }],
+		explain: 'Złączenie włączające czeka na każdy token, który może jeszcze do niego dotrzeć. Z wynajmu samochodu idzie token, więc złączenie czeka. Do hotelu nie wysłano żadnego tokenu, więc na tę gałąź złączenie nie czeka. To sprawia, że złączenie włączające jest użyteczne, i zarazem to czyni je najdroższą dla silnika bramką.',
+		highlight: ['Join', 'Car'],
+	},
+	{
+		src: '/diagrams/bpmn/parallel-deadlock-pl.bpmn',
+		situation: 'Towar jest na stanie, więc zamówienie wychodzi z magazynu.',
+		question: 'Co stanie się po „Wyślij z magazynu”?',
+		options: [{ text: 'Faktura zostanie wysłana, a zamówienie zrealizowane' }, { text: 'Token będzie czekał na bramce równoległej bez końca, a instancja nigdy się nie skończy', correct: true }, { text: 'Silnik zgłosi błąd na bramce równoległej' }],
+		explain: 'Złączenie równoległe czeka na token na każdym przepływie wejściowym. Bramka wykluczająca wysłała tylko jeden token, więc drugi nigdy nie przyjdzie. Silniki nie zgłaszają tego jako błędu: instancja po prostu pozostaje aktywna i znajdziesz ją po tygodniach w Operate albo w Cockpicie. Rozwiązaniem jest scalenie wykluczające.',
+		highlight: ['Join', 'Warehouse'],
+	},
+	{
+		src: '/diagrams/bpmn/missing-synchronisation-pl.bpmn',
+		situation: 'Oba sprawdzenia kończą się powodzeniem, kilka sekund jedno po drugim.',
+		question: 'Ile razy wykona się „Wyślij zamówienie”?',
+		options: [{ text: 'Raz' }, { text: 'Dwa razy', correct: true }, { text: 'Ani razu, scalenie czeka na decyzję' }],
+		explain: 'Scalenie wykluczające przepuszcza każdy token, który do niego dotrze, i na nic nie czeka. Przychodzą dwa tokeny, po jednym z każdego sprawdzenia, więc „Wyślij zamówienie” wykonuje się dwa razy, a zdarzenie końcowe zostaje osiągnięte dwa razy. Tylko złączenie równoległe zamieniłoby dwa tokeny w jeden.',
+		highlight: ['Merge', 'Ship'],
+	},
+	{
+		src: '/diagrams/bpmn/boundary-events-pl.bpmn',
+		situation: 'Drugiego dnia przychodzi pytanie klienta i trwa udzielanie odpowiedzi. Piątego dnia oferta nadal nie jest gotowa i zadziała timer pięciu dni.',
+		question: 'Co się stanie, gdy zadziała timer?',
+		options: [{ text: 'Przygotowanie oferty zostanie anulowane, oferta trafi wyżej, a odpowiadanie na pytanie będzie trwać dalej', correct: true }, { text: 'Anulowane zostanie i przygotowanie oferty, i odpowiadanie na pytanie' }, { text: 'Oferta trafi wyżej, ale jej przygotowanie też będzie trwać' }],
+		explain: 'Timer jest przerywający, więc anuluje „Przygotuj ofertę” i wysyła token do eskalacji. Z pytaniem jest inaczej: jego nieprzerywające zdarzenie utworzyło osobny token, który już opuścił czynność. Anulowanie czynności nie sięga tego tokenu, więc odpowiedź zostanie udzielona.',
+		highlight: ['FiveDays', 'Escalate', 'AnswerQuestion'],
+	},
+	{
+		src: '/diagrams/bpmn/event-subprocess-pl.bpmn',
+		situation: 'W trakcie przygotowania zamówienia klient zmienia adres. Minutę później, gdy adres jest jeszcze aktualizowany, klient anuluje zamówienie.',
+		question: 'Co stanie się z „Zaktualizuj adres”?',
+		options: [{ text: 'Najpierw się zakończy, potem zamówienie zostanie anulowane' }, { text: 'Zostanie anulowane razem z „Przygotuj zamówienie”', correct: true }, { text: 'Będzie trwać dalej, bo uruchomiło je zdarzenie nieprzerywające' }],
+		explain: 'Anulowanie uruchamia przerywający podproces zdarzeniowy, który kończy wszystko inne, co działa w tym samym zakresie: główny przepływ i także instancję nieprzerywającego podprocesu zmiany adresu. Nieprzerywający znaczy tylko tyle, że zmiana adresu nie zatrzymała zamówienia; nie chroni to samej zmiany adresu przed zatrzymaniem.',
+		highlight: ['CancelSub', 'Prepare', 'UpdateAddr'],
+	},
+	{
+		src: '/diagrams/bpmn/terminate-events-pl.bpmn',
+		situation: 'Klient przysyła kopię dokumentu, gdy archiwum jest jeszcze przeszukiwane.',
+		question: 'Co stanie się dalej?',
+		options: [{ text: 'Cała instancja procesu się zakończy' }, { text: 'Przeszukiwanie archiwum zostanie porzucone, a proces przejdzie do „Zweryfikuj dokument”', correct: true }, { text: 'Proces poczeka, aż przeszukiwanie archiwum też się skończy' }],
+		explain: 'Zdarzenie końcowe terminate kończy każdy token we własnym zakresie, którym jest podproces. Przeszukiwanie archiwum zostaje więc od razu zatrzymane. Sam proces to inny zakres, więc po podprocesie idzie normalnie dalej.',
+		highlight: ['CopyObtained', 'SearchArchive', 'Verify'],
+	},
+	{
+		src: '/diagrams/bpmn/event-based-gateway-pl.bpmn',
+		situation: 'Dziesiątego dnia klient przyjmuje ofertę. Dwunastego dnia ten sam klient przez pomyłkę wysyła też odrzucenie.',
+		question: 'Co stanie się z odrzuceniem?',
+		options: [{ text: 'Zakończy sprzedaż jako utraconą' }, { text: 'Nic w tej instancji już na nie nie czeka, więc nie zostanie skorelowane', correct: true }, { text: 'Uruchomi drugą ścieżkę obok umowy' }],
+		explain: 'Bramka oparta na zdarzeniach czeka na pierwsze ze swoich zdarzeń. Gdy przychodzi przyjęcie, bramka usuwa pozostałe subskrypcje, odrzucenie i timer, a token idzie dalej do umowy. Późniejsze odrzucenie nie znajduje w tej instancji żadnej subskrypcji. Czy zostanie zbuforowane, czy odrzucone, zależy od silnika i ustawień wiadomości, ale tej decyzji już nie zmieni.',
+		highlight: ['Accepted', 'Contract', 'Rejected'],
+	},
+]} />
+
+<Rule>
+Przy każdej bramce zapytaj, co się stanie z wartością, której się nie spodziewasz: brakującą zmienną, wartością graniczną albo zdarzeniem, które przyszło za późno.
+</Rule>
+
+Jeśli chcesz zobaczyć zachowanie z któregoś pytania w ruchu, te same modele działają w [symulacji tokenów](/pl/playground/token-simulation/), gdzie sam uruchamiasz instancje i wywołujesz zdarzenia.
