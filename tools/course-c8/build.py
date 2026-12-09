@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Builds the Camunda 8 course from the module files mNN.py, using the Camunda 7 course file
-as the shell (CSS + JS): public/pl/knowledge/camunda/camunda-7/course/index.html.
+as the shell (CSS + JS): public/pl/courses/camunda-7/index.html.
 
 Usage: python3 build.py <repo-root> [pl|en]
 
-  pl (default): sources in this folder, output public/pl/knowledge/camunda/camunda-8/course/
-  en:           sources in en/,         output public/knowledge/camunda/camunda-8/course/
+  pl (default): sources in this folder, output public/pl/courses/camunda-8/
+  en:           sources in en/,         output public/courses/camunda-8/
 
 Each mNN.py defines M = dict(n, t, short, track, intro, lessons=[(title, html)],
 quiz=[(question, [options], correct_index, explanation)]); meta.py defines TRACKS, LEAD, FOOT.
@@ -16,7 +16,7 @@ repo = sys.argv[1]
 lang = sys.argv[2] if len(sys.argv) > 2 else 'pl'
 here = os.path.dirname(os.path.abspath(__file__))
 src = here if lang == 'pl' else os.path.join(here, lang)
-shell = open(os.path.join(repo, 'public/pl/knowledge/camunda/camunda-7/course/index.html'), encoding='utf-8').read()
+shell = open(os.path.join(repo, 'public/pl/courses/camunda-7/index.html'), encoding='utf-8').read()
 
 mods = []
 for f in sorted(glob.glob(os.path.join(src, 'm[0-9][0-9].py'))):
@@ -60,7 +60,7 @@ rep = [
     ('Camunda 7 od środka', 'Camunda 8 od podstaw do produkcji'),
     ('np. OptimisticLocking', 'np. job worker'),
     ('Kompletny kurs Camunda 7 – od architektury silnika po operacje, produkcję i migrację do C8:', meta['LEAD']),
-    ('<a href="/knowledge/camunda/camunda-7/course/">English version</a>. ', ''),
+    ('<a href="/courses/camunda-7/">English version</a>. ', ''),
     ('Ramki <b>W Camunda 8</b> pokazują różnice na bieżąco, moduł 19 zbiera je w całość. Moduł 18 zbiera typowe problemy produkcyjne. ', meta['FOOT']),
     ('.call.c8{background:var(--c8)}', '.call.c8,.call.c7{background:var(--c8)}'),
     ('.call.c8 .tag{background:var(--c8ink);color:var(--bg)}', '.call.c8 .tag,.call.c7 .tag{background:var(--c8ink);color:var(--bg)}'),
@@ -131,7 +131,7 @@ if lang == 'en':
         sys.exit('Polish interface strings left: ' + ', '.join(left))
 out = out.replace('/* VOICE everyday learning', '/* Camunda 8 course (state: 8.10). Shell shared with the Camunda 7 course.\n   VOICE everyday learning', 1)
 
-sub = 'public/knowledge/camunda/camunda-8/course/index.html' if lang == 'en' else 'public/pl/knowledge/camunda/camunda-8/course/index.html'
+sub = 'public/courses/camunda-8/index.html' if lang == 'en' else 'public/pl/courses/camunda-8/index.html'
 dst = os.path.join(repo, sub)
 os.makedirs(os.path.dirname(dst), exist_ok=True)
 open(dst, 'w', encoding='utf-8').write(out)

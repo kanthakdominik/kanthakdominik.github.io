@@ -60,7 +60,7 @@ src/content/docs/
     camunda/                    index, versions, comparison, decision-guide, interview-questions, cheat-sheets, glossary;
                                 chapter folders platform/, adoption/, dmn/, feel/, migration/ (7 → 8);
                                 camunda-7/ and camunda-8/ each = overview + one folder per chapter
-                                (C8 described as of 8.10, whats-new/ per version). Courses in public/.
+                                (C8 described as of 8.10, whats-new/ per version). Courses in public/courses/.
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
@@ -69,8 +69,8 @@ src/content/docs/
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
 public/diagrams/                .bpmn / .dmn files shown on pages (BPMN section: public/diagrams/bpmn/,
                                 Polish-labelled variants end in -pl.bpmn)
-public/knowledge/<area>/course/index.html standalone interactive course of a knowledge area, served
-                                as-is (e.g. /knowledge/camunda/camunda-7/course/)
+public/courses/<name>/index.html standalone interactive course (PL in public/pl/courses/), served
+                                as-is (e.g. /courses/camunda-7/)
 ```
 
 Each section is meant to be developed in its own thread/PR. Keep changes scoped to one section.
@@ -115,19 +115,21 @@ with `sidebar.order` set so that newer posts come first. If the blog grows, cons
 Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
 `localStorage`) and are **not** built by Starlight:
 
-- There is no separate "Courses" section. A course belongs to the knowledge area it teaches,
-  so the site stays organised by topic: the area becomes a folder with an `index.md` overview,
-  and the course file lives at `public/knowledge/<area>/course/index.html`, served unchanged at
-  `/knowledge/<area>/course/` (Camunda 7: `/knowledge/camunda/camunda-7/course/`, Polish under `/pl/`). Keep it one
-  file; external dependencies are limited to CDN assets (e.g. highlight.js from cdnjs, Google
-  Fonts) and must load over https from any path.
-- Each language version of a course is its own file: English at `public/knowledge/<area>/course/`,
-  Polish at `public/pl/knowledge/<area>/course/`. Starlight prefixes sidebar links with `/pl/` on
-  Polish pages, so this layout needs no redirect. The two files link to each other in the home
-  screen footer.
-- The area's overview page (EN and PL) describes the course in prose and links both language
-  versions, and the area's sidebar group gets a link item to it in `astro.config.mjs`.
-- Old `/courses/...` URLs redirect to the new locations; keep those redirects.
+- Courses are their own module (since 2026-12-09, Dominik's decision): the landing page
+  `src/content/docs/courses/index.mdx` (and `pl/courses/`) lets the reader pick a course with
+  `src/components/CourseCards.astro`, the home page has a "Courses" module card, and the sidebar
+  has a top-level "Courses" group. Knowledge-area pages do not link the course from the sidebar
+  (only in prose). Course files: `public/courses/<name>/index.html` (EN) and
+  `public/pl/courses/<name>/index.html` (PL), served at `/courses/<name>/`. Keep each one file;
+  external dependencies are limited to CDN assets loaded over https. Old
+  `/knowledge/camunda/camunda-N/course/` URLs redirect to `/courses/camunda-N/`; keep them.
+- Look: after building or editing a course file, run `python3 scripts/course-chrome.py`. It puts the
+  site header (DK logo, site name, course search, language link) and a sea-green course strip
+  (back arrow to `/courses/`, course name, progress) around the course, applies the Fiord colours
+  in light and dark, and follows the site's theme setting. It is idempotent. Courses use accent 1
+  (sea green) as their colour; there is no switch between courses inside a course.
+- A new course: a new file pair, an entry in `CourseCards.astro`, a link item in the sidebar
+  group "Courses" in `astro.config.mjs`, then `scripts/course-chrome.py`.
 - Each course's `localStorage` key must be unique (e.g. `c7course.v1`), since all courses
   share the site origin.
 - Same authorship rule as the rest of the site: own material, not copied from Camunda Academy
@@ -135,7 +137,7 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
   are linked from the course.
 - Current courses, both in English and Polish:
   - Camunda 7 (20 modules), keys `c7course.en.v1` (EN) and `c7course.v1` (PL). The Polish file
-    `public/pl/knowledge/camunda/camunda-7/course/index.html` is hand-written and is the source of truth
+    `public/pl/courses/camunda-7/index.html` is hand-written and is the source of truth
     for the shell (CSS + JS), lesson ids and reading times. The English file is generated: edit
     `tools/course-c7/en/mNN.py` and `en/meta.py`, then run `python3 tools/course-c7/build_en.py .`
     (`tools/course-c7/dump_pl.py . N` prints a Polish module in the same format). A content change in
@@ -144,6 +146,7 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     are generated: edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English)
     together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
     C7 course file is the shell and `build.py` translates its interface for English.
+  - After any of these builds, run `python3 scripts/course-chrome.py` again.
 
 ### Playground
 

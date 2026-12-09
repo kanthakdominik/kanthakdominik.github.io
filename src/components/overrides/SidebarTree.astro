@@ -16,9 +16,9 @@ interface Props {
 	nested?: boolean;
 }
 const { sublist, nested } = Astro.props;
-// Interactive courses (standalone pages under .../course/) get their own look: a small card with a
+// Interactive courses (standalone pages under /courses/<name>/) get their own look: a small card with a
 // book icon in accent 1, so they read as "a course", not as one more chapter.
-const isCourse = (href: string) => /\/course\/?$/.test(href);
+const isCourse = (href: string) => /\/courses\/[^/]+\/?$/.test(href);
 const lang = Astro.locals.starlightRoute.lang === 'pl' ? 'pl' : 'en';
 const courseNote = lang === 'pl' ? 'interaktywny, z quizami' : 'interactive, with quizzes';
 

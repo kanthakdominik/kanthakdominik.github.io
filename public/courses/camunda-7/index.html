@@ -168,14 +168,61 @@ body.nav .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<script id="site-theme">try{const t=localStorage.getItem('starlight-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style id="site-chrome">
+:root{--bg:light-dark(#ffffff,#16191f);--ink:light-dark(#17222d,#e6edf3);--mute:light-dark(#5b6875,#9aa7b4);
+--line:light-dark(#dde7f0,#2a3340);--panel:light-dark(#fafcfe,#131b24);--hover:light-dark(#eef5fb,#1c2733);
+--acc:light-dark(#2a9d89,#6fcbb9);--accink:light-dark(#1c7464,#a6e3d7);--accsoft:light-dark(#e2f5f1,#15302c);
+--code:light-dark(#f3f8fc,#141d27);--c8:light-dark(#e4f1fc,#16324a);--c8ink:light-dark(#1e6aa8,#a9d4f6);
+--fp:light-dark(#5ba8e6,#6db4ec);--fptext:light-dark(#1e6aa8,#a9d4f6);--fplow:light-dark(#e4f1fc,#16324a);
+--fblow:light-dark(#ededfc,#22243f);--fnav:light-dark(#f5fafe,#141e29);--stripline:light-dark(#bfe6dd,#24504a);
+--hh:64px;--sh:46px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.fig text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accink)}
+.top{background:var(--fnav);color:var(--ink);border-top:3px solid var(--fp);border-bottom:1px solid var(--line);min-height:var(--hh);gap:20px}
+.top .sp{flex:1}
+.site{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:18px;white-space:nowrap;color:var(--mute)}
+.site b{font-weight:600;color:var(--fptext)}
+.site .dk{width:34px;height:34px;flex:none}
+.top .search{margin-left:0}
+.search input{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.search input::placeholder{color:var(--mute)}
+.lang{font-size:15px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.lang:hover{color:var(--fptext)}
+.menu{color:var(--ink);border-color:var(--line)}
+.strip{position:sticky;top:var(--hh);z-index:29;display:flex;align-items:center;gap:20px;min-height:var(--sh);padding:6px max(16px,2vw);background:var(--accsoft);border-bottom:1px solid var(--stripline);color:var(--accink);font-size:14.5px;flex-wrap:wrap}
+.strip .back{color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .back:hover{text-decoration:underline}
+.strip .brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .prog{max-width:380px}
+.strip .bar{background:light-dark(#c4e9e0,#21423d)}
+.strip .bar i{background:linear-gradient(90deg,var(--fp),var(--acc))}
+.strip .prog span{color:var(--accink)}
+.cta{background:var(--acc);color:light-dark(#fff,#0d1f1b)}
+.ls a.on{box-shadow:inset 3px 0 0 var(--acc)}
+.track{border-top-color:var(--fp)}
+@media(min-width:901px){
+.side{background:linear-gradient(180deg,var(--fplow) 0%,var(--panel) 45%,var(--fblow) 100%);top:calc(var(--hh) + var(--sh));height:calc(100vh - var(--hh) - var(--sh))}
+}
+@media(max-width:900px){.site span{display:none}.strip .back span{display:none}.strip{position:static}}
+</style>
 </head>
 <body>
+<!--chrome-->
 <header class="top">
   <button id="menu" class="menu" aria-label="Contents" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-  <a href="#home" class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1.5" y="4" width="19" height="14" rx="3.5" fill="none" stroke="#fc5d0d" stroke-width="2.2"/><circle cx="11" cy="11" r="2.6" fill="#fc5d0d"/></svg>Camunda 7 course</a>
-  <div class="prog" title="Course progress"><div class="bar"><i id="pbar"></i></div><span id="ptext">…</span></div>
+  <a href="/" class="site"><svg class="dk" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="dkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F86D0"/><stop offset="1" stop-color="#6F72D9"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#dkg)"/><text x="32" y="41.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="-0.5" fill="#fff">DK</text></svg><span><b>Dominik Kanthak</b> · Process Automation</span></a>
+  <div class="sp"></div>
   <div class="search"><input id="q" type="search" placeholder="Search the course, e.g. OptimisticLocking" autocomplete="off" aria-label="Search the course"><div id="results" role="listbox"></div></div>
+  <a class="lang" href="/pl/courses/camunda-7/" hreflang="pl">Polski</a>
 </header>
+<div class="strip">
+  <a class="back" href="/courses/">← <span>All courses</span></a>
+  <a href="#home" class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>Camunda 7 course</a>
+  <div class="prog" title="Course progress"><div class="bar"><i id="pbar"></i></div><span id="ptext">…</span></div>
+</div>
+<!--/chrome-->
 <div class="shell">
   <nav id="side" class="side" aria-label="Modules"></nav>
   <main id="main"><p class="loading">Loading the course…</p></main>
@@ -246,7 +293,7 @@ function home(){
   <div class="stats"><div class="stat"><b>${t.ld}/${t.ln}</b><span>lessons done</span></div><div class="stat"><b>${t.qd}/${C.modules.length}</b><span>quizzes passed (≥70%)</span></div><div class="stat"><b>${fmt(t.left)}</b><span>left of ${fmt(t.all)}</span></div>${cont}</div>
   <div class="mapbox"><div class="fig" id="map"><svg role="img" aria-label="Course map as a BPMN process"></svg></div><div class="legend"><span><i></i>module to do</span><span><i style="background:var(--acc);border-color:var(--acc)"></i>module in progress</span><span><i style="background:var(--ink)"></i>module completed</span><span><i style="border-color:var(--acc);border-width:2.5px"></i>you are here</span></div></div>
   <div class="tracks">${TRACKS.map(x=>`<div class="track"><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div>
-  <p style="font-size:14px;color:var(--mute)">Boxes marked <b>In Camunda 8</b> point out the differences as you go, and module 19 brings them together. Module 18 collects typical production problems. <a href="/pl/knowledge/camunda/camunda-7/course/">Wersja polska</a>. <button class="ghost" id="reset" style="margin-left:8px">Reset progress</button></p></div>`;
+  <p style="font-size:14px;color:var(--mute)">Boxes marked <b>In Camunda 8</b> point out the differences as you go, and module 19 brings them together. Module 18 collects typical production problems. <a href="/pl/courses/camunda-7/">Wersja polska</a>. <button class="ghost" id="reset" style="margin-left:8px">Reset progress</button></p></div>`;
   drawMap($("#map"));
   const r=$("#reset");r.addEventListener("click",()=>{if(r.dataset.arm){S={done:{},quiz:{},last:null};save();render()}else{r.dataset.arm=1;r.textContent="Sure? Click again"}});
 }

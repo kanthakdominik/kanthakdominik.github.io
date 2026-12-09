@@ -5,4 +5,4 @@ TRACKS = [
     ["Architecture and practice", "Modules 17–20: microservices and SAGA, cases from production, differences from C8, review and exam."],
 ]
 LEAD = "A complete Camunda 7 course, from the engine architecture to operations, production and migration to C8:"
-FOOT = "Boxes marked <b>In Camunda 8</b> point out the differences as you go, and module 19 brings them together. Module 18 collects typical production problems. <a href=\"/pl/knowledge/camunda/camunda-7/course/\">Wersja polska</a>. "
+FOOT = "Boxes marked <b>In Camunda 8</b> point out the differences as you go, and module 19 brings them together. Module 18 collects typical production problems. <a href=\"/pl/courses/camunda-7/\">Wersja polska</a>. "

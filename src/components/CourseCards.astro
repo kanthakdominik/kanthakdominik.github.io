@@ -1,0 +1,105 @@
+---
+/** Course picker on /courses/: one card per interactive course, in accent 1 (sea green), the
+ *  course colour of the site. A new course = a new entry here and in the sidebar group "Courses". */
+interface Props { lang?: 'en' | 'pl' }
+const pl = Astro.props.lang === 'pl';
+const p = pl ? '/pl' : '';
+const courses = pl
+	? [
+			{ k: 'Stan na 8.10', t: 'Kurs Camunda 8', d: 'Od architektury Zeebe przez modelowanie, job workery, konektory i agentów AI po produkcję i migrację z Camundy 7.', s: [['26', 'modułów'], ['130', 'lekcji'], ['ok. 8,5 h', 'nauki']], h: `${p}/courses/camunda-8/`, cta: 'Otwórz kurs' },
+			{ k: 'Wersja 7.24', t: 'Kurs Camunda 7', d: 'Od architektury silnika przez Engine API, delegaty, transakcje i job executor po utrzymanie, produkcję i porównanie z Camundą 8.', s: [['20', 'modułów'], ['110', 'lekcji'], ['ok. 9 h', 'nauki']], h: `${p}/courses/camunda-7/`, cta: 'Otwórz kurs' },
+		]
+	: [
+			{ k: 'As of 8.10', t: 'Camunda 8 course', d: 'From the Zeebe architecture through modelling, job workers, connectors and AI agents to production and migration from Camunda 7.', s: [['26', 'modules'], ['130', 'lessons'], ['about 8.5 h', 'of study']], h: '/courses/camunda-8/', cta: 'Open the course' },
+			{ k: 'Version 7.24', t: 'Camunda 7 course', d: 'From the engine architecture through the Engine API, delegates, transactions and the job executor to operations, production and a comparison with Camunda 8.', s: [['20', 'modules'], ['110', 'lessons'], ['about 9 h', 'of study']], h: '/courses/camunda-7/', cta: 'Open the course' },
+		];
+---
+
+<div class="course-cards not-content">
+	{courses.map((c) => (
+		<a class="card" href={c.h}>
+			<span class="k">
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" /></svg>
+				{c.k}
+			</span>
+			<span class="t">{c.t}</span>
+			<span class="d">{c.d}</span>
+			<span class="stats">
+				{c.s.map(([n, l]) => (
+					<span><b>{n}</b> {l}</span>
+				))}
+			</span>
+			<span class="cta">{c.cta} →</span>
+		</a>
+	))}
+</div>
+
+<style>
+	.course-cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+		gap: 1.25rem;
+		margin: 1.5rem 0 2rem;
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding: 1.25rem 1.35rem;
+		border: 1px solid color-mix(in srgb, var(--fj-a) 55%, transparent);
+		border-top: 4px solid var(--fj-a);
+		border-radius: 0.6rem;
+		background: var(--fj-card);
+		text-decoration: none;
+		color: var(--sl-color-gray-2);
+		transition: transform 0.15s, box-shadow 0.15s;
+	}
+	.card:hover {
+		transform: translateY(-2px);
+		box-shadow: 0 10px 24px color-mix(in srgb, var(--fj-a) 22%, transparent);
+	}
+	.k {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--fj-a-text);
+	}
+	.t {
+		font-size: var(--sl-text-2xl);
+		font-weight: 700;
+		color: var(--sl-color-white);
+		line-height: 1.2;
+	}
+	.d {
+		line-height: 1.55;
+	}
+	.stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.25rem;
+		font-size: var(--sl-text-sm);
+		padding: 0.6rem 0;
+		border-block: 1px solid var(--sl-color-hairline-light);
+	}
+	.stats b {
+		color: var(--sl-color-white);
+	}
+	.cta {
+		align-self: flex-start;
+		margin-top: 0.2rem;
+		padding: 0.5rem 1rem;
+		border-radius: 999px;
+		background: var(--fj-a-low);
+		color: var(--fj-a-text);
+		font-weight: 600;
+		font-size: var(--sl-text-sm);
+	}
+	.card:hover .cta {
+		background: var(--fj-a);
+		color: var(--sl-color-black);
+	}
+</style>

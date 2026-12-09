@@ -7,6 +7,7 @@ export const readingModules: { id: string; prefix: string }[] = [
 	{ id: 'camunda', prefix: 'knowledge/camunda' },
 	{ id: 'engines', prefix: 'knowledge/engines' },
 	{ id: 'knowledge', prefix: 'knowledge' },
+	{ id: 'courses', prefix: 'courses' },
 	{ id: 'playground', prefix: 'playground' },
 	{ id: 'blog', prefix: 'blog' },
 ];

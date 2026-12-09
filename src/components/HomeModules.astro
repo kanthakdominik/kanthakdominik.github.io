@@ -1,5 +1,5 @@
 ---
-/** Home page: three module cards (same primary-to-accent stripe on each) and a row of smaller links. */
+/** Home page: four module cards (same primary-to-accent stripe on each) and a row of smaller links. */
 interface Props { lang?: 'en' | 'pl' }
 const pl = Astro.props.lang === 'pl';
 const p = pl ? '/pl' : '';
@@ -8,23 +8,21 @@ const modules = pl
 			{ k: 'Moduł · 12 rozdziałów', t: 'BPMN', d: 'Sam standard, rozdział po rozdziale, od tokenów po antywzorce.', h: `${p}/knowledge/bpmn/` },
 			{ k: 'Moduł · C7 i C8', t: 'Camunda', d: 'Obie platformy, migracja z 7 do 8, DMN i FEEL, wybór rozwiązania.', h: `${p}/knowledge/camunda/` },
 			{ k: 'Moduł · silniki i forki', t: 'Inne silniki', d: 'Flowable, jBPM, Bonita, Activiti, Temporal i pięć forków Camundy 7, opisane jednakowo i porównane.', h: `${p}/knowledge/engines/` },
+			{ k: 'Moduł · C8 i C7', t: 'Kursy', d: 'Interaktywne kursy Camundy 8 i Camundy 7 z quizami i zapisanym postępem.', h: `${p}/courses/` },
 		]
 	: [
 			{ k: 'Module · 12 chapters', t: 'BPMN', d: 'The standard itself, chapter by chapter, from tokens to anti-patterns.', h: '/knowledge/bpmn/' },
 			{ k: 'Module · C7 and C8', t: 'Camunda', d: 'Both platforms, migration from 7 to 8, DMN and FEEL, decisions.', h: '/knowledge/camunda/' },
 			{ k: 'Module · engines and forks', t: 'Other engines', d: 'Flowable, jBPM, Bonita, Activiti, Temporal and five Camunda 7 forks, described the same way and compared.', h: '/knowledge/engines/' },
+			{ k: 'Module · C8 and C7', t: 'Courses', d: 'Interactive Camunda 8 and Camunda 7 courses with quizzes and saved progress.', h: '/courses/' },
 		];
 const small = pl
 	? [
 			{ t: 'Playground', d: 'Podgląd BPMN i DMN, FEEL, symulacja tokenów.', h: `${p}/playground/` },
-			{ t: 'Kurs Camunda 8', d: '26 modułów z quizami, stan na 8.10.', h: `${p}/knowledge/camunda/camunda-8/course/` },
-			{ t: 'Kurs Camunda 7', d: '20 modułów z quizami, od silnika po migrację.', h: `${p}/knowledge/camunda/camunda-7/course/` },
 			{ t: 'Blog', d: 'Artykuły i wnioski z projektów.', h: `${p}/blog/` },
 		]
 	: [
 			{ t: 'Playground', d: 'BPMN and DMN viewers, FEEL, token simulation.', h: '/playground/' },
-			{ t: 'Camunda 8 course', d: '26 modules with quizzes, as of 8.10.', h: '/knowledge/camunda/camunda-8/course/' },
-			{ t: 'Camunda 7 course', d: '20 modules with quizzes, engine to migration.', h: '/knowledge/camunda/camunda-7/course/' },
 			{ t: 'Blog', d: 'Articles and lessons from projects.', h: '/blog/' },
 		];
 ---
@@ -53,10 +51,10 @@ const small = pl
 	.home-modules { margin-bottom: 3rem; }
 	.mods, .small {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(4, 1fr);
 		gap: 1.25rem;
 	}
-	.small { margin-top: 1.25rem; grid-template-columns: repeat(4, 1fr); }
+	.small { margin-top: 1.25rem; grid-template-columns: repeat(2, 1fr); }
 	a { text-decoration: none; display: flex; flex-direction: column; }
 	.mod {
 		position: relative;
@@ -94,7 +92,7 @@ const small = pl
 	.small .d { margin-top: 0.15rem; }
 	.small a:hover { border-color: var(--fj-p); }
 	@media (max-width: 72rem) {
-		.small { grid-template-columns: repeat(2, 1fr); }
+		.mods { grid-template-columns: repeat(2, 1fr); }
 	}
 	@media (max-width: 50rem) {
 		.mods, .small { grid-template-columns: 1fr; }

@@ -7,10 +7,12 @@ export default defineConfig({
 	site: 'https://kanthakdominik.github.io',
 	// The Courses section was folded into Camunda 7; keep the old URLs working.
 	redirects: {
-		'/courses/': '/knowledge/camunda/camunda-7/',
-		'/courses/camunda-7/': '/knowledge/camunda/camunda-7/course/',
-		'/pl/courses/': '/pl/knowledge/camunda/camunda-7/',
-		'/pl/courses/camunda-7/': '/pl/knowledge/camunda/camunda-7/course/',
+		// Courses are their own module since 2026-12-09 (/courses/); the old course URLs inside
+		// the Camunda section point there.
+		'/knowledge/camunda/camunda-7/course/': '/courses/camunda-7/',
+		'/knowledge/camunda/camunda-8/course/': '/courses/camunda-8/',
+		'/pl/knowledge/camunda/camunda-7/course/': '/pl/courses/camunda-7/',
+		'/pl/knowledge/camunda/camunda-8/course/': '/pl/courses/camunda-8/',
 		// Placeholders replaced by the Camunda section skeleton (2026-12-04).
 		'/knowledge/bpmn/dmn-feel/': '/knowledge/camunda/dmn/',
 		'/pl/knowledge/bpmn/dmn-feel/': '/pl/knowledge/camunda/dmn/',
@@ -187,11 +189,6 @@ export default defineConfig({
 									translations: { pl: 'Po końcu wsparcia' },
 									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-7/after-eol' } }],
 								},
-								{
-									label: 'Course',
-									translations: { pl: 'Kurs' },
-									link: '/knowledge/camunda/camunda-7/course/',
-								},
 							],
 						},
 						{
@@ -274,11 +271,6 @@ export default defineConfig({
 									translations: { pl: 'Co nowego' },
 									items: [{ autogenerate: { directory: 'knowledge/camunda/camunda-8/whats-new' } }],
 								},
-								{
-									label: 'Course',
-									translations: { pl: 'Kurs' },
-									link: '/knowledge/camunda/camunda-8/course/',
-								},
 							],
 						},
 						{
@@ -305,6 +297,15 @@ export default defineConfig({
 					label: 'Other engines',
 					translations: { pl: 'Inne silniki' },
 					items: [{ autogenerate: { directory: 'knowledge/engines' } }],
+				},
+				{
+					label: 'Courses',
+					translations: { pl: 'Kursy' },
+					items: [
+						'courses',
+						{ label: 'Camunda 8 course', translations: { pl: 'Kurs Camunda 8' }, link: '/courses/camunda-8/' },
+						{ label: 'Camunda 7 course', translations: { pl: 'Kurs Camunda 7' }, link: '/courses/camunda-7/' },
+					],
 				},
 				{
 					label: 'Playground',

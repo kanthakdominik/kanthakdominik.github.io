@@ -3,18 +3,18 @@
 
 Usage: python3 build_en.py <repo-root>
 
-The Polish course (public/pl/knowledge/camunda/camunda-7/course/index.html) is the source of
+The Polish course (public/pl/courses/camunda-7/index.html) is the source of
 truth for the shell (CSS + JS), the lesson ids and the reading times. The English text comes from
 en/mNN.py, which use the same format as the Camunda 8 course sources:
 M = dict(n, t, short, track, intro, lessons=[(title, html)], quiz=[(q, [options], correct, expl)]),
-plus en/meta.py with TRACKS, LEAD and FOOT. Output: public/knowledge/camunda/camunda-7/course/.
+plus en/meta.py with TRACKS, LEAD and FOOT. Output: public/courses/camunda-7/.
 To print a Polish module in that format: python3 dump_pl.py <repo-root> <n>.
 """
 import sys, os, re, json, html, glob, runpy
 
 repo = sys.argv[1]
 here = os.path.dirname(os.path.abspath(__file__))
-src_path = os.path.join(repo, 'public/pl/knowledge/camunda/camunda-7/course/index.html')
+src_path = os.path.join(repo, 'public/pl/courses/camunda-7/index.html')
 s = open(src_path, encoding='utf-8').read()
 DATA_RE = r'(<script type="application/json" id="course-data">)(.*?)(</script>)'
 data = json.loads(re.search(DATA_RE, s, re.S).group(2).replace('<\\/', '</'))
@@ -56,7 +56,7 @@ ui = [
     (' · Kurs C7', ' · Camunda 7 course'),
     ('Camunda 7 od środka', 'Camunda 7 from the inside'),
     ('Kompletny kurs Camunda 7 – od architektury silnika po operacje, produkcję i migrację do C8:', meta['LEAD']),
-    ('Ramki <b>W Camunda 8</b> pokazują różnice na bieżąco, moduł 19 zbiera je w całość. Moduł 18 zbiera typowe problemy produkcyjne. <a href="/knowledge/camunda/camunda-7/course/">English version</a>. ', meta['FOOT']),
+    ('Ramki <b>W Camunda 8</b> pokazują różnice na bieżąco, moduł 19 zbiera je w całość. Moduł 18 zbiera typowe problemy produkcyjne. <a href="/courses/camunda-7/">English version</a>. ', meta['FOOT']),
     ('aria-label="Spis treści"', 'aria-label="Contents"'),
     ('title="Postęp kursu"', 'title="Course progress"'),
     ('placeholder="Szukaj w kursie, np. OptimisticLocking"', 'placeholder="Search the course, e.g. OptimisticLocking"'),
@@ -107,7 +107,7 @@ left = [w for w in ('Moduł', 'Lekcja', 'lekcji', 'zostało', 'Zacznij', 'Kurs '
 if left:
     sys.exit('Polish interface strings left: ' + ', '.join(left))
 
-dst = os.path.join(repo, 'public/knowledge/camunda/camunda-7/course/index.html')
+dst = os.path.join(repo, 'public/courses/camunda-7/index.html')
 os.makedirs(os.path.dirname(dst), exist_ok=True)
 open(dst, 'w', encoding='utf-8').write(out)
 print(f'en: modules={len(mods)} lessons={sum(len(m["lessons"]) for m in mods)} bytes={len(out)} -> {dst}')

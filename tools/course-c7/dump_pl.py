@@ -3,9 +3,9 @@
 format used for translations. Usage: python3 dump_pl.py <repo-root> <module-number>"""
 import sys, re, json, os
 repo, n = sys.argv[1], int(sys.argv[2])
-src = os.path.join(repo, 'public/pl/knowledge/camunda/camunda-7/course/index.html')
+src = os.path.join(repo, 'public/pl/courses/camunda-7/index.html')
 if not os.path.exists(src):
-    src = os.path.join(repo, 'public/knowledge/camunda/camunda-7/course/index.html')
+    src = os.path.join(repo, 'public/courses/camunda-7/index.html')
 s = open(src, encoding='utf-8').read()
 d = json.loads(re.search(r'<script type="application/json" id="course-data">(.*?)</script>', s, re.S).group(1).replace('<\\/', '</'))
 short = json.loads(re.search(r'const SHORT=(\[.*?\]);', s).group(1))
