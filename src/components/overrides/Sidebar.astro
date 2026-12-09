@@ -12,7 +12,7 @@
  * Starlight's own SidebarPersister is left out on purpose: it restores groups that were opened
  * or closed on earlier pages, which is exactly what made the sidebar lose the current page.
  */
-import SidebarSublist from '@astrojs/starlight/components/SidebarSublist.astro';
+import SidebarTree from './SidebarTree.astro';
 import MobileMenuFooter from 'virtual:starlight/components/MobileMenuFooter';
 
 type Entry = (typeof Astro.locals.starlightRoute.sidebar)[number];
@@ -27,6 +27,9 @@ const collapse = (entries: Entry[]): Entry[] =>
 const sections = route.sidebar.filter((e) => e.type === 'group');
 const current = sections.find(hasCurrent);
 const list = collapse(current ? current.entries : route.sidebar);
+// The section's own overview page (first link) becomes the section name above the tree.
+const sectionHome = current && list[0]?.type === 'link' ? list[0] : undefined;
+const rest = sectionHome ? list.slice(1) : list;
 const label = route.lang === 'pl' ? 'Działy strony' : 'Site sections';
 ---
 
@@ -36,11 +39,19 @@ const label = route.lang === 'pl' ? 'Działy strony' : 'Site sections';
 			<a href={firstHref(s)} aria-current={s === current ? 'true' : undefined}>{s.label}</a>
 		))}
 	</nav>
-	{current && <p class="section-title">{current.label}</p>}
+	{current && (
+		<p class="section-title">
+			{sectionHome ? (
+				<a href={sectionHome.href} aria-current={sectionHome.isCurrent ? 'page' : undefined}>{current.label}</a>
+			) : (
+				current.label
+			)}
+		</p>
+	)}
 </div>
 
 <div class="section-tree">
-	<SidebarSublist sublist={list} />
+	<SidebarTree sublist={rest} />
 </div>
 
 <script is:inline aria-hidden="true">
@@ -103,6 +114,15 @@ const label = route.lang === 'pl' ? 'Działy strony' : 'Site sections';
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--fj-a-text);
+	}
+	.section-title a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.section-title a:hover,
+	.section-title a[aria-current='page'] {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	/* Groups on the path to the current page: primary-coloured label and guide line. */
 	.section-tree :global(details:has(a[aria-current='page']) > summary .large) {

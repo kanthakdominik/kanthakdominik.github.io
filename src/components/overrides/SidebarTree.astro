@@ -1,0 +1,172 @@
+---
+/**
+ * Sidebar tree used by Sidebar.astro. Same markup as Starlight's SidebarSublist, with one change:
+ * a group whose first entry is its overview page (every other link of the group lies under that
+ * page's URL) shows its label as a link to that page, and the separate "Overview" entry is dropped.
+ * The caret next to the label opens and closes the group. A group that only has its overview
+ * becomes a plain link.
+ */
+import { Badge, Icon } from '@astrojs/starlight/components';
+
+type Entry = (typeof Astro.locals.starlightRoute.sidebar)[number];
+type Link = Extract<Entry, { type: 'link' }>;
+
+interface Props {
+	sublist: Entry[];
+	nested?: boolean;
+}
+const { sublist, nested } = Astro.props;
+
+const hrefs = (e: Entry): string[] => (e.type === 'link' ? [e.href] : e.entries.flatMap(hrefs));
+const hasCurrent = (e: Entry): boolean => (e.type === 'link' ? e.isCurrent : e.entries.some(hasCurrent));
+const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
+	const first = g.entries[0];
+	if (!first || first.type !== 'link') return undefined;
+	return g.entries.slice(1).flatMap(hrefs).every((h) => h.startsWith(first.href)) ? first : undefined;
+};
+---
+
+<ul class:list={{ 'top-level': !nested }}>
+	{sublist.map((entry) => {
+		if (entry.type === 'link') {
+			return (
+				<li>
+					<a
+						href={entry.href}
+						aria-current={entry.isCurrent ? 'page' : undefined}
+						class:list={[{ large: !nested }, entry.attrs.class]}
+						{...entry.attrs}
+					>
+						<span>{entry.label}</span>
+						{entry.badge && <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />}
+					</a>
+				</li>
+			);
+		}
+		const overview = overviewOf(entry);
+		const rest = overview ? entry.entries.slice(1) : entry.entries;
+		if (overview && rest.length === 0) {
+			return (
+				<li>
+					<a href={overview.href} aria-current={overview.isCurrent ? 'page' : undefined} class="group-link">
+						<span>{entry.label}</span>
+					</a>
+				</li>
+			);
+		}
+		return (
+			<li>
+				<details open={hasCurrent(entry) || !entry.collapsed}>
+					<summary>
+						<span class="group-label">
+							{overview ? (
+								<a
+									href={overview.href}
+									aria-current={overview.isCurrent ? 'page' : undefined}
+									class="large label-link"
+								>
+									{entry.label}
+								</a>
+							) : (
+								<span class="large">{entry.label}</span>
+							)}
+							{entry.badge && <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />}
+						</span>
+						<Icon name="right-caret" class="caret" size="1.25rem" />
+					</summary>
+					<Astro.self sublist={rest} nested />
+				</details>
+			</li>
+		);
+	})}
+</ul>
+
+<style>
+	ul {
+		--sl-sidebar-item-padding-inline: 0.5rem;
+		list-style: none;
+		padding: 0;
+	}
+	li {
+		overflow-wrap: anywhere;
+	}
+	ul ul li {
+		margin-inline-start: var(--sl-sidebar-item-padding-inline);
+		border-inline-start: 1px solid var(--sl-color-hairline-light);
+		padding-inline-start: var(--sl-sidebar-item-padding-inline);
+	}
+	.large,
+	.group-link {
+		font-size: var(--sl-text-lg);
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.top-level > li + li {
+		margin-top: 0.75rem;
+	}
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.2em var(--sl-sidebar-item-padding-inline);
+		line-height: 1.4;
+		cursor: pointer;
+		user-select: none;
+	}
+	summary::marker,
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	.caret {
+		transition: transform 0.2s ease-in-out;
+		flex-shrink: 0;
+	}
+	[open] > summary .caret {
+		transform: rotateZ(90deg);
+	}
+	a {
+		display: block;
+		border-radius: 0.25rem;
+		text-decoration: none;
+		color: var(--sl-color-gray-2);
+		padding: 0.3em var(--sl-sidebar-item-padding-inline);
+		line-height: 1.4;
+	}
+	/* A group label that is a link: no extra padding, it sits inside the summary. */
+	a.label-link {
+		display: inline;
+		padding: 0;
+		color: var(--sl-color-white);
+	}
+	a:hover,
+	a:focus,
+	a.label-link:hover {
+		color: var(--fj-p-text);
+	}
+	/* Current page is the group's overview: same pill as any current page (theme.css). */
+	a.label-link[aria-current='page'] {
+		display: inline-block;
+		padding: 0.1em 0.5em;
+		margin-inline-start: -0.5em;
+		color: var(--fj-p-text);
+	}
+	a > *:not(:last-child),
+	.group-label > *:not(:last-child) {
+		margin-inline-end: 0.25em;
+	}
+	@media (min-width: 50rem) {
+		.top-level > li + li {
+			margin-top: 0.5rem;
+		}
+		.large,
+		.group-link {
+			font-size: var(--sl-text-base);
+		}
+		a {
+			font-size: var(--sl-text-sm);
+		}
+		a.label-link {
+			font-size: var(--sl-text-base);
+		}
+	}
+</style>
