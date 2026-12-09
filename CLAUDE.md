@@ -135,10 +135,14 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
 - Current courses: Camunda 7 (Polish, 20 modules), under `knowledge/camunda/camunda-7/`; Camunda 8
-  (Polish, 26 modules, as of 8.10, key `c8course.v1`), under `knowledge/camunda/camunda-8/`. The C8 course
-  file is generated: edit `tools/course-c8/mNN.py` (one module each) or `meta.py`, then run
-  `python3 tools/course-c8/build.py .`, which uses the C7 course file as the shell.
-- Planned: English versions of the Camunda 8 and Camunda 7 courses.
+  (26 modules, as of 8.10) in two language versions: English at `public/knowledge/camunda/camunda-8/course/`
+  (key `c8course.en.v1`) and Polish at `public/pl/knowledge/camunda/camunda-8/course/` (key `c8course.v1`),
+  so Starlight's `/pl/` sidebar prefix finds the Polish file without a redirect. Both files are generated:
+  edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English) together, plus
+  `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the C7 course file is the shell
+  and `build.py` translates its interface for English.
+- Planned: an English version of the Camunda 7 course (same pattern: English at the root path, Polish
+  under `public/pl/`).
 
 ### Playground
 

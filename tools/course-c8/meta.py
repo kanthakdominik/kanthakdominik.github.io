@@ -7,4 +7,4 @@ TRACKS = [
     ["Na koniec", "Moduły 25–26: migracja z Camundy 7 oraz lekcje z produkcji i pytania kontrolne."],
 ]
 LEAD = "Kurs Camundy 8 według stanu na wersję 8.10 (październik 2026), od architektury Zeebe przez modelowanie, workery, konektory i agentów AI po produkcję i migrację z Camundy 7:"
-FOOT = "Ramki <b>W Camunda 7</b> pokazują różnice dla osób, które znają poprzednią wersję; moduł 25 zbiera migrację w całość. Zmiany kursu: grudzień 2026, pierwsze wydanie, stan na 8.10. "
+FOOT = "Ramki <b>W Camunda 7</b> pokazują różnice dla osób, które znają poprzednią wersję; moduł 25 zbiera migrację w całość. Zmiany kursu: grudzień 2026, pierwsze wydanie, stan na 8.10. <a href=\"/knowledge/camunda/camunda-8/course/\">English version</a>. "

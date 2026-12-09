@@ -1,22 +1,36 @@
 #!/usr/bin/env python3
-"""Builds public/knowledge/camunda/camunda-8/course/index.html from the module files mNN.py
-in this folder, using the Camunda 7 course file as the shell (CSS + JS).
-Usage: python3 build.py <repo-root>"""
+"""Builds the Camunda 8 course from the module files mNN.py, using the Camunda 7 course file
+as the shell (CSS + JS).
+
+Usage: python3 build.py <repo-root> [pl|en]
+
+  pl (default): sources in this folder, output public/pl/knowledge/camunda/camunda-8/course/
+  en:           sources in en/,         output public/knowledge/camunda/camunda-8/course/
+
+Each mNN.py defines M = dict(n, t, short, track, intro, lessons=[(title, html)],
+quiz=[(question, [options], correct_index, explanation)]); meta.py defines TRACKS, LEAD, FOOT.
+"""
 import sys, os, re, json, html, glob, runpy
+
 repo = sys.argv[1]
+lang = sys.argv[2] if len(sys.argv) > 2 else 'pl'
 here = os.path.dirname(os.path.abspath(__file__))
+src = here if lang == 'pl' else os.path.join(here, lang)
 shell = open(os.path.join(repo, 'public/knowledge/camunda/camunda-7/course/index.html'), encoding='utf-8').read()
 
 mods = []
-for f in sorted(glob.glob(os.path.join(here, 'm[0-9][0-9].py'))):
+for f in sorted(glob.glob(os.path.join(src, 'm[0-9][0-9].py'))):
     mods.append(runpy.run_path(f)['M'])
 mods.sort(key=lambda m: m['n'])
+meta = runpy.run_path(os.path.join(src, 'meta.py'))
+
 
 def plain(h):
     t = re.sub(r'<[^>]+>', ' ', h)
     return re.sub(r'\s+', ' ', html.unescape(t)).strip()
 
-data = {'title': 'Camunda 8 – kurs', 'modules': []}
+
+data = {'title': 'Camunda 8 – kurs' if lang == 'pl' else 'Camunda 8 – course', 'modules': []}
 for m in mods:
     mid = 'm%02d' % m['n']
     lessons = []
@@ -36,30 +50,90 @@ out = re.sub(r'(<script type="application/json" id="course-data">).*?(</script>)
 
 short = json.dumps([m['short'] for m in mods], ensure_ascii=False)
 out = re.sub(r'const SHORT=\[.*?\];', lambda _: 'const SHORT=' + short + ';', out, count=1)
-tracks = runpy.run_path(os.path.join(here, 'meta.py'))
-out = re.sub(r'const TRACKS=\[.*?\]\];', lambda _: 'const TRACKS=' + json.dumps(tracks['TRACKS'], ensure_ascii=False) + ';', out, count=1)
+out = re.sub(r'const TRACKS=\[.*?\]\];', lambda _: 'const TRACKS=' + json.dumps(meta['TRACKS'], ensure_ascii=False) + ';', out, count=1)
 
+# Shell (C7 course) -> Camunda 8 course, Polish.
 rep = [
     ('c7course.v1', 'c8course.v1'),
     ('Kurs Camunda 7', 'Kurs Camunda 8'),
     ('Kurs C7', 'Kurs C8'),
     ('Camunda 7 od środka', 'Camunda 8 od podstaw do produkcji'),
     ('np. OptimisticLocking', 'np. job worker'),
-    ('Kompletny kurs Camunda 7 – od architektury silnika po operacje, produkcję i migrację do C8:', tracks['LEAD']),
-    ('Ramki <b>W Camunda 8</b> pokazują różnice na bieżąco, moduł 19 zbiera je w całość. Moduł 18 zbiera typowe problemy produkcyjne. ', tracks['FOOT']),
+    ('Kompletny kurs Camunda 7 – od architektury silnika po operacje, produkcję i migrację do C8:', meta['LEAD']),
+    ('Ramki <b>W Camunda 8</b> pokazują różnice na bieżąco, moduł 19 zbiera je w całość. Moduł 18 zbiera typowe problemy produkcyjne. ', meta['FOOT']),
     ('.call.c8{background:var(--c8)}', '.call.c8,.call.c7{background:var(--c8)}'),
     ('.call.c8 .tag{background:var(--c8ink);color:var(--bg)}', '.call.c8 .tag,.call.c7 .tag{background:var(--c8ink);color:var(--bg)}'),
-    ('<html lang="pl">', '<html lang="pl">'),
 ]
+
+# Polish interface -> English interface (only for lang=en). Order matters where one string
+# contains another.
+ui_en = [
+    ('c8course.v1', 'c8course.en.v1'),
+    ('<html lang="pl">', '<html lang="en">'),
+    ('Kurs Camunda 8', 'Camunda 8 course'),
+    (' · Kurs C8', ' · Camunda 8 course'),
+    ('Camunda 8 od podstaw do produkcji', 'Camunda 8 from basics to production'),
+    ('aria-label="Spis treści"', 'aria-label="Contents"'),
+    ('title="Postęp kursu"', 'title="Course progress"'),
+    ('placeholder="Szukaj w kursie, np. job worker"', 'placeholder="Search the course, e.g. job worker"'),
+    ('aria-label="Szukaj w kursie"', 'aria-label="Search the course"'),
+    ('aria-label="Spis modułów"', 'aria-label="Modules"'),
+    ('Ładowanie kursu…', 'Loading the course…'),
+    ('<span class="left"> · zostało ${fmt(t.left)}</span>', '<span class="left"> · ${fmt(t.left)} left</span>'),
+    ('Mapa kursu jako proces BPMN', 'Course map as a BPMN process'),
+    ('Mapa kursu', 'Course map'),
+    ('Quiz modułu (${m.quiz.length} pytań)', 'Module quiz (${m.quiz.length} questions)'),
+    ('aria-label="Moduł ${m.n}: ', 'aria-label="Module ${m.n}: '),
+    ('"Kontynuuj":"Zacznij"', '"Continue":"Start"'),
+    ('Kurs ukończony', 'Course completed'),
+    ('modułów, ${t.ln} lekcji, quiz po każdym module. Postęp zapisuje się w tej przeglądarce.',
+     'modules, ${t.ln} lessons, a quiz after each module. Your progress is saved in this browser.'),
+    ('lekcji przerobionych', 'lessons done'),
+    ('quizów zaliczonych (≥70%)', 'quizzes passed (≥70%)'),
+    ('nauki zostało z ${fmt(t.all)}', 'left of ${fmt(t.all)}'),
+    ('moduł do zrobienia', 'module to do'),
+    ('postęp w module', 'module in progress'),
+    ('moduł ukończony', 'module completed'),
+    ('tu jesteś', 'you are here'),
+    ('Wyzeruj postęp', 'Reset progress'),
+    ('Na pewno? Kliknij ponownie', 'Sure? Click again'),
+    ('Skopiowano', 'Copied'),
+    ('Zaznacz ręcznie', 'Select manually'),
+    ('Kopiuj', 'Copy'),
+    ('← Wstecz', '← Back'),
+    ('Dalej: ${esc(next.title)}', 'Next: ${esc(next.title)}'),
+    ('<span>Moduł ${String(m.n)', '<span>Module ${String(m.n)'),
+    ('Lekcja ${idx+1} z ${m.lessons.length}', 'Lesson ${idx+1} of ${m.lessons.length}'),
+    ('ok. ${l.min} min', 'about ${l.min} min'),
+    ('"✓ Przerobiona":"Oznacz jako przerobioną"', '"✓ Done":"Mark as done"'),
+    (' poprawnie · odpowiedziano ', ' correct · answered '),
+    ('" · zaliczony":" · do powtórki (próg 70%)"', '" · passed":" · review needed (pass mark 70%)"'),
+    ('Od nowa', 'Start over'),
+    ('<small>Moduł ${h.it.m.n}', '<small>Module ${h.it.m.n}'),
+    ('Brak wyników dla „${esc(q)}”', 'No results for “${esc(q)}”'),
+    ('Nie udało się wczytać treści kursu (${esc(e.message)}). Odśwież stronę.',
+     'Could not load the course content (${esc(e.message)}). Reload the page.'),
+]
+
 for a, b in rep:
     if a not in out:
         sys.exit('missing in shell: ' + a)
     out = out.replace(a, b)
+if lang == 'en':
+    for a, b in ui_en:
+        if a not in out:
+            sys.exit('missing in shell (en): ' + a)
+        out = out.replace(a, b)
+    left = [w for w in ('Moduł', 'Lekcja', 'lekcji', 'zostało', 'Zacznij') if re.search(w, re.sub(
+        r'<script type="application/json" id="course-data">.*?</script>', '', out, flags=re.S))]
+    if left:
+        sys.exit('Polish interface strings left: ' + ', '.join(left))
 out = out.replace('/* VOICE everyday learning', '/* Camunda 8 course (state: 8.10). Shell shared with the Camunda 7 course.\n   VOICE everyday learning', 1)
 
-dst = os.path.join(repo, 'public/knowledge/camunda/camunda-8/course/index.html')
+sub = 'public/knowledge/camunda/camunda-8/course/index.html' if lang == 'en' else 'public/pl/knowledge/camunda/camunda-8/course/index.html'
+dst = os.path.join(repo, sub)
 os.makedirs(os.path.dirname(dst), exist_ok=True)
 open(dst, 'w', encoding='utf-8').write(out)
 n_l = sum(len(m['lessons']) for m in data['modules'])
 tot = sum(l['min'] for m in data['modules'] for l in m['lessons']) + sum(m['qmin'] for m in data['modules'])
-print(f"modules={len(mods)} lessons={n_l} minutes={tot} bytes={len(out)}")
+print(f"{lang}: modules={len(mods)} lessons={n_l} minutes={tot} bytes={len(out)} -> {sub}")
