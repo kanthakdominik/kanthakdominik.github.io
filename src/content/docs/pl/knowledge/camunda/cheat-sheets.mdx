@@ -7,7 +7,7 @@ sidebar:
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Te karty zbierają to, czego najczęściej szukam przy pracy z Camundą 8.10. Są celowo krótkie: każdy wiersz nazywa rzecz i mówi, do czego służy, a rozdziały podlinkowane przy każdej karcie wyjaśniają uzasadnienie. Nazwy i ścieżki sprawdziłem w dokumentacji i kodzie źródłowym wersji 8.10.
+Te karty zbierają to, czego najczęściej szukam przy pracy z Camundą 8.10. Są celowo krótkie: każdy wiersz nazywa rzecz i mówi, do czego służy, a rozdziały podlinkowane przy każdej karcie wyjaśniają uzasadnienie. Nazwy i ścieżki sprawdziłem w dokumentacji i kodzie źródłowym wersji 8.10. Kod z tej strony pochodzi z działających przykładów w repozytorium [camunda8-examples](https://github.com/kanthakdominik/camunda8-examples) albo jest z nimi zgodny; przykłady budują się i przechodzą testy na Camundzie 8.10.
 
 ## Elementy rozszerzeń Zeebe w BPMN
 
@@ -97,7 +97,7 @@ client.newPublishMessageCommand()
 | `CamundaError.bpmnError(code, message)` | Zgłasza błąd BPMN, który może przechwycić zdarzenie brzegowe |
 | `CamundaError.jobError(...)` | Oznacza joba jako nieudanego, z komunikatem, liczbą pozostałych ponowień i backoffem |
 
-Więcej w rozdziałach [programowanie](/pl/knowledge/camunda/camunda-8/development/) i [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/).
+Więcej w rozdziałach [programowanie](/pl/knowledge/camunda/camunda-8/development/) i [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/). Kompletna aplikacja Spring Boot 4.1 z tymi adnotacjami, idempotentnym workerem, błędem BPMN i testami Camunda Process Test dla każdej ścieżki to [przykład obsługi zamówienia](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment).
 
 ## Komendy CamundaClient
 
@@ -141,6 +141,8 @@ Wszystkie ścieżki są względne wobec `/v2`. Wyszukiwania to żądania `POST` 
 | `POST /decision-definitions/evaluation` | Wyliczenie decyzji |
 | `POST /deployments` | Wdrożenie zasobów |
 | `GET /topology` | Topologia klastra |
+
+README [przykładu obsługi zamówienia](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment) pokazuje, jak uruchomić instancję i opublikować wiadomość przez `curl` na lokalnej Camundzie.
 
 ## Typy incydentów
 

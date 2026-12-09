@@ -7,7 +7,7 @@ sidebar:
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-These cards collect what I look up most often when working with Camunda 8.10. They are deliberately short: each row names the thing and says what it is for, and the chapters linked from each card explain the reasoning behind it. Names and paths were checked against the 8.10 documentation and source code.
+These cards collect what I look up most often when working with Camunda 8.10. They are deliberately short: each row names the thing and says what it is for, and the chapters linked from each card explain the reasoning behind it. Names and paths were checked against the 8.10 documentation and source code. The code on this page comes from, or matches, the runnable examples in the [camunda8-examples](https://github.com/kanthakdominik/camunda8-examples) repository, which build and pass their tests against Camunda 8.10.
 
 ## Zeebe extension elements in BPMN
 
@@ -97,7 +97,7 @@ client.newPublishMessageCommand()
 | `CamundaError.bpmnError(code, message)` | Throws a BPMN error that a boundary event can catch |
 | `CamundaError.jobError(...)` | Fails the job with a message, remaining retries and a backoff |
 
-More in [development](/knowledge/camunda/camunda-8/development/) and [reliability](/knowledge/camunda/camunda-8/reliability/).
+More in [development](/knowledge/camunda/camunda-8/development/) and [reliability](/knowledge/camunda/camunda-8/reliability/). A complete Spring Boot 4.1 application with these annotations, an idempotent worker, a BPMN error and Camunda Process Test tests for every path is the [order fulfilment example](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment).
 
 ## CamundaClient commands
 
@@ -141,6 +141,8 @@ All paths are relative to `/v2`. Searches are `POST` requests with a filter in t
 | `POST /decision-definitions/evaluation` | Evaluate a decision |
 | `POST /deployments` | Deploy resources |
 | `GET /topology` | Cluster topology |
+
+The README of the [order fulfilment example](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment) shows how to start an instance and publish a message with `curl` against a local Camunda.
 
 ## Incident types
 
