@@ -16,6 +16,11 @@ interface Props {
 	nested?: boolean;
 }
 const { sublist, nested } = Astro.props;
+// Interactive courses (standalone pages under .../course/) get their own look: a small card with a
+// book icon in accent 1, so they read as "a course", not as one more chapter.
+const isCourse = (href: string) => /\/course\/?$/.test(href);
+const lang = Astro.locals.starlightRoute.lang === 'pl' ? 'pl' : 'en';
+const courseNote = lang === 'pl' ? 'interaktywny, z quizami' : 'interactive, with quizzes';
 
 const hrefs = (e: Entry): string[] => (e.type === 'link' ? [e.href] : e.entries.flatMap(hrefs));
 const hasCurrent = (e: Entry): boolean => (e.type === 'link' ? e.isCurrent : e.entries.some(hasCurrent));
@@ -28,6 +33,19 @@ const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
 
 <ul class:list={{ 'top-level': !nested }}>
 	{sublist.map((entry) => {
+		if (entry.type === 'link' && isCourse(entry.href)) {
+			return (
+				<li class="course-item">
+					<a href={entry.href} class="course-link" aria-current={entry.isCurrent ? 'page' : undefined}>
+						<Icon name="open-book" size="1.15rem" />
+						<span class="course-text">
+							<span class="course-name">{entry.label}</span>
+							<span class="course-note">{courseNote}</span>
+						</span>
+					</a>
+				</li>
+			);
+		}
 		if (entry.type === 'link') {
 			return (
 				<li>
@@ -149,6 +167,37 @@ const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
 		padding: 0.1em 0.5em;
 		margin-inline-start: -0.5em;
 		color: var(--fj-p-text);
+	}
+	/* Course card */
+	ul ul li.course-item {
+		border-inline-start-color: transparent;
+		padding-top: 0.4rem;
+	}
+	a.course-link {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid color-mix(in srgb, var(--fj-a) 60%, transparent);
+		border-radius: 0.4rem;
+		background: var(--fj-a-low);
+		color: var(--fj-a-text);
+	}
+	a.course-link:hover {
+		border-color: var(--fj-a);
+		color: var(--fj-a-text);
+	}
+	.course-text {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.25;
+	}
+	.course-name {
+		font-weight: 600;
+	}
+	.course-note {
+		font-size: var(--sl-text-xs);
+		opacity: 0.85;
 	}
 	a > *:not(:last-child),
 	.group-label > *:not(:last-child) {
