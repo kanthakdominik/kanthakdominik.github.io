@@ -57,7 +57,7 @@ src/content/docs/
     index.md                    knowledge overview
     bpmn/                       BPMN 2.0 as a standard, one subfolder per chapter (introduction/, then
                                 fundamentals, events, activities, gateways, ...), glossary
-    camunda/                    index, versions, comparison, decision-guide, cheat-sheets, glossary;
+    camunda/                    index, versions, comparison, decision-guide, interview-questions, cheat-sheets, glossary;
                                 chapter folders platform/, adoption/, dmn/, feel/, migration/ (7 → 8);
                                 camunda-7/ and camunda-8/ each = overview + one folder per chapter
                                 (C8 described as of 8.10, whats-new/ per version). Courses in public/.
@@ -219,7 +219,7 @@ a reusable component under `src/components/` once a form is used on more than on
 
 `BpmnSymbol` (inline notation symbols: gateways, events with triggers, tasks, sub-processes,
 data, flows; see the list at the top of the file), `AtAGlance`, `DiagramLegend`, `Compare`,
-`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `ZeebeFlow` (animated step-by-step scenarios of records moving through gateway, partition leader, followers, exporter and storage; scenarios passed from the page), `MigrationAssessment` (interactive self-assessment: questions with scored answers and hotspots, texts passed from the page), `BpmnViewer` (with `markers`),
+`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `ZeebeFlow` (animated step-by-step scenarios of records moving through gateway, partition leader, followers, exporter and storage; scenarios passed from the page), `InterviewQuestions` (collapsible question cards with level filter), `MigrationAssessment` (interactive self-assessment: questions with scored answers and hotspots, texts passed from the page), `BpmnViewer` (with `markers`),
 `NotationFigure`, plus Starlight's
 `Steps`, `Tabs`/`TabItem`, `Aside`, `Card`/`CardGrid`. A page that uses components is `.mdx`.
 Symbols can be used inside Markdown tables in `.mdx` files.

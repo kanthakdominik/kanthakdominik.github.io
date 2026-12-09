@@ -1,0 +1,299 @@
+---
+/**
+ * Interview questions grouped by topic. Each question is a collapsible card with a level
+ * (junior / mid / senior), a model answer in full sentences, an optional "what a good answer
+ * shows" line and an optional link to the chapter that explains the topic. A filter by level
+ * and an "open all" toggle run client-side. Texts come from the page.
+ *
+ *   <InterviewQuestions groups={[{ title: 'Zeebe', items: [{ q: '...', level: 'mid', a: '...', listen: '...', href: '/...' }] }]} />
+ */
+type Level = 'junior' | 'mid' | 'senior';
+interface Item {
+	q: string;
+	level: Level;
+	a: string;
+	listen?: string;
+	href?: string;
+}
+interface Group {
+	title: string;
+	items: Item[];
+}
+interface Props {
+	groups: Group[];
+}
+const { groups } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const t =
+	lang === 'pl'
+		? {
+				all: 'Wszystkie',
+				levels: { junior: 'Junior', mid: 'Mid', senior: 'Senior' },
+				openAll: 'Rozwiń wszystkie',
+				closeAll: 'Zwiń wszystkie',
+				listen: 'Dobra odpowiedź pokazuje',
+				more: 'Więcej w rozdziale',
+				filter: 'Poziom',
+				count: 'pytań',
+			}
+		: {
+				all: 'All',
+				levels: { junior: 'Junior', mid: 'Mid', senior: 'Senior' },
+				openAll: 'Open all',
+				closeAll: 'Close all',
+				listen: 'A good answer shows',
+				more: 'More in the chapter',
+				filter: 'Level',
+				count: 'questions',
+			};
+const total = groups.reduce((n, g) => n + g.items.length, 0);
+let counter = 0;
+---
+
+<interview-questions class="iq not-content" data-open={t.openAll} data-close={t.closeAll}>
+	<div class="iq-bar">
+		<div class="iq-filter" role="group" aria-label={t.filter}>
+			<button type="button" data-level="all" aria-pressed="true">{t.all}</button>
+			{
+				(['junior', 'mid', 'senior'] as Level[]).map((l) => (
+					<button type="button" data-level={l} aria-pressed="false">
+						<span class={`iq-dot ${l}`} />
+						{t.levels[l]}
+					</button>
+				))
+			}
+		</div>
+		<span class="iq-count"><span data-shown>{total}</span> {t.count}</span>
+		<button type="button" class="iq-toggle">{t.openAll}</button>
+	</div>
+
+	{
+		groups.map((g) => (
+			<section class="iq-group">
+				<h3 class="iq-group-title">{g.title}</h3>
+				{g.items.map((item) => {
+					counter += 1;
+					return (
+						<details class="iq-item" data-level={item.level}>
+							<summary>
+								<span class="iq-n">{counter}</span>
+								<span class="iq-q" set:html={item.q} />
+								<span class={`iq-badge ${item.level}`}>{t.levels[item.level]}</span>
+							</summary>
+							<div class="iq-body">
+								<p set:html={item.a} />
+								{item.listen && (
+									<p class="iq-listen">
+										<strong>{t.listen}:</strong> <span set:html={item.listen} />
+									</p>
+								)}
+								{item.href && (
+									<p class="iq-more">
+										<a href={item.href}>{t.more} →</a>
+									</p>
+								)}
+							</div>
+						</details>
+					);
+				})}
+			</section>
+		))
+	}
+</interview-questions>
+
+<script>
+	class InterviewQuestions extends HTMLElement {
+		connectedCallback() {
+			const items = [...this.querySelectorAll<HTMLDetailsElement>('.iq-item')];
+			const buttons = [...this.querySelectorAll<HTMLButtonElement>('.iq-filter button')];
+			const toggle = this.querySelector('.iq-toggle') as HTMLButtonElement;
+			const shown = this.querySelector('[data-shown]') as HTMLElement;
+			const visible = () => items.filter((i) => !i.hidden);
+			const syncToggle = () => {
+				const v = visible();
+				toggle.textContent = v.length > 0 && v.every((i) => i.open) ? this.dataset.close! : this.dataset.open!;
+			};
+			buttons.forEach((b) =>
+				b.addEventListener('click', () => {
+					const level = b.dataset.level;
+					buttons.forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+					items.forEach((i) => (i.hidden = level !== 'all' && i.dataset.level !== level));
+					this.querySelectorAll<HTMLElement>('.iq-group').forEach((g) => {
+						g.hidden = ![...g.querySelectorAll<HTMLDetailsElement>('.iq-item')].some((i) => !i.hidden);
+					});
+					shown.textContent = String(visible().length);
+					syncToggle();
+				}),
+			);
+			toggle.addEventListener('click', () => {
+				const v = visible();
+				const open = !v.every((i) => i.open);
+				v.forEach((i) => (i.open = open));
+				syncToggle();
+			});
+			items.forEach((i) => i.addEventListener('toggle', syncToggle));
+		}
+	}
+	customElements.define('interview-questions', InterviewQuestions);
+</script>
+
+<style>
+	.iq {
+		display: block;
+		margin: 1.5rem 0 2rem;
+	}
+	.iq-bar {
+		position: sticky;
+		top: calc(var(--sl-nav-height, 4rem) + 0.25rem);
+		z-index: 2;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--fj-card);
+	}
+	.iq-filter {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	button {
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		border: 1px solid var(--sl-color-gray-5);
+		background: var(--fj-card);
+		color: var(--sl-color-gray-2);
+		border-radius: 999px;
+		padding: 0.25rem 0.8rem;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.iq-filter button[aria-pressed='true'] {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		font-weight: 600;
+	}
+	.iq-count {
+		margin-left: auto;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.iq-dot {
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+	}
+	.iq-dot.junior,
+	.iq-badge.junior {
+		background: var(--fj-p-low);
+		border: 1px solid var(--fj-p);
+	}
+	.iq-dot.mid,
+	.iq-badge.mid {
+		background: var(--fj-a-low);
+		border: 1px solid var(--fj-a);
+	}
+	.iq-dot.senior,
+	.iq-badge.senior {
+		background: var(--fj-b-low);
+		border: 1px solid var(--fj-b);
+	}
+	.iq-group[hidden],
+	.iq-item[hidden] {
+		display: none;
+	}
+	.iq-group-title {
+		margin: 2rem 0 0.75rem;
+		font-size: var(--sl-text-h4);
+		color: var(--sl-color-white);
+	}
+	.iq-group-title::after {
+		content: '';
+		display: block;
+		width: 2.5rem;
+		height: 3px;
+		margin-top: 0.35rem;
+		border-radius: 2px;
+		background: var(--fj-a);
+	}
+	.iq-item {
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.6rem;
+		background: var(--fj-card);
+		margin-bottom: 0.6rem;
+	}
+	.iq-item[open] {
+		border-color: var(--fj-p);
+	}
+	summary {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.75rem;
+		padding: 0.75rem 0.9rem;
+		cursor: pointer;
+		list-style: none;
+		color: var(--sl-color-white);
+		font-weight: 600;
+		line-height: 1.45;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	.iq-n {
+		flex: none;
+		min-width: 1.6rem;
+		height: 1.6rem;
+		border-radius: 50%;
+		display: inline-grid;
+		place-items: center;
+		font-size: var(--sl-text-xs);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.iq-q {
+		flex: 1;
+	}
+	.iq-badge {
+		flex: none;
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		border-radius: 999px;
+		padding: 0.1rem 0.55rem;
+		color: var(--sl-color-gray-2);
+	}
+	.iq-body {
+		padding: 0 0.9rem 0.9rem 3.25rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.65;
+		color: var(--sl-color-gray-2);
+	}
+	.iq-body p {
+		margin: 0 0 0.6rem;
+	}
+	.iq-listen {
+		padding: 0.5rem 0.7rem;
+		border-left: 3px solid var(--fj-a);
+		background: var(--fj-a-low);
+		border-radius: 0 0.4rem 0.4rem 0;
+	}
+	.iq-more {
+		margin: 0;
+	}
+	.iq-body :global(code) {
+		font-size: 0.9em;
+	}
+	@media (max-width: 40rem) {
+		.iq-body {
+			padding-left: 0.9rem;
+		}
+		.iq-bar {
+			position: static;
+		}
+	}
+</style>

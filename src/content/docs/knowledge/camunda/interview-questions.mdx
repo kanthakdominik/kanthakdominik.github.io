@@ -1,0 +1,305 @@
+---
+title: "Interview questions"
+description: "Questions about BPMN, Camunda 8, Camunda 7, DMN and FEEL that I ask or have been asked in interviews for Camunda roles, with model answers, what a good answer shows, and links to the chapters that explain each topic."
+sidebar:
+  order: 19
+---
+
+import InterviewQuestions from '../../../../components/InterviewQuestions.astro';
+import Rule from '../../../../components/Rule.astro';
+
+These are questions I use when I interview developers and architects for Camunda projects, plus some I have been asked myself. They are grouped by topic and marked with a level: junior questions check that someone has worked with the product, mid-level questions check that they understand why it behaves as it does, and senior questions check that they can make and defend design decisions. The answers are short model answers in my own words, not the only correct ones; under each answer is what I listen for, and a link to the chapter where the topic is explained in depth.
+
+If you are preparing for an interview, read the question, answer it aloud before you open the card, and compare. If you are interviewing someone, use the question as a starting point and follow up on whatever the candidate says: the follow-up question tells you more than the first one.
+
+<InterviewQuestions groups={[
+  {
+    title: "BPMN and modelling",
+    items: [
+      {
+        q: "What is the difference between an exclusive and a parallel gateway, and what happens if you join parallel paths with an exclusive gateway?",
+        level: "junior",
+        a: "An exclusive gateway sends the token down exactly one outgoing flow, the first whose condition is true, and a parallel gateway sends a token down every outgoing flow without looking at conditions. When paths are joined, a parallel gateway waits until a token has arrived from each incoming flow, while an exclusive gateway lets every arriving token pass at once. So if you split with a parallel gateway and join with an exclusive one, the activity after the join runs once for every branch, which is almost always a bug.",
+        listen: "That the candidate thinks in tokens and knows the join behaviour, not only the split.",
+        href: "/knowledge/bpmn/gateways/",
+      },
+      {
+        q: "When do you use an event-based gateway instead of boundary events?",
+        level: "mid",
+        a: "An event-based gateway is a waiting point where the process reacts to whichever of several events happens first, for example a reply message or a timeout, and nothing else is running at that moment. A boundary event is attached to an activity that is doing work and interrupts or accompanies that work. If there is no activity to attach to, because the process is simply waiting, the event-based gateway is the cleaner model; if a task is in progress and may be cancelled by an event, the boundary event is.",
+        listen: "Understanding that the gateway itself is the wait state and that only catching events may follow it.",
+        href: "/knowledge/bpmn/gateways/",
+      },
+      {
+        q: "A colleague models every system call as a separate service task, with forty tasks in one process. What do you tell them?",
+        level: "senior",
+        a: "I would ask which of these steps the business cares about and which ones need their own retry, timeout or monitoring. A task in the model is worth having when someone wants to see it in Operate, when it can fail independently and should be retried on its own, or when the process waits for it. Technical steps that always run together, such as reading a customer and then mapping a response, belong in one worker. The opposite mistake, one giant task that does everything, hides failures and makes retries dangerous, so the answer is a deliberate granularity, not the smallest or the largest one.",
+        listen: "A criterion for granularity (visibility, failure handling, waiting) rather than a rule of thumb about numbers.",
+        href: "/knowledge/camunda/camunda-8/good-practices/",
+      },
+    ],
+  },
+  {
+    title: "Camunda 8 architecture",
+    items: [
+      {
+        q: "What are the main parts of a Camunda 8 installation, and which of them does your application talk to?",
+        level: "junior",
+        a: "The core is the orchestration cluster: gateways that accept requests, brokers that run the Zeebe engine on partitions, and the web applications Operate, Tasklist and Admin. Around it there are secondary storage, the connectors runtime, Camunda Hub for modelling and deployment, Optimize and Management Identity. An application talks only to the cluster API through the gateway, usually with the REST API or an SDK; it never talks to a broker or to Elasticsearch directly.",
+        listen: "That the gateway is the single entry point and that the web apps read from secondary storage.",
+        href: "/knowledge/camunda/camunda-8/architecture/",
+      },
+      {
+        q: "Why can Operate not show an instance right after the API has started it?",
+        level: "mid",
+        a: "The engine keeps its state in the replicated log and RocksDB on the brokers. Operate, Tasklist and the search API read from secondary storage, which receives records from exporters after the engine has processed them. This copy is eventually consistent and usually lags by less than a second, more under load. The response of the create command is therefore the reliable source; reading back from search immediately is not.",
+        listen: "The separation of the command side and the query side, and a practical consequence for UIs and tests.",
+        href: "/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+      {
+        q: "What is a partition, and why is choosing the number of partitions an early decision?",
+        level: "mid",
+        a: "A partition is an independent log with its own leader and replicas, and each process instance lives on exactly one partition for its whole life. Partitions are the unit of parallelism: more partitions let the cluster process more instances at the same time and spread them across more brokers. The number is set when the cluster is created and is not something to change casually later, so it has to be sized for expected peaks from the start.",
+        listen: "That an instance never moves between partitions and that throughput scales with partitions, not with workers alone.",
+        href: "/knowledge/camunda/camunda-8/architecture/",
+      },
+      {
+        q: "A broker fails while your worker is completing a job. What can happen, and what must your code be prepared for?",
+        level: "senior",
+        a: "If the command had not been committed by a majority of replicas, it is lost and the worker gets an error or a timeout; if it had been committed, the new leader processes it, but the answer may never reach the worker. The worker cannot tell the two cases apart. After a short election the partition continues, and the job may be completed by a retry, rejected because it is already completed, or activated again after its timeout. The worker therefore has to be idempotent, and the client has to treat a rejected completion of an already completed job as success.",
+        listen: "Raft commit semantics in plain words and the conclusion that at-least-once delivery requires idempotency.",
+        href: "/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+      {
+        q: "Clients receive RESOURCE_EXHAUSTED or HTTP 429 and 503. What does it mean and what do you do?",
+        level: "senior",
+        a: "It is backpressure: a partition leader is at the limit of what it can process and rejects new requests instead of queueing them. The rejected requests were not written, so they can be retried, and the official SDKs retry with growing delays and reduce their own concurrency. If it happens only at rare peaks, retries are enough. If it happens every day, the cluster is undersized, or one client floods it, for example with very frequent polling or a batch that starts thousands of instances at once, and the fix is more partitions, more resources or smoothing the load.",
+        listen: "Distinguishing a transient peak from a sizing problem, and knowing that the request was not processed.",
+        href: "/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+    ],
+  },
+  {
+    title: "Development and job workers",
+    items: [
+      {
+        q: "What is a job worker, and how does it get work from the engine?",
+        level: "junior",
+        a: "A job worker is a piece of your code that subscribes to a job type, for example <code>charge-card</code>. When a process reaches a service task with that type, the engine creates a job, and the worker activates it, does the work and completes or fails it. Workers get jobs by polling, with long polling so that requests wait for new jobs, or by job streaming, where the engine pushes jobs to connected workers. In Spring Boot this is a method with the <code>@JobWorker</code> annotation from the Camunda Spring Boot starter.",
+        listen: "That the engine does not call the worker; the worker asks for work.",
+        href: "/knowledge/camunda/camunda-8/development/",
+      },
+      {
+        q: "What is the job timeout, and what happens when a worker exceeds it?",
+        level: "mid",
+        a: "When a worker activates a job, the job is locked for that worker for the timeout. If the job is not completed or failed within this time, the engine assumes the worker died and makes the job available again, so another worker, or the same one, may pick it up. If the first worker was only slow, the work is now done twice. The timeout must therefore be longer than the slowest realistic execution, and long-running work should either extend the timeout or be split into an asynchronous pattern with a message.",
+        listen: "The link between timeouts and duplicate execution.",
+        href: "/knowledge/camunda/camunda-8/development/",
+      },
+      {
+        q: "What changed for Java developers between the Zeebe client and the Camunda client?",
+        level: "mid",
+        a: "The old <code>ZeebeClient</code> and Spring Zeebe were deprecated in 8.8 and removed in 8.10. Their successor is <code>CamundaClient</code> with the Camunda Spring Boot starter, which uses the REST API by default and covers the whole orchestration cluster API, including search and user tasks, not only the engine commands. For tests, Camunda Process Test replaced Zeebe Process Test. Migrating is mostly a matter of renaming packages and annotations, but it is also a good moment to review defaults such as the worker timeout and the number of jobs activated at once.",
+        listen: "Awareness of the 8.8 and 8.10 changes and of REST as the default protocol.",
+        href: "/knowledge/camunda/camunda-8/whats-new/",
+      },
+      {
+        q: "How do you make a worker that charges a credit card idempotent?",
+        level: "senior",
+        a: "The worker has to recognise that it has already done the work for this business case. The usual way is an idempotency key that is stable for the case, for example the order number or the process instance key plus the element, sent to the payment provider or stored in my own table with a unique constraint before the side effect. On a repeated job, the worker finds the key, skips the charge and completes the job with the stored result. Where the downstream system supports idempotency keys natively, I use that instead of my own table.",
+        listen: "A concrete key that survives retries, and checking it before the side effect, not after.",
+        href: "/knowledge/camunda/camunda-8/reliability/",
+      },
+    ],
+  },
+  {
+    title: "Errors and reliability",
+    items: [
+      {
+        q: "What is the difference between failing a job and throwing a BPMN error?",
+        level: "junior",
+        a: "Failing a job says that something went wrong technically and may work if tried again, for example a timeout of a downstream service. The engine decrements the retries, optionally waits for a backoff, and creates an incident when no retries are left. Throwing a BPMN error says that a business outcome occurred that the model handles, for example that a card was declined; it is caught by an error boundary event or event sub-process and the process continues on that path. If nothing catches the error, the engine creates an incident.",
+        listen: "Technical versus business errors, and what happens when retries run out or the error is not caught.",
+        href: "/knowledge/camunda/camunda-8/reliability/",
+      },
+      {
+        q: "An instance has an incident. How do you resolve it?",
+        level: "mid",
+        a: "First I read the incident message in Operate to see what failed and why. If the cause was temporary or has been fixed, for example a downstream system was down or a bug was deployed with a fix, I increase the job retries and resolve the incident, and the job runs again. If the data is wrong, I correct the variables first. If the instance should not continue on its path at all, I use process instance modification to move the token, or cancel the instance. For many instances with the same incident I use a batch operation.",
+        listen: "Fixing the cause before retrying, and knowing the tools from a single retry up to modification and batch operations.",
+        href: "/knowledge/camunda/camunda-8/operate/",
+      },
+      {
+        q: "How do you design for a downstream system that is unavailable for several hours?",
+        level: "senior",
+        a: "Short retries with backoff cover seconds and minutes, but hours of outage should not end in thousands of incidents. I would give the job enough retries with a growing backoff, and for longer outages model the waiting explicitly: catch a technical error after the retries, wait on a timer, and loop back, or park the case in a user task for someone to decide. I would also make sure the workers stop hammering the system, and monitor the number of jobs waiting, so that operations know about the outage before the business does.",
+        listen: "Choosing between engine retries, modelled waiting and human escalation according to the length of the outage.",
+        href: "/knowledge/camunda/camunda-8/reliability/",
+      },
+    ],
+  },
+  {
+    title: "Data, messages and timers",
+    items: [
+      {
+        q: "How do variables flow between a job and the process, and why should payloads be small?",
+        level: "junior",
+        a: "A worker receives the variables it needs, ideally only those it asks for, and returns new or changed variables when it completes the job. Without output mappings they are merged into the process instance; with output mappings you decide exactly which ones are kept and under which name. Every variable is part of the replicated log and of every exported record, so large documents make every step slower and fill secondary storage. Store large data elsewhere and keep a reference in the process.",
+        listen: "Fetching only needed variables, output mappings, and the cost of large payloads in a log-based engine.",
+        href: "/knowledge/camunda/camunda-8/modelling/",
+      },
+      {
+        q: "How does message correlation work in Camunda 8, and what happens if the message arrives before the process waits for it?",
+        level: "mid",
+        a: "A message has a name and a correlation key, and a process instance that waits at a message catch event opens a subscription with the same name and a key evaluated from its variables. When both match, the message is correlated. A published message can have a time to live, and during that time it is buffered, so an instance that reaches the catch event a little later still receives it. With a TTL of zero, a message that finds no waiting subscription is lost. A message ID prevents the same message from being published twice while the first one is still buffered.",
+        listen: "Name plus key, buffering with TTL, and the race between the process and the sender.",
+        href: "/knowledge/camunda/camunda-8/modelling/",
+      },
+      {
+        q: "A process must remind a customer every three days, at most three times, and stop when they reply. How do you model it?",
+        level: "mid",
+        a: "The waiting task, or an event-based gateway, gets a non-interrupting timer boundary event with a cycle such as <code>R3/P3D</code>, which fires three times at three-day intervals and sends the reminder on its own path. The reply is a message that ends the wait. When the reply arrives, the activity completes and the timer is cancelled with it, so no further reminders are sent. After the third reminder, an interrupting timer or a separate escalation path decides what happens if the customer never replies.",
+        listen: "Non-interrupting versus interrupting timers and ISO 8601 cycles.",
+        href: "/knowledge/bpmn/events/",
+      },
+    ],
+  },
+  {
+    title: "Testing",
+    items: [
+      {
+        q: "How do you test a Camunda 8 process automatically?",
+        level: "mid",
+        a: "With Camunda Process Test, which starts an engine, either in-process or in a Testcontainers container, deploys the model and lets the test start instances, complete jobs or mock workers, publish messages and assert on the path and the variables. I test each process as a unit with mocked workers for the main paths and error paths, and I test workers separately as ordinary code. A smaller number of integration tests checks that real workers and the process fit together.",
+        listen: "Separating process tests from worker tests, and testing error paths, not only the happy path.",
+        href: "/knowledge/camunda/camunda-8/testing/",
+      },
+      {
+        q: "Your process test fails randomly because an assertion sees the old state. Why, and how do you fix it?",
+        level: "senior",
+        a: "Assertions that read through the search API see secondary storage, which is updated asynchronously after the engine processes a command. A test that reads once right after an action sometimes wins the race and sometimes loses it. The fix is to assert with waiting, which the assertions of Camunda Process Test do by retrying until the expected state appears or a timeout passes, and never to replace that with fixed sleeps.",
+        listen: "Connecting flaky tests to eventual consistency.",
+        href: "/knowledge/camunda/camunda-8/testing/",
+      },
+    ],
+  },
+  {
+    title: "Operations and deployment",
+    items: [
+      {
+        q: "What happens to running instances when you deploy a new version of a process?",
+        level: "junior",
+        a: "Running instances stay on the version with which they were started, and only new instances use the new version, unless the start specifies a version. If the running instances must move, for example to pick up a fixed step, you migrate them explicitly with process instance migration in Operate or through the API, with a mapping from the old elements to the new ones.",
+        listen: "That deployment never changes running instances by itself.",
+        href: "/knowledge/camunda/camunda-8/operate/",
+      },
+      {
+        q: "What do you monitor in a Self-Managed Camunda 8 cluster?",
+        level: "senior",
+        a: "On the engine side: backpressure and rejected requests, processing latency, the number of open jobs per type, incidents, and the health and leadership of partitions. On the export side: the exporter position compared with the log position, because a stuck exporter eventually fills the brokers' disks, and the health of secondary storage. On the infrastructure side: disk usage of the brokers, memory and CPU. I would add business-level metrics as well, such as instances started and completed per hour, because they show problems that technical metrics miss.",
+        listen: "Exporter lag and disk usage, which are the classic causes of outages, alongside the obvious metrics.",
+        href: "/knowledge/camunda/camunda-8/deployment/",
+      },
+      {
+        q: "SaaS or Self-Managed: how do you advise a client?",
+        level: "senior",
+        a: "I start with constraints, not features: where the data may live, whether the organisation can run a stateful distributed system on Kubernetes with backups, upgrades and on-call, and what the licence allows. SaaS removes most of the operations work and is the default when the data may leave the company. Self-Managed is the choice when regulation or network rules require it, or when the organisation already has a strong platform team. Production Self-Managed requires an Enterprise licence since 8.6, which takes the price argument out of many discussions.",
+        listen: "Asking about constraints first, and knowing the licensing change.",
+        href: "/knowledge/camunda/decision-guide/",
+      },
+    ],
+  },
+  {
+    title: "Camunda 7",
+    items: [
+      {
+        q: "What does asyncBefore do in Camunda 7, and where do you set it?",
+        level: "mid",
+        a: "Camunda 7 runs a process in the caller's thread and database transaction until it reaches a wait state. <code>asyncBefore</code> adds a wait state before an activity: the current transaction commits, and the job executor continues from there in a new transaction. I set it before activities that call external systems, so that a failure rolls back only to that point and is retried by the job executor, and on parallel joins to reduce optimistic locking conflicts. Without it, an exception can roll the whole process back to the last wait state, sometimes to the start.",
+        listen: "Transaction boundaries and the effect on retries and rollbacks.",
+        href: "/knowledge/camunda/camunda-7/transactions/",
+      },
+      {
+        q: "JavaDelegate or external task: which do you prefer, and why?",
+        level: "mid",
+        a: "A JavaDelegate runs inside the engine, in its transaction, which is simple and fast but ties the code to the engine's deployment and can block it. An external task is fetched and locked by a separate worker, like a job in Camunda 8, which decouples the code, allows other languages and scaling, and makes a later migration to Camunda 8 much easier. For new code on Camunda 7, I prefer external tasks unless the work truly needs to share the engine's transaction.",
+        listen: "Trade-offs, and awareness that external tasks are the bridge to Camunda 8.",
+        href: "/knowledge/camunda/camunda-7/java/",
+      },
+      {
+        q: "Camunda 7 Community Edition reached its end. What are a client's options?",
+        level: "senior",
+        a: "7.24 in October 2025 was the last minor release and the end of the Community Edition. Enterprise customers have support until April 2030, with paid extended support until April 2032. The options are to migrate to Camunda 8, to buy time with Enterprise support, or to move to a community fork such as Operaton or CIB seven. My advice depends on how much the client uses features that do not exist in Camunda 8, such as JUEL and shared transactions, and on how long the system has to live.",
+        listen: "Correct dates and a balanced view of migration versus forks.",
+        href: "/knowledge/camunda/camunda-7/after-eol/",
+      },
+    ],
+  },
+  {
+    title: "Migration from Camunda 7 to 8",
+    items: [
+      {
+        q: "What makes a Camunda 7 project hard to migrate?",
+        level: "mid",
+        a: "Code that relies on the engine's transaction, such as JavaDelegates that write to the same database, listeners with side effects, JUEL expressions and scripts that have to become FEEL or worker code, direct use of the engine's Java API or database, and long-running instances with state that has to be carried over. Models with features that Zeebe does not support also need changes. Projects that already use external tasks and simple expressions migrate much more easily.",
+        listen: "Concrete hotspots rather than a general statement that migration is hard.",
+        href: "/knowledge/camunda/migration/",
+      },
+      {
+        q: "How do you plan the migration of a system with thousands of running instances?",
+        level: "senior",
+        a: "I would first assess the models and code to know the effort, then convert the models and rewrite the glue code, and run both engines side by side for a while. New instances start on Camunda 8, and old instances either finish on Camunda 7, which is the simplest option when they are short, or are moved with the Data Migrator when they run for months. Each process is migrated separately, behind a routing layer, with a way back, and the cut-over is rehearsed before production.",
+        listen: "Drain or migrate, process by process, with a rollback plan.",
+        href: "/knowledge/camunda/migration/",
+      },
+    ],
+  },
+  {
+    title: "DMN and FEEL",
+    items: [
+      {
+        q: "What does the hit policy of a decision table mean? Give two examples.",
+        level: "junior",
+        a: "The hit policy says what happens when more than one rule matches. Unique (U) expects at most one matching rule and fails otherwise, which is a good check for tables where rules must not overlap. First (F) returns the first matching rule in order, which is useful for priority lists. Collect (C) returns all matches, optionally aggregated with sum, min, max or count, for example to add up surcharges.",
+        listen: "That the hit policy is a design choice that also serves as validation.",
+        href: "/knowledge/camunda/dmn/",
+      },
+      {
+        q: "Where do you use FEEL in Camunda 8?",
+        level: "mid",
+        a: "Almost everywhere an expression is needed: in conditions on sequence flows, in input and output mappings, in correlation keys, timer definitions, multi-instance collections, and in the input entries and output entries of DMN tables, where unary tests such as <code>&gt;= 18</code> or <code>\"A\", \"B\"</code> are written. Expressions start with <code>=</code> in BPMN attributes. FEEL replaces JUEL and scripts from Camunda 7 for most of this work, and it is null-safe, which avoids a whole category of errors.",
+        listen: "The breadth of FEEL in C8 and the difference between expressions and unary tests.",
+        href: "/knowledge/camunda/feel/",
+      },
+    ],
+  },
+  {
+    title: "Consulting scenarios",
+    items: [
+      {
+        q: "A team wants to put a REST call to a fast internal service into a separate microservice worker. Is it worth it?",
+        level: "senior",
+        a: "Not necessarily. The out-of-the-box REST connector can make the call without any code, and if there is mapping logic, an existing worker of the same domain can take it. A new deployable unit is worth it when the call has its own scaling, security or ownership requirements. I would ask who owns the integration and how it fails, and decide on that, not on the habit of one worker per task.",
+        listen: "Pragmatism: connectors, ownership and failure modes before architecture fashion.",
+        href: "/knowledge/camunda/camunda-8/integrations/",
+      },
+      {
+        q: "The business asks why automation has not made the process faster. Where do you look?",
+        level: "senior",
+        a: "I would look at where the time goes, not at the engine. Optimize or the exported data shows the duration of each step, and usually the long waits are in user tasks, in waiting for external parties, or in rework loops, not in automated steps. Then the question becomes a business one: which human steps can be removed, merged or decided by a DMN table, and which waits can be shortened by changing the agreement with the partner. Measuring before and after is part of the answer.",
+        listen: "Using data to find bottlenecks and treating automation as process improvement, not just technology.",
+        href: "/knowledge/camunda/camunda-8/optimize/",
+      },
+    ],
+  },
+]} />
+
+<Rule>
+In a good answer about Camunda, the word "because" appears more often than the name of a feature.
+</Rule>
+
+## How I use these questions
+
+In an interview I pick five or six questions across topics and levels and spend most of the time on follow-ups. For a developer the core is workers, errors and messages; for an architect it is partitions, idempotency, migration and the SaaS or Self-Managed decision; for a consultant the scenarios at the end matter most. What I look for is the same in every role: the candidate explains the mechanism behind the behaviour, admits what they do not know, and gives an example from a real project.
+
+The [Camunda 8 course](/knowledge/camunda/camunda-8/course/) and the [Camunda 7 course](/knowledge/camunda/camunda-7/course/) end each module with a short quiz, which is a good way to check the basics before working through these questions.

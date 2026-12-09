@@ -295,6 +295,7 @@ export default defineConfig({
 							translations: { pl: 'FEEL' },
 							items: [{ autogenerate: { directory: 'knowledge/camunda/feel' } }],
 						},
+						'knowledge/camunda/interview-questions',
 						'knowledge/camunda/cheat-sheets',
 						'knowledge/camunda/glossary',
 					],

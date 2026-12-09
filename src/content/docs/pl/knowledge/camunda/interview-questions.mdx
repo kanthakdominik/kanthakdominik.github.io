@@ -1,0 +1,305 @@
+---
+title: "Pytania rekrutacyjne"
+description: "Pytania o BPMN, Camundę 8, Camundę 7, DMN i FEEL, które zadaję albo które zadawano mnie na rozmowach o pracę przy projektach Camundy, z wzorcowymi odpowiedziami, tym, co pokazuje dobra odpowiedź, i linkami do rozdziałów, które wyjaśniają każdy temat."
+sidebar:
+  order: 19
+---
+
+import InterviewQuestions from '../../../../../components/InterviewQuestions.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+To pytania, których używam, gdy rozmawiam z kandydatami na programistów i architektów do projektów Camundy, oraz kilka takich, które zadawano mnie. Są pogrupowane tematycznie i oznaczone poziomem: pytania juniorskie sprawdzają, czy ktoś pracował z produktem, pytania na poziomie mid sprawdzają, czy rozumie, dlaczego produkt zachowuje się tak, a nie inaczej, a pytania seniorskie sprawdzają, czy potrafi podejmować decyzje projektowe i ich bronić. Odpowiedzi to krótkie wzorce napisane moimi słowami, a nie jedyne poprawne wersje; pod każdą jest to, na co zwracam uwagę, i link do rozdziału, który omawia temat dokładnie.
+
+Jeśli przygotowujesz się do rozmowy, przeczytaj pytanie, odpowiedz na głos, zanim rozwiniesz kartę, i porównaj. Jeśli prowadzisz rozmowę, traktuj pytanie jako punkt wyjścia i dopytuj o to, co powie kandydat: pytanie uzupełniające mówi więcej niż pierwsze.
+
+<InterviewQuestions groups={[
+  {
+    title: "BPMN i modelowanie",
+    items: [
+      {
+        q: "Czym różni się bramka wykluczająca od równoległej i co się stanie, gdy połączysz równoległe ścieżki bramką wykluczającą?",
+        level: "junior",
+        a: "Bramka wykluczająca wysyła token dokładnie jednym wychodzącym przepływem, pierwszym, którego warunek jest prawdziwy, a bramka równoległa wysyła token każdym wychodzącym przepływem, nie patrząc na warunki. Przy łączeniu ścieżek bramka równoległa czeka, aż dotrze token z każdego przepływu wejściowego, a bramka wykluczająca przepuszcza każdy przychodzący token od razu. Jeśli więc rozdzielisz bramką równoległą, a połączysz wykluczającą, czynność za połączeniem wykona się raz dla każdej gałęzi, co prawie zawsze jest błędem.",
+        listen: "Że kandydat myśli tokenami i zna zachowanie przy łączeniu, a nie tylko przy rozdzielaniu.",
+        href: "/pl/knowledge/bpmn/gateways/",
+      },
+      {
+        q: "Kiedy używasz bramki opartej na zdarzeniach zamiast zdarzeń brzegowych?",
+        level: "mid",
+        a: "Bramka oparta na zdarzeniach to punkt oczekiwania, w którym proces reaguje na to zdarzenie, które nastąpi pierwsze, na przykład odpowiedź albo upływ czasu, i nic innego w tym momencie nie pracuje. Zdarzenie brzegowe jest przypięte do czynności, która wykonuje pracę, i tę pracę przerywa albo jej towarzyszy. Jeśli nie ma czynności, do której można by je przypiąć, bo proces po prostu czeka, czystszym modelem jest bramka; jeśli zadanie trwa i zdarzenie może je anulować, lepsze jest zdarzenie brzegowe.",
+        listen: "Zrozumienie, że stanem oczekiwania jest sama bramka i że za nią mogą stać tylko zdarzenia przechwytujące.",
+        href: "/pl/knowledge/bpmn/gateways/",
+      },
+      {
+        q: "Kolega modeluje każde wywołanie systemu jako osobne zadanie serwisowe, czterdzieści zadań w jednym procesie. Co mu powiesz?",
+        level: "senior",
+        a: "Zapytałbym, które z tych kroków są ważne dla biznesu, a które potrzebują własnych ponowień, timeoutu albo monitorowania. Zadanie w modelu jest warte istnienia, gdy ktoś chce je zobaczyć w Operate, gdy może zawieść niezależnie i powinno być ponawiane osobno albo gdy proces na nie czeka. Kroki techniczne, które zawsze idą razem, na przykład odczyt klienta i mapowanie odpowiedzi, należą do jednego workera. Odwrotny błąd, jedno wielkie zadanie robiące wszystko, ukrywa awarie i czyni ponowienia niebezpiecznymi, więc odpowiedzią jest świadomie dobrana granularność, a nie najmniejsza ani największa.",
+        listen: "Kryterium granularności (widoczność, obsługa błędów, oczekiwanie) zamiast reguły o liczbie zadań.",
+        href: "/pl/knowledge/camunda/camunda-8/good-practices/",
+      },
+    ],
+  },
+  {
+    title: "Architektura Camundy 8",
+    items: [
+      {
+        q: "Z jakich głównych części składa się instalacja Camundy 8 i z którą z nich rozmawia Twoja aplikacja?",
+        level: "junior",
+        a: "Rdzeniem jest klaster orkiestracji: gatewaye przyjmujące żądania, brokery uruchamiające silnik Zeebe na partycjach oraz aplikacje webowe Operate, Tasklist i Admin. Wokół niego są drugi magazyn danych, środowisko konektorów, Camunda Hub do modelowania i wdrażania, Optimize i Management Identity. Aplikacja rozmawia wyłącznie z API klastra przez gateway, zwykle przez REST API albo SDK; nigdy nie łączy się bezpośrednio z brokerem ani z Elasticsearch.",
+        listen: "Że gateway jest jedynym wejściem, a aplikacje webowe czytają z drugiego magazynu.",
+        href: "/pl/knowledge/camunda/camunda-8/architecture/",
+      },
+      {
+        q: "Dlaczego Operate nie pokazuje instancji tuż po tym, jak API ją uruchomiło?",
+        level: "mid",
+        a: "Silnik trzyma swój stan w replikowanym logu i w RocksDB na brokerach. Operate, Tasklist i API wyszukiwania czytają z drugiego magazynu, do którego eksportery zapisują rekordy dopiero po ich przetworzeniu przez silnik. Ta kopia jest ostatecznie spójna i zwykle opóźnia się o mniej niż sekundę, pod obciążeniem bardziej. Wiarygodnym źródłem jest więc odpowiedź na komendę utworzenia, a nie natychmiastowy odczyt z wyszukiwania.",
+        listen: "Rozdzielenie strony komend i strony zapytań oraz praktyczną konsekwencję dla UI i testów.",
+        href: "/pl/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+      {
+        q: "Czym jest partycja i dlaczego liczbę partycji wybiera się na samym początku?",
+        level: "mid",
+        a: "Partycja to niezależny log z własnym liderem i replikami, a każda instancja procesu żyje na dokładnie jednej partycji przez całe życie. Partycje są jednostką równoległości: więcej partycji pozwala przetwarzać więcej instancji naraz i rozłożyć je na więcej brokerów. Liczbę ustala się przy tworzeniu klastra i nie zmienia się jej później bez zastanowienia, więc od początku trzeba ją dobrać do spodziewanych szczytów.",
+        listen: "Że instancja nigdy nie przechodzi między partycjami i że przepustowość rośnie z partycjami, a nie tylko z liczbą workerów.",
+        href: "/pl/knowledge/camunda/camunda-8/architecture/",
+      },
+      {
+        q: "Broker pada w chwili, gdy Twój worker kończy joba. Co może się stać i na co musi być gotowy Twój kod?",
+        level: "senior",
+        a: "Jeśli komenda nie została zatwierdzona przez większość replik, ginie, a worker dostaje błąd albo przekroczenie czasu; jeśli została zatwierdzona, nowy lider ją przetworzy, ale odpowiedź może nigdy nie dotrzeć do workera. Worker nie odróżni tych przypadków. Po krótkich wyborach partycja działa dalej, a job może zostać zakończony przez ponowienie, odrzucony, bo już jest zakończony, albo znów aktywowany po swoim timeoucie. Worker musi więc być idempotentny, a klient musi traktować odrzucenie zakończenia już zakończonego joba jako sukces.",
+        listen: "Semantykę zatwierdzania w Raft opisaną prostymi słowami i wniosek, że dostarczanie co najmniej raz wymaga idempotencji.",
+        href: "/pl/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+      {
+        q: "Klienci dostają RESOURCE_EXHAUSTED albo HTTP 429 i 503. Co to znaczy i co robisz?",
+        level: "senior",
+        a: "To backpressure: lider partycji jest na granicy możliwości i odrzuca nowe żądania, zamiast je kolejkować. Odrzucone żądania nie zostały zapisane, więc można je ponowić, a oficjalne SDK ponawiają z rosnącym opóźnieniem i ograniczają własną współbieżność. Jeśli zdarza się to tylko przy rzadkich szczytach, ponowienia wystarczą. Jeśli codziennie, klaster jest za mały albo zalewa go jeden klient, na przykład bardzo częstym odpytywaniem albo wsadem, który naraz uruchamia tysiące instancji, i rozwiązaniem są dodatkowe partycje, zasoby albo wygładzenie obciążenia.",
+        listen: "Odróżnienie chwilowego szczytu od problemu z rozmiarem klastra i wiedzę, że żądanie nie zostało przetworzone.",
+        href: "/pl/knowledge/camunda/camunda-8/architecture/record-flow/",
+      },
+    ],
+  },
+  {
+    title: "Programowanie i job workery",
+    items: [
+      {
+        q: "Czym jest job worker i jak dostaje pracę od silnika?",
+        level: "junior",
+        a: "Job worker to fragment Twojego kodu, który subskrybuje typ joba, na przykład <code>charge-card</code>. Gdy proces dochodzi do zadania serwisowego z tym typem, silnik tworzy joba, a worker go aktywuje, wykonuje pracę i kończy go albo zgłasza błąd. Workery dostają joby przez odpytywanie, z długim odpytywaniem, w którym żądanie czeka na nowe joby, albo przez streaming jobów, w którym silnik wypycha joby do podłączonych workerów. W Spring Boot jest to metoda z adnotacją <code>@JobWorker</code> ze startera Camunda Spring Boot.",
+        listen: "Że to nie silnik wywołuje workera, tylko worker prosi o pracę.",
+        href: "/pl/knowledge/camunda/camunda-8/development/",
+      },
+      {
+        q: "Czym jest timeout joba i co się dzieje, gdy worker go przekroczy?",
+        level: "mid",
+        a: "Gdy worker aktywuje joba, job jest zablokowany dla tego workera na czas timeoutu. Jeśli w tym czasie nie zostanie zakończony ani oznaczony jako nieudany, silnik zakłada, że worker padł, i znów udostępnia joba, więc może go pobrać inny worker albo ten sam. Jeśli pierwszy worker był tylko wolny, praca wykona się dwa razy. Timeout musi więc być dłuższy niż najwolniejsze realistyczne wykonanie, a długą pracę trzeba albo przedłużać, albo rozbić na wzorzec asynchroniczny z wiadomością.",
+        listen: "Związek między timeoutem a podwójnym wykonaniem.",
+        href: "/pl/knowledge/camunda/camunda-8/development/",
+      },
+      {
+        q: "Co zmieniło się dla programistów Javy między klientem Zeebe a klientem Camundy?",
+        level: "mid",
+        a: "Stary <code>ZeebeClient</code> i Spring Zeebe zostały oznaczone jako przestarzałe w 8.8 i usunięte w 8.10. Ich następcą jest <code>CamundaClient</code> ze starterem Camunda Spring Boot, który domyślnie używa REST API i obejmuje całe API klastra orkiestracji, łącznie z wyszukiwaniem i zadaniami użytkownika, a nie tylko komendy silnika. W testach Camunda Process Test zastąpił Zeebe Process Test. Migracja to głównie zmiana pakietów i adnotacji, ale to też dobry moment, żeby przejrzeć wartości domyślne, takie jak timeout workera i liczba jobów aktywowanych naraz.",
+        listen: "Znajomość zmian z 8.8 i 8.10 oraz tego, że REST jest domyślnym protokołem.",
+        href: "/pl/knowledge/camunda/camunda-8/whats-new/",
+      },
+      {
+        q: "Jak sprawić, żeby worker obciążający kartę płatniczą był idempotentny?",
+        level: "senior",
+        a: "Worker musi rozpoznać, że tę pracę dla danej sprawy już wykonał. Zwykle służy do tego klucz idempotencji stały dla sprawy, na przykład numer zamówienia albo klucz instancji procesu razem z elementem, wysyłany do operatora płatności albo zapisywany w mojej tabeli z ograniczeniem unikalności przed efektem ubocznym. Przy powtórzonym jobie worker znajduje klucz, pomija obciążenie i kończy joba zapisanym wynikiem. Jeśli system docelowy sam obsługuje klucze idempotencji, korzystam z tego zamiast z własnej tabeli.",
+        listen: "Konkretny klucz, który przetrwa ponowienia, i sprawdzanie go przed efektem ubocznym, a nie po nim.",
+        href: "/pl/knowledge/camunda/camunda-8/reliability/",
+      },
+    ],
+  },
+  {
+    title: "Błędy i niezawodność",
+    items: [
+      {
+        q: "Czym różni się oznaczenie joba jako nieudanego od rzucenia błędu BPMN?",
+        level: "junior",
+        a: "Oznaczenie joba jako nieudanego mówi, że coś poszło nie tak technicznie i może się udać przy kolejnej próbie, na przykład przekroczony czas odpowiedzi usługi. Silnik zmniejsza liczbę ponowień, ewentualnie odczekuje i tworzy incydent, gdy ponowień zabraknie. Rzucenie błędu BPMN mówi, że wystąpił wynik biznesowy, który model obsługuje, na przykład odrzucona karta; łapie go brzegowe zdarzenie błędu albo podproces zdarzeniowy i proces idzie dalej tą ścieżką. Jeśli nic nie złapie błędu, silnik tworzy incydent.",
+        listen: "Rozróżnienie błędów technicznych i biznesowych oraz to, co się dzieje, gdy zabraknie ponowień albo błąd nie zostanie złapany.",
+        href: "/pl/knowledge/camunda/camunda-8/reliability/",
+      },
+      {
+        q: "Instancja ma incydent. Jak go rozwiązujesz?",
+        level: "mid",
+        a: "Najpierw czytam komunikat incydentu w Operate, żeby zobaczyć, co i dlaczego zawiodło. Jeśli przyczyna była chwilowa albo została usunięta, na przykład system docelowy nie działał albo wdrożono poprawkę błędu, zwiększam liczbę ponowień joba i rozwiązuję incydent, a job wykonuje się znowu. Jeśli błędne są dane, najpierw poprawiam zmienne. Jeśli instancja w ogóle nie powinna iść dalej swoją ścieżką, używam modyfikacji instancji, żeby przesunąć token, albo ją anuluję. Dla wielu instancji z tym samym incydentem używam operacji wsadowej.",
+        listen: "Usunięcie przyczyny przed ponowieniem i znajomość narzędzi od pojedynczego ponowienia po modyfikację i operacje wsadowe.",
+        href: "/pl/knowledge/camunda/camunda-8/operate/",
+      },
+      {
+        q: "Jak zaprojektować proces dla systemu zewnętrznego, który bywa niedostępny przez kilka godzin?",
+        level: "senior",
+        a: "Krótkie ponowienia z odstępem pokrywają sekundy i minuty, ale wielogodzinna awaria nie powinna kończyć się tysiącami incydentów. Dałbym jobowi wystarczająco dużo ponowień z rosnącym odstępem, a dłuższe przestoje zamodelował jawnie: po wyczerpaniu ponowień złapać błąd techniczny, poczekać na timerze i wrócić, albo odłożyć sprawę do zadania użytkownika, w którym ktoś zdecyduje. Zadbałbym też, żeby workery nie zasypywały systemu żądaniami, i monitorował liczbę czekających jobów, żeby zespół utrzymania dowiedział się o awarii przed biznesem.",
+        listen: "Wybór między ponowieniami silnika, zamodelowanym oczekiwaniem i eskalacją do człowieka zależnie od długości awarii.",
+        href: "/pl/knowledge/camunda/camunda-8/reliability/",
+      },
+    ],
+  },
+  {
+    title: "Dane, wiadomości i timery",
+    items: [
+      {
+        q: "Jak zmienne przepływają między jobem a procesem i dlaczego dane powinny być małe?",
+        level: "junior",
+        a: "Worker dostaje zmienne, których potrzebuje, najlepiej tylko te, o które prosi, i zwraca nowe albo zmienione zmienne, gdy kończy joba. Bez mapowań wyjściowych są one scalane z instancją procesu; z mapowaniami decydujesz dokładnie, które zostają i pod jaką nazwą. Każda zmienna jest częścią replikowanego logu i każdego eksportowanego rekordu, więc duże dokumenty spowalniają każdy krok i zapełniają drugi magazyn. Duże dane trzymaj gdzie indziej, a w procesie tylko odnośnik.",
+        listen: "Pobieranie tylko potrzebnych zmiennych, mapowania wyjściowe i koszt dużych danych w silniku opartym na logu.",
+        href: "/pl/knowledge/camunda/camunda-8/modelling/",
+      },
+      {
+        q: "Jak działa korelacja wiadomości w Camundzie 8 i co się dzieje, gdy wiadomość przyjdzie, zanim proces zacznie na nią czekać?",
+        level: "mid",
+        a: "Wiadomość ma nazwę i klucz korelacji, a instancja procesu czekająca na zdarzeniu przechwytującym wiadomość otwiera subskrypcję z tą samą nazwą i kluczem obliczonym ze swoich zmiennych. Gdy oba się zgadzają, wiadomość zostaje skorelowana. Opublikowana wiadomość może mieć czas życia i przez ten czas jest buforowana, więc instancja, która dotrze do zdarzenia chwilę później, nadal ją dostanie. Przy czasie życia równym zero wiadomość, która nie zastanie czekającej subskrypcji, przepada. Identyfikator wiadomości zapobiega dwukrotnej publikacji tej samej wiadomości, dopóki pierwsza jest buforowana.",
+        listen: "Nazwa plus klucz, buforowanie z czasem życia i wyścig między procesem a nadawcą.",
+        href: "/pl/knowledge/camunda/camunda-8/modelling/",
+      },
+      {
+        q: "Proces ma przypominać klientowi co trzy dni, najwyżej trzy razy, i przestać, gdy klient odpowie. Jak to zamodelujesz?",
+        level: "mid",
+        a: "Zadanie oczekujące albo bramka oparta na zdarzeniach dostaje nieprzerywające brzegowe zdarzenie czasowe z cyklem takim jak <code>R3/P3D</code>, które uruchamia się trzy razy co trzy dni i wysyła przypomnienie własną ścieżką. Odpowiedź to wiadomość, która kończy oczekiwanie. Gdy odpowiedź nadejdzie, czynność się kończy, a timer zostaje anulowany razem z nią, więc kolejnych przypomnień już nie ma. Po trzecim przypomnieniu przerywający timer albo osobna ścieżka eskalacji decyduje, co zrobić, jeśli klient nigdy nie odpowie.",
+        listen: "Timery przerywające i nieprzerywające oraz cykle ISO 8601.",
+        href: "/pl/knowledge/bpmn/events/",
+      },
+    ],
+  },
+  {
+    title: "Testowanie",
+    items: [
+      {
+        q: "Jak automatycznie testujesz proces w Camundzie 8?",
+        level: "mid",
+        a: "Camunda Process Test uruchamia silnik w procesie testu albo w kontenerze Testcontainers, wdraża model i pozwala w teście uruchamiać instancje, kończyć joby albo podstawiać zaślepki workerów, publikować wiadomości i sprawdzać ścieżkę oraz zmienne. Każdy proces testuję jako jednostkę z zaślepionymi workerami dla głównych ścieżek i ścieżek błędów, a workery osobno, jak zwykły kod. Mniejsza liczba testów integracyjnych sprawdza, czy prawdziwe workery i proces do siebie pasują.",
+        listen: "Oddzielenie testów procesu od testów workerów i testowanie ścieżek błędów, nie tylko szczęśliwej ścieżki.",
+        href: "/pl/knowledge/camunda/camunda-8/testing/",
+      },
+      {
+        q: "Twój test procesu losowo nie przechodzi, bo asercja widzi stary stan. Dlaczego i jak to naprawić?",
+        level: "senior",
+        a: "Asercje, które czytają przez API wyszukiwania, widzą drugi magazyn, aktualizowany asynchronicznie po tym, jak silnik przetworzy komendę. Test, który czyta raz tuż po akcji, czasem wygrywa ten wyścig, a czasem przegrywa. Rozwiązaniem są asercje z czekaniem, które w Camunda Process Test ponawiają odczyt, aż pojawi się oczekiwany stan albo minie limit czasu, a nigdy stałe uśpienia w teście.",
+        listen: "Powiązanie niestabilnych testów z ostateczną spójnością.",
+        href: "/pl/knowledge/camunda/camunda-8/testing/",
+      },
+    ],
+  },
+  {
+    title: "Utrzymanie i wdrożenie",
+    items: [
+      {
+        q: "Co się dzieje z działającymi instancjami, gdy wdrażasz nową wersję procesu?",
+        level: "junior",
+        a: "Działające instancje zostają na wersji, z którą wystartowały, a nowej wersji używają tylko nowe instancje, chyba że przy starcie wskazano wersję. Jeśli działające instancje muszą się przenieść, na przykład żeby skorzystać z poprawionego kroku, migruje się je jawnie przez migrację instancji w Operate albo przez API, z mapowaniem starych elementów na nowe.",
+        listen: "Że samo wdrożenie nigdy nie zmienia działających instancji.",
+        href: "/pl/knowledge/camunda/camunda-8/operate/",
+      },
+      {
+        q: "Co monitorujesz w klastrze Camundy 8 w wersji Self-Managed?",
+        level: "senior",
+        a: "Po stronie silnika: backpressure i odrzucone żądania, opóźnienie przetwarzania, liczbę otwartych jobów według typu, incydenty oraz zdrowie partycji i to, kto jest ich liderem. Po stronie eksportu: pozycję eksportera w porównaniu z pozycją logu, bo zablokowany eksporter w końcu zapełnia dyski brokerów, oraz zdrowie drugiego magazynu. Po stronie infrastruktury: zajętość dysków brokerów, pamięć i CPU. Dodałbym też metryki biznesowe, na przykład liczbę uruchomionych i zakończonych instancji na godzinę, bo pokazują problemy, których metryki techniczne nie widzą.",
+        listen: "Opóźnienie eksportera i zajętość dysków, klasyczne przyczyny awarii, obok oczywistych metryk.",
+        href: "/pl/knowledge/camunda/camunda-8/deployment/",
+      },
+      {
+        q: "SaaS czy Self-Managed: jak doradzasz klientowi?",
+        level: "senior",
+        a: "Zaczynam od ograniczeń, a nie od funkcji: gdzie mogą być przechowywane dane, czy organizacja potrafi utrzymać stanowy system rozproszony na Kubernetesie z kopiami zapasowymi, aktualizacjami i dyżurami oraz na co pozwala licencja. SaaS zdejmuje większość pracy utrzymaniowej i jest wyborem domyślnym, gdy dane mogą opuścić firmę. Self-Managed wybiera się, gdy wymagają tego regulacje albo zasady sieciowe, albo gdy organizacja ma już silny zespół platformowy. Produkcyjne Self-Managed wymaga licencji Enterprise od wersji 8.6, co z wielu dyskusji usuwa argument ceny.",
+        listen: "Pytanie najpierw o ograniczenia i znajomość zmiany licencji.",
+        href: "/pl/knowledge/camunda/decision-guide/",
+      },
+    ],
+  },
+  {
+    title: "Camunda 7",
+    items: [
+      {
+        q: "Co robi asyncBefore w Camundzie 7 i gdzie go ustawiasz?",
+        level: "mid",
+        a: "Camunda 7 wykonuje proces w wątku i transakcji bazodanowej wywołującego, aż dojdzie do stanu oczekiwania. <code>asyncBefore</code> dodaje stan oczekiwania przed czynnością: bieżąca transakcja się zatwierdza, a job executor kontynuuje od tego miejsca w nowej transakcji. Ustawiam go przed czynnościami, które wywołują systemy zewnętrzne, żeby błąd cofał tylko do tego punktu i był ponawiany przez job executor, oraz na bramkach łączących równoległe ścieżki, żeby ograniczyć konflikty optimistic locking. Bez niego wyjątek może cofnąć cały proces do ostatniego stanu oczekiwania, czasem aż do startu.",
+        listen: "Granice transakcji i ich wpływ na ponowienia i wycofania.",
+        href: "/pl/knowledge/camunda/camunda-7/transactions/",
+      },
+      {
+        q: "JavaDelegate czy external task: co wolisz i dlaczego?",
+        level: "mid",
+        a: "JavaDelegate działa wewnątrz silnika, w jego transakcji, co jest proste i szybkie, ale wiąże kod z wdrożeniem silnika i może go blokować. External task pobiera i blokuje osobny worker, tak jak job w Camundzie 8, co rozdziela kod, pozwala używać innych języków i skalować, a późniejszą migrację do Camundy 8 bardzo ułatwia. W nowym kodzie na Camundzie 7 wolę external tasks, chyba że praca naprawdę musi współdzielić transakcję silnika.",
+        listen: "Kompromisy i świadomość, że external tasks są pomostem do Camundy 8.",
+        href: "/pl/knowledge/camunda/camunda-7/java/",
+      },
+      {
+        q: "Community Edition Camundy 7 dobiegła końca. Jakie opcje ma klient?",
+        level: "senior",
+        a: "Wersja 7.24 z października 2025 była ostatnim wydaniem minor i końcem Community Edition. Klienci Enterprise mają wsparcie do kwietnia 2030, a płatne wsparcie rozszerzone do kwietnia 2032. Opcje to migracja do Camundy 8, kupienie czasu wsparciem Enterprise albo przejście na fork społecznościowy, taki jak Operaton czy CIB seven. Moja rada zależy od tego, jak mocno klient korzysta z funkcji, których w Camundzie 8 nie ma, takich jak JUEL i współdzielone transakcje, oraz od tego, jak długo system ma jeszcze żyć.",
+        listen: "Poprawne daty i wyważone spojrzenie na migrację i forki.",
+        href: "/pl/knowledge/camunda/camunda-7/after-eol/",
+      },
+    ],
+  },
+  {
+    title: "Migracja z Camundy 7 do 8",
+    items: [
+      {
+        q: "Co utrudnia migrację projektu na Camundzie 7?",
+        level: "mid",
+        a: "Kod, który polega na transakcji silnika, na przykład JavaDelegate zapisujące do tej samej bazy, listenery z efektami ubocznymi, wyrażenia JUEL i skrypty, które muszą stać się FEEL albo kodem workera, bezpośrednie korzystanie z Java API silnika albo z jego bazy oraz długo żyjące instancje, których stan trzeba przenieść. Zmian wymagają też modele z elementami, których Zeebe nie obsługuje. Projekty, które już używają external tasks i prostych wyrażeń, migruje się dużo łatwiej.",
+        listen: "Konkretne trudne miejsca zamiast ogólnego stwierdzenia, że migracja jest trudna.",
+        href: "/pl/knowledge/camunda/migration/",
+      },
+      {
+        q: "Jak zaplanujesz migrację systemu z tysiącami działających instancji?",
+        level: "senior",
+        a: "Najpierw oceniłbym modele i kod, żeby znać nakład pracy, potem przekonwertował modele i przepisał kod łączący, a przez jakiś czas utrzymywał oba silniki równolegle. Nowe instancje startują na Camundzie 8, a stare albo kończą się na Camundzie 7, co jest najprostsze, gdy są krótkie, albo przenosi się je Data Migratorem, gdy trwają miesiącami. Każdy proces migruje się osobno, za warstwą kierującą ruch, z drogą powrotu, a przełączenie ćwiczy się przed produkcją.",
+        listen: "Wygaszanie albo migracja, proces po procesie, z planem wycofania.",
+        href: "/pl/knowledge/camunda/migration/",
+      },
+    ],
+  },
+  {
+    title: "DMN i FEEL",
+    items: [
+      {
+        q: "Co oznacza hit policy tabeli decyzyjnej? Podaj dwa przykłady.",
+        level: "junior",
+        a: "Hit policy mówi, co się dzieje, gdy pasuje więcej niż jedna reguła. Unique (U) oczekuje najwyżej jednej pasującej reguły i w przeciwnym razie zgłasza błąd, co dobrze sprawdza tabele, w których reguły nie mogą się nakładać. First (F) zwraca pierwszą pasującą regułę w kolejności, co przydaje się przy listach priorytetów. Collect (C) zwraca wszystkie dopasowania, opcjonalnie zagregowane przez sumę, minimum, maksimum albo liczbę, na przykład żeby zsumować dopłaty.",
+        listen: "Że hit policy to decyzja projektowa, która przy okazji służy walidacji.",
+        href: "/pl/knowledge/camunda/dmn/",
+      },
+      {
+        q: "Gdzie używasz FEEL w Camundzie 8?",
+        level: "mid",
+        a: "Prawie wszędzie, gdzie potrzebne jest wyrażenie: w warunkach na przepływach, w mapowaniach wejściowych i wyjściowych, w kluczach korelacji, definicjach timerów, kolekcjach wielu instancji oraz w wejściach i wyjściach tabel DMN, gdzie pisze się testy jednoargumentowe, takie jak <code>&gt;= 18</code> albo <code>\"A\", \"B\"</code>. W atrybutach BPMN wyrażenia zaczynają się od <code>=</code>. FEEL zastępuje JUEL i skrypty z Camundy 7 w większości tych zastosowań i jest odporny na wartości null, co eliminuje całą kategorię błędów.",
+        listen: "Szeroki zakres FEEL w C8 i różnicę między wyrażeniami a testami jednoargumentowymi.",
+        href: "/pl/knowledge/camunda/feel/",
+      },
+    ],
+  },
+  {
+    title: "Scenariusze doradcze",
+    items: [
+      {
+        q: "Zespół chce wydzielić wywołanie REST do szybkiej usługi wewnętrznej do osobnego mikroserwisu z workerem. Czy warto?",
+        level: "senior",
+        a: "Niekoniecznie. Gotowy konektor REST wykona wywołanie bez kodu, a jeśli potrzebna jest logika mapowania, może ją przejąć istniejący worker z tej samej domeny. Nowa jednostka wdrożeniowa ma sens, gdy wywołanie ma własne wymagania co do skalowania, bezpieczeństwa albo właściciela. Zapytałbym, kto jest właścicielem integracji i jak ona zawodzi, i na tej podstawie zdecydował, a nie z przyzwyczajenia „jeden worker na zadanie”.",
+        listen: "Pragmatyzm: konektory, własność i sposoby awarii przed modą architektoniczną.",
+        href: "/pl/knowledge/camunda/camunda-8/integrations/",
+      },
+      {
+        q: "Biznes pyta, dlaczego automatyzacja nie przyspieszyła procesu. Gdzie szukasz?",
+        level: "senior",
+        a: "Szukałbym tego, gdzie ucieka czas, a nie w silniku. Optimize albo eksportowane dane pokazują czas każdego kroku, a długie oczekiwania są zwykle w zadaniach użytkownika, w czekaniu na strony zewnętrzne albo w pętlach poprawek, nie w krokach automatycznych. Wtedy pytanie staje się biznesowe: które kroki ludzkie można usunąć, połączyć albo oddać tabeli DMN i które oczekiwania można skrócić, zmieniając umowę z partnerem. Częścią odpowiedzi jest pomiar przed zmianą i po niej.",
+        listen: "Szukanie wąskich gardeł w danych i traktowanie automatyzacji jako ulepszania procesu, a nie tylko technologii.",
+        href: "/pl/knowledge/camunda/camunda-8/optimize/",
+      },
+    ],
+  },
+]} />
+
+<Rule>
+W dobrej odpowiedzi o Camundzie słowo „bo” pada częściej niż nazwa funkcji.
+</Rule>
+
+## Jak korzystam z tych pytań
+
+Na rozmowie wybieram pięć albo sześć pytań z różnych tematów i poziomów, a większość czasu poświęcam na pytania uzupełniające. U programisty rdzeniem są workery, błędy i wiadomości; u architekta partycje, idempotencja, migracja i wybór między SaaS a Self-Managed; u konsultanta najważniejsze są scenariusze na końcu. W każdej roli szukam tego samego: kandydat wyjaśnia mechanizm stojący za zachowaniem, przyznaje się do tego, czego nie wie, i podaje przykład z prawdziwego projektu.
+
+[Kurs Camundy 8](/pl/knowledge/camunda/camunda-8/course/) i [kurs Camundy 7](/pl/knowledge/camunda/camunda-7/course/) kończą każdy moduł krótkim quizem, który dobrze sprawdza podstawy przed tymi pytaniami.
