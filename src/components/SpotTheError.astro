@@ -1,0 +1,285 @@
+---
+/**
+ * "Spot the error": each puzzle shows a BPMN model with one modelling mistake. The reader clicks
+ * the element they suspect. A click on one of `errors` (or the third miss) reveals the answer:
+ * the elements are marked, the explanation appears, and the corrected model can be shown.
+ * Texts are passed from the page.
+ *
+ *   <SpotTheError puzzles={[{ src: '/diagrams/bpmn/parallel-deadlock.bpmn',
+ *     fixed: '/diagrams/bpmn/parallel-deadlock-fixed.bpmn', title: '...', hint: '...',
+ *     errors: ['Join'], explain: '...', more: { href: '/knowledge/...', label: '...' } }]} />
+ */
+interface Puzzle {
+	src: string;
+	fixed?: string;
+	title: string;
+	hint: string;
+	errors: string[];
+	explain: string;
+	more?: { href: string; label: string };
+}
+interface Props {
+	puzzles: Puzzle[];
+	height?: string;
+}
+const { puzzles, height = '320px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { n: 'Model', of: 'z', found: 'Znalezione', prev: 'Poprzedni', next: 'Następny', give: 'Pokaż odpowiedź', showFixed: 'Pokaż poprawiony model', showWrong: 'Pokaż model z błędem', miss: 'To nie ten element. Spróbuj jeszcze raz.', missLast: 'Pokazuję odpowiedź.', hit: 'Tak, to tutaj.', revealed: 'Odpowiedź:' }
+	: { n: 'Model', of: 'of', found: 'Found', prev: 'Previous', next: 'Next', give: 'Show the answer', showFixed: 'Show the corrected model', showWrong: 'Show the model with the mistake', miss: 'Not this element. Try again.', missLast: 'Here is the answer.', hit: 'Yes, this is it.', revealed: 'Answer:' };
+---
+
+<spot-the-error data-puzzles={JSON.stringify(puzzles)} data-t={JSON.stringify(t)}>
+	<div class="se not-content">
+		<div class="se-head">
+			<span>{t.n} <b class="se-i">1</b> {t.of} {puzzles.length}</span>
+			<span class="se-title"></span>
+			<span class="se-found">{t.found}: <b>0</b></span>
+		</div>
+		<p class="se-hint"></p>
+		<div class="se-canvas" style={`height: ${height}`}></div>
+		<div class="se-body">
+			<p class="se-feedback" aria-live="polite"></p>
+			<div class="se-explain" hidden></div>
+			<div class="se-nav">
+				<button type="button" data-nav="prev">{t.prev}</button>
+				<button type="button" data-nav="give">{t.give}</button>
+				<button type="button" data-nav="fixed" hidden>{t.showFixed}</button>
+				<button type="button" data-nav="next">{t.next}</button>
+			</div>
+		</div>
+	</div>
+</spot-the-error>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+
+	interface P {
+		src: string;
+		fixed?: string;
+		title: string;
+		hint: string;
+		errors: string[];
+		explain: string;
+		more?: { href: string; label: string };
+	}
+	type State = { misses: number; solved: boolean; found: boolean };
+
+	class SpotTheErrorElement extends HTMLElement {
+		private ps: P[] = [];
+		private st: State[] = [];
+		private i = 0;
+		private viewer: any;
+		private showingFixed = false;
+		private t: Record<string, string> = {};
+
+		connectedCallback() {
+			this.ps = JSON.parse(this.dataset.puzzles ?? '[]');
+			this.t = JSON.parse(this.dataset.t ?? '{}');
+			this.st = this.ps.map(() => ({ misses: 0, solved: false, found: false }));
+			this.viewer = new NavigatedViewer({ container: this.querySelector<HTMLElement>('.se-canvas')! });
+			this.viewer.get('eventBus').on('element.click', (e: any) => this.click(e.element));
+			this.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
+				b.addEventListener('click', () => {
+					const a = b.dataset.nav;
+					if (a === 'prev') this.show(this.i - 1);
+					if (a === 'next') this.show(this.i + 1);
+					if (a === 'give') this.reveal(false);
+					if (a === 'fixed') this.toggleFixed();
+				}),
+			);
+			const io = new IntersectionObserver((e) => {
+				if (e.some((x) => x.isIntersecting)) {
+					io.disconnect();
+					this.show(0);
+				}
+			}, { rootMargin: '300px' });
+			io.observe(this);
+		}
+
+		private async load(src: string) {
+			const res = await fetch(src);
+			await this.viewer.importXML(await res.text());
+			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
+		}
+
+		private async show(i: number) {
+			if (i < 0 || i >= this.ps.length) return;
+			this.i = i;
+			this.showingFixed = false;
+			const p = this.ps[i];
+			this.q('.se-i').textContent = String(i + 1);
+			this.q('.se-title').textContent = p.title;
+			this.q('.se-hint').textContent = p.hint;
+			this.q('.se-feedback').textContent = '';
+			await this.load(p.src);
+			this.paint();
+		}
+
+		private q(s: string) {
+			return this.querySelector<HTMLElement>(s)!;
+		}
+
+		private click(el: any) {
+			const st = this.st[this.i];
+			if (st.solved || this.showingFixed) return;
+			const target = el.labelTarget ?? el;
+			const canvas = this.viewer.get('canvas');
+			if (target === canvas.getRootElement()) return;
+			if (this.ps[this.i].errors.includes(target.id)) {
+				st.found = true;
+				this.reveal(true);
+				return;
+			}
+			st.misses++;
+			canvas.addMarker(target.id, 'se-miss');
+			setTimeout(() => {
+				if (this.viewer.get('elementRegistry').get(target.id)) canvas.removeMarker(target.id, 'se-miss');
+			}, 900);
+			if (st.misses >= 3) {
+				this.q('.se-feedback').textContent = this.t.missLast;
+				this.reveal(false);
+			} else {
+				this.q('.se-feedback').textContent = this.t.miss;
+			}
+		}
+
+		private reveal(found: boolean) {
+			const st = this.st[this.i];
+			st.solved = true;
+			if (found) this.q('.se-feedback').textContent = this.t.hit;
+			this.paint();
+		}
+
+		private async toggleFixed() {
+			const p = this.ps[this.i];
+			if (!p.fixed) return;
+			this.showingFixed = !this.showingFixed;
+			await this.load(this.showingFixed ? p.fixed : p.src);
+			this.paint();
+		}
+
+		private paint() {
+			const p = this.ps[this.i];
+			const st = this.st[this.i];
+			const canvas = this.viewer.get('canvas');
+			const registry = this.viewer.get('elementRegistry');
+			if (st.solved && !this.showingFixed) for (const id of p.errors) if (registry.get(id)) canvas.addMarker(id, 'se-err');
+			const ex = this.q('.se-explain');
+			ex.hidden = !st.solved;
+			ex.innerHTML = '';
+			if (st.solved) {
+				const strong = document.createElement('strong');
+				strong.textContent = this.t.revealed + ' ';
+				ex.append(strong, p.explain);
+				if (p.more) {
+					const a = document.createElement('a');
+					a.href = p.more.href;
+					a.textContent = p.more.label;
+					ex.append(' ', a);
+				}
+			}
+			const fixedBtn = this.q('[data-nav="fixed"]');
+			fixedBtn.hidden = !st.solved || !p.fixed;
+			fixedBtn.textContent = this.showingFixed ? this.t.showWrong : this.t.showFixed;
+			(this.q('[data-nav="give"]') as HTMLButtonElement).hidden = st.solved;
+			(this.q('[data-nav="prev"]') as HTMLButtonElement).disabled = this.i === 0;
+			(this.q('[data-nav="next"]') as HTMLButtonElement).disabled = this.i === this.ps.length - 1;
+			this.q('.se-found b').textContent = String(this.st.filter((s) => s.found).length);
+		}
+	}
+
+	if (!customElements.get('spot-the-error')) customElements.define('spot-the-error', SpotTheErrorElement);
+</script>
+
+<style>
+	.se {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		background: var(--fj-card, var(--sl-color-bg));
+	}
+	.se-head {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.5rem 0.9rem;
+		background: var(--sl-color-gray-6);
+		font-size: var(--sl-text-sm);
+	}
+	.se-title {
+		flex: 1;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.se-hint {
+		margin: 0;
+		padding: 0.6rem 0.9rem;
+		color: var(--sl-color-gray-2);
+	}
+	.se-canvas {
+		background: #fff;
+		color: #000;
+		border-top: 1px solid var(--sl-color-gray-5);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		cursor: crosshair;
+	}
+	.se-canvas :global(.djs-element) {
+		cursor: pointer;
+	}
+	.se-canvas :global(.se-miss .djs-visual > :nth-child(1)) {
+		stroke: #9c9eea !important;
+		stroke-width: 4px !important;
+	}
+	.se-canvas :global(.se-err .djs-visual > :nth-child(1)) {
+		stroke: #5ec2af !important;
+		stroke-width: 4px !important;
+	}
+	.se-canvas :global(.se-err.djs-shape .djs-visual > :nth-child(1)) {
+		fill: #e2f5f1 !important;
+	}
+	.se-body {
+		padding: 0.75rem 0.9rem;
+	}
+	.se-feedback {
+		margin: 0;
+		min-height: 1.5em;
+		color: var(--sl-color-gray-2);
+	}
+	.se-explain {
+		margin-top: 0.5rem;
+		padding: 0.6rem 0.8rem;
+		border-inline-start: 3px solid var(--fj-a);
+		border-radius: 0.25rem;
+		background: var(--fj-a-low);
+	}
+	.se-explain :global(a) {
+		color: var(--fj-p-text);
+	}
+	.se-nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.75rem;
+	}
+	.se-nav button {
+		padding: 0.25rem 0.75rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		cursor: pointer;
+	}
+	.se-nav button[data-nav='fixed'] {
+		border-color: var(--fj-a);
+	}
+	.se-nav button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+</style>

@@ -1,0 +1,86 @@
+---
+title: "Znajdź błąd"
+description: "Osiem modeli BPMN, w każdym jeden typowy błąd modelowania: kliknij podejrzany element, przeczytaj, dlaczego jest zły, i porównaj z poprawionym modelem."
+sidebar:
+  order: 7
+---
+
+import SpotTheError from '../../../../components/SpotTheError.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Każdy model poniżej zawiera jeden błąd, który widziałem w prawdziwych projektach, zwykle więcej niż raz. Część z nich psuje proces w czasie działania, inne tylko utrudniają czytanie albo zmianę modelu, ale wszystkie łatwo przeoczyć podczas przeglądu, bo diagram nadal wygląda porządnie. Twoje zadanie to znaleźć problem. Przeczytaj krótki opis, a potem kliknij element, który uważasz za błędny. Trafne kliknięcie odsłania wyjaśnienie; po trzech chybionych odpowiedź i tak się pokaże. Gdy odpowiedź jest widoczna, możesz przełączyć się na poprawiony model i porównać oba.
+
+Zagadki pochodzą z rozdziału o [antywzorcach](/pl/knowledge/bpmn/anti-patterns/), gdzie każdy błąd jest omówiony dokładniej.
+
+<SpotTheError puzzles={[
+	{
+		src: '/diagrams/bpmn/parallel-deadlock-pl.bpmn', fixed: '/diagrams/bpmn/parallel-deadlock-fixed-pl.bpmn',
+		title: 'Zamówienie, które się nie kończy',
+		hint: 'Część zamówień na produkcji pozostaje aktywna tygodniami i nikt nie dostaje błędu. Który element je zatrzymuje?',
+		errors: ['Join'],
+		explain: 'Bramka równoległa czeka na token z obu gałęzi, ale bramka wykluczająca przed nią wysyła tylko jeden. Każda instancja, która dojdzie do złączenia, zostaje tam na dobre. Wybór otwarty bramką wykluczającą trzeba zamknąć scaleniem wykluczającym.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Błędy w przepływie' },
+	},
+	{
+		src: '/diagrams/bpmn/missing-synchronisation-pl.bpmn', fixed: '/diagrams/bpmn/missing-synchronisation-fixed-pl.bpmn',
+		title: 'Dwie paczki za jedno zamówienie',
+		hint: 'Klienci skarżą się, że dostają zamówienie dwa razy. Znajdź element, który do tego dopuszcza.',
+		errors: ['Merge'],
+		explain: 'Bramka wykluczająca nie czeka: przepuszcza każdy z dwóch tokenów z równoległych sprawdzeń, więc wszystko za nią wykonuje się dwa razy. Dwie równoległe gałęzie trzeba złączyć bramką równoległą.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Błędy w przepływie' },
+	},
+	{
+		src: '/diagrams/bpmn/gateway-as-task-wrong-pl.bpmn', fixed: '/diagrams/bpmn/gateway-as-task-right-pl.bpmn',
+		title: 'Kto sprawdza limit kredytowy?',
+		hint: 'Programista pyta, który job worker ma sprawdzić limit kredytowy, i nikt nie potrafi wskazać kroku. Gdzie ukryła się praca?',
+		errors: ['Gw'],
+		explain: 'Bramka tylko kieruje token na podstawie danych, które już istnieją; nie wykonuje pracy i nie może wywołać usługi. „Sprawdź limit kredytowy” to zadanie, które daje wynik, a bramka za nim powinna zadać pytanie o ten wynik, na przykład „W ramach limitu?”.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Błędy w przepływie' },
+	},
+	{
+		src: '/diagrams/bpmn/signal-for-message-wrong-pl.bpmn', fixed: '/diagrams/bpmn/signal-for-message-right-pl.bpmn',
+		title: 'Jedna płatność, tysiąc wysyłek',
+		hint: 'Gdy jeden klient zapłaci, wysyłane jest każde czekające zamówienie. Który element za to odpowiada?',
+		errors: ['Paid'],
+		explain: 'Zdarzenie oczekujące jest sygnałem, a sygnał to rozgłoszenie: dociera do każdej instancji, która na niego czeka. Płatność należy do jednego zamówienia, więc musi być wiadomością, korelowaną kluczem, na przykład numerem zamówienia.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Błędy w zdarzeniach' },
+	},
+	{
+		src: '/diagrams/bpmn/error-as-outcome-wrong-pl.bpmn', fixed: '/diagrams/bpmn/error-as-outcome-right-pl.bpmn',
+		title: 'Odrzucenie, które wygląda jak awaria',
+		hint: 'Raporty liczą każdy odrzucony wniosek jako błąd techniczny. Który element je myli?',
+		errors: ['Err'],
+		explain: 'Odrzucenie to zwykły wynik biznesowy, a nie błąd. Zamodelowanie go jako zdarzenia brzegowego błędu chowa zwykłą decyzję w ścieżce wyjątku. Ocena powinna zwrócić wynik, a bramka wykluczająca powinna rozdzielić wnioski przyjęte i odrzucone.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Błędy w zdarzeniach' },
+	},
+	{
+		src: '/diagrams/bpmn/noise-events-wrong-pl.bpmn', fixed: '/diagrams/bpmn/noise-events-right-pl.bpmn',
+		title: 'Zdarzenia, które nic nie mówią',
+		hint: 'Model ma więcej symboli, niż potrzebuje. Kliknij jeden z elementów, które nie wnoszą znaczenia.',
+		errors: ['E1', 'E2'],
+		explain: 'Zdarzenia pośrednie takie jak „Dane pobrane” czy „Krok 2 gotowy” tylko powtarzają, że poprzednie zadanie się skończyło, co mówi już przepływ sekwencji. Wydłużają model i sugerują, że coś się tam dzieje. Zdarzenie kamienia milowego warto zostawić tylko wtedy, gdy oznacza stan ważny dla biznesu albo taki, który ktoś mierzy.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Błędy w zdarzeniach' },
+	},
+	{
+		src: '/diagrams/bpmn/one-pool-wrong-pl.bpmn', fixed: '/diagrams/bpmn/one-pool-right-pl.bpmn',
+		title: 'Wszyscy w jednej puli',
+		hint: 'Proces udaje, że steruje tym, co robią klient i przewoźnik. Gdzie model się myli?',
+		errors: ['LCustomer', 'LCarrier'],
+		explain: 'Tory są dla ról wewnątrz jednej organizacji, którą koordynuje jeden proces. Klient i przewoźnik to niezależni uczestnicy; nikt nie może przydzielać im zadań. Należą do osobnych pul, połączonych ze sklepem przepływami wiadomości.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/collaboration-mistakes/', label: 'Błędy we współpracy' },
+	},
+	{
+		src: '/diagrams/bpmn/lanes-as-phases-wrong-pl.bpmn', fixed: '/diagrams/bpmn/lanes-as-phases-right-pl.bpmn',
+		title: 'Tory, które mierzą czas',
+		hint: 'Tory nie odpowiadają na pytanie, na które powinny. Kliknij jeden z nich.',
+		errors: ['L1', 'L2', 'L3'],
+		explain: 'Tor mówi, kto wykonuje pracę. Tutaj tory są etapami procesu, więc model już nie pokazuje, kto rejestruje, ocenia i decyduje. Etapy widać z kolejności zadań; jeśli trzeba je podkreślić, lepiej pasuje grupa albo podproces.',
+		more: { href: '/pl/knowledge/bpmn/anti-patterns/collaboration-mistakes/', label: 'Błędy we współpracy' },
+	},
+]} />
+
+<Rule>
+Model może być poprawnym BPMN i nadal być zły: sprawdź, co robi, gdy działa, i co mówi osobie, która go czyta.
+</Rule>
+
+Jeśli chcesz zobaczyć dwa pierwsze błędy w ruchu, uruchom je w [symulacji tokenów](/pl/playground/token-simulation/). Pozostałe sześć nie psuje wykonania; pokazują, że model jest też dokumentem, który ludzie muszą zrozumieć.

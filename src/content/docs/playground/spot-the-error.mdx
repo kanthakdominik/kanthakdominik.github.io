@@ -1,0 +1,86 @@
+---
+title: "Spot the error"
+description: "Eight BPMN models, each with one typical modelling mistake: click the element you suspect, read why it is wrong and compare it with the corrected model."
+sidebar:
+  order: 7
+---
+
+import SpotTheError from '../../../components/SpotTheError.astro';
+import Rule from '../../../components/Rule.astro';
+
+Every model below contains one mistake that I have seen in real projects, usually more than once. Some of them break the process at runtime, others only make the model harder to read or to change, but all of them are easy to miss in a review, because the diagram still looks tidy. Your task is to find the problem. Read the short description, then click the element you think is wrong. A correct click reveals the explanation; after three wrong clicks the answer is shown anyway. Once the answer is visible, you can switch to the corrected model and compare the two.
+
+The puzzles come from the chapter on [anti-patterns](/knowledge/bpmn/anti-patterns/), where each mistake is discussed in more detail.
+
+<SpotTheError puzzles={[
+	{
+		src: '/diagrams/bpmn/parallel-deadlock.bpmn', fixed: '/diagrams/bpmn/parallel-deadlock-fixed.bpmn',
+		title: 'An order that never completes',
+		hint: 'Some orders in production stay active for weeks, and nobody gets an error. Which element holds them?',
+		errors: ['Join'],
+		explain: 'The parallel gateway waits for a token from both branches, but the exclusive gateway before it sends only one. Every instance that reaches the join stops there for good. A choice opened by an exclusive gateway has to be closed by an exclusive merge.',
+		more: { href: '/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Flow mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/missing-synchronisation.bpmn', fixed: '/diagrams/bpmn/missing-synchronisation-fixed.bpmn',
+		title: 'Two parcels for one order',
+		hint: 'Customers complain that they receive their order twice. Find the element that lets it happen.',
+		errors: ['Merge'],
+		explain: 'The exclusive gateway does not wait: it passes on each of the two tokens from the parallel checks, so everything after it runs twice. Two parallel branches have to be joined by a parallel gateway.',
+		more: { href: '/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Flow mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/gateway-as-task-wrong.bpmn', fixed: '/diagrams/bpmn/gateway-as-task-right.bpmn',
+		title: 'Who checks the credit limit?',
+		hint: 'The developer asks which job worker should check the credit limit, and nobody can point to the step. Where is the work hidden?',
+		errors: ['Gw'],
+		explain: 'A gateway only routes the token according to data that already exists; it does no work and cannot call a service. "Check credit limit" is a task that produces a result, and the gateway after it should ask a question about that result, such as "Within limit?".',
+		more: { href: '/knowledge/bpmn/anti-patterns/flow-mistakes/', label: 'Flow mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/signal-for-message-wrong.bpmn', fixed: '/diagrams/bpmn/signal-for-message-right.bpmn',
+		title: 'One payment, a thousand shipments',
+		hint: 'When one customer pays, every waiting order is shipped. Which element is responsible?',
+		errors: ['Paid'],
+		explain: 'The catch event is a signal, and a signal is a broadcast: it reaches every instance that waits for it. A payment belongs to one order, so it has to be a message, correlated by a key such as the order number.',
+		more: { href: '/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Event mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/error-as-outcome-wrong.bpmn', fixed: '/diagrams/bpmn/error-as-outcome-right.bpmn',
+		title: 'A rejection that looks like a failure',
+		hint: 'Reports count every rejected application as a technical error. Which element misleads them?',
+		errors: ['Err'],
+		explain: 'A rejection is a normal business outcome, not an error. Modelling it as an error boundary event hides an ordinary decision inside an exception path. The assessment should return a result, and an exclusive gateway should route approved and rejected applications.',
+		more: { href: '/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Event mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/noise-events-wrong.bpmn', fixed: '/diagrams/bpmn/noise-events-right.bpmn',
+		title: 'Events that say nothing',
+		hint: 'The model has more symbols than it needs. Click one of the elements that add no meaning.',
+		errors: ['E1', 'E2'],
+		explain: 'Intermediate events such as "Data loaded" and "Step 2 done" only repeat that the previous task has finished, which the sequence flow already says. They make the model longer and suggest that something happens there. A milestone event is worth keeping only when it marks a state that matters to the business or that someone measures.',
+		more: { href: '/knowledge/bpmn/anti-patterns/event-mistakes/', label: 'Event mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/one-pool-wrong.bpmn', fixed: '/diagrams/bpmn/one-pool-right.bpmn',
+		title: 'Everyone in one pool',
+		hint: 'The process claims to control what the customer and the carrier do. Where does the model go wrong?',
+		errors: ['LCustomer', 'LCarrier'],
+		explain: 'Lanes are for roles inside one organisation that one process coordinates. The customer and the carrier are independent participants; nobody can assign them tasks. They belong in separate pools, connected to the shop by message flows.',
+		more: { href: '/knowledge/bpmn/anti-patterns/collaboration-mistakes/', label: 'Collaboration mistakes' },
+	},
+	{
+		src: '/diagrams/bpmn/lanes-as-phases-wrong.bpmn', fixed: '/diagrams/bpmn/lanes-as-phases-right.bpmn',
+		title: 'Lanes that tell time',
+		hint: 'The lanes do not answer the question they are meant to answer. Click one of them.',
+		errors: ['L1', 'L2', 'L3'],
+		explain: 'A lane says who does the work. Here the lanes are phases of the process, so the model no longer shows who registers, assesses and decides. Phases are already visible from the order of tasks; if they need emphasis, a group or a sub-process fits better.',
+		more: { href: '/knowledge/bpmn/anti-patterns/collaboration-mistakes/', label: 'Collaboration mistakes' },
+	},
+]} />
+
+<Rule>
+A model can be valid BPMN and still be wrong: check what it does when it runs and what it says to the person who reads it.
+</Rule>
+
+If you want to see the first two mistakes in motion, run them in the [token simulation](/playground/token-simulation/). The other six do not break execution; they show why a model is also a document that people have to understand.
