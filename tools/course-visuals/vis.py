@@ -132,7 +132,7 @@ ICONS = {
 POS = []  # (x, width) of each element of the last bpmn() call, for extra drawings
 
 
-def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chrome=None, extra=''):
+def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chrome=None, extra='', left=False):
     """items: list of (kind, label[, opts]); kinds: start, end, task:<icon>, gw:x|+|o|e, timer, msg,
     msgend, error, sub (collapsed subprocess), call (call activity), boundary markers are drawn with
     ('task:service', 'Label', {'boundary': 'timer'|'error'|'msg'}).
@@ -145,7 +145,7 @@ def bpmn(items, token=None, done=0, cap=None, w=None, h=150, incident=None, chro
         sizes.append(140 if k.startswith(('task', 'sub', 'call')) else 44 if k.startswith('gw') else 36)
     total = sum(sizes) + gap * (len(items) - 1) + 60
     W = w or total
-    x = 30 + (W - total) / 2
+    x = 30 if left else 30 + (W - total) / 2
     cy = 70
     mid = _id('bm')
     out = [f'<svg viewBox="0 0 {W} {h}" role="img">', _marker(mid, 'var(--ink)'), _marker(mid + 'g', 'var(--ok)')]
