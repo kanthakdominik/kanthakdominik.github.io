@@ -1,0 +1,499 @@
+---
+/**
+ * BPMN viewer with an inspector: pick a sample or open your own .bpmn file (button or drag and
+ * drop), click an element and see its type, id, name, the engine-specific settings (Camunda 8
+ * `zeebe:*`, Camunda 7 `camunda:*`, any other extension) and its XML. Everything stays in the
+ * browser; a file you open is never uploaded.
+ *
+ *   <BpmnInspector samples={[{ label: 'Camunda 8 order', src: '/diagrams/playground/order-c8.bpmn' }]} />
+ */
+interface Props {
+	samples: { label: string; src: string }[];
+	height?: string;
+}
+const { samples, height = '400px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? {
+			sample: 'Przykład',
+			open: 'Otwórz plik .bpmn',
+			drop: 'Upuść plik .bpmn, żeby go otworzyć',
+			fit: 'Dopasuj',
+			svg: 'Pobierz SVG',
+			hint: 'Kliknij element na diagramie, żeby zobaczyć jego szczegóły.',
+			local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.',
+		}
+	: {
+			sample: 'Sample',
+			open: 'Open a .bpmn file',
+			drop: 'Drop a .bpmn file to open it',
+			fit: 'Fit',
+			svg: 'Download SVG',
+			hint: 'Click an element in the diagram to see its details.',
+			local: 'The file is opened only in your browser and is never uploaded.',
+		};
+---
+
+<bpmn-inspector data-samples={JSON.stringify(samples)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="bi not-content">
+		<div class="bi-bar">
+			<label class="bi-sample">
+				<span>{t.sample}</span>
+				<select>
+					{samples.map((s, i) => <option value={i}>{s.label}</option>)}
+				</select>
+			</label>
+			<label class="bi-btn bi-file">
+				{t.open}
+				<input type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
+			</label>
+			<span class="bi-flavour" aria-live="polite"></span>
+			<span class="bi-actions">
+				<button type="button" class="bi-btn" data-action="fit">{t.fit}</button>
+				<button type="button" class="bi-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
+				<button type="button" class="bi-btn" data-action="zoom-out" aria-label="Zoom out">−</button>
+				<button type="button" class="bi-btn" data-action="svg">{t.svg}</button>
+			</span>
+		</div>
+		<div class="bi-main">
+			<div class="bi-canvas" style={`height: ${height}`} role="img" aria-label="BPMN diagram">
+				<div class="bi-drop">{t.drop}</div>
+			</div>
+			<aside class="bi-panel" aria-live="polite">
+				<p class="bi-hint">{t.hint}</p>
+			</aside>
+		</div>
+		<p class="bi-summary"></p>
+		<p class="bi-local">{t.local}</p>
+	</div>
+</bpmn-inspector>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+
+	const TEXT = {
+		en: {
+			type: 'Type', id: 'Id', name: 'Name', noName: '(no name)', doc: 'Documentation',
+			bpmn: 'BPMN settings', engine: 'Engine settings', xml: 'XML of the element',
+			none: 'This element has no engine-specific settings.',
+			c8: 'Camunda 8 model (zeebe:)', c7: 'Camunda 7 model (camunda:)', plain: 'Plain BPMN, no engine settings', other: 'Other extensions',
+			summary: (n: number, parts: string) => `${n} elements in the model: ${parts}.`,
+			condition: 'Condition', default: 'Default flow', timer: 'Timer', error: 'Error', message: 'Message', signal: 'Signal', escalation: 'Escalation',
+			attached: 'Attached to', interrupting: 'Interrupting', yes: 'yes', no: 'no', called: 'Called process',
+			multi: 'Multi-instance', sequential: 'sequential', parallel: 'parallel', loop: 'Loop', script: 'Script',
+			failed: 'Could not open the diagram',
+		},
+		pl: {
+			type: 'Typ', id: 'Id', name: 'Nazwa', noName: '(bez nazwy)', doc: 'Dokumentacja',
+			bpmn: 'Ustawienia BPMN', engine: 'Ustawienia silnika', xml: 'XML elementu',
+			none: 'Ten element nie ma ustawień specyficznych dla silnika.',
+			c8: 'Model Camundy 8 (zeebe:)', c7: 'Model Camundy 7 (camunda:)', plain: 'Czysty BPMN, bez ustawień silnika', other: 'Inne rozszerzenia',
+			summary: (n: number, parts: string) => `Elementów w modelu: ${n}. W tym: ${parts}.`,
+			condition: 'Warunek', default: 'Przepływ domyślny', timer: 'Timer', error: 'Błąd', message: 'Wiadomość', signal: 'Sygnał', escalation: 'Eskalacja',
+			attached: 'Przypięte do', interrupting: 'Przerywające', yes: 'tak', no: 'nie', called: 'Wywoływany proces',
+			multi: 'Wiele instancji', sequential: 'sekwencyjnie', parallel: 'równolegle', loop: 'Pętla', script: 'Skrypt',
+			failed: 'Nie udało się otworzyć diagramu',
+		},
+	};
+
+	const GROUPS_EN: Record<string, string> = { task: 'activities', event: 'events', gateway: 'gateways', flow: 'sequence flows' };
+	const GROUPS_PL: Record<string, string> = { task: 'czynności', event: 'zdarzenia', gateway: 'bramki', flow: 'przepływy sekwencji' };
+
+	function esc(s: unknown) {
+		return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+	}
+
+	/** Attributes and children of a moddle element from a namespace bpmn-moddle does not know. */
+	function genericTree(el: any): string {
+		const attrs = Object.entries(el.$attrs ?? {})
+			.concat(Object.entries(el).filter(([k, v]) => !k.startsWith('$') && typeof v !== 'object'))
+			.filter(([k]) => !k.startsWith('xmlns'))
+			.map(([k, v]) => `<span class="bi-attr">${esc(k)}="<b>${esc(v)}</b>"</span>`)
+			.join(' ');
+		const kids = (el.$children ?? []).map((c: any) => `<li>${genericTree(c)}</li>`).join('');
+		const body = el.$body ? ` <span class="bi-attr">${esc(el.$body)}</span>` : '';
+		return `<code>${esc(el.$type)}</code> ${attrs}${body}${kids ? `<ul>${kids}</ul>` : ''}`;
+	}
+
+	class BpmnInspectorElement extends HTMLElement {
+		private viewer: any;
+		private t = TEXT.en;
+		private groups = GROUPS_EN;
+		private hint = '';
+		private doc: Document | null = null;
+
+		async connectedCallback() {
+			const lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			this.t = TEXT[lang];
+			this.groups = lang === 'pl' ? GROUPS_PL : GROUPS_EN;
+			this.hint = this.querySelector('.bi-hint')?.textContent ?? '';
+			const container = this.querySelector<HTMLElement>('.bi-canvas')!;
+			this.viewer = new NavigatedViewer({ container });
+			const canvas = this.viewer.get('canvas');
+			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
+
+			const select = this.querySelector('select')!;
+			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
+
+			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			input.addEventListener('change', () => {
+				if (input.files?.[0]) this.loadFile(input.files[0]);
+				input.value = '';
+			});
+
+			container.addEventListener('dragover', (e) => {
+				e.preventDefault();
+				container.classList.add('bi-dragging');
+			});
+			container.addEventListener('dragleave', () => container.classList.remove('bi-dragging'));
+			container.addEventListener('drop', (e) => {
+				e.preventDefault();
+				container.classList.remove('bi-dragging');
+				const file = e.dataTransfer?.files?.[0];
+				if (file) this.loadFile(file);
+			});
+
+			this.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((btn) => {
+				btn.addEventListener('click', async () => {
+					const a = btn.dataset.action;
+					if (a === 'fit') canvas.zoom('fit-viewport', 'auto');
+					if (a === 'zoom-in') canvas.zoom(canvas.zoom() * 1.2);
+					if (a === 'zoom-out') canvas.zoom(canvas.zoom() / 1.2);
+					if (a === 'svg') {
+						const { svg } = await this.viewer.saveSVG();
+						const link = document.createElement('a');
+						link.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+						link.download = 'diagram.svg';
+						link.click();
+						URL.revokeObjectURL(link.href);
+					}
+				});
+			});
+
+			let selected: string | null = null;
+			const eventBus = this.viewer.get('eventBus');
+			eventBus.on('import.done', () => (selected = null));
+			eventBus.on('element.click', (e: any) => {
+				const el = e.element.labelTarget ?? e.element;
+				if (selected && this.viewer.get('elementRegistry').get(selected)) canvas.removeMarker(selected, 'bi-selected');
+				if (!el.businessObject || el === canvas.getRootElement()) {
+					selected = null;
+					this.showHint();
+					return;
+				}
+				selected = el.id;
+				canvas.addMarker(el.id, 'bi-selected');
+				this.showElement(el.businessObject);
+			});
+
+			if (samples[0]) this.loadUrl(samples[0].src);
+		}
+
+		private async loadUrl(src: string) {
+			try {
+				const res = await fetch(src);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				await this.open(await res.text());
+			} catch (err) {
+				this.fail(err as Error);
+			}
+		}
+
+		private async loadFile(file: File) {
+			try {
+				await this.open(await file.text());
+			} catch (err) {
+				this.fail(err as Error);
+			}
+		}
+
+		private fail(err: Error) {
+			this.querySelector('.bi-panel')!.innerHTML = `<p class="bi-error">${esc(this.t.failed)}: ${esc(err.message)}</p>`;
+		}
+
+		private async open(xml: string) {
+			await this.viewer.importXML(xml);
+			this.doc = new DOMParser().parseFromString(xml, 'application/xml');
+			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
+			const flavour = /xmlns:\w+="http:\/\/camunda\.org\/schema\/zeebe\//.test(xml)
+				? this.t.c8
+				: /xmlns:\w+="http:\/\/camunda\.org\/schema\/1\.0\/bpmn"/.test(xml)
+					? this.t.c7
+					: this.t.plain;
+			this.querySelector('.bi-flavour')!.textContent = flavour;
+			this.showHint();
+			this.summarise();
+		}
+
+		private showHint() {
+			this.querySelector('.bi-panel')!.innerHTML = `<p class="bi-hint">${esc(this.hint)}</p>`;
+		}
+
+		private summarise() {
+			const counts: Record<string, number> = {};
+			let total = 0;
+			this.viewer.get('elementRegistry').forEach((el: any) => {
+				if (el.type === 'label' || !el.businessObject || el.type.startsWith('bpmndi')) return;
+				const type: string = el.type;
+				let group = '';
+				if (/Task$|SubProcess$|CallActivity$|bpmn:Transaction$/.test(type)) group = 'task';
+				else if (/Event$/.test(type)) group = 'event';
+				else if (/Gateway$/.test(type)) group = 'gateway';
+				else if (type === 'bpmn:SequenceFlow') group = 'flow';
+				if (!group) return;
+				total++;
+				counts[group] = (counts[group] ?? 0) + 1;
+			});
+			const parts = Object.entries(counts)
+				.map(([g, n]) => `${this.groups[g]} ${n}`)
+				.join(', ');
+			this.querySelector('.bi-summary')!.textContent = total ? this.t.summary(total, parts) : '';
+		}
+
+		private async showElement(bo: any) {
+			const t = this.t;
+			const rows: [string, string][] = [];
+			const body = (expr: any) => (expr?.body ? `<code>${esc(expr.body)}</code>` : '');
+
+			if (bo.conditionExpression) rows.push([t.condition, body(bo.conditionExpression)]);
+			if (bo.sourceRef?.default === bo) rows.push([t.default, t.yes]);
+			if (bo.attachedToRef) {
+				rows.push([t.attached, esc(bo.attachedToRef.name || bo.attachedToRef.id)]);
+				rows.push([t.interrupting, bo.cancelActivity === false ? t.no : t.yes]);
+			}
+			if (bo.$type === 'bpmn:StartEvent' && bo.$parent?.triggeredByEvent) {
+				rows.push([t.interrupting, bo.isInterrupting === false ? t.no : t.yes]);
+			}
+			for (const def of bo.eventDefinitions ?? []) {
+				const kind = def.$type.replace('bpmn:', '').replace('EventDefinition', '');
+				if (kind === 'Timer') {
+					const expr = def.timeDuration ?? def.timeCycle ?? def.timeDate;
+					const which = def.timeDuration ? 'timeDuration' : def.timeCycle ? 'timeCycle' : def.timeDate ? 'timeDate' : '';
+					rows.push([t.timer, `${which} ${body(expr)}`]);
+				}
+				const ref = def.errorRef ?? def.messageRef ?? def.signalRef ?? def.escalationRef;
+				if (ref) {
+					const label = def.errorRef ? t.error : def.messageRef ? t.message : def.signalRef ? t.signal : t.escalation;
+					const code = ref.errorCode ?? ref.escalationCode;
+					rows.push([label, `${esc(ref.name || ref.id)}${code ? ` (<code>${esc(code)}</code>)` : ''}`]);
+				}
+			}
+			if (bo.calledElement) rows.push([t.called, `<code>${esc(bo.calledElement)}</code>`]);
+			if (bo.script) rows.push([t.script, `<code>${esc(bo.script)}</code>`]);
+			const loop = bo.loopCharacteristics;
+			if (loop) {
+				rows.push(
+					loop.$type === 'bpmn:MultiInstanceLoopCharacteristics'
+						? [t.multi, loop.isSequential ? t.sequential : t.parallel]
+						: [t.loop, t.yes],
+				);
+			}
+
+			const engineAttrs = Object.entries(bo.$attrs ?? {}).filter(([k]) => k.includes(':') && !k.startsWith('xmlns'));
+			const ext = [...(bo.extensionElements?.values ?? []), ...(loop?.extensionElements?.values ?? [])];
+			const engine = [
+				...engineAttrs.map(([k, v]) => `<li><span class="bi-attr">${esc(k)}="<b>${esc(v)}</b>"</span></li>`),
+				...ext.map((e: any) => `<li>${genericTree(e)}</li>`),
+			].join('');
+
+			const doc = (bo.documentation ?? []).map((d: any) => esc(d.text)).join('<br>');
+
+			// Cut the element out of the original file, so that every attribute stays as written.
+			let xml = '';
+			const node = this.doc ? [...this.doc.getElementsByTagName('*')].find((n) => n.getAttribute('id') === bo.id) : null;
+			if (node) {
+				xml = new XMLSerializer().serializeToString(node).replace(/ xmlns(:[\w-]+)?="[^"]*"/g, '');
+				const indent = (node.previousSibling?.nodeType === 3 ? node.previousSibling.textContent ?? '' : '').split('\n').pop() ?? '';
+				if (indent) xml = xml.split('\n').map((l) => (l.startsWith(indent) ? l.slice(indent.length) : l)).join('\n');
+			}
+
+			const evtKinds = (bo.eventDefinitions ?? []).map((d: any) => d.$type.replace('bpmn:', '')).join(', ');
+			this.querySelector('.bi-panel')!.innerHTML = `
+				<dl class="bi-dl">
+					<dt>${t.type}</dt><dd><code>${esc(bo.$type)}</code>${evtKinds ? ` <code>${esc(evtKinds)}</code>` : ''}</dd>
+					<dt>${t.id}</dt><dd><code>${esc(bo.id)}</code></dd>
+					<dt>${t.name}</dt><dd>${bo.name ? esc(bo.name) : `<span class="bi-muted">${t.noName}</span>`}</dd>
+					${doc ? `<dt>${t.doc}</dt><dd>${doc}</dd>` : ''}
+				</dl>
+				${rows.length ? `<h4>${t.bpmn}</h4><dl class="bi-dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
+				<h4>${t.engine}</h4>
+				${engine ? `<ul class="bi-engine">${engine}</ul>` : `<p class="bi-muted">${t.none}</p>`}
+				${xml ? `<details><summary>${t.xml}</summary><pre><code>${esc(xml)}</code></pre></details>` : ''}
+			`;
+		}
+	}
+
+	if (!customElements.get('bpmn-inspector')) customElements.define('bpmn-inspector', BpmnInspectorElement);
+</script>
+
+<style>
+	.bi {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		font-size: var(--sl-text-sm);
+	}
+	.bi-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.bi-sample {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.bi-sample select,
+	.bi-btn {
+		padding: 0.15rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		cursor: pointer;
+	}
+	.bi-file {
+		border-color: var(--fj-p);
+	}
+	.bi-flavour {
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: var(--fj-a-low);
+		color: var(--fj-a-text);
+	}
+	.bi-flavour:empty {
+		display: none;
+	}
+	.bi-actions {
+		display: flex;
+		gap: 0.375rem;
+		margin-inline-start: auto;
+	}
+	.bi-main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	/* Diagrams are drawn black-on-white, so keep a light canvas in both themes. */
+	.bi-canvas {
+		position: relative;
+		background: #fff;
+		color: #000;
+	}
+	.bi-canvas :global(.djs-container:focus),
+	.bi-canvas :global(.djs-container:focus-visible) {
+		outline: 2px solid #5ba8e6;
+		outline-offset: -2px;
+	}
+	.bi-drop {
+		position: absolute;
+		inset: 0.75rem;
+		z-index: 5;
+		display: none;
+		place-items: center;
+		border: 2px dashed var(--fj-p);
+		border-radius: 0.5rem;
+		background: rgb(255 255 255 / 0.85);
+		color: #1e6aa8;
+		font-size: 1rem;
+		pointer-events: none;
+	}
+	.bi-canvas.bi-dragging .bi-drop {
+		display: grid;
+	}
+	.bi-canvas :global(.bi-selected .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-width: 3px !important;
+	}
+	.bi-panel {
+		min-height: 6rem;
+		padding: 0.75rem 1rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-bg);
+	}
+	.bi-panel :global(h4) {
+		margin: 1rem 0 0.4rem;
+		padding-bottom: 0.2rem;
+		border-bottom: 2px solid var(--fj-a);
+		font-size: var(--sl-text-sm);
+		width: fit-content;
+	}
+	.bi-panel :global(.bi-dl) {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.25rem 0.75rem;
+		margin: 0;
+	}
+	.bi-panel :global(dt) {
+		color: var(--sl-color-gray-3);
+	}
+	.bi-panel :global(dd) {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.bi-panel :global(code) {
+		font-size: 0.8rem;
+		overflow-wrap: anywhere;
+	}
+	.bi-panel :global(.bi-engine),
+	.bi-panel :global(.bi-engine ul) {
+		margin: 0;
+		padding-inline-start: 1rem;
+		list-style: disc;
+	}
+	.bi-panel :global(.bi-attr) {
+		font-family: var(--sl-font-mono);
+		font-size: 0.78rem;
+		color: var(--sl-color-gray-2);
+	}
+	.bi-panel :global(.bi-attr b) {
+		color: var(--fj-p-text);
+		font-weight: 600;
+	}
+	.bi-panel :global(details) {
+		margin-top: 1rem;
+	}
+	.bi-panel :global(summary) {
+		cursor: pointer;
+		color: var(--fj-p-text);
+	}
+	.bi-panel :global(pre) {
+		margin-top: 0.5rem;
+		padding: 0.5rem;
+		max-height: 18rem;
+		overflow: auto;
+		border-radius: 0.25rem;
+		background: var(--sl-color-gray-6);
+		font-size: 0.75rem;
+		white-space: pre;
+	}
+	.bi-panel :global(.bi-muted),
+	.bi-panel :global(.bi-hint) {
+		color: var(--sl-color-gray-3);
+	}
+	.bi-panel :global(.bi-error) {
+		color: var(--fj-b-text);
+	}
+	.bi-summary,
+	.bi-local {
+		margin: 0;
+		padding: 0.4rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		color: var(--sl-color-gray-3);
+	}
+	.bi-summary:empty {
+		display: none;
+	}
+	.bi-local {
+		border-top: 0;
+		padding-top: 0;
+		font-size: 0.75rem;
+	}
+</style>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_OrderC8" targetNamespace="http://bpmn.io/schema/bpmn" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true">
+    <bpmn:startEvent id="OrderReceived" name="Order received">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="CheckStock" name="Check stock">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="check-stock" retries="3" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=order.items" target="items" />
+          <zeebe:output source="=available" target="inStock" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="InStock" name="In stock?" default="Flow_No">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ChargePayment" name="Charge payment">
+      <bpmn:documentation>Calls the payment provider. A declined card is thrown by the worker as a BPMN error.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="charge-payment" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="provider" value="card" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="PaymentFailed" name="Payment failed" attachedToRef="ChargePayment">
+      <bpmn:outgoing>Flow_Err</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="PaymentFailed_def" errorRef="Error_Payment" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="ShipOrder" name="Ship order">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="ship-order" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="OrderShipped" name="Order shipped">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="ContactCustomer" name="Contact customer">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="sales" />
+        <zeebe:formDefinition formId="contact-customer" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Err</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="OrderCancelled" name="Order cancelled">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="WaitTwoDays" name="2 days">
+      <bpmn:incoming>Flow_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_Retry</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="WaitTwoDays_def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P2D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="OrderReceived" targetRef="CheckStock" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="CheckStock" targetRef="InStock" />
+    <bpmn:sequenceFlow id="Flow_Yes" name="yes" sourceRef="InStock" targetRef="ChargePayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=inStock = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_No" name="no" sourceRef="InStock" targetRef="WaitTwoDays" />
+    <bpmn:sequenceFlow id="Flow_Retry" sourceRef="WaitTwoDays" targetRef="CheckStock" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="ChargePayment" targetRef="ShipOrder" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="ShipOrder" targetRef="OrderShipped" />
+    <bpmn:sequenceFlow id="Flow_Err" sourceRef="PaymentFailed" targetRef="ContactCustomer" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="ContactCustomer" targetRef="OrderCancelled" />
+  </bpmn:process>
+  <bpmn:error id="Error_Payment" name="Payment failed" errorCode="PAYMENT_FAILED" />
+  <bpmndi:BPMNDiagram id="Diagram_OrderC8">
+    <bpmndi:BPMNPlane id="Plane_OrderC8" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="OrderReceived_di" bpmnElement="OrderReceived"><dc:Bounds x="152" y="202" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="125" y="245" width="90" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckStock_di" bpmnElement="CheckStock"><dc:Bounds x="240" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InStock_di" bpmnElement="InStock" isMarkerVisible="true"><dc:Bounds x="395" y="195" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="375" y="165" width="90" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ChargePayment_di" bpmnElement="ChargePayment"><dc:Bounds x="500" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShipOrder_di" bpmnElement="ShipOrder"><dc:Bounds x="660" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped"><dc:Bounds x="822" y="202" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="795" y="245" width="90" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ContactCustomer_di" bpmnElement="ContactCustomer"><dc:Bounds x="600" y="320" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderCancelled_di" bpmnElement="OrderCancelled"><dc:Bounds x="762" y="342" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="735" y="385" width="90" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WaitTwoDays_di" bpmnElement="WaitTwoDays"><dc:Bounds x="402" y="342" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="445" y="353" width="50" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentFailed_di" bpmnElement="PaymentFailed"><dc:Bounds x="532" y="242" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="470" y="285" width="76" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="188" y="220" /><di:waypoint x="240" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="340" y="220" /><di:waypoint x="395" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Yes_di" bpmnElement="Flow_Yes"><di:waypoint x="445" y="220" /><di:waypoint x="500" y="220" /><bpmndi:BPMNLabel><dc:Bounds x="455" y="202" width="30" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_No_di" bpmnElement="Flow_No"><di:waypoint x="420" y="245" /><di:waypoint x="420" y="342" /><bpmndi:BPMNLabel><dc:Bounds x="426" y="280" width="30" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Retry_di" bpmnElement="Flow_Retry"><di:waypoint x="402" y="360" /><di:waypoint x="290" y="360" /><di:waypoint x="290" y="260" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="600" y="220" /><di:waypoint x="660" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="760" y="220" /><di:waypoint x="822" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Err_di" bpmnElement="Flow_Err"><di:waypoint x="550" y="278" /><di:waypoint x="550" y="360" /><di:waypoint x="600" y="360" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="700" y="360" /><di:waypoint x="762" y="360" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

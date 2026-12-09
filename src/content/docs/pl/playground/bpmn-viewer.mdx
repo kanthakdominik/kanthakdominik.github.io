@@ -1,19 +1,78 @@
 ---
-title: Podgląd BPMN
-description: Podgląd diagramów BPMN w bpmn-js, z przesuwaniem, powiększaniem i pobraniem przykładowego pliku.
+title: Przeglądarka BPMN
+description: Otwórz przykład albo własny plik .bpmn, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację Camundy 8 lub Camundy 7 oraz jego XML.
 sidebar:
   order: 1
 ---
 
-import BpmnViewer from '../../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnInspector from '../../../../components/BpmnInspector.astro';
+import Rule from '../../../../components/Rule.astro';
 
-Diagram poniżej rysuje w przeglądarce biblioteka [bpmn-js](https://bpmn.io/toolkit/bpmn-js/).
-Przeciągnij, żeby przesunąć, a do powiększania użyj kółka myszy (z Ctrl) albo przycisków.
+Plik BPMN ma dwie twarze. Jedna to diagram, o którym rozmawiają ludzie, a druga to XML, który wykonuje silnik. Zwykle widać tylko pierwszą, a druga chowa się w panelu właściwości modelera, który trzeba zainstalować. Ta przeglądarka pokazuje obie obok siebie. Wybierz jeden z przykładów albo otwórz własny plik, a potem kliknij dowolny element: panel po prawej powie, czym ten element jest w pojęciach BPMN, jakie ustawienia odczytuje z niego silnik Camundy i jak wygląda jego XML.
 
-<BpmnViewer src="/diagrams/order-approval.bpmn" title="Order approval" height="360px" />
+Przeglądarka jest zbudowana na [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), tej samej bibliotece, która rysuje diagramy w Camunda Modelerze. Wszystko dzieje się w twojej przeglądarce: otwarty plik jest czytany lokalnie i nigdzie nie jest wysyłany.
 
-## Co pokazuje model
+<BpmnInspector samples={[
+	{ label: 'Camunda 8: realizacja zamówienia', src: '/diagrams/playground/order-c8-pl.bpmn' },
+	{ label: 'Camunda 7: zamówienie z krokami asynchronicznymi', src: '/diagrams/camunda/c7-transactions-pl.bpmn' },
+	{ label: 'Czysty BPMN: rozliczenie szkody', src: '/diagrams/bpmn/exclusive-gateway-pl.bpmn' },
+]} />
 
-Wpływa zamówienie, ktoś je sprawdza, a bramka wykluczająca kieruje token albo do wysyłki,
-albo prosto do zdarzenia końcowego „odrzucone”. Bramka wykluczająca wybiera dokładnie jedną
-ścieżkę wyjściową.
+## Co kliknąć najpierw
+
+Przykład dla Camundy 8 jest mały, ale prawie każdy jego element niesie ustawienie, które programista powinien znać. Tabela wymienia te najbardziej pouczające, w kolejności, w jakiej spotkałaby je instancja.
+
+| Element | Co pokazuje panel | Dlaczego to ważne |
+| --- | --- | --- |
+| Sprawdź stan magazynu | `zeebe:taskDefinition` z `type="check-stock"` i `retries="3"`, a do tego mapowanie wejścia i wyjścia. | Typ to jedyne połączenie między modelem a twoim kodem: job worker subskrybuje dokładnie ten napis. Mapowania decydują, które zmienne worker zobaczy i co wróci do procesu. |
+| Przepływ „tak” | Warunek `=inStock = true`. | Znak równości na początku oznacza wyrażenie FEEL. Bez niego Camunda 8 potraktowałaby tekst jako zwykłą wartość i warunek nie działałby tak, jak się spodziewasz. |
+| Przepływ „nie” | Brak warunku, ale to przepływ domyślny bramki. | Przepływ domyślny jest wybierany, gdy żaden inny warunek nie jest prawdziwy. To najprostsze zabezpieczenie bramki wykluczającej przed incydentem. |
+| Płatność odrzucona | Zdarzenie błędu z kodem `PAYMENT_FAILED`. | Worker musi zgłosić błąd BPMN z dokładnie tym kodem. Jeśli kody się różnią, błąd nie zostanie tu przechwycony i zadanie zamieni się w incydent. |
+| Skontaktuj się z klientem | `zeebe:userTask`, grupa kandydatów i podpięty formularz. | Pusty element `zeebe:userTask` sprawia, że to zadanie użytkownika Camundy, zarządzane przez sam silnik i widoczne w Tasklist. Grupa kandydatów decyduje, kto może je przejąć. |
+| 2 dni | Timer z `timeDuration` `P2D`. | Czasy trwania zapisuje się w ISO 8601. `P2D` to dwa dni, a `PT2H` to dwie godziny; pomylenie litery `T` to klasyczny błąd. |
+
+## To samo zadanie w dwóch silnikach
+
+Otwórz przykład dla Camundy 7 i kliknij „Zarezerwuj towar”, a potem porównaj go ze „Sprawdź stan magazynu” w przykładzie dla Camundy 8. Oba są zadaniami usługowymi i część BPMN ich XML jest identyczna. Cała różnica leży w tym, jak każdemu silnikowi mówi się, co ma uruchomić.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```xml
+<bpmn:serviceTask id="CheckStock" name="Sprawdź stan magazynu">
+  <bpmn:extensionElements>
+    <zeebe:taskDefinition type="check-stock" retries="3" />
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+Camunda 8 nie uruchamia twojego kodu. Tworzy zadanie (job) typu `check-stock`, a job worker, który może żyć w dowolnej aplikacji i być napisany w dowolnym języku, pobiera je, wykonuje pracę i zgłasza wynik. Model zna tylko nazwę zadania, nigdy klasę, która je obsługuje.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```xml
+<bpmn:serviceTask id="Task_Reserve" name="Zarezerwuj towar"
+    camunda:asyncBefore="true"
+    camunda:delegateExpression="${reserveStock}" />
+```
+
+Camunda 7 zwykle działa wewnątrz twojej aplikacji, więc model wskazuje wprost na kod: tutaj na bean Springa o nazwie `reserveStock`, który implementuje `JavaDelegate`. Atrybut `asyncBefore` stawia granicę transakcji przed zadaniem, dzięki czemu awaria wycofuje tylko ten krok. To samo zadanie może też być zadaniem zewnętrznym (`camunda:type="external"` z tematem), co jest najbliższym odpowiednikiem joba z Camundy 8.
+
+</TabItem>
+</Tabs>
+
+<Rule>
+Część BPMN pliku da się przenieść między silnikami, a zapisane w nim ustawienia silnika już nie.
+</Rule>
+
+To także główny powód, dla którego migracja z Camundy 7 do Camundy 8 to coś więcej niż skopiowanie plików. Diagramy zostają, ale każdy atrybut `camunda:` trzeba przełożyć na odpowiednik `zeebe:` albo na inne rozwiązanie. Rozdział o [migracji z 7 do 8](/pl/knowledge/camunda/migration/) opisuje narzędzia, które robią dużą część tej pracy automatycznie.
+
+## Otwieranie własnych plików
+
+Użyj przycisku „Otwórz plik .bpmn” albo upuść plik na diagram. Etykieta obok przycisku powie, czy plik powstał dla Camundy 8, dla Camundy 7, czy nie ma w nim żadnych ustawień silnika, a wiersz pod diagramem policzy jego czynności, zdarzenia, bramki i przepływy. Przycisk „Pobierz SVG” zapisuje diagram jako obraz wektorowy, na przykład do dokumentacji.
+
+:::note[Gdy plik się nie wyświetla]
+Przeglądarka potrzebuje części pliku z informacją o układzie diagramu (sekcji `bpmndi:`), w której zapisano, gdzie narysowano każdy kształt. Pliki zapisane w Camunda Modelerze, Web Modelerze albo w Hubie zawsze ją mają. Pliki generowane przez kod albo XML zwracany przez niektóre API silników czasem zawierają samą logikę procesu; taki plik jest poprawnym BPMN, ale nie ma czego narysować. Otwórz go raz w modelerze i zapisz, a układ zostanie dodany.
+:::

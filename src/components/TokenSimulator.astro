@@ -187,6 +187,10 @@ const { src, height = '400px', title, pause } = Astro.props;
 		background: #fff;
 		color: #000;
 	}
+	.ts-canvas :global(.djs-container:focus),
+	.ts-canvas :global(.djs-container:focus-visible) {
+		outline: none;
+	}
 	/* Simulation mode is always on, so the on/off switch is not needed. */
 	.ts-canvas :global(.bts-toggle-mode) {
 		display: none;

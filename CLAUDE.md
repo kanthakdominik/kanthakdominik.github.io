@@ -160,7 +160,10 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
 
 Interactive tools run client-side only (no backend):
 
-- BPMN viewer: bpmn-js (done, `BpmnViewer.astro`).
+- BPMN viewer: bpmn-js. `BpmnViewer.astro` embeds a diagram on any page; the playground page uses
+  `BpmnInspector.astro` (samples, own file by button or drag and drop, click an element to see its BPMN
+  settings, `zeebe:`/`camunda:` settings and its XML cut from the original file, SVG download).
+  Samples for the playground live in `public/diagrams/playground/`.
 - DMN viewer: dmn-js.
 - FEEL playground: `feelin` (evaluate expressions and unary tests against a JSON context).
 - Token simulation: `bpmn-js-token-simulation` (done, `TokenSimulator.astro`: always in simulation mode, `pause` ids for preset pause points, UI strings in Polish when `<html lang>` is pl, loads when scrolled into view).

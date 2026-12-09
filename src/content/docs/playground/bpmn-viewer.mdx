@@ -1,29 +1,78 @@
 ---
 title: BPMN viewer
-description: A read-only BPMN viewer powered by bpmn-js. Pan, zoom and download the sample diagram.
+description: Open a sample or your own .bpmn file, click any element and see its BPMN settings, its Camunda 8 or Camunda 7 configuration and its XML.
 sidebar:
   order: 1
 ---
 
-import BpmnViewer from '../../../components/BpmnViewer.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import BpmnInspector from '../../../components/BpmnInspector.astro';
+import Rule from '../../../components/Rule.astro';
 
-The diagram below is rendered in your browser by [bpmn-js](https://bpmn.io/toolkit/bpmn-js/).
-Drag to pan, use the mouse wheel (with Ctrl) or the buttons to zoom.
+A BPMN file has two faces. One is the diagram that people discuss, and the other is the XML that an engine executes. Most of the time you see only the first, and the second hides in a properties panel of a modeler that you have to install. This viewer shows both side by side. Pick one of the samples or open your own file, then click any element: the panel on the right tells you what the element is in BPMN terms, which settings a Camunda engine reads from it, and what its XML looks like.
 
-<BpmnViewer src="/diagrams/order-approval.bpmn" title="Order approval" height="360px" />
+The viewer is built on [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), the same rendering library that Camunda Modeler uses. Everything happens in your browser: a file you open is read locally and is never sent anywhere.
 
-## What the model shows
+<BpmnInspector samples={[
+	{ label: 'Camunda 8: order fulfilment', src: '/diagrams/playground/order-c8.bpmn' },
+	{ label: 'Camunda 7: order with async steps', src: '/diagrams/camunda/c7-transactions.bpmn' },
+	{ label: 'Plain BPMN: order approval', src: '/diagrams/order-approval.bpmn' },
+]} />
 
-An order arrives, someone reviews it, and an exclusive gateway routes the token either to
-shipping or straight to the "rejected" end event. Only one outgoing path of an exclusive
-gateway is taken.
+## Where to click first
 
-## Using the viewer on other pages
+The Camunda 8 sample is small, but almost every element in it carries a setting that a developer needs to know about. The table lists the most instructive ones, in the order in which an instance would meet them.
 
-```mdx
-import BpmnViewer from '../../../components/BpmnViewer.astro';
+| Element | What the panel shows | Why it matters |
+| --- | --- | --- |
+| Check stock | `zeebe:taskDefinition` with `type="check-stock"` and `retries="3"`, plus an input and an output mapping. | The type is the only link between the model and your code: a job worker subscribes to exactly this string. The mappings decide which variables the worker sees and what comes back into the process. |
+| The "yes" flow | A condition `=inStock = true`. | The leading equals sign marks a FEEL expression. Without it, Camunda 8 would treat the text as a plain value, and the condition would not behave as you expect. |
+| The "no" flow | No condition, but it is the gateway's default flow. | A default flow is taken when no other condition is true. It is the simplest protection against an incident on an exclusive gateway. |
+| Payment failed | An error event with the code `PAYMENT_FAILED`. | The worker has to throw a BPMN error with exactly this code. If the codes differ, the error is not caught here and the job turns into an incident instead. |
+| Contact customer | `zeebe:userTask`, a candidate group and a linked form. | The empty `zeebe:userTask` element makes it a Camunda user task, managed by the engine itself and shown in Tasklist. The candidate group decides who can claim it. |
+| 2 days | A timer with `timeDuration` `P2D`. | Durations are written in ISO 8601. `P2D` is two days and `PT2H` is two hours; mixing up the `T` is a classic mistake. |
 
-<BpmnViewer src="/diagrams/your-diagram.bpmn" title="Your title" height="420px" />
+## The same task in two engines
+
+Open the Camunda 7 sample and click "Reserve stock", then compare it with "Check stock" in the Camunda 8 sample. Both are service tasks, and the BPMN part of their XML is identical. The difference lies entirely in how each engine is told what to run.
+
+<Tabs syncKey="engine">
+<TabItem label="Camunda 8">
+
+```xml
+<bpmn:serviceTask id="CheckStock" name="Check stock">
+  <bpmn:extensionElements>
+    <zeebe:taskDefinition type="check-stock" retries="3" />
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
 ```
 
-Put the `.bpmn` file in `public/diagrams/`. Adjust the relative import to the page's depth.
+Camunda 8 does not run your code. It creates a job of the type `check-stock`, and a job worker, which can live in any application and any language, fetches the job, does the work and reports the result. The model knows only the name of the job, never the class that handles it.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```xml
+<bpmn:serviceTask id="Task_Reserve" name="Reserve stock"
+    camunda:asyncBefore="true"
+    camunda:delegateExpression="${reserveStock}" />
+```
+
+Camunda 7 usually runs inside your application, so the model points straight at code: here a Spring bean called `reserveStock`, which implements `JavaDelegate`. The attribute `asyncBefore` puts a transaction boundary before the task, so that a failure rolls back only this step. The same task can also be an external task (`camunda:type="external"` with a topic), which is the closest Camunda 7 equivalent of a Camunda 8 job.
+
+</TabItem>
+</Tabs>
+
+<Rule>
+The BPMN part of a file is portable between engines; the engine settings in it are not.
+</Rule>
+
+This is also the main reason why migrating from Camunda 7 to Camunda 8 is more than copying files. The diagrams stay, but every `camunda:` attribute has to be translated into its `zeebe:` counterpart or into a different design. The chapter on [migration from 7 to 8](/knowledge/camunda/migration/) describes the tools that do much of this automatically.
+
+## Opening your own files
+
+Use the "Open a .bpmn file" button or drop a file onto the diagram. The label next to the button tells you whether the file was made for Camunda 8, for Camunda 7 or contains no engine settings at all, and the line under the diagram counts its activities, events, gateways and flows. Click "Download SVG" to save the diagram as a vector image, for example for documentation.
+
+:::note[If a file does not appear]
+The viewer needs the diagram interchange part of the file (the `bpmndi:` section), which stores where every shape is drawn. Files exported by Camunda Modeler, Web Modeler or the Hub always have it. Files generated by code, or the XML returned by some engine APIs, sometimes contain only the process logic; such a file is valid BPMN, but there is nothing to draw. Open it in a modeler once and save it, and the layout will be added.
+:::
