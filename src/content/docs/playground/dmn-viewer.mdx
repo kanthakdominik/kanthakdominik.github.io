@@ -1,0 +1,63 @@
+---
+title: "DMN viewer"
+description: "Open a sample or your own .dmn file and switch between the requirements diagram, decision tables and literal expressions, with a guide to reading them and to hit policies."
+sidebar:
+  order: 2
+---
+
+import DmnViewer from '../../../components/DmnViewer.astro';
+import DiagramLegend from '../../../components/DiagramLegend.astro';
+import Compare from '../../../components/Compare.astro';
+import Rule from '../../../components/Rule.astro';
+
+A DMN file usually holds more than one decision. Some decisions are tables, some are single expressions, and the decision requirements diagram (DRD) ties them together by showing which decision needs which data. In a modeler you see one of these views at a time and it is easy to lose the overall picture. This viewer opens the whole file and lists every view in a row above the stage, so you can jump between the diagram and each decision with a single click. In the diagram you can also click the small icon in the corner of a decision to open it.
+
+The viewer is built on [dmn-js](https://bpmn.io/toolkit/dmn-js/), the library used by Camunda Modeler. It reads the file in your browser and sends nothing anywhere.
+
+<DmnViewer samples={[{ label: 'Order pricing', src: '/diagrams/playground/order-pricing.dmn' }]} />
+
+## What the sample shows
+
+The sample prices an order. It is deliberately small, but it contains all three kinds of building blocks that you meet in real DMN models.
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Input data', text: 'The rounded shapes at the bottom are the facts that come from outside: the customer tier, the order total and the destination country. In Camunda they are simply process variables with these names.' },
+	{ n: 2, title: 'Decision tables', text: 'Discount and Shipping method are tables. Each one turns a few inputs into one result by matching rules, and each uses a different hit policy, which is the most instructive difference in the file.' },
+	{ n: 3, title: 'Literal expression', text: 'Final price is not a table but one FEEL expression. It uses the result of the Discount decision as if it were a variable, which is how decisions build on each other.' },
+	{ n: 4, title: 'Requirements', text: 'Arrows point from what is needed to the decision that needs it. When you evaluate Final price, the engine first evaluates Discount, because Final price requires it.' },
+]} />
+
+## How to read a decision table
+
+Open the Discount table. Each column under "When" and "And" is an input: the large label is its name, and the small text under it is the input expression or the list of allowed values. The column under "Then" is the output. Each numbered row is a rule. A rule matches when every one of its input cells matches, so the cells in one row are joined with "and". A cell with a dash matches anything. The last column holds annotations, which the engine ignores and which exist only to tell the reader why the rule is there.
+
+What happens when several rules match at once is decided by the hit policy, shown next to the table name. That one word changes the meaning of the whole table, so it is worth reading before any rule.
+
+## Hit policies in Camunda
+
+Both Camunda engines support the same five hit policies: Unique, First, Any, Rule order and Collect, the last one optionally with an aggregator (`SUM`, `MIN`, `MAX` or `COUNT`). The DMN standard defines two more, Priority and Output order, but neither engine supports them, so a table that uses them will not deploy. What each policy returns and when to use it is described in the chapter on [DMN in Camunda](/knowledge/camunda/dmn/); the Camunda documentation lists the supported policies for [Camunda 8](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/) and [Camunda 7](https://docs.camunda.org/manual/latest/reference/dmn/decision-table/hit-policy/).
+
+## Unique or First
+
+The two tables in the sample would look almost the same with either policy, but they were written for different policies on purpose, and it changes how the rules have to be written.
+
+<Compare wrong="Unique: rules exclude each other" right="First: order decides" kind="options">
+<div slot="weaker">
+
+In the Discount table every combination of tier and total is covered by exactly one rule: gold customers are split at 500, silver customers at 1,000, and standard customers have a rule of their own. You can read any single row and know it is the whole truth for that case. The price is that you must write the boundaries twice, once as `>= 500` and once as `< 500`, and a gap or an overlap is an error at runtime.
+
+</div>
+<div slot="better">
+
+In the Shipping method table the first rule handles every foreign destination, the second handles large domestic orders, and the last row, with a dash in every cell, catches everything else. The rules overlap on purpose, and the order resolves it. The table is shorter, but a row cannot be understood without the rows above it, and moving a rule up or down changes the result.
+
+</div>
+</Compare>
+
+<Rule>
+Prefer Unique, and choose First only when the table is really a list of exceptions followed by a general case.
+</Rule>
+
+## Opening your own files
+
+Use the "Open a .dmn file" button or drop a file onto the stage. The row of views is built from the file, so a model with ten decisions gets ten buttons. Files from Camunda Modeler, Web Modeler and the Hub open directly, for both Camunda 7 and Camunda 8. If a file contains decisions but no diagram information, the decisions still open, but the DRD will be empty.

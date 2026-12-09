@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" id="OrderPricing" name="Wycena zamówienia" namespace="https://kanthakdominik.github.io/dmn">
+  <inputData id="CustomerTier" name="Poziom klienta">
+    <variable id="CustomerTier_var" name="customerTier" typeRef="string" />
+  </inputData>
+  <inputData id="OrderTotal" name="Wartość zamówienia">
+    <variable id="OrderTotal_var" name="orderTotal" typeRef="number" />
+  </inputData>
+  <inputData id="Destination" name="Kraj dostawy">
+    <variable id="Destination_var" name="destination" typeRef="string" />
+  </inputData>
+  <decision id="Discount" name="Rabat">
+    <variable id="Discount_var" name="discount" typeRef="number" />
+    <informationRequirement id="IR_Disc_Tier"><requiredInput href="#CustomerTier" /></informationRequirement>
+    <informationRequirement id="IR_Disc_Total"><requiredInput href="#OrderTotal" /></informationRequirement>
+    <decisionTable id="Discount_table" hitPolicy="UNIQUE">
+      <input id="Disc_in_tier" label="Poziom klienta">
+        <inputExpression id="Disc_in_tier_expr" typeRef="string"><text>customerTier</text></inputExpression>
+        <inputValues id="Disc_in_tier_values"><text>"gold","silver","standard"</text></inputValues>
+      </input>
+      <input id="Disc_in_total" label="Wartość zamówienia">
+        <inputExpression id="Disc_in_total_expr" typeRef="number"><text>orderTotal</text></inputExpression>
+      </input>
+      <output id="Disc_out" label="Rabat" name="discount" typeRef="number" />
+      <rule id="Disc_R1">
+        <description>Klienci gold z dużym zamówieniem</description>
+        <inputEntry id="Disc_R1_a"><text>"gold"</text></inputEntry>
+        <inputEntry id="Disc_R1_b"><text>&gt;= 500</text></inputEntry>
+        <outputEntry id="Disc_R1_o"><text>0.10</text></outputEntry>
+      </rule>
+      <rule id="Disc_R2">
+        <description>Klienci gold, mniejsze zamówienie</description>
+        <inputEntry id="Disc_R2_a"><text>"gold"</text></inputEntry>
+        <inputEntry id="Disc_R2_b"><text>&lt; 500</text></inputEntry>
+        <outputEntry id="Disc_R2_o"><text>0.05</text></outputEntry>
+      </rule>
+      <rule id="Disc_R3">
+        <description>Klienci silver z dużym zamówieniem</description>
+        <inputEntry id="Disc_R3_a"><text>"silver"</text></inputEntry>
+        <inputEntry id="Disc_R3_b"><text>&gt;= 1000</text></inputEntry>
+        <outputEntry id="Disc_R3_o"><text>0.05</text></outputEntry>
+      </rule>
+      <rule id="Disc_R4">
+        <description>Klienci silver, mniejsze zamówienie</description>
+        <inputEntry id="Disc_R4_a"><text>"silver"</text></inputEntry>
+        <inputEntry id="Disc_R4_b"><text>&lt; 1000</text></inputEntry>
+        <outputEntry id="Disc_R4_o"><text>0</text></outputEntry>
+      </rule>
+      <rule id="Disc_R5">
+        <description>Klienci standard nigdy nie dostają rabatu</description>
+        <inputEntry id="Disc_R5_a"><text>"standard"</text></inputEntry>
+        <inputEntry id="Disc_R5_b"><text>-</text></inputEntry>
+        <outputEntry id="Disc_R5_o"><text>0</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="ShippingMethod" name="Sposób wysyłki">
+    <variable id="ShippingMethod_var" name="shippingMethod" typeRef="string" />
+    <informationRequirement id="IR_Ship_Dest"><requiredInput href="#Destination" /></informationRequirement>
+    <informationRequirement id="IR_Ship_Total"><requiredInput href="#OrderTotal" /></informationRequirement>
+    <decisionTable id="Shipping_table" hitPolicy="FIRST">
+      <input id="Ship_in_dest" label="Kraj dostawy">
+        <inputExpression id="Ship_in_dest_expr" typeRef="string"><text>destination</text></inputExpression>
+      </input>
+      <input id="Ship_in_total" label="Wartość zamówienia">
+        <inputExpression id="Ship_in_total_expr" typeRef="number"><text>orderTotal</text></inputExpression>
+      </input>
+      <output id="Ship_out" label="Sposób wysyłki" name="shippingMethod" typeRef="string" />
+      <rule id="Ship_R1">
+        <description>Za granicę: tylko kurier międzynarodowy</description>
+        <inputEntry id="Ship_R1_a"><text>not("PL")</text></inputEntry>
+        <inputEntry id="Ship_R1_b"><text>-</text></inputEntry>
+        <outputEntry id="Ship_R1_o"><text>"kurier międzynarodowy"</text></outputEntry>
+      </rule>
+      <rule id="Ship_R2">
+        <description>Duże zamówienie w kraju: darmowy kurier</description>
+        <inputEntry id="Ship_R2_a"><text>"PL"</text></inputEntry>
+        <inputEntry id="Ship_R2_b"><text>&gt;= 200</text></inputEntry>
+        <outputEntry id="Ship_R2_o"><text>"darmowy kurier"</text></outputEntry>
+      </rule>
+      <rule id="Ship_R3">
+        <description>Każde inne zamówienie w kraju</description>
+        <inputEntry id="Ship_R3_a"><text>-</text></inputEntry>
+        <inputEntry id="Ship_R3_b"><text>-</text></inputEntry>
+        <outputEntry id="Ship_R3_o"><text>"paczkomat"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="FinalPrice" name="Cena końcowa">
+    <variable id="FinalPrice_var" name="finalPrice" typeRef="number" />
+    <informationRequirement id="IR_Final_Disc"><requiredDecision href="#Discount" /></informationRequirement>
+    <informationRequirement id="IR_Final_Total"><requiredInput href="#OrderTotal" /></informationRequirement>
+    <literalExpression id="FinalPrice_expr" typeRef="number">
+      <text>decimal(orderTotal * (1 - discount), 2)</text>
+    </literalExpression>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DRD_OrderPricing">
+      <dmndi:DMNShape id="FinalPrice_di" dmnElementRef="FinalPrice"><dc:Bounds x="300" y="40" width="180" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="Discount_di" dmnElementRef="Discount"><dc:Bounds x="100" y="200" width="180" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="ShippingMethod_di" dmnElementRef="ShippingMethod"><dc:Bounds x="520" y="200" width="180" height="80" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="CustomerTier_di" dmnElementRef="CustomerTier"><dc:Bounds x="40" y="370" width="150" height="45" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="OrderTotal_di" dmnElementRef="OrderTotal"><dc:Bounds x="320" y="370" width="150" height="45" /></dmndi:DMNShape>
+      <dmndi:DMNShape id="Destination_di" dmnElementRef="Destination"><dc:Bounds x="600" y="370" width="150" height="45" /></dmndi:DMNShape>
+      <dmndi:DMNEdge id="IR_Final_Disc_di" dmnElementRef="IR_Final_Disc"><di:waypoint x="190" y="200" /><di:waypoint x="340" y="120" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="IR_Final_Total_di" dmnElementRef="IR_Final_Total"><di:waypoint x="395" y="370" /><di:waypoint x="395" y="120" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="IR_Disc_Tier_di" dmnElementRef="IR_Disc_Tier"><di:waypoint x="115" y="370" /><di:waypoint x="150" y="280" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="IR_Disc_Total_di" dmnElementRef="IR_Disc_Total"><di:waypoint x="360" y="370" /><di:waypoint x="250" y="280" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="IR_Ship_Dest_di" dmnElementRef="IR_Ship_Dest"><di:waypoint x="675" y="370" /><di:waypoint x="650" y="280" /></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="IR_Ship_Total_di" dmnElementRef="IR_Ship_Total"><di:waypoint x="430" y="370" /><di:waypoint x="560" y="280" /></dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

@@ -1,0 +1,254 @@
+---
+/**
+ * DMN viewer (dmn-js Viewer): the decision requirements diagram and every decision table or
+ * literal expression in the file, with a row of buttons to switch between them. Pick a sample
+ * or open your own .dmn file (button or drag and drop); nothing is uploaded.
+ *
+ *   <DmnViewer samples={[{ label: 'Order pricing', src: '/diagrams/playground/order-pricing.dmn' }]} />
+ */
+interface Props {
+	samples: { label: string; src: string }[];
+	height?: string;
+}
+const { samples, height = '460px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { sample: 'Przykład', open: 'Otwórz plik .dmn', drop: 'Upuść plik .dmn, żeby go otworzyć', drd: 'Diagram wymagań (DRD)', local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.', failed: 'Nie udało się otworzyć pliku' }
+	: { sample: 'Sample', open: 'Open a .dmn file', drop: 'Drop a .dmn file to open it', drd: 'Requirements diagram (DRD)', local: 'The file is opened only in your browser and is never uploaded.', failed: 'Could not open the file' };
+---
+
+<dmn-viewer data-samples={JSON.stringify(samples)} data-drd={t.drd} data-failed={t.failed}>
+	<div class="dv not-content">
+		<div class="dv-bar">
+			<label class="dv-sample">
+				<span>{t.sample}</span>
+				<select>
+					{samples.map((s, i) => <option value={i}>{s.label}</option>)}
+				</select>
+			</label>
+			<label class="dv-btn dv-file">
+				{t.open}
+				<input type="file" accept=".dmn,.xml,application/xml,text/xml" hidden />
+			</label>
+		</div>
+		<nav class="dv-views" aria-label="DMN views"></nav>
+		<div class="dv-stage" style={`--dv-h: ${height}`}>
+			<div class="dv-canvas"></div>
+			<div class="dv-drop">{t.drop}</div>
+		</div>
+		<p class="dv-local">{t.local}</p>
+	</div>
+</dmn-viewer>
+
+<script>
+	import 'dmn-js/dist/assets/diagram-js.css';
+	import 'dmn-js/dist/assets/dmn-js-shared.css';
+	import 'dmn-js/dist/assets/dmn-js-drd.css';
+	import 'dmn-js/dist/assets/dmn-js-decision-table.css';
+	import 'dmn-js/dist/assets/dmn-js-literal-expression.css';
+	import 'dmn-js/dist/assets/dmn-js-boxed-expression.css';
+	import 'dmn-js/dist/assets/dmn-font/css/dmn-embedded.css';
+	import DmnJS from 'dmn-js/lib/Viewer';
+
+	function esc(s: unknown) {
+		return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+	}
+
+	class DmnViewerElement extends HTMLElement {
+		private dmn: any;
+
+		connectedCallback() {
+			const stage = this.querySelector<HTMLElement>('.dv-stage')!;
+			const container = this.querySelector<HTMLElement>('.dv-canvas')!;
+			this.dmn = new DmnJS({ container, common: { keyboard: { bindTo: undefined } } });
+			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
+
+			this.dmn.on('views.changed', ({ views, activeView }: any) => this.renderViews(views, activeView));
+
+			const select = this.querySelector('select')!;
+			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
+			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			input.addEventListener('change', async () => {
+				if (input.files?.[0]) this.open(await input.files[0].text());
+				input.value = '';
+			});
+			stage.addEventListener('dragover', (e) => {
+				e.preventDefault();
+				stage.classList.add('dv-dragging');
+			});
+			stage.addEventListener('dragleave', () => stage.classList.remove('dv-dragging'));
+			stage.addEventListener('drop', async (e) => {
+				e.preventDefault();
+				stage.classList.remove('dv-dragging');
+				const file = e.dataTransfer?.files?.[0];
+				if (file) this.open(await file.text());
+			});
+
+			if (samples[0]) this.loadUrl(samples[0].src);
+		}
+
+		private renderViews(views: any[], active: any) {
+			const nav = this.querySelector<HTMLElement>('.dv-views')!;
+			nav.innerHTML = '';
+			for (const view of views) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				const kind = view.type === 'drd' ? '' : `<span class="dv-kind">${view.type === 'decisionTable' ? 'table' : view.type === 'literalExpression' ? 'FEEL' : 'expr'}</span>`;
+				btn.innerHTML = view.type === 'drd' ? esc(this.dataset.drd) : `${esc(view.element.name || view.element.id)} ${kind}`;
+				if (view === active) btn.setAttribute('aria-current', 'true');
+				btn.addEventListener('click', () => this.dmn.open(view));
+				nav.appendChild(btn);
+			}
+			this.querySelector('.dv-stage')!.classList.toggle('dv-is-drd', active?.type === 'drd');
+			if (active?.type === 'drd') {
+				requestAnimationFrame(() => this.dmn.getActiveViewer()?.get('canvas').zoom('fit-viewport', 'auto'));
+			}
+		}
+
+		private async loadUrl(src: string) {
+			try {
+				const res = await fetch(src);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				await this.open(await res.text());
+			} catch (err) {
+				this.fail(err as Error);
+			}
+		}
+
+		private async open(xml: string) {
+			try {
+				await this.dmn.importXML(xml);
+			} catch (err) {
+				this.fail(err as Error);
+			}
+		}
+
+		private fail(err: Error) {
+			this.querySelector('.dv-views')!.innerHTML = `<p class="dv-error">${esc(this.dataset.failed)}: ${esc(err.message)}</p>`;
+		}
+	}
+
+	if (!customElements.get('dmn-viewer')) customElements.define('dmn-viewer', DmnViewerElement);
+</script>
+
+<style>
+	.dv {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		font-size: var(--sl-text-sm);
+	}
+	.dv-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+	}
+	.dv-sample {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.dv-sample select,
+	.dv-btn {
+		padding: 0.15rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		cursor: pointer;
+	}
+	.dv-file {
+		border-color: var(--fj-p);
+	}
+	.dv-views {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		padding: 0.4rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.dv-views :global(button) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.2rem 0.6rem;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.dv-views :global(button[aria-current]) {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.dv-views :global(.dv-kind) {
+		font-size: 0.7rem;
+		color: var(--sl-color-gray-3);
+	}
+	.dv-views :global(.dv-error) {
+		margin: 0;
+		color: var(--fj-b-text);
+	}
+	/* DMN is drawn black-on-white, so keep a light stage in both themes. */
+	.dv-stage {
+		position: relative;
+		background: #fff;
+		color: #222;
+		overflow: auto;
+		max-height: calc(var(--dv-h) + 12rem);
+	}
+	.dv-stage.dv-is-drd .dv-canvas {
+		height: var(--dv-h);
+	}
+	.dv-canvas {
+		min-height: 10rem;
+	}
+	.dv-canvas :global(.dmn-decision-table-container),
+	.dv-canvas :global(.dmn-literal-expression-container) {
+		padding: 1rem;
+		font-size: 0.85rem;
+	}
+	/* The row of view buttons above already leads back to the DRD. */
+	.dv-canvas :global(.view-drd) {
+		display: none;
+	}
+	.dv-canvas :global(.tjs-container) {
+		font-size: 0.8rem;
+	}
+	.dv-canvas :global(.decision-table-properties),
+	.dv-canvas :global(.decision-table-name) {
+		color: #222;
+	}
+	.dv-drop {
+		position: absolute;
+		inset: 0.75rem;
+		z-index: 5;
+		display: none;
+		place-items: center;
+		border: 2px dashed var(--fj-p);
+		border-radius: 0.5rem;
+		background: rgb(255 255 255 / 0.85);
+		color: #1e6aa8;
+		font-size: 1rem;
+		pointer-events: none;
+	}
+	.dv-stage.dv-dragging .dv-drop {
+		display: grid;
+	}
+	.dv-local {
+		margin: 0;
+		padding: 0.4rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+</style>

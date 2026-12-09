@@ -1,0 +1,63 @@
+---
+title: "Przeglądarka DMN"
+description: "Otwórz przykład albo własny plik .dmn i przełączaj się między diagramem wymagań, tabelami decyzyjnymi i wyrażeniami, z przewodnikiem po czytaniu tabel i politykach trafień."
+sidebar:
+  order: 2
+---
+
+import DmnViewer from '../../../../components/DmnViewer.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Plik DMN zwykle zawiera więcej niż jedną decyzję. Część decyzji to tabele, część to pojedyncze wyrażenia, a diagram wymagań decyzyjnych (DRD) łączy je, pokazując, która decyzja potrzebuje jakich danych. W modelerze widać naraz tylko jeden z tych widoków i łatwo stracić obraz całości. Ta przeglądarka otwiera cały plik i wypisuje wszystkie widoki w rzędzie nad sceną, więc jednym kliknięciem przechodzisz między diagramem a każdą decyzją. Na diagramie możesz też kliknąć małą ikonę w rogu decyzji, żeby ją otworzyć.
+
+Przeglądarka jest zbudowana na [dmn-js](https://bpmn.io/toolkit/dmn-js/), bibliotece używanej przez Camunda Modeler. Czyta plik w twojej przeglądarce i niczego nigdzie nie wysyła.
+
+<DmnViewer samples={[{ label: 'Wycena zamówienia', src: '/diagrams/playground/order-pricing-pl.dmn' }]} />
+
+## Co pokazuje przykład
+
+Przykład wycenia zamówienie. Jest celowo mały, ale zawiera wszystkie trzy rodzaje klocków, które spotyka się w prawdziwych modelach DMN.
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Dane wejściowe', text: 'Zaokrąglone kształty na dole to fakty, które przychodzą z zewnątrz: poziom klienta, wartość zamówienia i kraj dostawy. W Camundzie to po prostu zmienne procesu o tych nazwach.' },
+	{ n: 2, title: 'Tabele decyzyjne', text: 'Rabat i Sposób wysyłki to tabele. Każda zamienia kilka wejść w jeden wynik przez dopasowanie reguł i każda używa innej polityki trafień, co jest najbardziej pouczającą różnicą w tym pliku.' },
+	{ n: 3, title: 'Wyrażenie', text: 'Cena końcowa to nie tabela, tylko jedno wyrażenie FEEL. Używa wyniku decyzji Rabat tak, jakby był zmienną, i właśnie w ten sposób decyzje budują jedna na drugiej.' },
+	{ n: 4, title: 'Wymagania', text: 'Strzałki prowadzą od tego, co jest potrzebne, do decyzji, która tego potrzebuje. Gdy obliczasz Cenę końcową, silnik najpierw oblicza Rabat, bo Cena końcowa go wymaga.' },
+]} />
+
+## Jak czytać tabelę decyzyjną
+
+Otwórz tabelę Rabat. Każda kolumna pod „When” i „And” to wejście: duży napis to jego nazwa, a mały tekst pod nim to wyrażenie wejściowe albo lista dozwolonych wartości. Kolumna pod „Then” to wyjście. Każdy numerowany wiersz to reguła. Reguła pasuje, gdy pasuje każda jej komórka wejściowa, więc komórki w jednym wierszu łączy się słowem „i”. Komórka z myślnikiem pasuje do wszystkiego. Ostatnia kolumna to adnotacje, które silnik pomija i które są tylko po to, żeby czytelnik wiedział, po co dana reguła istnieje.
+
+Co się dzieje, gdy naraz pasuje kilka reguł, decyduje polityka trafień, widoczna obok nazwy tabeli. To jedno słowo zmienia znaczenie całej tabeli, więc warto je przeczytać przed jakąkolwiek regułą.
+
+## Polityki trafień w Camundzie
+
+Oba silniki Camundy obsługują te same pięć polityk trafień: Unique, First, Any, Rule order i Collect, ta ostatnia opcjonalnie z agregatorem (`SUM`, `MIN`, `MAX` albo `COUNT`). Standard DMN definiuje jeszcze dwie, Priority i Output order, ale żaden z silników ich nie obsługuje, więc tabela, która ich używa, nie da się wdrożyć. Co zwraca każda polityka i kiedy jej używać, opisuje rozdział o [DMN w Camundzie](/pl/knowledge/camunda/dmn/); dokumentacja Camundy wymienia obsługiwane polityki dla [Camundy 8](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/) i [Camundy 7](https://docs.camunda.org/manual/latest/reference/dmn/decision-table/hit-policy/).
+
+## Unique czy First
+
+Obie tabele w przykładzie wyglądałyby prawie tak samo przy każdej z tych polityk, ale celowo napisano je dla różnych, a to zmienia sposób pisania reguł.
+
+<Compare wrong="Unique: reguły się wykluczają" right="First: decyduje kolejność" kind="options">
+<div slot="weaker">
+
+W tabeli Rabat każde połączenie poziomu klienta i wartości zamówienia pokrywa dokładnie jedna reguła: klienci gold są dzieleni na progu 500, klienci silver na progu 1000, a klienci standard mają własną regułę. Możesz przeczytać dowolny wiersz i wiesz, że to cała prawda o tym przypadku. Ceną jest to, że granice trzeba zapisać dwa razy, raz jako `>= 500` i raz jako `< 500`, a luka albo nakładanie się reguł to błąd w czasie działania.
+
+</div>
+<div slot="better">
+
+W tabeli Sposób wysyłki pierwsza reguła obsługuje każdy kraj poza Polską, druga duże zamówienia krajowe, a ostatni wiersz, z myślnikiem w każdej komórce, łapie całą resztę. Reguły celowo się nakładają, a rozstrzyga kolejność. Tabela jest krótsza, ale wiersza nie da się zrozumieć bez wierszy nad nim, a przesunięcie reguły w górę lub w dół zmienia wynik.
+
+</div>
+</Compare>
+
+<Rule>
+Wybieraj Unique, a First tylko wtedy, gdy tabela naprawdę jest listą wyjątków zakończoną przypadkiem ogólnym.
+</Rule>
+
+## Otwieranie własnych plików
+
+Użyj przycisku „Otwórz plik .dmn” albo upuść plik na scenę. Rząd widoków powstaje z pliku, więc model z dziesięcioma decyzjami dostanie dziesięć przycisków. Pliki z Camunda Modelera, Web Modelera i Huba otwierają się od razu, zarówno dla Camundy 7, jak i Camundy 8. Jeśli plik zawiera decyzje, ale nie ma informacji o układzie diagramu, decyzje nadal się otworzą, tylko DRD będzie pusty.
