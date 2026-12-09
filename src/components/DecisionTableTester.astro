@@ -1,0 +1,535 @@
+---
+/**
+ * Decision table tester: pick a decision table from a .dmn file (sample or your own), enter the
+ * input values and see which rules match, cell by cell, and what the table returns under its hit
+ * policy (Unique, First, Any, Rule order, Collect with or without SUM/MIN/MAX/COUNT).
+ * Cells are evaluated with feelin (unary tests and output expressions); nothing is uploaded.
+ *
+ *   <DecisionTableTester src="/diagrams/playground/hit-policies.dmn"
+ *     values={{ customerTier: 'gold', orderTotal: 600 }} />
+ */
+interface Props {
+	src: string;
+	values?: Record<string, unknown>;
+}
+const { src, values = {} } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { table: 'Tabela', open: 'Otwórz własny plik .dmn', inputs: 'Dane wejściowe', result: 'Wynik', local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.' }
+	: { table: 'Table', open: 'Open your own .dmn file', inputs: 'Input values', result: 'Result', local: 'The file is opened only in your browser and is never uploaded.' };
+---
+
+<decision-table-tester data-src={src} data-values={JSON.stringify(values)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="dt not-content">
+		<div class="dt-bar">
+			<label class="dt-pick"><span>{t.table}</span><select></select></label>
+			<label class="dt-btn">
+				{t.open}
+				<input type="file" accept=".dmn,.xml,application/xml,text/xml" hidden />
+			</label>
+		</div>
+		<div class="dt-body">
+			<fieldset class="dt-inputs">
+				<legend>{t.inputs}</legend>
+				<div class="dt-fields"></div>
+			</fieldset>
+			<div class="dt-result" aria-live="polite">
+				<div class="dt-result-head">{t.result} <span class="dt-policy"></span></div>
+				<pre class="dt-value"></pre>
+				<p class="dt-why"></p>
+			</div>
+		</div>
+		<div class="dt-scroll"><table class="dt-table"></table></div>
+		<p class="dt-local">{t.local}</p>
+	</div>
+</decision-table-tester>
+
+<script>
+	import { evaluate, unaryTest } from 'feelin';
+
+	const TEXT = {
+		en: {
+			hit: { UNIQUE: 'Unique', FIRST: 'First', ANY: 'Any', 'RULE ORDER': 'Rule order', COLLECT: 'Collect', PRIORITY: 'Priority', 'OUTPUT ORDER': 'Output order' } as Record<string, string>,
+			none: 'No rule matches, so the table returns null. In a process this usually means a missing rule, or an input that has a value nobody expected.',
+			unique: (r: number) => `Exactly one rule matches (rule ${r}), so its output is the result.`,
+			uniqueErr: (rs: string) => `Rules ${rs} match at the same time. Under Unique this is an error: the engine refuses to decide, and in a process the evaluation fails with an incident.`,
+			first: (r: number, all: string) => `Rules ${all} match. First takes the one highest in the table, rule ${r}, and ignores the rest.`,
+			firstOne: (r: number) => `Only rule ${r} matches, and First returns its output.`,
+			any: (rs: string) => `Rules ${rs} match and all give the same output, which Any allows.`,
+			anyErr: (rs: string) => `Rules ${rs} match but give different outputs. Under Any this is an error.`,
+			order: (rs: string) => `Rules ${rs} match. Rule order returns all their outputs as a list, in the order of the table.`,
+			collect: (rs: string) => `Rules ${rs} match. Collect returns all their outputs as a list, in no guaranteed order.`,
+			agg: (rs: string, a: string) => `Rules ${rs} match. Collect with ${a} combines their outputs into one number.`,
+			unsupported: 'This hit policy is defined by the DMN standard, but neither Camunda engine supports it, so the tester does not evaluate it either.',
+			noTables: 'The file contains no decision tables.',
+			failed: 'Could not read the file: ',
+			yes: 'true', no: 'false', empty: 'null',
+			annotation: 'Annotation',
+			error: 'error',
+		},
+		pl: {
+			hit: { UNIQUE: 'Unique', FIRST: 'First', ANY: 'Any', 'RULE ORDER': 'Rule order', COLLECT: 'Collect', PRIORITY: 'Priority', 'OUTPUT ORDER': 'Output order' } as Record<string, string>,
+			none: 'Żadna reguła nie pasuje, więc tabela zwraca null. W procesie zwykle oznacza to brakującą regułę albo wejście o wartości, której nikt nie przewidział.',
+			unique: (r: number) => `Pasuje dokładnie jedna reguła (reguła ${r}), więc jej wyjście jest wynikiem.`,
+			uniqueErr: (rs: string) => `Naraz pasują reguły ${rs}. Przy Unique to błąd: silnik odmawia decyzji, a w procesie obliczenie kończy się incydentem.`,
+			first: (r: number, all: string) => `Pasują reguły ${all}. First bierze tę, która jest najwyżej w tabeli, czyli regułę ${r}, a resztę pomija.`,
+			firstOne: (r: number) => `Pasuje tylko reguła ${r} i First zwraca jej wyjście.`,
+			any: (rs: string) => `Pasują reguły ${rs} i wszystkie dają to samo wyjście, na co Any pozwala.`,
+			anyErr: (rs: string) => `Pasują reguły ${rs}, ale dają różne wyjścia. Przy Any to błąd.`,
+			order: (rs: string) => `Pasują reguły ${rs}. Rule order zwraca wszystkie ich wyjścia jako listę, w kolejności z tabeli.`,
+			collect: (rs: string) => `Pasują reguły ${rs}. Collect zwraca wszystkie ich wyjścia jako listę, bez gwarancji kolejności.`,
+			agg: (rs: string, a: string) => `Pasują reguły ${rs}. Collect z ${a} łączy ich wyjścia w jedną liczbę.`,
+			unsupported: 'Tę politykę trafień definiuje standard DMN, ale żaden silnik Camundy jej nie obsługuje, więc tester też jej nie oblicza.',
+			noTables: 'Plik nie zawiera tabel decyzyjnych.',
+			failed: 'Nie udało się odczytać pliku: ',
+			yes: 'true', no: 'false', empty: 'null',
+			annotation: 'Adnotacja',
+			error: 'błąd',
+		},
+	};
+
+	interface Table {
+		name: string;
+		hitPolicy: string;
+		aggregation: string | null;
+		inputs: { label: string; expr: string; type: string }[];
+		outputs: { label: string; name: string }[];
+		rules: { inputs: string[]; outputs: string[]; note: string }[];
+	}
+
+	const DMN_NS = /DMN\/\d+\/MODEL\/?$|dmn\/\d+\/?$|DMN\d*\.xsd|spec\/DMN/i;
+
+	function parse(xml: string): Table[] {
+		const doc = new DOMParser().parseFromString(xml, 'application/xml');
+		if (doc.querySelector('parsererror')) throw new Error('XML');
+		const kids = (el: Element, name: string) => [...el.children].filter((c) => c.localName === name);
+		const text = (el: Element | undefined) => (el ? (kids(el, 'text')[0]?.textContent ?? '').trim() : '');
+		const tables: Table[] = [];
+		for (const tableEl of [...doc.getElementsByTagName('*')].filter((e) => e.localName === 'decisionTable' && (!e.namespaceURI || DMN_NS.test(e.namespaceURI)))) {
+			const decision = tableEl.parentElement!;
+			tables.push({
+				name: decision.getAttribute('name') || decision.getAttribute('id') || '?',
+				hitPolicy: (tableEl.getAttribute('hitPolicy') || 'UNIQUE').toUpperCase(),
+				aggregation: tableEl.getAttribute('aggregation'),
+				inputs: kids(tableEl, 'input').map((i) => {
+					const ie = kids(i, 'inputExpression')[0];
+					return { label: i.getAttribute('label') || text(ie), expr: text(ie), type: ie?.getAttribute('typeRef') || 'string' };
+				}),
+				outputs: kids(tableEl, 'output').map((o) => ({ label: o.getAttribute('label') || o.getAttribute('name') || '', name: o.getAttribute('name') || 'result' })),
+				rules: kids(tableEl, 'rule').map((r) => ({
+					inputs: kids(r, 'inputEntry').map((c) => text(c)),
+					outputs: kids(r, 'outputEntry').map((c) => text(c)),
+					note: kids(r, 'description')[0]?.textContent?.trim() ?? '',
+				})),
+			});
+		}
+		return tables;
+	}
+
+	function feel(v: any): string {
+		if (v === null || v === undefined) return 'null';
+		if (typeof v === 'string') return JSON.stringify(v);
+		if (Array.isArray(v)) return `[${v.map(feel).join(', ')}]`;
+		if (typeof v === 'object') return `{${Object.entries(v).map(([k, x]) => `${k}: ${feel(x)}`).join(', ')}}`;
+		return String(v);
+	}
+
+	function esc(s: unknown) {
+		return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+	}
+
+	const isName = (s: string) => /^[A-Za-z_][\w.]*$/.test(s);
+
+	class DecisionTableTesterElement extends HTMLElement {
+		private tables: Table[] = [];
+		private values: Record<string, unknown> = {};
+		private t = TEXT.en;
+
+		async connectedCallback() {
+			this.t = TEXT[this.dataset.lang === 'pl' ? 'pl' : 'en'];
+			this.values = JSON.parse(this.dataset.values ?? '{}');
+			const select = this.querySelector('select')!;
+			select.addEventListener('change', () => this.renderTable());
+			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			input.addEventListener('change', async () => {
+				if (input.files?.[0]) this.load(await input.files[0].text());
+				input.value = '';
+			});
+			try {
+				const res = await fetch(this.dataset.src!);
+				this.load(await res.text());
+			} catch (e) {
+				this.fail((e as Error).message);
+			}
+		}
+
+		/** Selects a table by its position in the file (used by the links on the page). */
+		pick(index: number, values?: Record<string, unknown>) {
+			if (values) Object.assign(this.values, values);
+			const select = this.querySelector('select')!;
+			select.value = String(index);
+			this.renderTable();
+		}
+
+		private fail(msg: string) {
+			this.querySelector('.dt-why')!.textContent = this.t.failed + msg;
+		}
+
+		private load(xml: string) {
+			try {
+				this.tables = parse(xml);
+			} catch (e) {
+				return this.fail((e as Error).message);
+			}
+			const select = this.querySelector('select')!;
+			select.innerHTML = this.tables.map((tb, i) => `<option value="${i}">${esc(tb.name)} (${esc(this.t.hit[tb.hitPolicy] ?? tb.hitPolicy)}${tb.aggregation ? ' ' + esc(tb.aggregation) : ''})</option>`).join('');
+			if (!this.tables.length) {
+				this.querySelector('.dt-table')!.innerHTML = '';
+				this.querySelector('.dt-fields')!.innerHTML = '';
+				return this.fail(this.t.noTables);
+			}
+			this.renderTable();
+		}
+
+		private current() {
+			return this.tables[Number(this.querySelector('select')!.value) || 0];
+		}
+
+		private renderTable() {
+			const tb = this.current();
+			if (!tb) return;
+			const fields = this.querySelector<HTMLElement>('.dt-fields')!;
+			fields.innerHTML = '';
+			const seen = new Set<string>();
+			tb.inputs.forEach((inp, i) => {
+				const key = isName(inp.expr) ? inp.expr : `__input${i}`;
+				if (seen.has(key)) return;
+				seen.add(key);
+				const id = `${key}-${Math.random().toString(36).slice(2, 7)}`;
+				const wrap = document.createElement('div');
+				wrap.className = 'dt-field';
+				const value = this.values[key];
+				let control: string;
+				if (inp.type === 'boolean') {
+					const opt = (v: string, l: string) => `<option value="${v}" ${String(value) === v ? 'selected' : ''}>${l}</option>`;
+					control = `<select id="${id}" data-key="${esc(key)}" data-type="boolean">${opt('true', this.t.yes)}${opt('false', this.t.no)}${opt('null', this.t.empty)}</select>`;
+				} else {
+					control = `<input id="${id}" data-key="${esc(key)}" data-type="${esc(inp.type)}" type="text" value="${esc(value ?? '')}" spellcheck="false" />`;
+				}
+				wrap.innerHTML = `<label for="${id}">${esc(inp.label)}${isName(inp.expr) && inp.expr !== inp.label ? ` <code>${esc(inp.expr)}</code>` : ''}</label>${control}`;
+				fields.appendChild(wrap);
+			});
+			fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-key]').forEach((el) => {
+				el.addEventListener('input', () => {
+					this.values[el.dataset.key!] = this.coerce(el.value, el.dataset.type!);
+					this.run();
+				});
+				if (!(el.dataset.key! in this.values)) this.values[el.dataset.key!] = this.coerce(el.value, el.dataset.type!);
+			});
+			this.run();
+		}
+
+		private coerce(raw: string, type: string): unknown {
+			const v = raw.trim();
+			if (v === '' || v === 'null') return null;
+			if (type === 'boolean') return v === 'true';
+			if (['number', 'integer', 'long', 'double'].includes(type)) {
+				const n = Number(v.replace(',', '.'));
+				return Number.isNaN(n) ? v : n;
+			}
+			return v.replace(/^"(.*)"$/, '$1');
+		}
+
+		private run() {
+			const tb = this.current();
+			const t = this.t;
+			const ctx: Record<string, unknown> = {};
+			for (const [k, v] of Object.entries(this.values)) {
+				if (k.startsWith('__')) continue;
+				// Support paths such as order.total by building nested contexts.
+				const parts = k.split('.');
+				let target: any = ctx;
+				parts.slice(0, -1).forEach((p) => (target = target[p] ??= {}));
+				target[parts[parts.length - 1]] = v;
+			}
+			const inputValues = tb.inputs.map((inp, i) => {
+				if (!isName(inp.expr)) {
+					try {
+						return this.values[`__input${i}`] ?? evaluate(inp.expr, ctx).value;
+					} catch {
+						return null;
+					}
+				}
+				return this.values[inp.expr] ?? null;
+			});
+
+			const cellMatch = tb.rules.map((r) =>
+				r.inputs.map((cell, i) => {
+					if (cell === '' || cell === '-') return true;
+					try {
+						return unaryTest(cell, { ...ctx, '?': inputValues[i] }).value === true;
+					} catch {
+						return false;
+					}
+				}),
+			);
+			const matched = cellMatch.map((cells, i) => (cells.every(Boolean) ? i : -1)).filter((i) => i >= 0);
+			const outputOf = (r: number) => {
+				const vals = tb.rules[r].outputs.map((o) => {
+					try {
+						return evaluate(o, ctx).value;
+					} catch {
+						return null;
+					}
+				});
+				if (tb.outputs.length > 1) return Object.fromEntries(tb.outputs.map((o, i) => [o.name, vals[i]]));
+				return vals[0];
+			};
+			const nums = (rs: number[]) => rs.map((r) => r + 1).join(', ');
+
+			let value = '';
+			let why = '';
+			let state = 'ok';
+			let winners: number[] = [];
+			const hp = tb.hitPolicy;
+			if (hp === 'PRIORITY' || hp === 'OUTPUT ORDER') {
+				why = t.unsupported;
+				state = 'error';
+			} else if (!matched.length) {
+				value = 'null';
+				why = t.none;
+				state = 'warn';
+			} else if (hp === 'UNIQUE') {
+				if (matched.length > 1) {
+					value = t.error;
+					why = t.uniqueErr(nums(matched));
+					state = 'error';
+					winners = matched;
+				} else {
+					value = feel(outputOf(matched[0]));
+					why = t.unique(matched[0] + 1);
+					winners = matched;
+				}
+			} else if (hp === 'FIRST') {
+				value = feel(outputOf(matched[0]));
+				why = matched.length > 1 ? t.first(matched[0] + 1, nums(matched)) : t.firstOne(matched[0] + 1);
+				winners = [matched[0]];
+			} else if (hp === 'ANY') {
+				const outs = matched.map((r) => feel(outputOf(r)));
+				winners = matched;
+				if (new Set(outs).size > 1) {
+					value = t.error;
+					why = t.anyErr(nums(matched));
+					state = 'error';
+				} else {
+					value = outs[0];
+					why = t.any(nums(matched));
+				}
+			} else if (hp === 'RULE ORDER') {
+				value = feel(matched.map(outputOf));
+				why = t.order(nums(matched));
+				winners = matched;
+			} else {
+				const outs = matched.map(outputOf);
+				winners = matched;
+				const agg = (tb.aggregation || '').toUpperCase();
+				const ns = outs.filter((v): v is number => typeof v === 'number');
+				if (agg === 'SUM') value = String(ns.reduce((a, b) => a + b, 0));
+				else if (agg === 'MIN') value = String(Math.min(...ns));
+				else if (agg === 'MAX') value = String(Math.max(...ns));
+				else if (agg === 'COUNT') value = String(outs.length);
+				else value = feel(outs);
+				why = agg ? t.agg(nums(matched), agg) : t.collect(nums(matched));
+			}
+
+			this.querySelector('.dt-policy')!.textContent = `${t.hit[hp] ?? hp}${tb.aggregation ? ' ' + tb.aggregation : ''}`;
+			this.querySelector('.dt-value')!.textContent = value;
+			this.querySelector('.dt-why')!.textContent = why;
+			(this.querySelector('.dt-result') as HTMLElement).dataset.state = state;
+
+			const head = `<thead><tr><th>#</th>${tb.inputs.map((i) => `<th class="dt-in">${esc(i.label)}<small>${esc(feel(inputValues[tb.inputs.indexOf(i)]))}</small></th>`).join('')}${tb.outputs.map((o) => `<th class="dt-out">${esc(o.label)}</th>`).join('')}<th>${t.annotation}</th></tr></thead>`;
+			const body = tb.rules
+				.map((r, ri) => {
+					const isMatch = matched.includes(ri);
+					const cls = winners.includes(ri) ? 'dt-win' : isMatch ? 'dt-match' : '';
+					return `<tr class="${cls}"><td class="dt-n">${ri + 1}</td>${r.inputs.map((c, ci) => `<td class="${cellMatch[ri][ci] ? 'dt-yes' : 'dt-no'}"><code>${esc(c || '-')}</code></td>`).join('')}${r.outputs.map((o) => `<td class="dt-out"><code>${esc(o)}</code></td>`).join('')}<td class="dt-note">${esc(r.note)}</td></tr>`;
+				})
+				.join('');
+			this.querySelector('.dt-table')!.innerHTML = head + `<tbody>${body}</tbody>`;
+		}
+	}
+
+	if (!customElements.get('decision-table-tester')) customElements.define('decision-table-tester', DecisionTableTesterElement);
+
+	// Links on the page with data-dt-pick="index" and data-dt-values='{"k": v}' switch the tester.
+	document.addEventListener('click', (e) => {
+		const a = (e.target as Element).closest<HTMLElement>('[data-dt-pick]');
+		if (!a) return;
+		e.preventDefault();
+		const tester = document.querySelector<any>('decision-table-tester');
+		tester?.pick(Number(a.dataset.dtPick), a.dataset.dtValues ? JSON.parse(a.dataset.dtValues) : undefined);
+		tester?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
+</script>
+
+<style>
+	.dt {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		font-size: var(--sl-text-sm);
+		background: var(--fj-card, var(--sl-color-bg));
+	}
+	.dt-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.dt-pick {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.dt select,
+	.dt input,
+	.dt-btn {
+		padding: 0.2rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+	}
+	.dt-btn {
+		border-color: var(--fj-p);
+		cursor: pointer;
+	}
+	.dt-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1rem;
+		padding: 0.75rem;
+	}
+	@media (max-width: 50rem) {
+		.dt-body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.dt-inputs {
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.dt-inputs legend,
+	.dt-result-head {
+		margin-bottom: 0.4rem;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.dt-fields {
+		display: grid;
+		gap: 0.4rem;
+	}
+	.dt-fields :global(.dt-field) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dt-fields :global(label code) {
+		font-size: 0.75rem;
+	}
+	.dt-result {
+		padding: 0.5rem 0.75rem;
+		border-inline-start: 3px solid var(--fj-a);
+		border-radius: 0.25rem;
+		background: var(--fj-a-low);
+	}
+	.dt-result[data-state='error'],
+	.dt-result[data-state='warn'] {
+		border-color: var(--fj-b);
+		background: var(--fj-b-low);
+	}
+	.dt-policy {
+		margin-inline-start: 0.4rem;
+		padding: 0 0.4rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 999px;
+		text-transform: none;
+		letter-spacing: 0;
+	}
+	.dt-value {
+		margin: 0.2rem 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--sl-color-white);
+		font: 600 1rem/1.4 var(--__sl-font-mono, ui-monospace, monospace);
+		white-space: pre-wrap;
+	}
+	.dt-why {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+	}
+	.dt-scroll {
+		overflow-x: auto;
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.dt-table {
+		width: 100%;
+		margin: 0;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+	}
+	.dt-table :global(th),
+	.dt-table :global(td) {
+		padding: 0.35rem 0.6rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		text-align: start;
+		vertical-align: top;
+	}
+	.dt-table :global(th) {
+		background: var(--sl-color-gray-6);
+		font-weight: 600;
+	}
+	.dt-table :global(th small) {
+		display: block;
+		font-weight: 400;
+		color: var(--fj-p-text);
+		font-family: var(--__sl-font-mono, ui-monospace, monospace);
+	}
+	.dt-table :global(.dt-out) {
+		border-inline-start: 2px solid var(--sl-color-gray-4);
+	}
+	.dt-table :global(td.dt-no code) {
+		opacity: 0.45;
+		text-decoration: line-through;
+	}
+	.dt-table :global(tr.dt-match td) {
+		background: var(--fj-p-low);
+	}
+	.dt-table :global(tr.dt-win td) {
+		background: var(--fj-a-low);
+	}
+	.dt-table :global(tr.dt-win td.dt-n) {
+		box-shadow: inset 3px 0 0 var(--fj-a);
+		font-weight: 700;
+	}
+	.dt-table :global(.dt-note) {
+		color: var(--sl-color-gray-3);
+	}
+	.dt-local {
+		margin: 0;
+		padding: 0.4rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+</style>

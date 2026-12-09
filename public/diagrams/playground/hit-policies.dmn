@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="HitPolicies" name="Hit policies" namespace="https://kanthakdominik.github.io/dmn">
+  <decision id="Discount" name="Discount">
+    <decisionTable id="Discount_t" hitPolicy="UNIQUE">
+      <input id="Discount_i0" label="Customer tier"><inputExpression id="Discount_ie0" typeRef="string"><text>customerTier</text></inputExpression></input>
+      <input id="Discount_i1" label="Order total"><inputExpression id="Discount_ie1" typeRef="number"><text>orderTotal</text></inputExpression></input>
+      <output id="Discount_o" label="Discount" name="discount" typeRef="number" />
+      <rule id="Discount_r0"><description>Gold, large order</description><inputEntry id="Discount_r0_0"><text>"gold"</text></inputEntry><inputEntry id="Discount_r0_1"><text>&gt;= 500</text></inputEntry><outputEntry id="Discount_r0_o"><text>0.10</text></outputEntry></rule>
+      <rule id="Discount_r1"><description>Gold, smaller order</description><inputEntry id="Discount_r1_0"><text>"gold"</text></inputEntry><inputEntry id="Discount_r1_1"><text>&lt; 500</text></inputEntry><outputEntry id="Discount_r1_o"><text>0.05</text></outputEntry></rule>
+      <rule id="Discount_r2"><description>Silver, large order</description><inputEntry id="Discount_r2_0"><text>"silver"</text></inputEntry><inputEntry id="Discount_r2_1"><text>&gt;= 1000</text></inputEntry><outputEntry id="Discount_r2_o"><text>0.05</text></outputEntry></rule>
+      <rule id="Discount_r3"><description>Silver, smaller order</description><inputEntry id="Discount_r3_0"><text>"silver"</text></inputEntry><inputEntry id="Discount_r3_1"><text>&lt; 1000</text></inputEntry><outputEntry id="Discount_r3_o"><text>0</text></outputEntry></rule>
+      <rule id="Discount_r4"><description>Standard customers</description><inputEntry id="Discount_r4_0"><text>"standard"</text></inputEntry><inputEntry id="Discount_r4_1"><text>-</text></inputEntry><outputEntry id="Discount_r4_o"><text>0</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="DiscountOverlap" name="Discount with an overlap">
+    <decisionTable id="DiscountOverlap_t" hitPolicy="UNIQUE">
+      <input id="DiscountOverlap_i0" label="Customer tier"><inputExpression id="DiscountOverlap_ie0" typeRef="string"><text>customerTier</text></inputExpression></input>
+      <input id="DiscountOverlap_i1" label="Order total"><inputExpression id="DiscountOverlap_ie1" typeRef="number"><text>orderTotal</text></inputExpression></input>
+      <output id="DiscountOverlap_o" label="Discount" name="discount" typeRef="number" />
+      <rule id="DiscountOverlap_r0"><description>Gold, large order</description><inputEntry id="DiscountOverlap_r0_0"><text>"gold"</text></inputEntry><inputEntry id="DiscountOverlap_r0_1"><text>&gt;= 500</text></inputEntry><outputEntry id="DiscountOverlap_r0_o"><text>0.10</text></outputEntry></rule>
+      <rule id="DiscountOverlap_r1"><description>Gold, from 300 (overlaps with rule 1 above 500)</description><inputEntry id="DiscountOverlap_r1_0"><text>"gold"</text></inputEntry><inputEntry id="DiscountOverlap_r1_1"><text>&gt;= 300</text></inputEntry><outputEntry id="DiscountOverlap_r1_o"><text>0.07</text></outputEntry></rule>
+      <rule id="DiscountOverlap_r2"><description>Gold, small order</description><inputEntry id="DiscountOverlap_r2_0"><text>"gold"</text></inputEntry><inputEntry id="DiscountOverlap_r2_1"><text>&lt; 300</text></inputEntry><outputEntry id="DiscountOverlap_r2_o"><text>0.05</text></outputEntry></rule>
+      <rule id="DiscountOverlap_r3"><description>Everyone else</description><inputEntry id="DiscountOverlap_r3_0"><text>not("gold")</text></inputEntry><inputEntry id="DiscountOverlap_r3_1"><text>-</text></inputEntry><outputEntry id="DiscountOverlap_r3_o"><text>0</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="Shipping" name="Shipping method">
+    <decisionTable id="Shipping_t" hitPolicy="FIRST">
+      <input id="Shipping_i0" label="Destination country"><inputExpression id="Shipping_ie0" typeRef="string"><text>destination</text></inputExpression></input>
+      <input id="Shipping_i1" label="Order total"><inputExpression id="Shipping_ie1" typeRef="number"><text>orderTotal</text></inputExpression></input>
+      <output id="Shipping_o" label="Shipping method" name="shippingMethod" typeRef="string" />
+      <rule id="Shipping_r0"><description>Abroad</description><inputEntry id="Shipping_r0_0"><text>not("PL")</text></inputEntry><inputEntry id="Shipping_r0_1"><text>-</text></inputEntry><outputEntry id="Shipping_r0_o"><text>"international courier"</text></outputEntry></rule>
+      <rule id="Shipping_r1"><description>Large domestic order</description><inputEntry id="Shipping_r1_0"><text>"PL"</text></inputEntry><inputEntry id="Shipping_r1_1"><text>&gt;= 200</text></inputEntry><outputEntry id="Shipping_r1_o"><text>"free courier"</text></outputEntry></rule>
+      <rule id="Shipping_r2"><description>Every other domestic order</description><inputEntry id="Shipping_r2_0"><text>-</text></inputEntry><inputEntry id="Shipping_r2_1"><text>-</text></inputEntry><outputEntry id="Shipping_r2_o"><text>"parcel locker"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="Risk" name="Risk points">
+    <decisionTable id="Risk_t" hitPolicy="COLLECT" aggregation="SUM">
+      <input id="Risk_i0" label="Driver age"><inputExpression id="Risk_ie0" typeRef="number"><text>driverAge</text></inputExpression></input>
+      <input id="Risk_i1" label="Claims in 3 years"><inputExpression id="Risk_ie1" typeRef="number"><text>claims</text></inputExpression></input>
+      <input id="Risk_i2" label="Vehicle type"><inputExpression id="Risk_ie2" typeRef="string"><text>vehicleType</text></inputExpression></input>
+      <input id="Risk_i3" label="New customer"><inputExpression id="Risk_ie3" typeRef="boolean"><text>newCustomer</text></inputExpression></input>
+      <output id="Risk_o" label="Points" name="points" typeRef="number" />
+      <rule id="Risk_r0"><description>Young driver</description><inputEntry id="Risk_r0_0"><text>&lt; 25</text></inputEntry><inputEntry id="Risk_r0_1"><text>-</text></inputEntry><inputEntry id="Risk_r0_2"><text>-</text></inputEntry><inputEntry id="Risk_r0_3"><text>-</text></inputEntry><outputEntry id="Risk_r0_o"><text>20</text></outputEntry></rule>
+      <rule id="Risk_r1"><description>Several claims</description><inputEntry id="Risk_r1_0"><text>-</text></inputEntry><inputEntry id="Risk_r1_1"><text>&gt;= 2</text></inputEntry><inputEntry id="Risk_r1_2"><text>-</text></inputEntry><inputEntry id="Risk_r1_3"><text>-</text></inputEntry><outputEntry id="Risk_r1_o"><text>30</text></outputEntry></rule>
+      <rule id="Risk_r2"><description>Sports car</description><inputEntry id="Risk_r2_0"><text>-</text></inputEntry><inputEntry id="Risk_r2_1"><text>-</text></inputEntry><inputEntry id="Risk_r2_2"><text>"sports"</text></inputEntry><inputEntry id="Risk_r2_3"><text>-</text></inputEntry><outputEntry id="Risk_r2_o"><text>25</text></outputEntry></rule>
+      <rule id="Risk_r3"><description>New customer</description><inputEntry id="Risk_r3_0"><text>-</text></inputEntry><inputEntry id="Risk_r3_1"><text>-</text></inputEntry><inputEntry id="Risk_r3_2"><text>-</text></inputEntry><inputEntry id="Risk_r3_3"><text>true</text></inputEntry><outputEntry id="Risk_r3_o"><text>10</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="Checks" name="Checks before approval">
+    <decisionTable id="Checks_t" hitPolicy="RULE ORDER">
+      <input id="Checks_i0" label="Documents complete"><inputExpression id="Checks_ie0" typeRef="boolean"><text>documentsComplete</text></inputExpression></input>
+      <input id="Checks_i1" label="Loan amount"><inputExpression id="Checks_ie1" typeRef="number"><text>amount</text></inputExpression></input>
+      <input id="Checks_i2" label="Monthly income"><inputExpression id="Checks_ie2" typeRef="number"><text>monthlyIncome</text></inputExpression></input>
+      <output id="Checks_o" label="Message" name="message" typeRef="string" />
+      <rule id="Checks_r0"><description>Documents missing</description><inputEntry id="Checks_r0_0"><text>false</text></inputEntry><inputEntry id="Checks_r0_1"><text>-</text></inputEntry><inputEntry id="Checks_r0_2"><text>-</text></inputEntry><outputEntry id="Checks_r0_o"><text>"Ask for the missing documents"</text></outputEntry></rule>
+      <rule id="Checks_r1"><description>Above automatic limit</description><inputEntry id="Checks_r1_0"><text>-</text></inputEntry><inputEntry id="Checks_r1_1"><text>&gt; 50000</text></inputEntry><inputEntry id="Checks_r1_2"><text>-</text></inputEntry><outputEntry id="Checks_r1_o"><text>"Amount above the automatic limit: needs a second approver"</text></outputEntry></rule>
+      <rule id="Checks_r2"><description>Instalment too high</description><inputEntry id="Checks_r2_0"><text>-</text></inputEntry><inputEntry id="Checks_r2_1"><text>-</text></inputEntry><inputEntry id="Checks_r2_2"><text>? * 0.4 &lt; amount / 36</text></inputEntry><outputEntry id="Checks_r2_o"><text>"Instalment would exceed 40% of income"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="FreeReturn" name="Free return">
+    <decisionTable id="FreeReturn_t" hitPolicy="ANY">
+      <input id="FreeReturn_i0" label="Loyalty member"><inputExpression id="FreeReturn_ie0" typeRef="boolean"><text>loyaltyMember</text></inputExpression></input>
+      <input id="FreeReturn_i1" label="Days since delivery"><inputExpression id="FreeReturn_ie1" typeRef="number"><text>daysSinceDelivery</text></inputExpression></input>
+      <input id="FreeReturn_i2" label="Item damaged"><inputExpression id="FreeReturn_ie2" typeRef="boolean"><text>damaged</text></inputExpression></input>
+      <output id="FreeReturn_o" label="Free return" name="freeReturn" typeRef="string" />
+      <rule id="FreeReturn_r0"><description>Loyalty members within 60 days</description><inputEntry id="FreeReturn_r0_0"><text>true</text></inputEntry><inputEntry id="FreeReturn_r0_1"><text>&lt;= 60</text></inputEntry><inputEntry id="FreeReturn_r0_2"><text>-</text></inputEntry><outputEntry id="FreeReturn_r0_o"><text>"eligible"</text></outputEntry></rule>
+      <rule id="FreeReturn_r1"><description>Anyone within 14 days</description><inputEntry id="FreeReturn_r1_0"><text>-</text></inputEntry><inputEntry id="FreeReturn_r1_1"><text>&lt;= 14</text></inputEntry><inputEntry id="FreeReturn_r1_2"><text>-</text></inputEntry><outputEntry id="FreeReturn_r1_o"><text>"eligible"</text></outputEntry></rule>
+      <rule id="FreeReturn_r2"><description>Damaged items, always</description><inputEntry id="FreeReturn_r2_0"><text>-</text></inputEntry><inputEntry id="FreeReturn_r2_1"><text>-</text></inputEntry><inputEntry id="FreeReturn_r2_2"><text>true</text></inputEntry><outputEntry id="FreeReturn_r2_o"><text>"eligible"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

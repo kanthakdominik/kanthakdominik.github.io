@@ -1,0 +1,51 @@
+---
+title: "Tester tabeli decyzyjnej"
+description: "Wpisz dane wejściowe i zobacz, które reguły tabeli decyzyjnej DMN pasują, komórka po komórce, oraz co tabela zwraca przy politykach Unique, First, Any, Rule order i Collect."
+sidebar:
+  order: 3
+---
+
+import DecisionTableTester from '../../../../components/DecisionTableTester.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Tabela decyzyjna wygląda prosto, dopóki dwie reguły nie zaczną pasować naraz. Co się wtedy dzieje, rozstrzyga polityka trafień, jedno słowo obok nazwy tabeli, i właśnie tę część DMN ludzie najczęściej rozumieją źle: tabela Unique psuje się na produkcji, bo dwie reguły nakładają się na granicy, albo wynik tabeli First zmienia się, gdy ktoś posortuje wiersze. Ten tester pokazuje politykę trafień w działaniu. Wybierz tabelę, zmieniaj dane wejściowe, a tester oznaczy każdą komórkę, która przechodzi albo nie przechodzi testu, wyróżni pasujące reguły i jednym zdaniem wyjaśni, dlaczego tabela zwraca to, co zwraca.
+
+Plik za testerem zawiera sześć małych tabel, po jednej lub dwie dla każdej polityki, którą obsługuje Camunda. Możesz też otworzyć własny plik `.dmn`, a każda tabela decyzyjna z niego pojawi się na liście.
+
+<DecisionTableTester src="/diagrams/playground/hit-policies-pl.dmn" values={{ customerTier: 'gold', orderTotal: 600, destination: 'PL', driverAge: 22, claims: 2, vehicleType: 'sports', newCustomer: false, documentsComplete: false, amount: 60000, monthlyIncome: 3000, loyaltyMember: true, daysSinceDelivery: 10, damaged: false }} />
+
+## Jak czytać tabelę
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Zielony wiersz', text: 'Reguła, której wyjście wchodzi do wyniku. Przy Unique i First jest najwyżej jedna, przy Rule order, Collect i Any może być ich kilka.' },
+	{ n: 2, title: 'Niebieski wiersz', text: 'Reguła, która pasuje, ale jej wyjście jest pomijane. Zobaczysz ją tylko przy First, gdzie wszystko poniżej pierwszego trafienia jest pomijane.' },
+	{ n: 3, title: 'Przekreślona komórka', text: 'Test wejściowy, którego bieżąca wartość nie przechodzi. Jedna przekreślona komórka wystarczy, żeby cała reguła nie pasowała, bo komórki wiersza łączy „i”.' },
+	{ n: 4, title: 'Wartość pod nagłówkiem', text: 'Wartość, z którą porównywana jest każda kolumna wejściowa, zapisana w FEEL. Gdy widnieje tam null, pole jest puste i większość testów na nim nie przejdzie.' },
+]} />
+
+## Scenariusze warte sprawdzenia
+
+Każdy link poniżej przełącza tester na tabelę i wypełnia dane. Gdy zobaczysz wynik, zmieniaj po jednej wartości i patrz, które komórki się przełączają.
+
+| Scenariusz | Co pokazuje |
+| --- | --- |
+| <a href="#" data-dt-pick="0" data-dt-values='{"customerTier":"gold","orderTotal":500}'>Rabat: klient gold, dokładnie 500</a> | Wartość graniczna. Reguła 1 mówi `>= 500`, a reguła 2 `< 500`, więc pasuje dokładnie jedna z nich, czego wymaga Unique. |
+| <a href="#" data-dt-pick="0" data-dt-values='{"customerTier":"platinum","orderTotal":800}'>Rabat: poziom, którego nikt nie przewidział</a> | Żadna reguła nie pasuje i tabela zwraca null. W procesie mapowanie wyjścia zapisałoby null jako rabat bez żadnego błędu. |
+| <a href="#" data-dt-pick="1" data-dt-values='{"customerTier":"gold","orderTotal":600}'>Rabat z nakładaniem się: 600</a> | Pasują reguły 1 i 2, bo `>= 300` obejmuje też wszystko powyżej 500. Przy Unique obliczenie kończy się błędem. Ta sama tabela działa dla 400 i dla 200, więc błąd wychodzi tylko przy części zamówień. |
+| <a href="#" data-dt-pick="2" data-dt-values='{"destination":"PL","orderTotal":250}'>Wysyłka: duże zamówienie krajowe</a> | Pasują reguły 2 i 3. First zwraca regułę 2 i pomija regułę 3, wiersz łapiący resztę. Gdyby ten wiersz stał na górze, każde zamówienie trafiałoby do paczkomatu. |
+| <a href="#" data-dt-pick="3" data-dt-values='{"driverAge":22,"claims":2,"vehicleType":"sports","newCustomer":true}'>Punkty ryzyka: wszystkie czynniki naraz</a> | Collect z SUM dodaje 20, 30, 25 i 10, co daje 85. Każda reguła to niezależny powód, a kolejność nie ma dla tabeli znaczenia. |
+| <a href="#" data-dt-pick="4" data-dt-values='{"documentsComplete":false,"amount":60000,"monthlyIncome":3000}'>Kontrole: trzy problemy</a> | Rule order zwraca wszystkie trzy komunikaty w kolejności z tabeli, czyli w tej, w której powinien je przeczytać pracownik. |
+| <a href="#" data-dt-pick="5" data-dt-values='{"loyaltyMember":true,"daysSinceDelivery":10,"damaged":false}'>Darmowy zwrot: dwa powody</a> | Pasują reguły 1 i 2 i dają tę samą odpowiedź, na co Any pozwala. Gdyby jedna z nich zwracała inną wartość, obliczenie zakończyłoby się błędem. |
+
+<Rule>
+Przed wdrożeniem każdej tabeli zadaj dwa pytania: co się stanie, gdy żadna reguła nie pasuje, i co się stanie, gdy pasują dwie.
+</Rule>
+
+## Kiedy której polityki używać
+
+Unique to najbezpieczniejszy wybór domyślny, bo zmusza do przemyślenia każdego połączenia, a nakładanie się reguł jest zgłaszane, a nie po cichu rozstrzygane. First pasuje do listy wyjątków zakończonej przypadkiem ogólnym, jak w tabeli wysyłki, ale z założenia ukrywa nakładanie się reguł, więc recenzent musi czytać wiersze od góry. Any jest w praktyce rzadka; pasuje do kilku niezależnych powodów prowadzących do tego samego „tak”. Rule order i Collect zwracają listy i należą do tabel, które zbierają, a nie wybierają: komunikaty, kontrole, czynniki ryzyka. Z agregatorem Collect zamienia taką listę w jedną liczbę, co jest typowym sposobem budowania tabeli punktowej.
+
+:::note[Czym tester różni się od silnika]
+Tester oblicza komórki za pomocą feelin, interpretera FEEL używanego przez formularze Camundy, a silniki używają FEEL Scala. Dla tabel z tej strony dają te same wyniki. Tester bierze wartości wejściowe wprost z pól, więc wyrażenia wejściowe, które coś liczą, na przykład `order.total * 1.23`, są obliczane z pozostałych pól jako zmiennych. Decyzje wymagane nie są obliczane; jeśli tabela zależy od innej decyzji, wpisz jej wynik w pole.
+:::

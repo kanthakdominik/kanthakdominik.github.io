@@ -1,0 +1,51 @@
+---
+title: "Decision table tester"
+description: "Enter input values and watch which rules of a DMN decision table match, cell by cell, and what the table returns under Unique, First, Any, Rule order and Collect."
+sidebar:
+  order: 3
+---
+
+import DecisionTableTester from '../../../components/DecisionTableTester.astro';
+import DiagramLegend from '../../../components/DiagramLegend.astro';
+import Rule from '../../../components/Rule.astro';
+
+A decision table looks simple until two rules match at the same time. What happens then is decided by the hit policy, a single word next to the table name, and it is the part of DMN that people most often get wrong: a Unique table that fails in production because two rules overlap at a boundary, or a First table whose result changes when someone sorts the rows. This tester makes the hit policy visible. Choose a table, change the input values, and the tester marks every cell that passes or fails, highlights the rules that match, and explains in a sentence why the table returns what it returns.
+
+The file behind the tester contains six small tables, one or two for each hit policy that Camunda supports. You can also open your own `.dmn` file, and every decision table in it appears in the list.
+
+<DecisionTableTester src="/diagrams/playground/hit-policies.dmn" values={{ customerTier: 'gold', orderTotal: 600, destination: 'PL', driverAge: 22, claims: 2, vehicleType: 'sports', newCustomer: false, documentsComplete: false, amount: 60000, monthlyIncome: 3000, loyaltyMember: true, daysSinceDelivery: 10, damaged: false }} />
+
+## Reading the table
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Green row', text: 'A rule whose output is part of the result. Under Unique and First there is at most one; under Rule order, Collect and Any there can be several.' },
+	{ n: 2, title: 'Blue row', text: 'A rule that matches but whose output is ignored. You will only see it under First, where everything below the first match is skipped.' },
+	{ n: 3, title: 'Crossed-out cell', text: 'An input test that the current value does not pass. One crossed-out cell is enough for the whole rule to fail, because the cells of a row are joined with and.' },
+	{ n: 4, title: 'Value under the header', text: 'The value that each input column is compared with, written in FEEL. When it says null, the field is empty, and most tests will fail on it.' },
+]} />
+
+## Scenarios worth trying
+
+Each link below switches the tester to a table and fills in the values. After you look at the result, change one value at a time and watch which cells flip.
+
+| Scenario | What it shows |
+| --- | --- |
+| <a href="#" data-dt-pick="0" data-dt-values='{"customerTier":"gold","orderTotal":500}'>Discount: gold customer, exactly 500</a> | A boundary value. Rule 1 says `>= 500` and rule 2 says `< 500`, so exactly one of them matches, which is what Unique demands. |
+| <a href="#" data-dt-pick="0" data-dt-values='{"customerTier":"platinum","orderTotal":800}'>Discount: a tier nobody expected</a> | No rule matches and the table returns null. In a process, an output mapping would store null as the discount without any error. |
+| <a href="#" data-dt-pick="1" data-dt-values='{"customerTier":"gold","orderTotal":600}'>Discount with an overlap: 600</a> | Rules 1 and 2 both match, because `>= 300` also covers everything above 500. Under Unique the evaluation fails. The same table works for 400 and for 200, so the bug only shows on some orders. |
+| <a href="#" data-dt-pick="2" data-dt-values='{"destination":"PL","orderTotal":250}'>Shipping: large domestic order</a> | Rules 2 and 3 both match. First returns rule 2 and ignores rule 3, the catch-all row. Move the catch-all to the top in your head and every order would go to a parcel locker. |
+| <a href="#" data-dt-pick="3" data-dt-values='{"driverAge":22,"claims":2,"vehicleType":"sports","newCustomer":true}'>Risk points: every factor at once</a> | Collect with SUM adds up 20, 30, 25 and 10 into 85. Each rule is an independent reason, and the table does not care about their order. |
+| <a href="#" data-dt-pick="4" data-dt-values='{"documentsComplete":false,"amount":60000,"monthlyIncome":3000}'>Checks: three problems</a> | Rule order returns all three messages, in the order of the table, which is the order in which a clerk should read them. |
+| <a href="#" data-dt-pick="5" data-dt-values='{"loyaltyMember":true,"daysSinceDelivery":10,"damaged":false}'>Free return: two reasons</a> | Rules 1 and 2 both match and give the same answer, which Any allows. If one of them returned a different value, the evaluation would fail. |
+
+<Rule>
+For every table, ask two questions before you deploy it: what happens when no rule matches, and what happens when two rules match.
+</Rule>
+
+## When to use which policy
+
+Unique is the safest default, because it forces you to think about every combination, and an overlap is reported instead of silently resolved. First is the right choice for a list of exceptions followed by a general case, as in the shipping table, but it hides overlaps by design, so a reviewer must read the rows from the top. Any is rare in practice; it fits several independent reasons that all lead to the same yes. Rule order and Collect return lists, and they belong to tables that gather things rather than choose one: messages, checks, risk factors. With an aggregator, Collect turns those lists into a single number, which is the usual way to build a scoring table.
+
+:::note[How the tester differs from the engine]
+The tester evaluates cells with feelin, the FEEL interpreter that Camunda Forms use, while the engines use FEEL Scala. For the tables on this page they agree. The tester takes input values directly from the fields, so input expressions that compute something, such as `order.total * 1.23`, are evaluated from the other fields as variables. Required decisions are not evaluated; if a table depends on another decision, type its result into the field.
+:::
