@@ -1,0 +1,397 @@
+---
+/**
+ * FEEL playground (feelin): evaluate an expression or a unary test against a JSON context,
+ * live, with the result written back in FEEL notation, its type and any warnings.
+ * Examples are passed from the page; clicking one fills the fields and shows its note.
+ *
+ *   <FeelPlayground examples={[
+ *     { label: 'Gateway condition', mode: 'expression', expr: 'amount > 1000',
+ *       context: { amount: 1500 }, note: 'Why it matters, in a full sentence.' },
+ *     { label: 'Range', mode: 'unary', expr: '[100..500)', input: 500, context: {}, note: '...' },
+ *   ]} />
+ */
+interface Example {
+	label: string;
+	mode: 'expression' | 'unary';
+	expr: string;
+	context: unknown;
+	input?: unknown;
+	note: string;
+}
+interface Props {
+	examples: Example[];
+}
+const { examples } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? {
+			expression: 'Wyrażenie', unary: 'Test unarny', exprLabel: 'Wyrażenie FEEL', unaryLabel: 'Test unarny (komórka wejściowa tabeli)',
+			input: 'Wartość wejściowa (?), w JSON', context: 'Kontekst: zmienne w JSON', result: 'Wynik', examplesExpr: 'Przykłady wyrażeń', examplesUnary: 'Przykłady testów unarnych',
+		}
+	: {
+			expression: 'Expression', unary: 'Unary test', exprLabel: 'FEEL expression', unaryLabel: 'Unary test (an input cell of a decision table)',
+			input: 'Input value (?), as JSON', context: 'Context: variables as JSON', result: 'Result', examplesExpr: 'Expression examples', examplesUnary: 'Unary test examples',
+		};
+const uid = Math.random().toString(36).slice(2, 8);
+const exprExamples = examples.map((e, i) => ({ ...e, i })).filter((e) => e.mode === 'expression');
+const unaryExamples = examples.map((e, i) => ({ ...e, i })).filter((e) => e.mode === 'unary');
+---
+
+<feel-playground data-examples={JSON.stringify(examples)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="fp not-content">
+		<div class="fp-modes" role="radiogroup">
+			<button type="button" role="radio" data-mode="expression" aria-checked="true">{t.expression}</button>
+			<button type="button" role="radio" data-mode="unary" aria-checked="false">{t.unary}</button>
+		</div>
+		<div class="fp-grid">
+			<div class="fp-left">
+				<label for={`fp-expr-${uid}`} class="fp-label" data-expr={t.exprLabel} data-unary={t.unaryLabel}>{t.exprLabel}</label>
+				<textarea id={`fp-expr-${uid}`} class="fp-expr" rows="3" spellcheck="false" autocapitalize="off"></textarea>
+				<div class="fp-input-wrap" hidden>
+					<label for={`fp-input-${uid}`} class="fp-label">{t.input}</label>
+					<input id={`fp-input-${uid}`} class="fp-input" type="text" spellcheck="false" autocapitalize="off" />
+				</div>
+				<div class="fp-result" aria-live="polite">
+					<div class="fp-result-head"><span>{t.result}</span><span class="fp-type"></span></div>
+					<pre class="fp-value"></pre>
+					<ul class="fp-warnings"></ul>
+				</div>
+			</div>
+			<div class="fp-right">
+				<label for={`fp-ctx-${uid}`} class="fp-label">{t.context}</label>
+				<textarea id={`fp-ctx-${uid}`} class="fp-ctx" rows="11" spellcheck="false" autocapitalize="off"></textarea>
+			</div>
+		</div>
+		<div class="fp-examples">
+			<div>
+				<span class="fp-ex-title">{t.examplesExpr}</span>
+				{exprExamples.map((e) => <button type="button" data-example={e.i}>{e.label}</button>)}
+			</div>
+			<div>
+				<span class="fp-ex-title">{t.examplesUnary}</span>
+				{unaryExamples.map((e) => <button type="button" data-example={e.i}>{e.label}</button>)}
+			</div>
+		</div>
+		<p class="fp-note" aria-live="polite"></p>
+	</div>
+</feel-playground>
+
+<script>
+	import { evaluate, unaryTest } from 'feelin';
+
+	const TEXT = {
+		en: {
+			types: { null: 'null', number: 'number', string: 'string', boolean: 'boolean', list: 'list', context: 'context', date: 'date', time: 'time', dateTime: 'date and time', duration: 'duration', function: 'function', range: 'range' },
+			badJson: 'The context is not valid JSON: ',
+			badInput: 'The input value is not valid JSON: ',
+			syntax: 'Syntax error: ',
+			matches: 'matches', noMatch: 'does not match',
+		},
+		pl: {
+			types: { null: 'null', number: 'liczba', string: 'tekst', boolean: 'wartość logiczna', list: 'lista', context: 'kontekst', date: 'data', time: 'czas', dateTime: 'data i czas', duration: 'okres', function: 'funkcja', range: 'zakres' },
+			badJson: 'Kontekst nie jest poprawnym JSON-em: ',
+			badInput: 'Wartość wejściowa nie jest poprawnym JSON-em: ',
+			syntax: 'Błąd składni: ',
+			matches: 'pasuje', noMatch: 'nie pasuje',
+		},
+	};
+
+	type Kind = keyof typeof TEXT.en.types;
+
+	function kindOf(v: any): Kind {
+		if (v === null || v === undefined) return 'null';
+		if (typeof v === 'number') return 'number';
+		if (typeof v === 'string') return 'string';
+		if (typeof v === 'boolean') return 'boolean';
+		if (Array.isArray(v)) return 'list';
+		// Plain objects (from the JSON context or FEEL context literals) are contexts. Other objects are
+		// feelin's own types, recognised by their shape, because class names do not survive minification.
+		if (Object.getPrototypeOf(v) === Object.prototype) return 'context';
+		if (typeof v === 'function' || 'parameterNames' in v) return 'function';
+		if ('start included' in v && 'end included' in v) return 'range';
+		if (typeof v.iso === 'string' && Object.keys(v).every((k) => ['iso', 'zone', 'yearsMonths'].includes(k))) {
+			if ('yearsMonths' in v || /^-?P/.test(v.iso)) return 'duration';
+			if (/^-?\d{4,}-\d{2}-\d{2}$/.test(v.iso)) return 'date';
+			if (/^-?\d{4,}-\d{2}-\d{2}T/.test(v.iso)) return 'dateTime';
+			return 'time';
+		}
+		return 'context';
+	}
+
+	/** Writes a value back in FEEL notation. */
+	function feel(v: any, indent = ''): string {
+		const kind = kindOf(v);
+		switch (kind) {
+			case 'null':
+				return 'null';
+			case 'string':
+				return JSON.stringify(v);
+			case 'number':
+			case 'boolean':
+				return String(v);
+			case 'list':
+				return v.length && v.some((x: any) => kindOf(x) === 'context' || kindOf(x) === 'list')
+					? `[\n${v.map((x: any) => indent + '  ' + feel(x, indent + '  ')).join(',\n')}\n${indent}]`
+					: `[${v.map((x: any) => feel(x, indent)).join(', ')}]`;
+			case 'date':
+				return `date("${v.iso}")`;
+			case 'time':
+				return `time("${v.iso}")`;
+			case 'dateTime':
+				return `date and time("${v.iso}")`;
+			case 'duration':
+				return `duration("${v.iso}")`;
+			case 'function':
+				return 'function(…)';
+			case 'range':
+				return `${v['start included'] ? '[' : '('}${feel(v.start)}..${feel(v.end)}${v['end included'] ? ']' : ')'}`;
+			default: {
+				const entries = Object.entries(v);
+				if (!entries.length) return '{}';
+				return `{\n${entries.map(([k, x]) => `${indent}  ${/^[A-Za-z_][\w]*$/.test(k) ? k : JSON.stringify(k)}: ${feel(x, indent + '  ')}`).join(',\n')}\n${indent}}`;
+			}
+		}
+	}
+
+	class FeelPlaygroundElement extends HTMLElement {
+		private mode: 'expression' | 'unary' = 'expression';
+		private timer = 0;
+
+		connectedCallback() {
+			const lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			const t = TEXT[lang];
+			const examples = JSON.parse(this.dataset.examples ?? '[]');
+			const $ = <T extends Element>(s: string) => this.querySelector<T>(s)!;
+			const expr = $<HTMLTextAreaElement>('.fp-expr');
+			const ctx = $<HTMLTextAreaElement>('.fp-ctx');
+			const input = $<HTMLInputElement>('.fp-input');
+			const inputWrap = $<HTMLElement>('.fp-input-wrap');
+			const label = $<HTMLElement>('label.fp-label');
+			const value = $<HTMLElement>('.fp-value');
+			const type = $<HTMLElement>('.fp-type');
+			const warnings = $<HTMLElement>('.fp-warnings');
+			const result = $<HTMLElement>('.fp-result');
+			const note = $<HTMLElement>('.fp-note');
+			const modeButtons = [...this.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+
+			const setMode = (mode: 'expression' | 'unary') => {
+				this.mode = mode;
+				modeButtons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+				inputWrap.hidden = mode !== 'unary';
+				label.textContent = (mode === 'unary' ? label.dataset.unary : label.dataset.expr) ?? '';
+			};
+
+			const show = (text: string, kind: string, warns: string[], state: 'ok' | 'error' | 'match' | 'nomatch') => {
+				value.textContent = text;
+				type.textContent = kind;
+				warnings.innerHTML = '';
+				for (const w of warns) {
+					const li = document.createElement('li');
+					li.textContent = w;
+					warnings.appendChild(li);
+				}
+				result.dataset.state = state;
+			};
+
+			const run = () => {
+				let context: Record<string, unknown> = {};
+				const raw = ctx.value.trim();
+				if (raw) {
+					try {
+						context = JSON.parse(raw);
+					} catch (e) {
+						return show(t.badJson + (e as Error).message, '', [], 'error');
+					}
+				}
+				try {
+					if (this.mode === 'unary') {
+						let inputValue: unknown = null;
+						if (input.value.trim()) {
+							try {
+								inputValue = JSON.parse(input.value);
+							} catch (e) {
+								return show(t.badInput + (e as Error).message, '', [], 'error');
+							}
+						}
+						const r = unaryTest(expr.value, { ...context, '?': inputValue });
+						const ok = r.value === true;
+						show(`${feel(inputValue)}  ${ok ? '✓ ' + t.matches : '✗ ' + t.noMatch}`, t.types.boolean, r.warnings.map((w: any) => w.message), ok ? 'match' : 'nomatch');
+					} else {
+						const r = evaluate(expr.value, context);
+						show(feel(r.value), t.types[kindOf(r.value)], r.warnings.map((w: any) => w.message), 'ok');
+					}
+				} catch (e) {
+					show(t.syntax + (e as Error).message, '', [], 'error');
+				}
+			};
+
+			const schedule = () => {
+				clearTimeout(this.timer);
+				this.timer = window.setTimeout(run, 150);
+			};
+			[expr, ctx, input].forEach((el) => el.addEventListener('input', schedule));
+			modeButtons.forEach((b) =>
+				b.addEventListener('click', () => {
+					setMode(b.dataset.mode as 'expression' | 'unary');
+					run();
+				}),
+			);
+
+			const load = (i: number) => {
+				const ex = examples[i];
+				setMode(ex.mode);
+				expr.value = ex.expr;
+				ctx.value = JSON.stringify(ex.context ?? {}, null, 2);
+				input.value = ex.input === undefined ? '' : JSON.stringify(ex.input);
+				note.textContent = ex.note;
+				this.querySelectorAll('[data-example]').forEach((b) => b.removeAttribute('aria-current'));
+				this.querySelector(`[data-example="${i}"]`)?.setAttribute('aria-current', 'true');
+				run();
+			};
+			this.querySelectorAll<HTMLButtonElement>('[data-example]').forEach((b) => b.addEventListener('click', () => load(Number(b.dataset.example))));
+			if (examples.length) load(0);
+		}
+	}
+
+	if (!customElements.get('feel-playground')) customElements.define('feel-playground', FeelPlaygroundElement);
+</script>
+
+<style>
+	.fp {
+		margin: 1.5rem 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background: var(--fj-card, var(--sl-color-bg));
+		font-size: var(--sl-text-sm);
+	}
+	.fp-modes {
+		display: inline-flex;
+		margin-bottom: 0.75rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 999px;
+		overflow: hidden;
+	}
+	.fp-modes button {
+		padding: 0.25rem 0.9rem;
+		border: 0;
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.fp-modes button[aria-checked='true'] {
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.fp-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		gap: 1rem;
+	}
+	@media (max-width: 50rem) {
+		.fp-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.fp-label {
+		display: block;
+		margin: 0 0 0.25rem;
+		color: var(--sl-color-gray-3);
+	}
+	.fp textarea,
+	.fp input {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		font: 0.85rem/1.45 var(--__sl-font-mono, ui-monospace, monospace);
+		resize: vertical;
+	}
+	.fp textarea:focus,
+	.fp input:focus {
+		outline: 2px solid var(--fj-p);
+		outline-offset: -1px;
+	}
+	.fp-input-wrap {
+		margin-top: 0.5rem;
+	}
+	.fp-result {
+		margin-top: 0.75rem;
+		padding: 0.5rem 0.75rem;
+		border-inline-start: 3px solid var(--fj-a);
+		border-radius: 0.25rem;
+		background: var(--fj-a-low);
+	}
+	.fp-result[data-state='error'],
+	.fp-result[data-state='nomatch'] {
+		border-color: var(--fj-b);
+		background: var(--fj-b-low);
+	}
+	.fp-result-head {
+		display: flex;
+		justify-content: space-between;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.fp-value {
+		margin: 0.25rem 0 0;
+		padding: 0;
+		background: none;
+		border: 0;
+		color: var(--sl-color-white);
+		font: 600 0.9rem/1.45 var(--__sl-font-mono, ui-monospace, monospace);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.fp-warnings {
+		margin: 0.25rem 0 0;
+		padding-inline-start: 1rem;
+		color: var(--fj-b-text);
+		font-size: 0.8rem;
+	}
+	.fp-warnings:empty {
+		display: none;
+	}
+	.fp-examples {
+		display: grid;
+		gap: 0.5rem;
+		margin-top: 1rem;
+	}
+	.fp-examples > div {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.fp-ex-title {
+		margin-inline-end: 0.25rem;
+		color: var(--sl-color-gray-3);
+	}
+	.fp-examples button {
+		padding: 0.15rem 0.6rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.fp-examples button[aria-current] {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.fp-note {
+		margin: 0.75rem 0 0;
+		color: var(--sl-color-gray-2);
+	}
+	.fp-note:empty {
+		display: none;
+	}
+</style>

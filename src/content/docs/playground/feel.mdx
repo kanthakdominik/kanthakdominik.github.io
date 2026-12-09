@@ -1,0 +1,80 @@
+---
+title: "FEEL playground"
+description: "Evaluate FEEL expressions and unary tests against your own JSON variables, live in the browser, with examples from everyday Camunda modelling and short exercises."
+sidebar:
+  order: 3
+---
+
+import FeelPlayground from '../../../components/FeelPlayground.astro';
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../components/Rule.astro';
+
+FEEL is short enough to write in a single property field, and that is exactly why it is hard to test: in a real project you deploy a model, start an instance, wait for the gateway and only then find out that the condition returned null. This page lets you try an expression first. Type it, put the process variables in the box next to it as JSON, and the result appears while you type, written back in FEEL notation together with its type and any warnings. The language itself, its types and its traps are explained in the chapter on [FEEL in Camunda](/knowledge/camunda/feel/); this page is the place to practise it.
+
+The playground uses [feelin](https://github.com/nikku/feelin), the open-source FEEL interpreter written in JavaScript that Camunda Forms also use. Everything is evaluated in your browser.
+
+<FeelPlayground examples={[
+	{ label: 'Gateway condition', mode: 'expression', expr: 'amount > 1000 and customer.tier = "gold"', context: { amount: 1500, customer: { tier: 'gold', name: 'Anna' } }, note: 'A typical condition on a sequence flow. In Camunda 8 you would write it with a leading equals sign, = amount > 1000 and ..., which tells the engine that the field holds an expression and not a literal value.' },
+	{ label: 'Filter a list', mode: 'expression', expr: 'items[price > 10].name', context: { items: [{ name: 'Lamp', price: 120 }, { name: 'Cable', price: 8 }, { name: 'Desk', price: 450 }] }, note: 'Square brackets after a list filter it, and a path after the filter picks one field from every remaining element. This one line replaces a loop that would otherwise sit in a job worker.' },
+	{ label: 'Sum and count', mode: 'expression', expr: '{ total: sum(items.price), count: count(items) }', context: { items: [{ name: 'Lamp', price: 120 }, { name: 'Cable', price: 8 }, { name: 'Desk', price: 450 }] }, note: 'A context literal builds a new object. This is how an output mapping can return several values at once, computed from the variables the worker sent back.' },
+	{ label: 'Missing value', mode: 'expression', expr: 'customer.address.city', context: { customer: { name: 'Anna' } }, note: 'The customer has no address, and FEEL does not fail: it returns null and only leaves a warning. In a gateway condition this null quietly counts as false, which is why the warnings below the result are worth reading.' },
+	{ label: 'Null with a fallback', mode: 'expression', expr: 'if customer.address = null then "unknown" else customer.address.city', context: { customer: { name: 'Anna' } }, note: 'The same path, but the expression now says what should happen when the address is missing. In Camunda 8 the extension function get or else(customer.address.city, "unknown") does the same in a shorter way; it is not part of standard FEEL, so this playground does not know it.' },
+	{ label: 'Due date', mode: 'expression', expr: 'date(invoiceDate) + duration("P14D")', context: { invoiceDate: '2026-12-09' }, note: 'JSON has no dates, so dates arrive as strings and date() turns them into real dates. Adding a duration gives a new date, which a timer event can use directly as its date.' },
+	{ label: 'Timer from a variable', mode: 'expression', expr: 'duration("PT" + string(hours) + "H")', context: { hours: 36 }, note: 'A timer duration built from a number of hours. The engine normalises it, so 36 hours is written back as one day and twelve hours.' },
+	{ label: 'Text for a message', mode: 'expression', expr: '"Order " + string(orderId) + " for " + customer.name', context: { orderId: 42, customer: { name: 'Anna' } }, note: 'Numbers have to be converted with string() before they are joined with text. Without it the result is null, because FEEL does not add a number to a string.' },
+	{ label: 'Some and every', mode: 'expression', expr: 'some item in items satisfies item.price > 400', context: { items: [{ name: 'Lamp', price: 120 }, { name: 'Desk', price: 450 }] }, note: 'Quantified expressions answer yes or no about a whole list. Replace some with every to require that all items satisfy the condition.' },
+	{ label: 'Map a list', mode: 'expression', expr: 'for item in items return decimal(item.price * 1.23, 2)', context: { items: [{ name: 'Lamp', price: 120 }, { name: 'Cable', price: 8 }] }, note: 'A for expression returns a new list with one result per element, here every price with VAT, rounded to two decimal places.' },
+	{ label: 'Comparison', mode: 'unary', expr: '>= 500', input: 600, context: {}, note: 'In a decision table the input value is not written in the cell. The cell only holds the test, and the value from the column header is put in its place, shown here as the question mark.' },
+	{ label: 'Range', mode: 'unary', expr: '[100..500)', input: 500, context: {}, note: 'A square bracket includes the boundary and a round one excludes it, so 500 does not match. Ranges like this are the safest way to write neighbouring bands in a Unique table without gaps or overlaps.' },
+	{ label: 'List of values', mode: 'unary', expr: '"gold", "silver"', input: 'silver', context: {}, note: 'A comma means or: the cell matches when the value equals any item. Strings need double quotes; without them FEEL looks for variables called gold and silver.' },
+	{ label: 'Negation', mode: 'unary', expr: 'not("PL")', input: 'DE', context: {}, note: 'not() inverts the tests inside it. This is the cell used in the Shipping method table of the DMN viewer sample to catch every foreign destination.' },
+	{ label: 'Any value', mode: 'unary', expr: '-', input: 'anything', context: {}, note: 'A dash matches everything, including null. It is how a rule says that this input does not matter.' },
+	{ label: 'Using the question mark', mode: 'unary', expr: '? > limit * 2', input: 1500, context: { limit: 500 }, note: 'When the test is more than a simple comparison, the question mark stands for the input value, and other variables can be used next to it.' },
+]} />
+
+## Where each example lives in Camunda
+
+The same language appears in many fields of a model, and each field expects a slightly different kind of result. The table helps you see where an expression from the playground would end up.
+
+| Place in the model | What the field expects | Examples above |
+| --- | --- | --- |
+| Condition on a sequence flow | An expression that returns true. Anything else, including null, means the flow is not taken. | Gateway condition, Some and every |
+| Input and output mappings | An expression of any type; the result is stored under the target name. | Filter a list, Sum and count, Null with a fallback |
+| Timer event | A date, a duration or a cycle, either written as a literal or computed. | Due date, Timer from a variable |
+| Message correlation key, assignee, candidate groups | A string, or a list of strings for groups. | Text for a message |
+| Input cell of a decision table | A unary test, compared with the value from the column header. | Comparison, Range, List of values, Negation, Any value |
+| Output cell or literal expression in DMN | An expression of any type. | Map a list, Sum and count |
+
+## Try it yourself
+
+Each exercise starts from one of the examples above. Load it, change the expression and check your answer against the solution.
+
+<Steps>
+
+1. **List the names of cheap items.** Load "Filter a list" and change the expression so that it returns the names of the items that cost less than 50.
+
+2. **Compute the total with VAT.** Load "Sum and count" and write an expression that adds up all prices, multiplies the sum by 1.23 and rounds it to two decimal places.
+
+3. **Write a band for a decision table.** Switch to the unary test mode and write a cell that matches every value from 1,000 up to, but not including, 5,000. Check it with 1000, 4999.99 and 5000.
+
+4. **Guard against a missing variable.** Load "Gateway condition", remove `amount` from the context, and change the condition so that it returns false instead of null when the amount is missing.
+
+</Steps>
+
+<details>
+<summary>Solutions</summary>
+
+1. `items[price < 50].name` returns `["Cable"]`.
+2. `decimal(sum(items.price) * 1.23, 2)` returns `710.94`.
+3. `[1000..5000)` matches 1000 and 4999.99, but not 5000.
+4. `amount != null and amount > 1000 and customer.tier = "gold"` returns false. In FEEL, `false and null` is false, so once the first check fails, the result is false whatever the rest of the expression returns.
+
+</details>
+
+<Rule>
+Before you put an expression into a model, run it once with the variable missing and once with the wrong type.
+</Rule>
+
+:::note[How close is this to the engine?]
+Camunda 8 and Camunda 7 evaluate FEEL with the FEEL Scala engine, while this page uses feelin. For everyday expressions they give the same results, but they are separate implementations. Camunda's extension functions, such as `get or else`, `is defined` or `assert`, exist only in the engine, and rare edge cases, for example comparing values of different types or some duration arithmetic, can differ. Treat the playground as a fast way to try an idea, and the engine as the final judge.
+:::

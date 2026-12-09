@@ -1,0 +1,80 @@
+---
+title: "Plac zabaw FEEL"
+description: "Obliczaj wyrażenia i testy unarne FEEL na własnych zmiennych w JSON, na żywo w przeglądarce, z przykładami z codziennego modelowania w Camundzie i krótkimi ćwiczeniami."
+sidebar:
+  order: 3
+---
+
+import FeelPlayground from '../../../../components/FeelPlayground.astro';
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../components/Rule.astro';
+
+FEEL jest na tyle krótki, że mieści się w jednym polu właściwości, i właśnie dlatego trudno go przetestować: w prawdziwym projekcie wdrażasz model, uruchamiasz instancję, czekasz na bramkę i dopiero wtedy okazuje się, że warunek zwrócił null. Na tej stronie możesz najpierw spróbować. Wpisz wyrażenie, obok wstaw zmienne procesu jako JSON, a wynik pojawia się w trakcie pisania, zapisany z powrotem w notacji FEEL razem z typem i ewentualnymi ostrzeżeniami. Sam język, jego typy i pułapki objaśnia rozdział o [FEEL w Camundzie](/pl/knowledge/camunda/feel/); ta strona jest miejscem, żeby go poćwiczyć.
+
+Plac zabaw korzysta z [feelin](https://github.com/nikku/feelin), otwartoźródłowego interpretera FEEL napisanego w JavaScripcie, którego używają też formularze Camundy. Wszystko jest obliczane w twojej przeglądarce.
+
+<FeelPlayground examples={[
+	{ label: 'Warunek bramki', mode: 'expression', expr: 'amount > 1000 and customer.tier = "gold"', context: { amount: 1500, customer: { tier: 'gold', name: 'Anna' } }, note: 'Typowy warunek na przepływie sekwencji. W Camundzie 8 zapisałbyś go ze znakiem równości na początku, = amount > 1000 and ..., co mówi silnikowi, że pole zawiera wyrażenie, a nie stałą wartość.' },
+	{ label: 'Filtrowanie listy', mode: 'expression', expr: 'items[price > 10].name', context: { items: [{ name: 'Lampa', price: 120 }, { name: 'Kabel', price: 8 }, { name: 'Biurko', price: 450 }] }, note: 'Nawiasy kwadratowe po liście ją filtrują, a ścieżka po filtrze wybiera jedno pole z każdego pozostałego elementu. Ta jedna linijka zastępuje pętlę, która inaczej siedziałaby w job workerze.' },
+	{ label: 'Suma i liczba', mode: 'expression', expr: '{ total: sum(items.price), count: count(items) }', context: { items: [{ name: 'Lampa', price: 120 }, { name: 'Kabel', price: 8 }, { name: 'Biurko', price: 450 }] }, note: 'Literał kontekstu buduje nowy obiekt. Tak mapowanie wyjścia może zwrócić naraz kilka wartości, obliczonych ze zmiennych, które odesłał worker.' },
+	{ label: 'Brakująca wartość', mode: 'expression', expr: 'customer.address.city', context: { customer: { name: 'Anna' } }, note: 'Klient nie ma adresu, a FEEL nie zgłasza błędu: zwraca null i zostawia tylko ostrzeżenie. W warunku bramki taki null po cichu liczy się jak fałsz, dlatego ostrzeżenia pod wynikiem warto czytać.' },
+	{ label: 'Null z wartością zastępczą', mode: 'expression', expr: 'if customer.address = null then "nieznane" else customer.address.city', context: { customer: { name: 'Anna' } }, note: 'Ta sama ścieżka, ale teraz wyrażenie mówi, co ma się stać, gdy adresu brakuje. W Camundzie 8 funkcja rozszerzenia get or else(customer.address.city, "nieznane") robi to samo krócej; nie należy ona do standardowego FEEL, więc ten plac zabaw jej nie zna.' },
+	{ label: 'Termin płatności', mode: 'expression', expr: 'date(invoiceDate) + duration("P14D")', context: { invoiceDate: '2026-12-09' }, note: 'JSON nie ma dat, więc daty przychodzą jako tekst, a date() zamienia je w prawdziwe daty. Dodanie okresu daje nową datę, której zdarzenie timera może użyć wprost jako daty.' },
+	{ label: 'Timer ze zmiennej', mode: 'expression', expr: 'duration("PT" + string(hours) + "H")', context: { hours: 36 }, note: 'Czas trwania timera zbudowany z liczby godzin. Silnik go normalizuje, więc 36 godzin wraca jako jeden dzień i dwanaście godzin.' },
+	{ label: 'Tekst wiadomości', mode: 'expression', expr: '"Zamówienie " + string(orderId) + ", klient: " + customer.name', context: { orderId: 42, customer: { name: 'Anna' } }, note: 'Liczby trzeba zamienić funkcją string(), zanim połączy się je z tekstem. Bez tego wynikiem jest null, bo FEEL nie dodaje liczby do tekstu.' },
+	{ label: 'Some i every', mode: 'expression', expr: 'some item in items satisfies item.price > 400', context: { items: [{ name: 'Lampa', price: 120 }, { name: 'Biurko', price: 450 }] }, note: 'Wyrażenia z kwantyfikatorem odpowiadają tak albo nie o całej liście. Zamień some na every, żeby wymagać, by warunek spełniały wszystkie elementy.' },
+	{ label: 'Przekształcenie listy', mode: 'expression', expr: 'for item in items return decimal(item.price * 1.23, 2)', context: { items: [{ name: 'Lampa', price: 120 }, { name: 'Kabel', price: 8 }] }, note: 'Wyrażenie for zwraca nową listę z jednym wynikiem na element, tutaj każdą cenę z VAT, zaokrągloną do dwóch miejsc po przecinku.' },
+	{ label: 'Porównanie', mode: 'unary', expr: '>= 500', input: 600, context: {}, note: 'W tabeli decyzyjnej wartości wejściowej nie pisze się w komórce. Komórka zawiera tylko test, a na miejsce wartości trafia to, co wylicza nagłówek kolumny, pokazane tutaj jako znak zapytania.' },
+	{ label: 'Zakres', mode: 'unary', expr: '[100..500)', input: 500, context: {}, note: 'Nawias kwadratowy włącza granicę, a okrągły ją wyklucza, więc 500 nie pasuje. Takie zakresy to najbezpieczniejszy sposób zapisania sąsiednich przedziałów w tabeli Unique bez luk i nakładania się.' },
+	{ label: 'Lista wartości', mode: 'unary', expr: '"gold", "silver"', input: 'silver', context: {}, note: 'Przecinek znaczy „lub”: komórka pasuje, gdy wartość równa się któremukolwiek elementowi. Teksty wymagają cudzysłowów; bez nich FEEL szuka zmiennych o nazwach gold i silver.' },
+	{ label: 'Zaprzeczenie', mode: 'unary', expr: 'not("PL")', input: 'DE', context: {}, note: 'not() odwraca testy w środku. To ta komórka, której tabela Sposób wysyłki w przykładzie z przeglądarki DMN używa, żeby złapać każdy kraj poza Polską.' },
+	{ label: 'Dowolna wartość', mode: 'unary', expr: '-', input: 'cokolwiek', context: {}, note: 'Myślnik pasuje do wszystkiego, także do null. Tak reguła mówi, że to wejście nie ma znaczenia.' },
+	{ label: 'Znak zapytania', mode: 'unary', expr: '? > limit * 2', input: 1500, context: { limit: 500 }, note: 'Gdy test jest czymś więcej niż prostym porównaniem, znak zapytania oznacza wartość wejściową, a obok niego można używać innych zmiennych.' },
+]} />
+
+## Gdzie każdy przykład trafia w Camundzie
+
+Ten sam język pojawia się w wielu polach modelu, a każde pole oczekuje nieco innego wyniku. Tabela pomaga zobaczyć, gdzie trafiłoby wyrażenie z placu zabaw.
+
+| Miejsce w modelu | Czego oczekuje pole | Przykłady powyżej |
+| --- | --- | --- |
+| Warunek na przepływie sekwencji | Wyrażenia, które zwraca true. Cokolwiek innego, także null, oznacza, że przepływ nie zostanie wybrany. | Warunek bramki, Some i every |
+| Mapowania wejścia i wyjścia | Wyrażenia dowolnego typu; wynik zostaje zapisany pod nazwą docelową. | Filtrowanie listy, Suma i liczba, Null z wartością zastępczą |
+| Zdarzenie timera | Daty, czasu trwania albo cyklu, zapisanych wprost albo obliczonych. | Termin płatności, Timer ze zmiennej |
+| Klucz korelacji wiadomości, osoba przypisana, grupy kandydatów | Tekstu albo listy tekstów dla grup. | Tekst wiadomości |
+| Komórka wejściowa tabeli decyzyjnej | Testu unarnego, porównywanego z wartością z nagłówka kolumny. | Porównanie, Zakres, Lista wartości, Zaprzeczenie, Dowolna wartość |
+| Komórka wyjściowa albo wyrażenie w DMN | Wyrażenia dowolnego typu. | Przekształcenie listy, Suma i liczba |
+
+## Spróbuj sam
+
+Każde ćwiczenie zaczyna się od jednego z przykładów powyżej. Wczytaj go, zmień wyrażenie i porównaj odpowiedź z rozwiązaniem.
+
+<Steps>
+
+1. **Wypisz nazwy tanich towarów.** Wczytaj „Filtrowanie listy” i zmień wyrażenie tak, żeby zwracało nazwy towarów tańszych niż 50.
+
+2. **Policz sumę z VAT.** Wczytaj „Suma i liczba” i napisz wyrażenie, które dodaje wszystkie ceny, mnoży sumę przez 1,23 i zaokrągla ją do dwóch miejsc po przecinku.
+
+3. **Napisz przedział do tabeli decyzyjnej.** Przełącz się na tryb testu unarnego i napisz komórkę, która pasuje do każdej wartości od 1000 do 5000, ale bez 5000. Sprawdź ją dla 1000, 4999.99 i 5000.
+
+4. **Zabezpiecz się przed brakującą zmienną.** Wczytaj „Warunek bramki”, usuń `amount` z kontekstu i zmień warunek tak, żeby przy braku kwoty zwracał false zamiast null.
+
+</Steps>
+
+<details>
+<summary>Rozwiązania</summary>
+
+1. `items[price < 50].name` zwraca `["Kabel"]`.
+2. `decimal(sum(items.price) * 1.23, 2)` zwraca `710.94`.
+3. `[1000..5000)` pasuje do 1000 i 4999.99, ale nie do 5000.
+4. `amount != null and amount > 1000 and customer.tier = "gold"` zwraca false. W FEEL `false and null` daje false, więc gdy pierwszy warunek nie jest spełniony, wynikiem jest false bez względu na to, co zwróci reszta wyrażenia.
+
+</details>
+
+<Rule>
+Zanim wstawisz wyrażenie do modelu, uruchom je raz bez zmiennej i raz ze zmienną złego typu.
+</Rule>
+
+:::note[Jak blisko silnika jest ten plac zabaw?]
+Camunda 8 i Camunda 7 obliczają FEEL silnikiem FEEL Scala, a ta strona korzysta z feelin. Dla codziennych wyrażeń dają te same wyniki, ale to osobne implementacje. Funkcje rozszerzeń Camundy, takie jak `get or else`, `is defined` czy `assert`, istnieją tylko w silniku, a rzadkie przypadki brzegowe, na przykład porównanie wartości różnych typów albo część arytmetyki na okresach, mogą się różnić. Traktuj plac zabaw jako szybki sposób na sprawdzenie pomysłu, a silnik jako ostatecznego sędziego.
+:::
