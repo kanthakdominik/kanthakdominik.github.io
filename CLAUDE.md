@@ -63,7 +63,7 @@ src/content/docs/
                                 (C8 described as of 8.10, whats-new/ per version). Courses in public/courses/.
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
-  playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation
+  playground/                   bpmn-viewer (working), dmn-viewer, feel, token-simulation (working)
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
@@ -163,7 +163,7 @@ Interactive tools run client-side only (no backend):
 - BPMN viewer: bpmn-js (done, `BpmnViewer.astro`).
 - DMN viewer: dmn-js.
 - FEEL playground: `feelin` (evaluate expressions and unary tests against a JSON context).
-- Token simulation: `bpmn-js-token-simulation`.
+- Token simulation: `bpmn-js-token-simulation` (done, `TokenSimulator.astro`: always in simulation mode, `pause` ids for preset pause points, UI strings in Polish when `<html lang>` is pl, loads when scrolled into view).
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.

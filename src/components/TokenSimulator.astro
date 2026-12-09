@@ -1,0 +1,246 @@
+---
+/**
+ * BPMN token simulation (bpmn-js NavigatedViewer + bpmn-js-token-simulation), always in
+ * simulation mode. The user starts an instance with the play button on a start event, picks
+ * gateway paths, triggers events and pauses activities; the log lists what happened.
+ *
+ * Usage in .mdx:
+ *   import TokenSimulator from '../../../components/TokenSimulator.astro';
+ *   <TokenSimulator src="/diagrams/bpmn/tokens-parallel.bpmn" title="..." pause={['PackGoods']} />
+ *
+ * `pause` lists ids of activities that get a pause point from the start, so that the token stays
+ * there until the user lets it go (needed to try boundary events on a task).
+ * The UI language follows <html lang> (Polish strings below, English otherwise).
+ * The diagram is loaded only when the figure scrolls into view.
+ */
+interface Props {
+	src: string;
+	height?: string;
+	title?: string;
+	pause?: string[];
+}
+const { src, height = '400px', title, pause } = Astro.props;
+---
+
+<token-simulator data-src={src} data-pause={pause ? JSON.stringify(pause) : undefined}>
+	<figure class="ts-figure not-content">
+		<div class="ts-canvas" style={`height: ${height}`} role="application" aria-label={title ?? 'BPMN token simulation'}>
+		</div>
+		<figcaption class="ts-toolbar">
+			{title && <span class="ts-title">{title}</span>}
+			<span class="ts-actions">
+				<button type="button" data-action="fit" data-pl="Dopasuj" data-en="Fit">Fit</button>
+				<button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
+				<button type="button" data-action="zoom-out" aria-label="Zoom out">−</button>
+				<a href={src} download>.bpmn</a>
+			</span>
+		</figcaption>
+	</figure>
+</token-simulator>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import 'bpmn-js-token-simulation/assets/css/bpmn-js-token-simulation.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+	import TokenSimulationModule from 'bpmn-js-token-simulation/lib/viewer';
+
+	const PL: Record<string, string> = {
+		'Token Simulation': 'Symulacja tokenów',
+		'Play Simulation': 'Uruchom symulację',
+		'Pause Simulation': 'Wstrzymaj symulację',
+		'Play/Pause Simulation': 'Uruchom lub wstrzymaj symulację',
+		'Reset Simulation': 'Zacznij od nowa',
+		'Toggle Simulation Log': 'Pokaż lub ukryj dziennik',
+		'Simulation Log': 'Dziennik symulacji',
+		'Close': 'Zamknij',
+		'No Entries': 'Brak wpisów',
+		'Set Sequence Flow': 'Wybierz przepływ',
+		'Set animation speed = {speed}': 'Prędkość animacji = {speed}',
+		'Trigger Event': 'Wywołaj zdarzenie',
+		'Add pause point': 'Dodaj punkt zatrzymania',
+		'Remove pause point': 'Usuń punkt zatrzymania',
+		'Focus process instance {scopeId}': 'Pokaż tylko instancję {scopeId}',
+		'Found unsupported elements': 'W modelu są nieobsługiwane elementy',
+		'Not supported': 'Nieobsługiwane',
+		'Finished': 'Zakończono',
+		'Process started': 'Proces rozpoczęty',
+		'Process finished': 'Proces zakończony',
+		'Process canceled': 'Proces przerwany',
+		'SubProcess started': 'Podproces rozpoczęty',
+		'SubProcess finished': 'Podproces zakończony',
+		'SubProcess canceled': 'Podproces przerwany',
+		'{name} started': '{name}: start',
+		'{name} finished': '{name}: koniec',
+		'{name} canceled': '{name}: przerwano',
+		'Service Task': 'Zadanie usługowe',
+		'User Task': 'Zadanie użytkownika',
+		'Call Activity': 'Wywołanie procesu',
+		'Script Task': 'Zadanie skryptowe',
+		'Business Rule Task': 'Zadanie reguły biznesowej',
+		'Manual Task': 'Zadanie ręczne',
+		'Receive Task': 'Zadanie odbioru',
+		'Send Task': 'Zadanie wysyłki',
+		'Task': 'Zadanie',
+		'Exclusive Gateway': 'Bramka wykluczająca',
+		'Parallel Gateway': 'Bramka równoległa',
+		'Inclusive Gateway': 'Bramka włączająca',
+		'Start Event': 'Zdarzenie początkowe',
+		'Intermediate Event': 'Zdarzenie pośrednie',
+		'Boundary Event': 'Zdarzenie brzegowe',
+		'End Event': 'Zdarzenie końcowe',
+	};
+
+	function makeTranslate(polish: boolean) {
+		return (template: string, replacements: Record<string, unknown> = {}) => {
+			const text = polish ? (PL[template] ?? template) : template;
+			return text.replace(/{([^}]+)}/g, (_, key) => String(replacements[key] ?? `{${key}}`));
+		};
+	}
+
+	class TokenSimulatorElement extends HTMLElement {
+		private started = false;
+
+		connectedCallback() {
+			const io = new IntersectionObserver((entries) => {
+				if (entries.some((e) => e.isIntersecting)) {
+					io.disconnect();
+					this.start();
+				}
+			}, { rootMargin: '300px' });
+			io.observe(this);
+		}
+
+		private async start() {
+			if (this.started) return;
+			this.started = true;
+			const container = this.querySelector<HTMLElement>('.ts-canvas');
+			const src = this.dataset.src;
+			if (!container || !src) return;
+
+			const polish = document.documentElement.lang.startsWith('pl');
+			this.querySelectorAll<HTMLElement>('[data-pl]').forEach((el) => {
+				el.textContent = (polish ? el.dataset.pl : el.dataset.en) ?? el.textContent;
+			});
+
+			const viewer = new NavigatedViewer({
+				container,
+				additionalModules: [TokenSimulationModule, { translate: ['value', makeTranslate(polish)] }],
+			});
+			const canvas = viewer.get('canvas') as any;
+			// Fit the diagram, but keep a strip free on the left for the simulation palette.
+			const fit = () => {
+				const inner = canvas.viewbox().inner;
+				const { width, height } = canvas.getSize();
+				const left = 64, pad = 20, bottom = 52;
+				const scale = Math.min((width - left - pad) / inner.width, (height - pad - bottom) / inner.height, 1);
+				const offsetX = left + (width - left - pad - inner.width * scale) / 2;
+				const offsetY = pad + (height - pad - bottom - inner.height * scale) / 2;
+				canvas.viewbox({ x: inner.x - offsetX / scale, y: inner.y - offsetY / scale, width: width / scale, height: height / scale });
+			};
+
+			try {
+				const res = await fetch(src);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				await viewer.importXML(await res.text());
+				fit();
+				(viewer.get('toggleMode') as any).toggleMode(true);
+				if (this.dataset.pause) {
+					const simulator = viewer.get('simulator') as any;
+					const registry = viewer.get('elementRegistry') as any;
+					for (const id of JSON.parse(this.dataset.pause) as string[]) {
+						const element = registry.get(id);
+						if (element) simulator.waitAtElement(element, true);
+						else console.warn(`TokenSimulator: no element "${id}" in ${src}`);
+					}
+				}
+			} catch (err) {
+				container.textContent = `Could not load diagram (${src}): ${(err as Error).message}`;
+				container.classList.add('ts-error');
+				return;
+			}
+
+			this.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const action = btn.dataset.action;
+					if (action === 'fit') fit();
+					if (action === 'zoom-in') canvas.zoom(canvas.zoom() * 1.2);
+					if (action === 'zoom-out') canvas.zoom(canvas.zoom() / 1.2);
+				});
+			});
+		}
+	}
+
+	if (!customElements.get('token-simulator')) customElements.define('token-simulator', TokenSimulatorElement);
+</script>
+
+<style>
+	.ts-figure {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+	}
+	/* Diagrams are drawn black-on-white, so keep a light canvas in both themes. */
+	.ts-canvas {
+		position: relative;
+		background: #fff;
+		color: #000;
+	}
+	/* Simulation mode is always on, so the on/off switch is not needed. */
+	.ts-canvas :global(.bts-toggle-mode) {
+		display: none;
+	}
+	/* Fiord colours for the simulator (the canvas is white in both themes, so fixed light values). */
+	.ts-canvas :global(.bts-container),
+	.ts-canvas :global(.bjs-container) {
+		--token-simulation-primary: #5ba8e6;
+		--token-simulation-paused: #9c9eea;
+	}
+	.ts-canvas :global(.bjs-container.simulation .djs-container) {
+		box-shadow: inset 0 0 0 2px var(--token-simulation-primary);
+	}
+	.ts-canvas :global(.bjs-container.simulation.paused .djs-container) {
+		box-shadow: inset 0 0 0 2px var(--token-simulation-paused);
+	}
+	/* The log holds the same information, and the pop-up notes would cover the diagram. */
+	.ts-canvas :global(.bts-notifications) {
+		display: none;
+	}
+	.ts-canvas :global(.bts-log) {
+		font-size: 0.8rem;
+	}
+	.ts-canvas.ts-error {
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		color: #b91c1c;
+	}
+	.ts-toolbar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		font-size: var(--sl-text-sm);
+	}
+	.ts-actions {
+		display: flex;
+		gap: 0.375rem;
+		margin-inline-start: auto;
+	}
+	.ts-actions button,
+	.ts-actions a {
+		min-width: 2rem;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+	}
+</style>

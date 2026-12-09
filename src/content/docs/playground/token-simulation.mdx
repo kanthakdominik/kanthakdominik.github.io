@@ -1,0 +1,190 @@
+---
+title: "Token simulation"
+description: "Start process instances in your browser and watch tokens move through gateways, events and sub-processes, with exercises on typical modelling mistakes."
+sidebar:
+  order: 4
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import TokenSimulator from '../../../components/TokenSimulator.astro';
+import Rule from '../../../components/Rule.astro';
+
+A BPMN diagram does not move, and that is exactly why so many modelling mistakes survive review: on paper every path looks reasonable, and the problem only appears when a real instance gets stuck at a gateway or runs a task twice. This page lets you play the token game yourself. Every diagram below runs in your browser in simulation mode. You start an instance, decide which way each gateway goes, trigger messages and timers when you want them to happen, and watch where the tokens are at every moment. The concept of a token itself is introduced on the page [Tokens: a first look](/knowledge/bpmn/fundamentals/tokens/), and the precise rules are in the chapter on [execution semantics](/knowledge/bpmn/execution/token-game/).
+
+The simulator is [bpmn-js-token-simulation](https://github.com/bpmn-io/bpmn-js-token-simulation), an open-source extension of bpmn-js. It follows the BPMN specification, but it is not an engine: it does not evaluate conditions, call services or wait for real time. You play the role of the world around the process, so you decide which path a gateway takes and when a message arrives.
+
+## How to use the simulator
+
+<Steps>
+
+1. **Start an instance with the play button on the start event.** Every start event has a small play button next to it. Each click starts a new, independent instance, and every instance gets its own colour, so you can watch several at once without mixing up their tokens.
+
+2. **Choose the path at each exclusive or inclusive gateway before the token arrives.** The selected outgoing flows are drawn clearly and the others are greyed out. At an exclusive gateway the fork button next to the gateway moves the selection to the next flow. At an inclusive gateway every outgoing flow has its own fork button that switches it on or off, so you can choose any combination.
+
+3. **Trigger events and resume paused activities yourself.** An intermediate catch event, a receive task and a boundary event wait until you click the grey play button next to them. An activity with a pause point holds the token until you click its own grey play button, which gives you time to trigger a boundary event while the work is still in progress.
+
+4. **Use the palette on the left to control time and read the log.** The palette pauses and resumes the whole animation, starts the simulation over and opens the log, which lists every element an instance entered and left, in order. The buttons at the bottom of the diagram change the animation speed.
+
+</Steps>
+
+## Splitting and joining in parallel
+
+The first model is the simplest case of concurrency. After the order is confirmed, a parallel gateway sends one token to issuing the invoice and another to packing the goods, and a second parallel gateway waits for both before the order can be shipped. The packing task has a pause point, so its token will stay there until you let it go.
+
+<TokenSimulator src="/diagrams/bpmn/tokens-parallel.bpmn" title="Parallel split and join" pause={['PackGoods']} height="300px" />
+
+**Try it.** Start one instance and watch what happens at the joining gateway while packing is still paused. Then resume packing. After that, start two instances one right after the other, and resume packing only in the second one.
+
+<details>
+<summary>What you should see</summary>
+
+The token from the invoice branch reaches the joining gateway and stays there, because the gateway has seen a token on only one of its two incoming flows. Only when packing finishes does the gateway consume both tokens and release a single token towards shipping. With two instances, the invoice token of the first instance keeps waiting even after packing finishes in the second instance. Tokens of different instances never complete each other's joins, which is why every instance has its own colour.
+
+</details>
+
+<Rule>
+A parallel join waits for one token on every incoming flow, always from the same instance.
+</Rule>
+
+## Exclusive or inclusive: one path or several
+
+The two gateways look almost the same, but they answer a different question. The exclusive gateway in the claims process picks exactly one way to settle a claim. The inclusive gateway in the trip process lets the traveller book any combination of a flight, a hotel and a car, and its partner on the right waits for exactly the branches that were started.
+
+<Tabs>
+<TabItem label="Exclusive gateway">
+
+<TokenSimulator src="/diagrams/bpmn/exclusive-gateway.bpmn" title="Claim settlement: one path" height="340px" />
+
+</TabItem>
+<TabItem label="Inclusive gateway">
+
+<TokenSimulator src="/diagrams/bpmn/inclusive-gateway.bpmn" title="Trip booking: any combination" height="340px" />
+
+</TabItem>
+</Tabs>
+
+**Try it.** In the claims process, click the fork button next to "Claim amount?" a few times and notice that exactly one outgoing flow is selected at any moment. In the trip process, select only the flight and the car, start an instance and watch the joining gateway. Then switch both of them off again.
+
+<details>
+<summary>What you should see</summary>
+
+The exclusive gateway always sends the token down one flow, and the merging gateway after it simply passes every token through, because it never expects more than one. The inclusive join behaves differently: it releases the token to "Send itinerary" only after both the flight and the car are booked, and it does not wait for the hotel, because no token was ever sent that way. This is the useful but expensive part of the inclusive gateway: the join has to know which branches can still deliver a token. When you switch off the flight and the car, the hotel flow comes back on its own, because it is the gateway's default flow (marked with a slash) and is taken whenever no other condition holds. Without a default flow, an inclusive gateway where no condition is true has nowhere to send the token, and a real engine reports an incident.
+
+</details>
+
+## A deadlock you can watch
+
+The next model contains one of the most common mistakes in BPMN: an exclusive gateway opens a choice, and a parallel gateway closes it. The second tab shows the corrected model, where the join is exclusive as well. Both models are described in detail on the page [Flow mistakes](/knowledge/bpmn/anti-patterns/flow-mistakes/).
+
+<Tabs>
+<TabItem label="With the mistake">
+
+<TokenSimulator src="/diagrams/bpmn/parallel-deadlock.bpmn" title="Exclusive split, parallel join" height="320px" />
+
+</TabItem>
+<TabItem label="Corrected">
+
+<TokenSimulator src="/diagrams/bpmn/parallel-deadlock-fixed.bpmn" title="Exclusive split, exclusive merge" height="320px" />
+
+</TabItem>
+</Tabs>
+
+**Try it.** Start an instance in the first model and follow the token until it stops moving. Then do the same in the corrected model with both possible answers to "In stock?".
+
+<details>
+<summary>What you should see</summary>
+
+In the first model the token reaches the gateway labelled "waits forever" and stays there for good. The parallel join expects a token from the warehouse branch and one from the supplier branch, but the exclusive gateway sent only one. The instance never finishes and the invoice is never sent, which in a real engine means an instance that hangs silently with no error. In the corrected model the exclusive merge passes each token on at once, whichever branch it came from.
+
+</details>
+
+## Twice instead of once
+
+This model makes the opposite mistake: a parallel gateway starts two checks, but an exclusive gateway is used to bring them back together. Nothing gets stuck here, which makes the error harder to notice.
+
+<Tabs>
+<TabItem label="With the mistake">
+
+<TokenSimulator src="/diagrams/bpmn/missing-synchronisation.bpmn" title="Parallel split, exclusive merge" height="320px" />
+
+</TabItem>
+<TabItem label="Corrected">
+
+<TokenSimulator src="/diagrams/bpmn/missing-synchronisation-fixed.bpmn" title="Parallel split, parallel join" height="320px" />
+
+</TabItem>
+</Tabs>
+
+**Try it.** Start one instance in the first model, open the log and count how many times "Ship order" was executed. Compare it with the corrected model.
+
+<details>
+<summary>What you should see</summary>
+
+The exclusive merge passes on every token that reaches it, so the token from the credit check and the token from the stock check each continue on their own. "Ship order" runs twice and the end event is reached twice, in a single instance. In practice this means two shipments or two emails to the customer. The parallel join in the corrected model waits for both checks and continues once.
+
+</details>
+
+<Rule>
+Close a split with a gateway of the same kind: what was opened in parallel is joined in parallel, and what was chosen exclusively is merged exclusively.
+</Rule>
+
+## Boundary events: interrupting and not
+
+Boundary events are easiest to understand when you can decide yourself when they happen. In this model, preparing an offer has a pause point, so the work stays in progress until you finish it. A customer question is a non-interrupting message event (dashed outline), and the five-day timer is interrupting (solid outline).
+
+<TokenSimulator src="/diagrams/bpmn/boundary-events.bpmn" title="Offer with a question and a deadline" pause={['PrepareOffer']} height="340px" />
+
+**Try it.** Start an instance and, while "Prepare offer" is waiting, trigger the customer question twice. Then trigger the five-day timer. In a second instance, finish preparing the offer before the timer fires.
+
+<details>
+<summary>What you should see</summary>
+
+Each customer question creates an additional token that goes off to "Answer question", while the token in "Prepare offer" stays where it was. This is what non-interrupting means: the activity keeps running, and the event adds work alongside it. The timer is different. When it fires, the token is taken out of "Prepare offer", the activity is cancelled, and the process continues only along the escalation path. If you finish the offer first, the boundary events disappear together with the activity, because they only listen while the activity is active.
+
+</details>
+
+## Event sub-processes
+
+An event sub-process is not part of the normal flow. It waits inside its parent scope, and its start event decides whether it runs alongside the main work or replaces it. Here a change of address does not stop the order (dashed start event), while a cancellation does (solid start event). Preparing the order has a pause point to give you time.
+
+<TokenSimulator src="/diagrams/bpmn/event-subprocess.bpmn" title="Order with address change and cancellation" pause={['Prepare']} height="380px" />
+
+**Try it.** Start an instance, trigger the address change while the order is being prepared, and let both finish. In a second instance, trigger the cancellation while the order is being prepared.
+
+<details>
+<summary>What you should see</summary>
+
+The address change runs next to "Prepare order" and does not touch it; the order is then shipped as usual. The cancellation removes every token of the main flow, including the one in "Prepare order", and the instance ends after the refund. Both event sub-processes can only start while the instance is running: once the order is shipped and the instance ends, nothing is listening for these messages anymore.
+
+</details>
+
+## Terminate inside a sub-process
+
+The last model shows how far a terminate end event reaches. The sub-process looks for a document in two ways at once: in the archive and by asking the customer for a copy. Whichever succeeds first ends the search. The archive search has a pause point, so you decide which way wins.
+
+<TokenSimulator src="/diagrams/bpmn/terminate-events.bpmn" title="Two searches, the first one wins" pause={['SearchArchive']} height="340px" />
+
+**Try it.** In one instance let the archive search finish first. In another, trigger "Copy received" while the archive search is still paused.
+
+<details>
+<summary>What you should see</summary>
+
+The terminate end event removes every token left in its own scope, which here is the sub-process, so the other search is abandoned at once. The process itself is not ended: a single token leaves the sub-process and continues to "Verify document". This is the difference between terminating a sub-process and terminating the whole instance, which is described on the page [Terminate events](/knowledge/bpmn/events/terminate-events/).
+
+</details>
+
+## What each model teaches
+
+| Model | What to look for | Read more |
+| --- | --- | --- |
+| Parallel split and join | A join waits for one token on every incoming flow, per instance. | [Parallel gateway](/knowledge/bpmn/gateways/parallel/) |
+| Exclusive and inclusive gateway | One path versus any combination, and how the inclusive join knows what to wait for. | [Exclusive gateway](/knowledge/bpmn/gateways/exclusive/), [Inclusive gateway](/knowledge/bpmn/gateways/inclusive/) |
+| Deadlock | An exclusive split closed by a parallel join waits forever. | [Flow mistakes](/knowledge/bpmn/anti-patterns/flow-mistakes/) |
+| Missing synchronisation | A parallel split closed by an exclusive merge runs the rest of the process twice. | [Soundness](/knowledge/bpmn/execution/soundness/) |
+| Boundary events | Non-interrupting events add work, interrupting events cancel the activity. | [Boundary events](/knowledge/bpmn/events/boundary-events/) |
+| Event sub-processes | The start event decides whether the main flow continues or is cancelled. | [Event sub-process](/knowledge/bpmn/activities/event-subprocess/) |
+| Terminate in a sub-process | Terminate ends its own scope, not necessarily the whole instance. | [Terminate events](/knowledge/bpmn/events/terminate-events/) |
+
+:::note[What the simulator does not do]
+The simulator shows the semantics of the notation, not the behaviour of a particular engine. It ignores condition expressions, data, job workers, retries and incidents. Camunda 8 and Camunda 7 follow the same token rules for the elements on this page, but they add their own details, such as which elements are supported, how a stuck instance is reported and how an inclusive join is evaluated. Those differences are described in the Camunda section.
+:::

@@ -1,0 +1,190 @@
+---
+title: "Symulacja tokenów"
+description: "Uruchamiaj instancje procesu w przeglądarce i patrz, jak tokeny przechodzą przez bramki, zdarzenia i podprocesy, z ćwiczeniami na typowych błędach modelowania."
+sidebar:
+  order: 4
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import TokenSimulator from '../../../../components/TokenSimulator.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Diagram BPMN się nie rusza i właśnie dlatego tak wiele błędów modelowania przechodzi przez przegląd: na papierze każda ścieżka wygląda rozsądnie, a problem wychodzi dopiero wtedy, gdy prawdziwa instancja utknie na bramce albo wykona zadanie dwa razy. Na tej stronie możesz sam zagrać w grę w tokeny. Każdy diagram poniżej działa w przeglądarce w trybie symulacji. Uruchamiasz instancję, decydujesz, w którą stronę pójdzie każda bramka, wywołujesz wiadomości i timery wtedy, gdy chcesz, żeby nastąpiły, i w każdej chwili widzisz, gdzie są tokeny. Samo pojęcie tokenu wprowadza strona [Token: pierwsze spotkanie](/pl/knowledge/bpmn/fundamentals/tokens/), a dokładne reguły opisuje rozdział o [semantyce wykonania](/pl/knowledge/bpmn/execution/token-game/).
+
+Symulator to [bpmn-js-token-simulation](https://github.com/bpmn-io/bpmn-js-token-simulation), otwartoźródłowe rozszerzenie bpmn-js. Trzyma się specyfikacji BPMN, ale nie jest silnikiem: nie oblicza warunków, nie wywołuje usług i nie czeka prawdziwego czasu. Grasz rolę świata wokół procesu, więc to ty decydujesz, którą ścieżką pójdzie bramka i kiedy przyjdzie wiadomość.
+
+## Jak korzystać z symulatora
+
+<Steps>
+
+1. **Uruchom instancję przyciskiem odtwarzania przy zdarzeniu początkowym.** Przy zdarzeniu początkowym widać mały przycisk odtwarzania. Każde kliknięcie uruchamia nową, niezależną instancję, a każda instancja dostaje własny kolor, więc możesz obserwować kilka naraz i nie pomylić ich tokenów.
+
+2. **Wybierz ścieżkę na każdej bramce wykluczającej lub włączającej, zanim dotrze do niej token.** Wybrane przepływy wychodzące są narysowane wyraźnie, pozostałe są wyszarzone. Na bramce wykluczającej przycisk rozwidlenia obok bramki przestawia wybór na następny przepływ. Na bramce włączającej każdy przepływ wychodzący ma własny przycisk rozwidlenia, który go włącza albo wyłącza, więc możesz wybrać dowolne połączenie.
+
+3. **Sam wywołuj zdarzenia i wznawiaj wstrzymane czynności.** Pośrednie zdarzenie oczekujące, zadanie odbioru i zdarzenie brzegowe czekają, aż klikniesz szary przycisk odtwarzania obok nich. Czynność z punktem zatrzymania trzyma token, dopóki nie klikniesz jej własnego szarego przycisku, dzięki czemu masz czas wywołać zdarzenie brzegowe, póki praca jeszcze trwa.
+
+4. **Paleta po lewej steruje czasem i pokazuje dziennik.** Paleta wstrzymuje i wznawia całą animację, zaczyna symulację od nowa i otwiera dziennik, który po kolei wymienia każdy element, do którego weszła i z którego wyszła instancja. Prędkość animacji zmienisz przyciskami na dole diagramu.
+
+</Steps>
+
+## Rozdzielenie i złączenie równoległe
+
+Pierwszy model to najprostszy przypadek współbieżności. Po potwierdzeniu zamówienia bramka równoległa wysyła jeden token do wystawienia faktury, a drugi do pakowania towaru. Druga bramka równoległa czeka na oba, zanim zamówienie zostanie wysłane. Pakowanie ma punkt zatrzymania, więc jego token zostanie tam, dopóki go nie puścisz.
+
+<TokenSimulator src="/diagrams/bpmn/tokens-parallel-pl.bpmn" title="Rozdzielenie i złączenie równoległe" pause={['PackGoods']} height="300px" />
+
+**Spróbuj.** Uruchom jedną instancję i zobacz, co dzieje się na bramce złączającej, gdy pakowanie jest jeszcze wstrzymane. Potem wznów pakowanie. Następnie uruchom dwie instancje jedna po drugiej i wznów pakowanie tylko w drugiej.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Token z gałęzi faktury dociera do bramki złączającej i tam zostaje, bo bramka widziała token tylko na jednym z dwóch przepływów wejściowych. Dopiero gdy pakowanie się skończy, bramka pobiera oba tokeny i wypuszcza jeden token w stronę wysyłki. Przy dwóch instancjach token faktury z pierwszej instancji czeka dalej, nawet gdy pakowanie skończyło się w drugiej. Tokeny różnych instancji nigdy nie domykają sobie nawzajem złączeń i właśnie dlatego każda instancja ma własny kolor.
+
+</details>
+
+<Rule>
+Złączenie równoległe czeka na jeden token na każdym przepływie wejściowym, zawsze z tej samej instancji.
+</Rule>
+
+## Wykluczająca czy włączająca: jedna ścieżka czy kilka
+
+Obie bramki wyglądają prawie tak samo, ale odpowiadają na inne pytanie. Bramka wykluczająca w procesie szkody wybiera dokładnie jeden sposób rozliczenia. Bramka włączająca w procesie wyjazdu pozwala zarezerwować dowolne połączenie lotu, hotelu i samochodu, a jej partnerka po prawej czeka dokładnie na te gałęzie, które zostały uruchomione.
+
+<Tabs>
+<TabItem label="Bramka wykluczająca">
+
+<TokenSimulator src="/diagrams/bpmn/exclusive-gateway-pl.bpmn" title="Rozliczenie szkody: jedna ścieżka" height="340px" />
+
+</TabItem>
+<TabItem label="Bramka włączająca">
+
+<TokenSimulator src="/diagrams/bpmn/inclusive-gateway-pl.bpmn" title="Rezerwacja wyjazdu: dowolne połączenie" height="340px" />
+
+</TabItem>
+</Tabs>
+
+**Spróbuj.** W procesie szkody kliknij kilka razy przycisk rozwidlenia przy bramce „Kwota szkody?” i zauważ, że w każdej chwili wybrany jest dokładnie jeden przepływ. W procesie wyjazdu wybierz tylko lot i samochód, uruchom instancję i obserwuj bramkę złączającą. Potem wyłącz z powrotem oba te przepływy.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Bramka wykluczająca zawsze wysyła token jednym przepływem, a bramka scalająca za nią po prostu przepuszcza każdy token, bo nigdy nie spodziewa się więcej niż jednego. Złączenie włączające zachowuje się inaczej: wypuszcza token do „Wyślij plan podróży” dopiero po rezerwacji lotu i samochodu, a na hotel nie czeka, bo tam żaden token nie poszedł. To jest użyteczna, ale kosztowna strona bramki włączającej: złączenie musi wiedzieć, które gałęzie mogą jeszcze dostarczyć token. Gdy wyłączysz lot i samochód, sam włączy się przepływ do hotelu, bo to przepływ domyślny bramki (oznaczony ukośną kreską), wybierany zawsze wtedy, gdy żaden inny warunek nie jest spełniony. Bez przepływu domyślnego bramka włączająca, na której żaden warunek nie jest prawdziwy, nie ma dokąd wysłać tokenu i prawdziwy silnik zgłasza incydent.
+
+</details>
+
+## Zakleszczenie, które widać
+
+Następny model zawiera jeden z najczęstszych błędów w BPMN: bramka wykluczająca otwiera wybór, a bramka równoległa go zamyka. Druga zakładka pokazuje model poprawiony, w którym złączenie też jest wykluczające. Oba modele są dokładnie omówione na stronie [Błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/).
+
+<Tabs>
+<TabItem label="Z błędem">
+
+<TokenSimulator src="/diagrams/bpmn/parallel-deadlock-pl.bpmn" title="Wybór wykluczający, złączenie równoległe" height="320px" />
+
+</TabItem>
+<TabItem label="Poprawiony">
+
+<TokenSimulator src="/diagrams/bpmn/parallel-deadlock-fixed-pl.bpmn" title="Wybór wykluczający, scalenie wykluczające" height="320px" />
+
+</TabItem>
+</Tabs>
+
+**Spróbuj.** Uruchom instancję w pierwszym modelu i śledź token, aż przestanie się ruszać. Potem zrób to samo w modelu poprawionym, dla obu odpowiedzi na pytanie „Towar na stanie?”.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+W pierwszym modelu token dochodzi do bramki opisanej „czeka bez końca” i zostaje tam na dobre. Złączenie równoległe oczekuje tokenu z gałęzi magazynu i drugiego z gałęzi dostawcy, a bramka wykluczająca wysłała tylko jeden. Instancja nigdy się nie kończy, a faktura nigdy nie wychodzi. W prawdziwym silniku oznacza to instancję, która wisi po cichu, bez żadnego błędu. W modelu poprawionym scalenie wykluczające od razu przepuszcza każdy token, niezależnie od tego, z której gałęzi przyszedł.
+
+</details>
+
+## Dwa razy zamiast raz
+
+Ten model robi błąd odwrotny: bramka równoległa uruchamia dwa sprawdzenia, ale do ich połączenia użyto bramki wykluczającej. Nic tu nie utyka, i właśnie dlatego ten błąd trudniej zauważyć.
+
+<Tabs>
+<TabItem label="Z błędem">
+
+<TokenSimulator src="/diagrams/bpmn/missing-synchronisation-pl.bpmn" title="Rozdzielenie równoległe, scalenie wykluczające" height="320px" />
+
+</TabItem>
+<TabItem label="Poprawiony">
+
+<TokenSimulator src="/diagrams/bpmn/missing-synchronisation-fixed-pl.bpmn" title="Rozdzielenie równoległe, złączenie równoległe" height="320px" />
+
+</TabItem>
+</Tabs>
+
+**Spróbuj.** Uruchom jedną instancję w pierwszym modelu, otwórz dziennik i policz, ile razy wykonało się „Wyślij zamówienie”. Porównaj to z modelem poprawionym.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Scalenie wykluczające przepuszcza każdy token, który do niego dotrze, więc token ze sprawdzenia zdolności płatniczej i token ze sprawdzenia magazynu idą dalej każdy osobno. „Wyślij zamówienie” wykonuje się dwa razy, a zdarzenie końcowe zostaje osiągnięte dwa razy, w jednej instancji. W praktyce to dwie wysyłki albo dwa maile do klienta. Złączenie równoległe w modelu poprawionym czeka na oba sprawdzenia i idzie dalej raz.
+
+</details>
+
+<Rule>
+Zamykaj rozgałęzienie bramką tego samego rodzaju: to, co otwarto równolegle, łączy się równolegle, a to, co wybrano wykluczająco, scala się wykluczająco.
+</Rule>
+
+## Zdarzenia brzegowe: przerywające i nie
+
+Zdarzenia brzegowe najłatwiej zrozumieć, gdy samemu decyduje się, kiedy nastąpią. W tym modelu przygotowanie oferty ma punkt zatrzymania, więc praca trwa, dopóki jej nie zakończysz. Pytanie klienta to nieprzerywające zdarzenie wiadomości (przerywany obrys), a timer pięciu dni jest przerywający (ciągły obrys).
+
+<TokenSimulator src="/diagrams/bpmn/boundary-events-pl.bpmn" title="Oferta z pytaniem i terminem" pause={['PrepareOffer']} height="340px" />
+
+**Spróbuj.** Uruchom instancję i gdy „Przygotuj ofertę” czeka, wywołaj dwa razy pytanie klienta. Potem wywołaj timer pięciu dni. W drugiej instancji skończ przygotowanie oferty, zanim timer zadziała.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Każde pytanie klienta tworzy dodatkowy token, który idzie do „Odpowiedz na pytanie”, a token w „Przygotuj ofertę” zostaje tam, gdzie był. Na tym polega brak przerwania: czynność trwa dalej, a zdarzenie dokłada pracę obok niej. Timer działa inaczej. Gdy zadziała, token zostaje zabrany z „Przygotuj ofertę”, czynność jest anulowana, a proces idzie dalej tylko ścieżką eskalacji. Jeśli najpierw skończysz ofertę, zdarzenia brzegowe znikają razem z czynnością, bo nasłuchują tylko wtedy, gdy czynność jest aktywna.
+
+</details>
+
+## Podprocesy zdarzeniowe
+
+Podproces zdarzeniowy nie należy do zwykłego przepływu. Czeka wewnątrz swojego zakresu nadrzędnego, a jego zdarzenie początkowe decyduje, czy uruchomi się obok głównej pracy, czy ją zastąpi. Tutaj zmiana adresu nie zatrzymuje zamówienia (przerywany obrys zdarzenia początkowego), a anulowanie tak (ciągły obrys). Przygotowanie zamówienia ma punkt zatrzymania, żeby dać ci czas.
+
+<TokenSimulator src="/diagrams/bpmn/event-subprocess-pl.bpmn" title="Zamówienie ze zmianą adresu i anulowaniem" pause={['Prepare']} height="380px" />
+
+**Spróbuj.** Uruchom instancję, w trakcie przygotowania zamówienia wywołaj zmianę adresu i pozwól obu się zakończyć. W drugiej instancji wywołaj anulowanie w trakcie przygotowania zamówienia.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Zmiana adresu biegnie obok „Przygotuj zamówienie” i go nie dotyka, a zamówienie zostaje potem wysłane jak zwykle. Anulowanie usuwa wszystkie tokeny głównego przepływu, także ten w „Przygotuj zamówienie”, i instancja kończy się po zwrocie płatności. Oba podprocesy zdarzeniowe mogą wystartować tylko wtedy, gdy instancja trwa: po wysłaniu zamówienia i zakończeniu instancji nikt już na te wiadomości nie czeka.
+
+</details>
+
+## Terminate wewnątrz podprocesu
+
+Ostatni model pokazuje, jak daleko sięga zdarzenie końcowe terminate. Podproces szuka dokumentu na dwa sposoby naraz: w archiwum i prosząc klienta o kopię. Ten sposób, który pierwszy się uda, kończy poszukiwania. Przeszukiwanie archiwum ma punkt zatrzymania, więc ty decydujesz, który sposób wygra.
+
+<TokenSimulator src="/diagrams/bpmn/terminate-events-pl.bpmn" title="Dwa poszukiwania, wygrywa pierwsze" pause={['SearchArchive']} height="340px" />
+
+**Spróbuj.** W jednej instancji pozwól, żeby najpierw skończyło się przeszukiwanie archiwum. W drugiej wywołaj „Kopia otrzymana”, gdy archiwum jest jeszcze wstrzymane.
+
+<details>
+<summary>Co powinieneś zobaczyć</summary>
+
+Zdarzenie terminate usuwa wszystkie tokeny pozostałe we własnym zakresie, którym jest tutaj podproces, więc drugie poszukiwanie zostaje od razu porzucone. Sam proces się nie kończy: z podprocesu wychodzi jeden token i idzie dalej do „Zweryfikuj dokument”. Na tym polega różnica między zakończeniem podprocesu a zakończeniem całej instancji, opisana na stronie [Zdarzenia zakończenia](/pl/knowledge/bpmn/events/terminate-events/).
+
+</details>
+
+## Czego uczy każdy model
+
+| Model | Na co patrzeć | Więcej |
+| --- | --- | --- |
+| Rozdzielenie i złączenie równoległe | Złączenie czeka na jeden token na każdym przepływie wejściowym, osobno w każdej instancji. | [Bramka równoległa](/pl/knowledge/bpmn/gateways/parallel/) |
+| Bramka wykluczająca i włączająca | Jedna ścieżka zamiast dowolnego połączenia i to, skąd złączenie włączające wie, na co czekać. | [Bramka wykluczająca](/pl/knowledge/bpmn/gateways/exclusive/), [Bramka włączająca](/pl/knowledge/bpmn/gateways/inclusive/) |
+| Zakleszczenie | Wybór wykluczający zamknięty złączeniem równoległym czeka bez końca. | [Błędy w przepływie](/pl/knowledge/bpmn/anti-patterns/flow-mistakes/) |
+| Brak synchronizacji | Rozdzielenie równoległe zamknięte scaleniem wykluczającym wykonuje resztę procesu dwa razy. | [Poprawność modelu](/pl/knowledge/bpmn/execution/soundness/) |
+| Zdarzenia brzegowe | Zdarzenia nieprzerywające dokładają pracę, przerywające anulują czynność. | [Zdarzenia brzegowe](/pl/knowledge/bpmn/events/boundary-events/) |
+| Podprocesy zdarzeniowe | Zdarzenie początkowe decyduje, czy główny przepływ trwa dalej, czy zostaje anulowany. | [Podproces zdarzeniowy](/pl/knowledge/bpmn/activities/event-subprocess/) |
+| Terminate w podprocesie | Terminate kończy własny zakres, niekoniecznie całą instancję. | [Zdarzenia zakończenia](/pl/knowledge/bpmn/events/terminate-events/) |
+
+:::note[Czego symulator nie robi]
+Symulator pokazuje semantykę notacji, a nie zachowanie konkretnego silnika. Pomija wyrażenia warunków, dane, job workery, ponowienia i incydenty. Camunda 8 i Camunda 7 stosują te same reguły tokenów dla elementów z tej strony, ale dokładają własne szczegóły: które elementy są obsługiwane, jak zgłaszana jest zablokowana instancja i jak obliczane jest złączenie włączające. Te różnice opisuje sekcja o Camundzie.
+:::
