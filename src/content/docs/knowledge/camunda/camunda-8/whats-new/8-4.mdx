@@ -1,0 +1,56 @@
+---
+title: "Camunda 8.4"
+description: "Camunda 8.4, January 2024: process instance migration, Amazon OpenSearch, your own OIDC provider, scaling brokers, linked forms, and the Helm chart versioned separately from the platform."
+sidebar:
+  order: 7
+  label: "8.4 (January 2024)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Version 8.4 is the only Camunda 8 release that came out in January rather than in April or October; from 8.5 on the half-yearly rhythm returned. Its main topic was change over time. Process instance migration gave a way to move running instances to a new version of a model, brokers could be added to or removed from a running cluster, and linked forms let a form change without editing the BPMN file that uses it. For Self-Managed it also opened two doors that many companies needed: OpenSearch instead of Elasticsearch, and an identity provider other than Keycloak.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '9 January 2024' },
+  { term: 'Maintained until', value: '9 July 2025' },
+  { term: 'In one sentence', value: 'running instances can follow a new model, and the cluster can grow and shrink' },
+  { term: 'Environment change', value: 'Elasticsearch 8.9 or later only; the Helm chart gets its own version, 9.0.0' },
+]} />
+
+## Process instance migration
+
+Long-running processes always meet the same problem: the model changes while thousands of instances are still running on the old version. Before 8.4 the only choices were to let them finish on the old version or to cancel and restart them. Migration lets an operator choose instances in Operate, map each active element of the old version to an element of the new one, and move the instances in one operation; the same is available as the `MigrateProcessInstance` call of the Zeebe API. Instances waiting in service tasks could be migrated from the start.
+
+The first version had clear limits. The early 8.4.0 release always migrated to the latest version of the process and could not migrate backwards across several versions, both fixed in 8.4.1, and many element types were not yet supported. Later versions widened it step by step: 8.5 added user tasks, embedded sub-processes and message boundary events, and 8.6 added call activities, gateways, multi-instance elements, event sub-processes and automatic mapping of elements.
+
+<Compare wrong="Cancel and restart on the new version" right="Migrate the running instances">
+  <div slot="weaker">
+    <p>Cancelling an instance and starting a new one at the right element loses its history, its key and every correlation other systems keep with it, and it has to be done one instance at a time with careful scripting.</p>
+  </div>
+  <div slot="better">
+    <p>Migration keeps the instance, its variables and its key, and moves its tokens to the mapped elements of the new version. It needs a mapping that someone has thought through, and a test on a copy of real instances first.</p>
+  </div>
+</Compare>
+
+## Scaling the cluster
+
+Zeebe brokers could now be added to or removed from a running cluster, with partitions redistributed between them. Until then the only way to give the engine more capacity without rebuilding the cluster was to give each broker more resources.
+
+## Identity and search
+
+For Self-Managed, an administrator could configure an own OpenID Connect provider, such as Microsoft Entra ID, directly in the Helm chart, without Keycloak. In 8.4 this covered authentication only: roles, permissions, multi-tenancy and connectors still needed Keycloak, and full support followed in 8.5. Zeebe, Operate and Tasklist could store their data in Amazon OpenSearch 2.5, though only in a new installation, and Optimize did not support OpenSearch yet. Tasklist tasks could be restricted to user groups, and tenants could use signal events and delete processes.
+
+## Linked forms
+
+A user task could now refer to a form by its id instead of carrying the form's JSON inside the BPMN file. The form is deployed with the process and can be changed and redeployed on its own. Embedding forms in the model still worked, but linked forms became the recommended way, and in 8.10 embedded start forms were deprecated. Forms also gained a table with paging and sorting, a dynamic list for repeated groups of fields and an iframe component.
+
+<Rule>
+Process instance migration is a deployment step like any other: plan the mapping, test it on a copy of production instances, and only then run it.
+</Rule>
+
+## Sources
+
+- [Camunda 8.4: simplifying installation and enhancing user experience](https://camunda.com/blog/2024/01/camunda-8-4-simplifying-installation-enhancing-user-experience/) (Camunda blog, 9 January 2024)
+- [Release announcements 8.3 to 8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)

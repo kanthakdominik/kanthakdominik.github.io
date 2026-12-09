@@ -1,0 +1,55 @@
+---
+title: "Camunda 8.5"
+description: "Camunda 8.5, April 2024: compensation events, Zeebe user tasks and the Zeebe REST API, the Spring Zeebe SDK as a supported library, rolling updates, a dual-region setup and Console for Self-Managed."
+sidebar:
+  order: 6
+  label: "8.5 (April 2024)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+
+Version 8.5 is where several long threads of Camunda 8 begin. User tasks started to be managed by the engine itself instead of being disguised as jobs, Zeebe got its first REST API, and the Spring library that most Java teams used became an officially supported part of the platform. Compensation arrived, which made the saga pattern possible in the model itself. For operators, the release brought updates without downtime and a first supported way of running across two regions.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '9 April 2024' },
+  { term: 'Maintained until', value: '14 October 2025' },
+  { term: 'In one sentence', value: 'the engine takes over user tasks, compensation arrives, and the Java integration becomes official' },
+  { term: 'Watch on upgrade', value: 'Helm chart 10: go straight to 10.0.2 or later; the Web Modeler beta API is removed' },
+]} />
+
+## The threads that started here
+
+| Introduced in 8.5 | What it was then | What it became later |
+| --- | --- | --- |
+| <BpmnSymbol name="task-user" size={22} /> Zeebe user tasks | User tasks managed by the engine, with their own state, assignee, dates and candidate groups | Renamed Camunda user tasks and made the default in 8.7, when job-based user tasks were deprecated |
+| Zeebe REST API | A first REST API, for user tasks, with authentication and multi-tenancy | The Camunda 8 REST API in 8.6 and the Orchestration Cluster REST API in 8.8, the main API of the platform |
+| Spring Zeebe SDK | An officially supported Spring library, working over gRPC or REST | Replaced in 8.8 by the Camunda Spring Boot starter and removed in 8.10 |
+| Console Self-Managed | A console for watching installations on Kubernetes | Replaced in 8.10 by Camunda Hub |
+| Dual region | Zeebe, Operate and Tasklist spanning two regions | Multi-region with synchronous replication in 8.10 |
+
+## Compensation
+
+Compensation lets a process undo work that it has already completed. A task gets a <BpmnSymbol name="event-boundary-compensation" size={20} /> compensation boundary event attached to a compensation activity, and when a compensation throw event is reached, the engine runs the compensation activities of the tasks that completed, in reverse order. This is the saga pattern expressed in BPMN: book the hotel, book the flight, and if the payment fails, cancel the flight and the hotel. Camunda 7 had supported it for years, so 8.5 also removed one of the reasons why some models could not move to Camunda 8 without redesign. Desktop Modeler 5.22 added the matching modelling support.
+
+## Operating without downtime
+
+Rolling updates of Zeebe became officially supported: brokers are updated one after another while the cluster keeps processing. Hot backups could be stored in Azure storage, in addition to the cloud stores supported before. The dual-region setup let Zeebe, Operate and Tasklist span two regions, with guides for installation and for failover; Optimize, Identity and connectors were not yet covered. On the identity side, roles and multi-tenancy now also worked with an own OIDC provider such as Entra ID, completing what 8.4 started, and Camunda published a Keycloak image that can use IAM roles to reach PostgreSQL on AWS without a password.
+
+## Tasks and forms
+
+Tasklist got the details that daily users notice: a description of the task's context from a reserved variable, custom filters, browser notifications for newly assigned tasks, automatic selection of the next task, and links that open a process with a start form directly. The Tasklist API could change due dates, follow-up dates and candidates of the new user tasks. Operate's instance migration now covered active user tasks, embedded sub-processes and message boundary events.
+
+## What to watch on the upgrade
+
+Two announcements needed action. Helm chart 10, released with 8.5, could not be reached from chart 9 through versions 10.0.0 and 10.0.1, so the upgrade had to go directly to 10.0.2 or later, and several keys of the values file were renamed, with the old ones removed in 8.6. The Web Modeler beta API, deprecated in 8.3, was removed in favour of the v1 API. The Zeebe Go client also needed Go 1.21 or later.
+
+<Rule>
+New code written from 8.5 on should use engine-managed user tasks; job-based user tasks were the old way and are now deprecated.
+</Rule>
+
+## Sources
+
+- [Camunda 8.5 release](https://camunda.com/blog/2024/04/camunda-8-5-release/) (Camunda blog, 9 April 2024)
+- [Release announcements 8.3 to 8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)

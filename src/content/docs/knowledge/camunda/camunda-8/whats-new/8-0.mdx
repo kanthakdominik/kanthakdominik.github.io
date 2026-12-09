@@ -1,0 +1,73 @@
+---
+title: "Camunda 8.0"
+description: "Camunda Platform 8.0, April 2022: the first generally available version of Camunda 8, with Zeebe, DMN, Operate, Tasklist, Optimize, Identity, Helm charts and the first connectors."
+sidebar:
+  order: 11
+  label: "8.0 (April 2022)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda Platform 8.0 was the moment when Camunda Cloud, the managed service built around the Zeebe engine since 2019, became a full product under the Camunda name, available both as SaaS and for running on your own infrastructure. It did not continue Camunda 7 but stood beside it: a different engine, a different way of integrating code and a different operating model. Most of what later versions added builds on the shape that 8.0 set, so this version explains why Camunda 8 looks the way it does.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '12 April 2022' },
+  { term: 'Maintained until', value: 'October 2023 (18 months)' },
+  { term: 'In one sentence', value: 'Camunda Cloud becomes Camunda Platform 8, as SaaS and Self-Managed' },
+  { term: 'Upgrade effort from Camunda Cloud 1.3', value: 'small: models and workers carry over, the Go client import path changes' },
+]} />
+
+## What the platform consisted of
+
+From the first version, Camunda 8 was a set of cooperating components rather than one application. The table below names them as they were in 8.0, because several of them later changed their names or merged.
+
+| Component | Role in 8.0 |
+| --- | --- |
+| Zeebe | The workflow engine: a cluster of brokers with partitions and replication, reached by clients through the gateway over gRPC |
+| DMN engine | Decision tables and decision requirement diagrams, called from BPMN through business rule tasks; the Scala-based engine that the community had maintained until then |
+| Operate | Monitoring and troubleshooting of process instances, now also of decision instances, with a new history REST API |
+| Tasklist | Work on user tasks, with a new GraphQL API for custom task applications |
+| Optimize 3.8 | Reports and dashboards, with time-based goals for process duration and KPI reports |
+| Identity | New component for Self-Managed, based on Keycloak, replacing the earlier IAM |
+| Web Modeler | Modelling in the browser, with comments, milestones, visual diff and token simulation; SaaS only |
+| Desktop Modeler 5.0 | The desktop modeler with Camunda 8 support, including DMN, and a redesigned properties panel |
+
+## The engine in 8.0
+
+The Zeebe engine already had the architecture that still defines Camunda 8: brokers that each lead some partitions and follow others, an append-only log replicated with Raft, and exporters that copy records to Elasticsearch for the web applications. Version 8.0 added several practical details on top. Expressions that return dates, times and durations could be stored as process variables. Internal broker traffic could be compressed with GZIP or Snappy, which helps on slow networks. The clients for Java and Go and the command line tool `zbctl` could override the TLS authority, and Operate and Tasklist could talk to the gateway over TLS.
+
+The new `DeployResource` call replaced `DeployProcess`. It deploys BPMN and DMN in one request and returns the keys of the deployed decisions as well, which is why later code always uses resource deployment. Zeebe Process Test, a JUnit 5 library for testing processes against an embedded engine, became officially supported; it stayed the standard way of testing until Camunda Process Test replaced it.
+
+## Connectors as a developer preview
+
+Version 8.0 brought the first two connectors, both available in the SaaS Web Modeler: a REST connector that calls an HTTP endpoint with a method, mapping JSON to variables with FEEL and keeping credentials as secrets, and a SendGrid connector for sending e-mail. Camunda allowed these preview connectors in production, but the framework for writing your own connectors was announced only for a later version. The idea that a service task can be configured instead of programmed, which later grew into hundreds of connectors and the AI agent, started here.
+
+## Running it yourself
+
+For Self-Managed, 8.0 introduced official Helm charts and recommended them for production on Kubernetes. Identity replaced the earlier IAM and connected to Keycloak, which brought OpenID Connect, SAML and LDAP. In SaaS, single sign-on and the choice of region were reserved for the Enterprise edition, and new roles such as operations engineer, analyst and task user appeared next to owner and admin.
+
+Zeebe was published under a source-available licence, not as open source in the sense of the Open Source Initiative. Development and testing were free, but the licence terms are what later, in 8.6, turned into the requirement of a licence key for Self-Managed production.
+
+<Compare wrong="Treating 8.0 as the next Camunda 7 version" right="Treating 8.0 as a new platform">
+  <div slot="weaker">
+    <p>A team expects that Java delegates, the shared database transaction and the history tables move over with a configuration change. In 8.0 none of them exist, and the running and historical data of Camunda 7 cannot be moved at all.</p>
+  </div>
+  <div slot="better">
+    <p>A team plans the change as a migration: models are adapted to the Zeebe dialect, delegates become job workers, and the old platform keeps running until its instances finish. This is still the right approach in 8.10, now with far better tooling.</p>
+  </div>
+</Compare>
+
+## Upgrading to 8.0
+
+For users of Camunda Cloud 1.x, 8.0 was a continuation: existing clusters, diagrams and workers kept working. Two details needed attention. The Go client changed its import path to include `v8`, and Self-Managed installations with the old IAM had to move to Identity. For users of Camunda Platform 7, Camunda said clearly that models and code can generally be migrated, but runtime and history data cannot.
+
+<Rule>
+Camunda 8.0 was a new platform next to Camunda 7, not its successor in the same code base, and every migration since then starts from that fact.
+</Rule>
+
+## Sources
+
+- [Camunda Platform 8.0 released: what's new](https://camunda.com/blog/2022/04/camunda-platform-8-0-released-whats-new/) (Camunda blog, 12 April 2022)
+- [Announcements and release notes overview](https://docs.camunda.io/docs/reference/announcements-release-notes/overview/)

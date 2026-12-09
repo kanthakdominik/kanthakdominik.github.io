@@ -1,0 +1,55 @@
+---
+title: "Camunda 8.2"
+description: "Camunda Platform 8.2, April 2023: inbound webhook connectors, production-ready Web Modeler Self-Managed, resource-based authorizations, ARM64 images, Helm on Azure and Google Cloud, Play mode as an alpha."
+sidebar:
+  order: 9
+  label: "8.2 (April 2023)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+With 8.2, connectors stopped being a one-way street. Until then a connector could only call something from a service task; now an incoming HTTP request could start a process, which made Camunda 8 usable as the receiving end of an integration without writing a small web service in front of it. The same release made Web Modeler ready for production in Self-Managed installations and gave operators finer control over who may see which processes.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '11 April 2023' },
+  { term: 'Maintained until', value: 'October 2024 (18 months)' },
+  { term: 'In one sentence', value: 'inbound connectors, Web Modeler in Self-Managed production, permissions per process' },
+  { term: 'Upgrade effort', value: 'small' },
+]} />
+
+## Inbound connectors
+
+The first inbound connectors were an HTTP webhook and a GitHub webhook. A modeller puts the connector on a start event, the connector runtime opens an endpoint, and each matching request starts a new instance with the request body mapped to variables. Next to them came a set of outbound connectors for message brokers, namely Apache Kafka, RabbitMQ, Amazon SQS, Amazon SNS and AWS Lambda, and three for robotic process automation tools: UiPath, Automation Anywhere and Microsoft Power Automate Desktop Flow.
+
+<Compare wrong="A small service only to start processes" right="An inbound webhook connector">
+  <div slot="weaker">
+    <p>Before 8.2 a team that needed to start a process from an external system's webhook wrote and ran its own service: an HTTP endpoint, validation, a Zeebe client call, deployment and monitoring, all for one line of business logic.</p>
+  </div>
+  <div slot="better">
+    <p>From 8.2 the webhook is configured on the start event in the model, including the mapping of the request to variables, and runs in the connector runtime that is already part of the platform. A custom service is still right when the request needs real processing before the process starts.</p>
+  </div>
+</Compare>
+
+## Permissions and Identity
+
+Version 8.2 brought token-based authentication for Zeebe, user groups in Identity and resource-based authorizations. With them an administrator can decide, process by process and decision by decision, who can see what in Operate and Tasklist, instead of granting access to everything in the cluster. This mattered for organisations where several teams share one installation, and it was a first step towards the multi-tenancy that came half a year later.
+
+## Modelling and testing before deployment
+
+Web Modeler got separate views for modelling, implementation and testing, so that business analysts and developers see the parts of the properties that concern them. Play mode appeared as an alpha: a sandbox in the modeller that runs the process on a temporary engine, so that a modeller can click through paths, complete tasks and trigger events before anything is deployed. Play later became one of the most used parts of Web Modeler. Camunda Forms gained a date and time picker, a multi-line text field, an image viewer and a text view filled from a template, together with more flexible layouts, conditional display of fields and a preview mode.
+
+## Running the platform
+
+The Helm charts were now officially supported on Azure and Google Cloud, not only on the services named in 8.1. Docker images were also published for ARM64, which made local development on Apple machines with M1 and M2 processors and on AWS Graviton much smoother. Web Modeler for Self-Managed became ready for production, with its own Helm configuration, for enterprise customers.
+
+In SaaS, trial and Professional customers could choose a region in North America, Europe or Australia, Enterprise customers could ask for custom regions, and Professional customers got development clusters. Optimize created a preview dashboard automatically after a process was deployed, and dashboards could contain text, links and images.
+
+<Rule>
+An inbound connector is a good fit when the request only needs to start or continue a process; when it needs real logic first, a small service is still the honest design.
+</Rule>
+
+## Sources
+
+- [Camunda Platform 8.2: key to scaling automation](https://camunda.com/blog/2023/04/camunda-platform-8-2-key-to-scaling-automation/) (Camunda blog, 11 April 2023)

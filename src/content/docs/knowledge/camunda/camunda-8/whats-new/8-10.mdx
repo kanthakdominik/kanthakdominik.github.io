@@ -1,0 +1,91 @@
+---
+title: "Camunda 8.10"
+description: "Camunda 8.10, October 2026: Camunda Hub, native AI agents with visibility in Operate, physical tenants, Business ID, multi-region resilience, the removal of the APIs and libraries deprecated in 8.8, and the supported environments."
+sidebar:
+  order: 1
+  label: "8.10 (October 2026)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Camunda 8.10 is the current version and the one the rest of this section describes. It does two things at once. It completes the change that 8.8 began by removing the old APIs, the old Java client and the old test library, so that code which ignored the deprecation warnings stops working. And it reorganises the tools around the cluster: Web Modeler and Console become Camunda Hub, AI agents become native BPMN elements whose thinking is visible in Operate, and Self-Managed gains physical tenants and synchronous replication across regions.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '13 October 2026' },
+  { term: 'Maintained until', value: '11 April 2028' },
+  { term: 'In one sentence', value: 'Hub replaces Web Modeler and Console, agents become native, and the 8.8 deprecations are gone' },
+  { term: 'Upgrade effort from 8.9', value: 'small if the 8.8 deprecations were handled, large if they were not' },
+]} />
+
+## Hub, agents and tenants
+
+Camunda Hub is the new home for everything that happens before and around a deployment. What used to be a project in Web Modeler is now a workspace, a process application is a project, and a cluster is an environment; next to them sit a catalogue of element templates, a credentials manager and a dashboard that shows the business value of automated processes. In Self-Managed the separate Console deployment is gone and the Helm chart deploys the Hub instead.
+
+AI agents no longer need to be assembled from a connector and an ad-hoc sub-process by hand. The AI Agent Task and the AI Agent Sub-process are native templates, Operate shows what an agent was thinking, which tools it called and how many tokens it used, and Optimize has a dashboard for agents. A process deployed with an MCP start event is registered automatically as a tool that AI assistants can call through the processes MCP server at `/mcp/processes`, and Camunda Process Test can judge an agent's answer with a language model or by similarity to an expected answer.
+
+Physical tenants isolate the data of each tenant physically within one cluster, each with its own roles, permissions and API endpoints, while the logical tenants known since 8.3 separate data only by a tenant identifier. Physical tenants still share the cluster's CPU and memory, so they do not protect one tenant from another tenant's load. Business ID, introduced in 8.9 as an immutable domain identifier of a process instance, such as an order number, became a searchable and filterable attribute across the orchestration cluster in 8.10; when it is assigned to a running instance, only records created afterwards carry it.
+
+## What arrived, area by area
+
+| Area | What changed | Where to read more |
+| --- | --- | --- |
+| Modelling and collaboration | Camunda Hub replaces Web Modeler and Console; workspaces, projects and environments; a catalog of element templates; a business value dashboard | [Hub and Modeler](/knowledge/camunda/camunda-8/hub-and-modeler/) |
+| Process data | Business ID: a searchable domain identifier, optionally unique per process | [Modelling for Zeebe](/knowledge/camunda/camunda-8/modelling/#business-id) |
+| Development | C# SDK officially supported; Go and Rust SDKs in technical preview; job priorities for pulled jobs | [Development](/knowledge/camunda/camunda-8/development/) |
+| Human tasks | Operate, Tasklist and Admin as one application; Slack and Microsoft Teams integrations | [Human tasks](/knowledge/camunda/camunda-8/human-tasks/) |
+| AI agents | AI Agent Task and AI Agent Sub-process; agent visibility in Operate; agentic dashboard in Optimize; processes as MCP tools | [Agentic orchestration](/knowledge/camunda/camunda-8/ai-agents/) |
+| Operations | Wait states, suspend and resume, batch deletion of completed instances | [Operate](/knowledge/camunda/camunda-8/operate/) |
+| Testing | Test cases from the Modeler run in CPT; judge and similarity assertions for agents | [Testing](/knowledge/camunda/camunda-8/testing/) |
+| Deployment | Helm topology modes, Helm 4 recommended, no bundled Bitnami charts, one Docker image for the orchestration cluster, multi-region with RPO zero | [Deployment](/knowledge/camunda/camunda-8/deployment/) |
+| Security | Physical tenants, cloud secret managers, cluster start without the identity provider | [Security](/knowledge/camunda/camunda-8/security/) |
+
+## Removed in 8.10
+
+These were deprecated in 8.8 and are gone in 8.10. Code and configuration that still depends on them must be changed before the upgrade.
+
+| Removed | Replacement |
+| --- | --- |
+| Operate and Tasklist APIs v1, and Tasklist features that depended on them | Orchestration Cluster REST API (v2) |
+| `ZeebeClient` and the Spring Zeebe SDK | `CamundaClient` and the Camunda Spring Boot starter |
+| Zeebe Process Test | Camunda Process Test |
+| Docker images `camunda/zeebe`, `camunda/operate`, `camunda/tasklist` | `camunda/camunda` |
+| Bitnami sub-charts for PostgreSQL, Elasticsearch and Keycloak in the Helm chart | Dependencies provided separately |
+| Separate Console deployment in Helm | Camunda Hub |
+
+Deprecated in 8.10 and to be removed later: the earlier AI Agent connector templates, embedded start forms, the Web Modeler API v1 (planned removal in 8.12) and the Self-Managed Console API.
+
+<Compare wrong="Upgrading by reading the release blog" right="Upgrading by reading the announcements">
+  <div slot="weaker">
+    <p>The release blog lists new features, which makes the upgrade look easy. Removed APIs and changed defaults appear only when the application fails in the test environment, or worse, in production.</p>
+  </div>
+  <div slot="better">
+    <p>The announcements of every minor version between the current and the target version are read first, and each removal and changed default becomes a task in the upgrade plan. New features are a bonus, not the plan.</p>
+  </div>
+</Compare>
+
+## Compatibility of 8.10
+
+| Component | Supported |
+| --- | --- |
+| Orchestration cluster and Optimize | OpenJDK 21 or 25 |
+| Elasticsearch | 8.19 or later, 9.4 or later |
+| OpenSearch | 2.19 or later, 3.6 or later |
+| Relational secondary storage | PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Oracle, in the versions of the RDBMS support policy; not for Optimize |
+| Camunda Spring Boot starter | Java 17 or later; Spring Boot 4.1, or 3.5 with the separate starter |
+| Connector SDK and Management Identity | Java 17 or later; Keycloak 26 for Management Identity |
+| Helm | Chart 15.x; Helm 4 recommended, Helm 3.10 or later supported until 10 February 2027 |
+| Kubernetes | Versions within the official Kubernetes support cycle; tested on EKS, AKS, GKE and OpenShift |
+| Docker images | linux/amd64 and linux/arm64 |
+
+<Rule>
+Before every upgrade, check the supported environments: a Camunda upgrade often brings a Java, Elasticsearch or Helm upgrade with it.
+</Rule>
+
+## Sources
+
+- [What&apos;s new in Camunda 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/whats-new-in-810/)
+- [Release announcements 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/)
+- [Release notes 8.10](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-release-notes/)
+- [Supported environments](https://docs.camunda.io/docs/reference/supported-environments/)

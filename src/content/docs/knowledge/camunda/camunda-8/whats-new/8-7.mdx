@@ -1,0 +1,50 @@
+---
+title: "Camunda 8.7"
+description: "Camunda 8.7, April 2025: ad-hoc sub-processes, RPA 1.0, document handling and intelligent document processing in production, Camunda user tasks as the default, Copilot features in SaaS and the SAP integration."
+sidebar:
+  order: 4
+  label: "8.7 (April 2025)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+
+Version 8.7 is the last release with the old shape of the platform, in which Zeebe, Operate, Tasklist and Identity were separate applications. It is also the release that prepared the ground for AI agents: the ad-hoc sub-process, added here, is the element on which the AI agent of 8.8 is built. Around it, 8.7 brought work with documents, RPA and SAP into production, which widened the kind of processes Camunda 8 can automate end to end.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '8 April 2025' },
+  { term: 'Maintained until', value: 'October 2026 (18 months)' },
+  { term: 'In one sentence', value: 'the last version before the consolidated cluster, with ad-hoc sub-processes, documents, RPA and SAP' },
+  { term: 'Deprecated', value: 'job-based user tasks, in favour of Camunda user tasks' },
+]} />
+
+## Ad-hoc sub-processes
+
+<BpmnSymbol name="ad-hoc" size={22} /> An ad-hoc sub-process contains activities without a fixed order: which of them run, and how often, is decided at run time rather than by sequence flows. Zeebe started executing them in 8.7, Operate shows which inner activities have run and which are in progress, and the modeller supports an optional completion condition. On its own this is useful for case-like work, where a clerk chooses the next steps. Its larger role came half a year later: the AI agent of 8.8 uses an ad-hoc sub-process as its toolbox, with the language model choosing which activities to activate.
+
+## Documents, RPA and IDP
+
+| Area | State in 8.7 |
+| --- | --- |
+| Document handling | Ready for production: documents stored in AWS S3 or Google Cloud Storage, a REST API to upload, download, delete and link them, a file picker and a document preview in forms, and document support in more than ten connectors such as Teams, Slack and e-mail |
+| Intelligent document processing | Ready for production: data extracted from documents with AWS Textract and language models, configured and tested in the modeller |
+| Robotic process automation | Camunda RPA 1.0, ready for production: scripts deployed and linked like other resources, with an RPA editor in the desktop modeller |
+| SAP integration | Reading from and writing to SAP through OData and RFC, starting processes from SAP, and Camunda forms shown in the SAP Fiori design system |
+
+## Modelling and collaboration
+
+Zeebe user tasks were renamed Camunda user tasks and became the default type in the modeller, while job-based user tasks were deprecated, with migration support. Web Modeler gained README files in Markdown, a map of how the BPMN files of a project call each other, shared projects for the whole organisation, a review step that can be required before deploying to production, native GitLab synchronisation next to GitHub, and a generator that builds connector templates from OpenAPI, Swagger or Postman definitions. Milestones were renamed versions. In SaaS, BPMN Copilot could draft a diagram from a description and describe an existing diagram in text, and Play could record an instance and replay it as a test scenario with element coverage.
+
+## Preparing for 8.8
+
+Because 8.8 changed the structure of the platform, 8.7 is the version from which most upgrades to the new shape start. The useful preparation in 8.7 was to move user tasks to Camunda user tasks, to start using the Camunda 8 REST API instead of the component APIs of Operate and Tasklist, and to check which tenants were provided by interceptors, since 8.8 does not support them. Engine work also included cancelling instances that the engine had banned after an unrecoverable error.
+
+<Rule>
+If you are still on 8.7, treat the move to 8.8 as a small migration project rather than a routine upgrade; it is the biggest step between two minor versions of Camunda 8.
+</Rule>
+
+## Sources
+
+- [Camunda 8.7 release](https://camunda.com/blog/2025/04/camunda-8-7-release/) (Camunda blog, 8 April 2025)
+- [What's new in Camunda 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/whats-new-in-88/)

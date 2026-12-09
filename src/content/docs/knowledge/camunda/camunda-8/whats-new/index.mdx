@@ -1,13 +1,13 @@
 ---
 title: "What's new"
-description: "What each Camunda 8 version brought, from 8.0 in 2022 to 8.10 in 2026, what changed in 8.10 in detail, what was removed, and which Java, Spring Boot, search engine and Helm versions 8.10 supports."
+description: "What each Camunda 8 version brought, from 8.0 in 2022 to 8.10 in 2026, with a page per version and a rating of how hard each upgrade is."
 sidebar:
   order: 0
   label: "Overview"
 ---
 
 import AtAGlance from '../../../../../../components/AtAGlance.astro';
-import Compare from '../../../../../../components/Compare.astro';
+import ElementCards from '../../../../../../components/ElementCards.astro';
 import Rule from '../../../../../../components/Rule.astro';
 import Timeline from '../../../../../../components/Timeline.astro';
 
@@ -38,60 +38,39 @@ Camunda 8 has changed more in four years than many products change in ten. The e
 
 Three versions stand out as turning points. 8.6 changed the licence for Self-Managed production use and introduced the REST API that later became the main API. 8.8 changed the shape of the platform, which is why upgrades from 8.7 to 8.8 take the most effort. 8.10 completed what 8.8 started by removing the old APIs and libraries, so code that ignored the deprecation warnings stops working.
 
-## Camunda 8.10 in detail
+## One page per version
 
-| Area | What changed | Where to read more |
+Each version has its own page that explains what it brought, why it mattered and what needed attention on the upgrade. The newest version comes first.
+
+<ElementCards items={[
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-10/', title: '8.10, October 2026', text: 'Camunda Hub, native AI agents, physical tenants, multi-region, and the removal of the 8.8 deprecations.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-9/', title: '8.9, April 2026', text: 'Relational databases as secondary storage, conditional events, audit log, MCP server, many Helm changes.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-8/', title: '8.8, October 2025', text: 'The orchestration cluster, one REST API, new client and test libraries, new identity model, AI agents.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-7/', title: '8.7, April 2025', text: 'Ad-hoc sub-processes, documents, IDP and RPA in production, SAP integration, Camunda user tasks.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-6/', title: '8.6, October 2024', text: 'Licence key for production, execution listeners, version binding, REST API, Camunda 8 Run.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-5/', title: '8.5, April 2024', text: 'Compensation, engine-managed user tasks, the Spring SDK made official, rolling updates, dual region.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-4/', title: '8.4, January 2024', text: 'Process instance migration, scaling brokers, OpenSearch, own OIDC provider, linked forms.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-3/', title: '8.3, October 2023', text: 'Multi-tenancy, Marketplace, Tasklist API, public start forms, Web Modeler API for pipelines.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-2/', title: '8.2, April 2023', text: 'Inbound webhook connectors, Web Modeler for Self-Managed production, permissions per process.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-1/', title: '8.1, October 2022', text: 'Inclusive gateway and terminate end event, instance modification in Operate, Connector SDK.' },
+  { href: '/knowledge/camunda/camunda-8/whats-new/8-0/', title: '8.0, April 2022', text: 'Camunda Cloud becomes Camunda Platform 8, as SaaS and Self-Managed, with DMN and Helm charts.' },
+]} />
+
+## How hard each upgrade is
+
+The effort of an upgrade depends less on the number of new features than on what was removed or changed by default. The table gives my rough rating of each step for a typical Self-Managed installation with Java workers.
+
+| Step | Effort | Main reason |
 | --- | --- | --- |
-| Modelling and collaboration | Camunda Hub replaces Web Modeler and Console; workspaces, projects and environments; a catalog of element templates; a business value dashboard | [Hub and Modeler](/knowledge/camunda/camunda-8/hub-and-modeler/) |
-| Process data | Business ID: a searchable domain identifier, optionally unique per process | [Modelling for Zeebe](/knowledge/camunda/camunda-8/modelling/#business-id) |
-| Development | C# SDK officially supported; Go and Rust SDKs in technical preview; job priorities for pulled jobs | [Development](/knowledge/camunda/camunda-8/development/) |
-| Human tasks | Operate, Tasklist and Admin as one application; Slack and Microsoft Teams integrations | [Human tasks](/knowledge/camunda/camunda-8/human-tasks/) |
-| AI agents | AI Agent Task and AI Agent Sub-process; agent visibility in Operate; agentic dashboard in Optimize; processes as MCP tools | [Agentic orchestration](/knowledge/camunda/camunda-8/ai-agents/) |
-| Operations | Wait states, suspend and resume, batch deletion of completed instances | [Operate](/knowledge/camunda/camunda-8/operate/) |
-| Testing | Test cases from the Modeler run in CPT; judge and similarity assertions for agents | [Testing](/knowledge/camunda/camunda-8/testing/) |
-| Deployment | Helm topology modes, Helm 4 recommended, no bundled Bitnami charts, one Docker image for the orchestration cluster, multi-region with RPO zero | [Deployment](/knowledge/camunda/camunda-8/deployment/) |
-| Security | Physical tenants, cloud secret managers, cluster start without the identity provider | [Security](/knowledge/camunda/camunda-8/security/) |
-
-## Removed in 8.10
-
-These were deprecated in 8.8 and are gone in 8.10. Code and configuration that still depends on them must be changed before the upgrade.
-
-| Removed | Replacement |
-| --- | --- |
-| Operate and Tasklist APIs v1, and Tasklist features that depended on them | Orchestration Cluster REST API (v2) |
-| `ZeebeClient` and the Spring Zeebe SDK | `CamundaClient` and the Camunda Spring Boot starter |
-| Zeebe Process Test | Camunda Process Test |
-| Docker images `camunda/zeebe`, `camunda/operate`, `camunda/tasklist` | `camunda/camunda` |
-| Bitnami sub-charts for PostgreSQL, Elasticsearch and Keycloak in the Helm chart | Dependencies provided separately |
-| Separate Console deployment in Helm | Camunda Hub |
-
-Deprecated in 8.10 and to be removed later: the earlier AI Agent connector templates, embedded start forms, the Web Modeler API v1 (planned removal in 8.12) and the Self-Managed Console API.
-
-<Compare wrong="Upgrading by reading the release blog" right="Upgrading by reading the announcements">
-  <div slot="weaker">
-    <p>The release blog lists new features, which makes the upgrade look easy. Removed APIs and changed defaults appear only when the application fails in the test environment, or worse, in production.</p>
-  </div>
-  <div slot="better">
-    <p>The announcements of every minor version between the current and the target version are read first, and each removal and changed default becomes a task in the upgrade plan. New features are a bonus, not the plan.</p>
-  </div>
-</Compare>
-
-## Compatibility of 8.10
-
-| Component | Supported |
-| --- | --- |
-| Orchestration cluster and Optimize | OpenJDK 21 or 25 |
-| Elasticsearch | 8.19 or later, 9.4 or later |
-| OpenSearch | 2.19 or later, 3.6 or later |
-| Relational secondary storage | PostgreSQL, MySQL, MariaDB, Microsoft SQL Server and Oracle, in the versions of the RDBMS support policy; not for Optimize |
-| Camunda Spring Boot starter | Java 17 or later; Spring Boot 4.1, or 3.5 with the separate starter |
-| Connector SDK and Management Identity | Java 17 or later; Keycloak 26 for Management Identity |
-| Helm | Chart 15.x; Helm 4 recommended, Helm 3.10 or later supported until 10 February 2027 |
-| Kubernetes | Versions within the official Kubernetes support cycle; tested on EKS, AKS, GKE and OpenShift |
-| Docker images | linux/amd64 and linux/arm64 |
+| 8.4 → 8.5 | small | Helm chart 10, renamed values keys |
+| 8.5 → 8.6 | medium | licence key, Helm chart 11, three Elasticsearch nodes by default |
+| 8.6 → 8.7 | small | job-based user tasks deprecated, nothing removed |
+| 8.7 → 8.8 | large | new cluster shape, identity migration, authorizations on, REST by default |
+| 8.8 → 8.9 | medium | explicit secondary storage type, secrets, port 8080, Spring Boot 4 |
+| 8.9 → 8.10 | small or large | small if the 8.8 deprecations were handled, large if old APIs and libraries are still in use |
 
 <Rule>
-Before every upgrade, check the supported environments: a Camunda upgrade often brings a Java, Elasticsearch or Helm upgrade with it.
+Upgrade one minor version at a time, read the announcements of each version on the way, and treat every removal as a task in the plan.
 </Rule>
 
 ## Sources

@@ -1,0 +1,80 @@
+---
+title: "Camunda 8.8"
+description: "Camunda 8.8, October 2025: the orchestration cluster merges Zeebe, Operate, Tasklist and Identity, one REST API, CamundaClient and the Spring Boot starter, Camunda Process Test, new identity model, the AI agent and MCP client connectors."
+sidebar:
+  order: 3
+  label: "8.8 (October 2025)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Version 8.8 changed the shape of Camunda 8 more than any release since 8.0. Zeebe, Operate, Tasklist and Identity stopped being four applications that exchanged data through Elasticsearch and became one deployable, the orchestration cluster, with one REST API in front of it. The Java client, the Spring library and the test library were replaced by successors, and identity was split into a part inside the cluster and a part for the management tools. At the same time 8.8 brought the AI agent, which built on the ad-hoc sub-process from 8.7. Upgrades from 8.7 to 8.8 take more effort than any other step between two minor versions.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '14 October 2025' },
+  { term: 'Maintained until', value: '13 April 2027' },
+  { term: 'In one sentence', value: 'one orchestration cluster, one API, new client libraries, and AI agents' },
+  { term: 'Upgrade effort from 8.7', value: 'large: identity migration, new libraries, changed defaults' },
+]} />
+
+## Before and after
+
+| Area | Up to 8.7 | From 8.8 |
+| --- | --- | --- |
+| Deployment | Zeebe, Operate, Tasklist and Identity as separate applications and images | One orchestration cluster, as one JAR or the `camunda/camunda` image; all parts must run the same minor and patch version |
+| Data for the web applications | Zeebe exports, Operate and Tasklist import and transform | The Camunda exporter writes directly to secondary storage, so data reaches the search APIs sooner |
+| APIs | Zeebe gRPC, Zeebe REST, Operate API, Tasklist REST and GraphQL | The Orchestration Cluster REST API; the v1 component APIs deprecated, the Tasklist GraphQL API removed |
+| Java client | `ZeebeClient` over gRPC | `CamundaClient`, REST by default with gRPC still possible |
+| Spring | Spring Zeebe SDK | Camunda Spring Boot starter |
+| Tests | Zeebe Process Test | Camunda Process Test; Zeebe Process Test deprecated |
+| Identity | One Identity, based on Keycloak, for everything | Orchestration Cluster Identity inside the cluster; Management Identity only for Web Modeler, Console and Optimize |
+
+## The new identity model
+
+Inside the cluster, Orchestration Cluster Identity handles authentication and fine-grained authorizations for the engine, Operate, Tasklist and the cluster API. It can work without authentication, with basic authentication, or with any OIDC provider; Keycloak became just one possible provider. Authorizations are defined per resource, for example per process definition, and are checked consistently across the applications and the API. Tenants are managed inside the cluster as well. Management Identity, Keycloak and the PostgreSQL database behind it are no longer needed for the orchestration cluster at all; they remain only for Web Modeler, Console and Optimize.
+
+## AI agents
+
+The AI Agent connector connects an ad-hoc sub-process to a language model: the model reasons about the task, talks to the user if needed and chooses which activities of the sub-process to run as tools, in a loop until the task is done. The MCP Client connector lets such an agent use tools offered by Model Context Protocol servers, a schema resolver connector prepares the tool definitions, and a vector database connector stores and retrieves embeddings for search over documents or for long-term memory. Because the agent runs inside a BPMN model, it is surrounded by the same things as any other activity: timeouts, error handling, human review and a full record in Operate.
+
+## The upgrade from 8.7
+
+<Steps>
+
+1. **Plan the identity migration.** Roles, permissions and mapping rules are moved from Management Identity with the Identity Migration App; tenants provided by interceptors must be recreated in the cluster, and basic authentication users stored in Elasticsearch must be recreated with identical user names.
+
+2. **Expect authorization checks to be on.** Clusters upgraded with the Helm chart have authorizations enabled by default, so every user and client needs the permissions it actually uses.
+
+3. **Check the changed defaults.** The Java client and the starter use REST instead of gRPC, Elasticsearch and OpenSearch indices get one replica instead of none, and Web Modeler reads the user name from `preferred_username`.
+
+4. **Move code to the new libraries.** `ZeebeClient`, the Spring Zeebe SDK and Zeebe Process Test still work in 8.8 but are deprecated and were removed in 8.10, so the change is best done now.
+
+5. **Start using the new API.** Applications that call the Operate or Tasklist v1 APIs should move to the Orchestration Cluster REST API, because the v1 APIs were removed in 8.10.
+
+</Steps>
+
+<Compare wrong="Upgrading the cluster, leaving the code for later" right="Upgrading the code in the same project">
+  <div slot="weaker">
+    <p>The cluster moves to 8.8, the deprecated client and test libraries keep working, and the warnings are ignored. A year later the upgrade to 8.10 fails because the libraries are gone, and two migrations have to be done at once.</p>
+  </div>
+  <div slot="better">
+    <p>The move to `CamundaClient`, the starter, Camunda Process Test and the v2 API is part of the 8.8 upgrade. The next upgrades become routine again.</p>
+  </div>
+</Compare>
+
+## Also in 8.8
+
+Camunda published tools for migrating from Camunda 7: a Data Migrator that copies running instances, a Diagram Converter that analyses and converts BPMN and DMN files, and code conversion patterns and recipes. The Optimize index rollover, LDAP authentication for Operate and Tasklist, and the Starter plan in SaaS were removed. Only part of the unified configuration arrived in 8.8; the rest followed in 8.9.
+
+<Rule>
+8.8 is the version where Camunda 8 got its current shape; everything written about Camunda 8 before it describes a platform that no longer exists in that form.
+</Rule>
+
+## Sources
+
+- [What's new in Camunda 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/whats-new-in-88/)
+- [Release announcements 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/880-announcements/)
+- [Release notes 8.8](https://docs.camunda.io/docs/reference/announcements-release-notes/880/880-release-notes/)

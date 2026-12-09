@@ -1,0 +1,59 @@
+---
+title: "Camunda 8.1"
+description: "Camunda Platform 8.1, October 2022: inclusive gateway and terminate end event, process instance modification in Operate, the Connector SDK, hot backups and Web Modeler Self-Managed as a beta."
+sidebar:
+  order: 10
+  label: "8.1 (October 2022)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import BpmnSymbol from '../../../../../../components/BpmnSymbol.astro';
+
+Version 8.1 was the first ordinary half-yearly release of Camunda 8, and it shows what the platform lacked at the start. Zeebe learned two BPMN elements that Camunda 7 users missed most, operators got a way to repair a running instance by hand, and connectors stopped being a closed list because anyone could now write one in Java. For Self-Managed, it was the release that made running the platform on common Kubernetes services a supported path rather than an experiment.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '11 October 2022' },
+  { term: 'Maintained until', value: 'April 2024 (18 months)' },
+  { term: 'In one sentence', value: 'missing BPMN elements, hand repair of instances, connectors you can write yourself' },
+  { term: 'Upgrade effort', value: 'small; no change to the integration model' },
+]} />
+
+## New BPMN in the engine
+
+| Element or feature | What it made possible |
+| --- | --- |
+| <BpmnSymbol name="gateway-inclusive" size={22} /> Inclusive gateway (forking) | Activating every outgoing path whose condition is true, for example notifying several departments at once depending on the case |
+| <BpmnSymbol name="event-end-terminate" size={22} /> Terminate end event | Ending the whole process instance, or the sub-process it lies in, as soon as one path reaches it |
+| Start anywhere | Starting a new instance at a chosen element through start instructions, useful for tests and for restarting work in the middle |
+| Multi-instance counters | Using `numberOfInstances`, `numberOfActiveInstances`, `numberOfCompletedInstances` and `numberOfTerminatedInstances` in the completion condition |
+| Timers | Timer cycles written as ISO 8601 or as CRON expressions, including on timer start events |
+| Retry backoff | An optional waiting time before a failed job is offered to workers again |
+
+Only the forking side of the inclusive gateway arrived in 8.1. A model that used the gateway to join paths had to wait for later versions, which is one of the reasons why models from Camunda 7 could not always be moved without changes in this period.
+
+## Repairing running instances
+
+Operate gained process instance modification. An operator can move a token to another element, add a token in front of an element or cancel the token at an element, all from the user interface, without writing a script against the API. In practice this is the tool for an instance that went down the wrong path because of a bug or bad data: instead of cancelling it and starting a new one, which loses its history and its correlation with other systems, the operator moves it to where it should be. The same capability later became available through the API and, in 8.6, as a batch operation for many instances.
+
+## Connectors you can write yourself
+
+The Connector SDK made it possible to build your own connectors in Java and run them in a connector runtime next to the engine. Together with it came new ready-made connectors for Slack, Google Drive, Amazon SQS and AWS Lambda, and the connectors could now run in Self-Managed installations, for example from the connectors bundle image. From this point a team could wrap an internal API once as a connector with an element template and let modellers use it without writing a job worker for each process.
+
+## Modelling and forms
+
+The modellers got features that make larger models easier to work with: selecting several elements and aligning or distributing them, a template picker, links from a call activity to the called process and from a business rule task to its decision, a FEEL editor with syntax highlighting, validation and completion, and problems shown directly on the diagram. Web Modeler was offered for Self-Managed as a beta for enterprise customers, not yet for production.
+
+Camunda Forms could fill the options of a selection field from process variables at run time, and got two new components, a checklist for short lists and a tag list for searching among thousands of options.
+
+## Self-Managed operations
+
+The installation documentation now covered OpenShift and Amazon EKS with their own guides, together with variants such as one domain for all web applications or access without an Ingress. Hot backups, which let you take a consistent backup without stopping the cluster, appeared as an experimental feature, disabled by default. Operate and Tasklist APIs accepted machine-to-machine tokens, and Identity could connect to an existing Keycloak instance and realm. Optimize was added to the Helm chart and published as a multi-architecture image.
+
+<Rule>
+From 8.1, the answer to "a running instance took the wrong path" is modification in Operate, not cancelling and starting again.
+</Rule>
+
+## Sources
+
+- [Camunda Platform 8.1 released: what's new](https://camunda.com/blog/2022/10/camunda-platform-8-1-released-whats-new/) (Camunda blog, 11 October 2022)

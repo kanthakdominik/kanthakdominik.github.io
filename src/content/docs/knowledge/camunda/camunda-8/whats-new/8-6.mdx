@@ -1,0 +1,64 @@
+---
+title: "Camunda 8.6"
+description: "Camunda 8.6, October 2024: a licence key for Self-Managed production, execution listeners, version tags and deployment binding, the Camunda 8 REST API, Camunda 8 Run, batch modification and the first alpha of Camunda Process Test."
+sidebar:
+  order: 5
+  label: "8.6 (October 2024)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Version 8.6 is a turning point for two reasons, one commercial and one technical. Commercially, it was the first version whose Self-Managed production use required a licence key, which changed the conversation about using Camunda 8 without a contract. Technically, it introduced the REST API that later became the main way to talk to the platform, together with execution listeners, version tags and Camunda 8 Run, three features that changed how processes are built and tested day to day.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '8 October 2024' },
+  { term: 'Maintained until', value: 'April 2026 (18 months)' },
+  { term: 'In one sentence', value: 'a new licence for production, a REST API for almost everything, and listeners on any element' },
+  { term: 'Watch on upgrade', value: 'licence key in the Helm values; Helm chart 11; Elasticsearch three nodes by default' },
+]} />
+
+## The licence
+
+From 8.6, running Camunda 8 Self-Managed in production requires a licence, and one unified licence covers all components of the distribution. The key is passed to the installation, in Helm through the global values. Development and testing remain free. In practice this ended the widespread idea that Camunda 8 can be run in production for free as long as you host it yourself; for teams without an Enterprise contract, the realistic options are now a licence, SaaS, or staying on the community-supported alternatives such as the Camunda 7 forks.
+
+## Modelling and engine
+
+| Feature | What it changed |
+| --- | --- |
+| Execution listeners | Code that runs at the start or end of any element, as a job; Operate shows active and finished listeners and their incidents. They replaced many patterns that in Camunda 7 used Java execution listeners |
+| Version tag and deployment binding | A call activity, business rule task or user task form can bind to the version deployed together with it, or to a specific version tag, instead of always using the latest version |
+| Message correlation with result | Correlating a message returns whether it hit a waiting instance, and the key of that instance |
+| User task priority | Priorities set in the model or through the API; Tasklist shows, sorts and filters by them |
+| Flow control | The engine limits the write rate when exporting falls behind, instead of letting the backlog grow without bounds |
+
+## The REST API and new tools for developers
+
+Most operations that had been available only over gRPC moved to a REST API, with job streaming the main exception. The Java client and the Spring SDK could use REST where gRPC was not allowed by the network, which made Camunda 8 much easier to adopt in companies whose proxies and gateways only speak plain HTTP. In 8.8 this API was renamed and extended into the Orchestration Cluster REST API, and the Java client switched to REST by default.
+
+Camunda 8 Run is a lightweight local distribution that needs only Java: one download, one command, and a developer has the engine, Operate and Tasklist on a laptop without Docker or Kubernetes. Camunda Process Test appeared as an alpha, a new test library that runs the process against a real engine in a container and was meant to replace Zeebe Process Test; it did so in 8.8, and Zeebe Process Test was removed in 8.10.
+
+<Compare wrong="Always calling the latest version" right="Binding to the deployment">
+  <div slot="weaker">
+    <p>A process and the decision it calls are deployed together, but the call uses the latest decision. A later, unrelated deployment of the decision changes the behaviour of already running processes, and nobody notices until a case is decided differently.</p>
+  </div>
+  <div slot="better">
+    <p>The business rule task binds to the decision deployed in the same deployment, or to a version tag. The process and its decision change together, on purpose, and a running instance keeps the logic it started with.</p>
+  </div>
+</Compare>
+
+## Operations
+
+Operators got batch modification, which moves many instances to another element at once, for example after a mass incident, and migration now covered call activities, script, business rule and send tasks, gateways, signal and error events, multi-instance elements and event sub-processes, with automatic mapping of elements. The diagram in Operate shows more clearly which path an instance has taken and how often an element ran. Exporters could be paused softly, long polling became configurable on the server, and dual-region failover and failback were simplified.
+
+The Helm chart moved to major version 11, with Elasticsearch running as three nodes by default and a Camunda-managed Keycloak image. In SaaS, clusters were now described by type (Basic, Standard, Advanced) and size instead of the earlier S, M and L. Web Modeler got manual synchronisation with GitHub, bulk versioning of process applications and a list of changes between versions, and Tasklist was translated into French, German and Spanish.
+
+<Rule>
+For a process that calls a decision, a sub-process or a form, decide deliberately between "latest", "same deployment" and a version tag; the default is rarely what a long-running process needs.
+</Rule>
+
+## Sources
+
+- [Camunda 8.6 release](https://camunda.com/blog/2024/10/camunda-8-6-release/) (Camunda blog, 8 October 2024)
+- [Announcements and release notes overview](https://docs.camunda.io/docs/reference/announcements-release-notes/overview/)

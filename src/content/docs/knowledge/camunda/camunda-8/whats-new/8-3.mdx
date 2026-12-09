@@ -1,0 +1,57 @@
+---
+title: "Camunda 8.3"
+description: "Camunda 8.3, October 2023: multi-tenancy for Self-Managed, the Camunda Marketplace, a Tasklist API for custom task applications, public start forms, intermediate events for connectors and the Web Modeler API for CI/CD."
+sidebar:
+  order: 8
+  label: "8.3 (October 2023)"
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Version 8.3 answered the question that larger organisations asked first: how can several teams share one Camunda installation without seeing each other's processes. The answer was multi-tenancy for Self-Managed. The rest of the release made the platform easier to embed in an existing landscape: a Tasklist API for custom task applications, start forms that can be published outside Camunda, connectors on intermediate events and an API that lets a CI/CD pipeline take models out of Web Modeler.
+
+<AtAGlance facts={[
+  { term: 'Released', value: '10 October 2023' },
+  { term: 'Maintained until', value: 'April 2025 (18 months)' },
+  { term: 'In one sentence', value: 'several teams on one cluster, and the platform opens up to custom front ends and pipelines' },
+  { term: 'Deprecated', value: 'the Web Modeler beta API, removed in 8.5' },
+]} />
+
+## Multi-tenancy
+
+A tenant is a separate space inside one cluster: processes, decisions and forms are deployed for a tenant, instances belong to it, and users and clients see only the tenants they are assigned to. In 8.3 this was available for Self-Managed only. The pieces fit together as follows.
+
+<Steps>
+
+1. **Tenants are defined in Identity.** An administrator creates the tenants and assigns users, groups and applications to them.
+
+2. **A deployment names its tenant.** The client passes a tenant identifier when deploying resources and when starting instances, so the same process id can exist in two tenants without conflict.
+
+3. **Workers ask for jobs of their tenants.** A job worker activates jobs only for the tenants it is allowed to serve, which keeps work of different teams apart.
+
+4. **Operate and Tasklist filter by tenant.** Users see only the data of their tenants, while an operator with access to several tenants can handle incidents across them.
+
+</Steps>
+
+Some features followed later: signal events with tenants came in 8.4, and SaaS did not offer tenants for a long time; even in 8.8 they were still not available there. In 8.8 the management of tenants moved into the orchestration cluster, and in 8.10 physical tenants were added next to these logical ones.
+
+## Building your own front ends
+
+The Tasklist API made it possible to build a "headless" task application: an existing portal lists, claims and completes tasks through the API, and Tasklist itself is never shown to users. Start forms could be made public and embedded on an external website, so that a form filled in by a customer starts a process directly. Operate's API was extended with decision requirement diagrams, decision definitions and decision instances, and operators could delete individual versions of a process or decision definition together with their finished instances.
+
+## Integration and delivery
+
+Connectors moved beyond start events and service tasks. Inbound connectors could sit on intermediate catch events, outbound connectors on throw events, and an inbound connector on an intermediate event could poll a source at a set interval. New inbound connectors covered Amazon DynamoDB, Amazon EventBridge, Amazon SNS, Amazon SQS and Twilio; new outbound ones covered Blue Prism, Google Sheets, Twilio and WhatsApp. The Camunda Marketplace became a catalogue of connectors, reachable from Web Modeler, and organisations could publish their own connector templates for all their projects.
+
+The Web Modeler API let a pipeline such as Jenkins or Azure DevOps fetch models and deploy them, and a deployment could be triggered by a milestone with a specific label. Administrators could restrict who may deploy at all. Forms could be generated from a plain-language description, which was one of the first AI features in the product.
+
+<Rule>
+Multi-tenancy separates the data of teams that share a cluster; it does not separate their load, so a noisy tenant still slows the others down.
+</Rule>
+
+## Sources
+
+- [Camunda 8.3: scaling automation and maximising value](https://camunda.com/blog/2023/10/camunda-8-3-scaling-automation-maximize-value/) (Camunda blog, 10 October 2023)
+- [Release announcements 8.3 to 8.5](https://docs.camunda.io/docs/8.7/reference/announcements/announcements-850)
