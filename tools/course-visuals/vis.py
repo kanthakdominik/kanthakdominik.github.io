@@ -238,6 +238,10 @@ def flow(w, h, boxes, lines=(), cap=None, extra=''):
     lines: (d, label, lx, ly, opts) opts: 'dash', 'noarrow'."""
     mid = _id('fm')
     out = [f'<svg viewBox="0 0 {w} {h}" role="img">', _marker(mid)]
+    for b in boxes:
+        if len(b) > 6 and b[6] == 'mute' and not b[4]:
+            out.append(f'<rect class="bx" x="{b[0]}" y="{b[1]}" width="{b[2]}" height="{b[3]}" rx="8" stroke-dasharray="5 4"/>')
+    boxes = [b for b in boxes if not (len(b) > 6 and b[6] == 'mute' and not b[4])]
     for d, label, lx, ly, *o in lines:
         o = o[0] if o else ''
         da = ' stroke-dasharray="5 4"' if 'dash' in o else ''
