@@ -1049,11 +1049,14 @@ const I = {
 	}
 	.bi-pane :global(.bi-chip) {
 		display: inline-block;
-		white-space: nowrap;
-		margin: 0 0.15rem 0.15rem 0;
-		padding: 0.05rem 0.45rem;
+		max-width: 100%;
+		margin: 0 0.15rem 0.2rem 0;
+		padding: 0.12rem 0.5rem;
+		text-align: start;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 999px;
+		border-radius: 0.65rem;
 		background: var(--sl-color-bg);
 		color: var(--sl-color-gray-2);
 		font: inherit;
@@ -1124,12 +1127,14 @@ const I = {
 	}
 	.bi-pane :global(.bi-item-head code) {
 		font-size: 0.82rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.bi-pane :global(.bi-row) {
 		display: grid;
-		grid-template-columns: 4.75rem minmax(0, 1fr);
-		gap: 0.5rem;
-		margin-top: 0.35rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.15rem;
+		margin-top: 0.45rem;
 		align-items: baseline;
 	}
 	.bi-pane :global(.bi-row-l),
@@ -1138,7 +1143,9 @@ const I = {
 		font-size: 0.75rem;
 	}
 	.bi-pane :global(.bi-var) {
+		max-width: 100%;
 		padding: 0;
+		text-align: start;
 		border: 0;
 		background: none;
 		cursor: pointer;
@@ -1146,7 +1153,7 @@ const I = {
 	.bi-pane :global(.bi-var code) {
 		font-size: 0.85rem;
 		font-weight: 600;
-		overflow-wrap: normal;
+		overflow-wrap: anywhere;
 	}
 	.bi-pane :global(.bi-var:hover code),
 	.bi-pane :global(.bi-var.bi-on code) {
