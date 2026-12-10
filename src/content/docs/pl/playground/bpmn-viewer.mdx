@@ -8,6 +8,8 @@ sidebar:
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnInspector from '../../../../components/BpmnInspector.astro';
 import Rule from '../../../../components/Rule.astro';
+import BpmnDiff from '../../../../components/BpmnDiff.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
 
 Plik BPMN ma dwie twarze. Jedna to diagram, o którym rozmawiają ludzie, a druga to XML, który wykonuje silnik. Zwykle widać tylko pierwszą, a druga chowa się w panelu właściwości modelera, który trzeba zainstalować. Ta przeglądarka pokazuje obie obok siebie. Wybierz jeden z przykładów albo otwórz własny plik, a potem kliknij dowolny element: panel pod diagramem powie, czym ten element jest w pojęciach BPMN, jakie ustawienia odczytuje z niego silnik Camundy i jak wygląda jego XML.
 
@@ -83,9 +85,26 @@ Mapa zmiennych czyta tylko to, co mówi sam model: mapowania wejścia i wyjścia
 
 Otwórz drugi przykład z Camundy 7, żeby zobaczyć obie zakładki na modelu pełnym ustawień silnika. Spis pokazuje klasę Javy, temat external task, osadzony formularz zadania i komunikat bez klucza korelacji, a mapa zmiennych pokazuje, że `starter` zapisuje zdarzenie początkowe przez `camunda:initiator`, a czyta go przypisanie wykonawcy w „Spakuj zamówienie”.
 
+## Porównanie dwóch wersji
+
+Model zmienia się przez całe życie, a diagram nowej wersji rzadko pokazuje, co jest inne. Zmienioną nazwę zadania łatwo zauważyć, ale liczba ponowień zmieniona z pięciu na trzy, skrócony timer albo podmieniona grupa kandydatów są na rysunku niewidoczne i wychodzą dopiero w XML. Porównanie poniżej stawia dwie wersje obok siebie, oznacza każdy element dodany, usunięty, zmieniony albo tylko przesunięty i wypisuje dokładnie, które ustawienia się różnią, łącznie z ustawieniami silnika.
+
+<BpmnDiff pairs={[
+	{ label: 'Realizacja zamówienia: wersja 1 → wersja 2', before: '/diagrams/playground/order-c8-pl.bpmn', after: '/diagrams/playground/order-c8-v2-pl.bpmn' },
+]} />
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Zielony', text: 'Element, który istnieje tylko w nowej wersji. Jest oznaczony na prawym diagramie.' },
+	{ n: 2, title: 'Fioletowy', text: 'Element usunięty. Jest oznaczony na lewym diagramie, bo nowa wersja już go nie ma.' },
+	{ n: 3, title: 'Niebieski', text: 'Element, który istnieje w obu wersjach, ale zmieniła się jego nazwa, ustawienia albo połączenia. Lista pokazuje każdą różnicę jako ścieżkę ze starą i nową wartością.' },
+	{ n: 4, title: 'Niebieski przerywany', text: 'Element, który tylko się przesunął albo którego przepływ biegnie inaczej. Dla silnika nic się nie zmienia.' },
+]} />
+
+Oba diagramy poruszają się razem: przesuń albo przybliż dowolny z nich, a drugi pójdzie za nim, a kliknięcie wiersza na liście pokazuje element. Elementy są dopasowywane po identyfikatorze, tak samo jak dopasowuje je silnik. Ma to konsekwencję, którą warto znać: jeśli ktoś usunie zadanie i narysuje nowe o tej samej nazwie, porównanie pokaże jeden element usunięty i jeden dodany, a przy migracji działających instancji do nowej wersji instancje czekające na starym zadaniu trzeba ręcznie zmapować na nowe, bo ich identyfikatory już się nie zgadzają. Przykład to typowe małe wydanie: doszedł krok potwierdzenia, anulowanie zamieniło się we wstrzymanie, a trzy ustawienia, których nikt by nie zauważył na rysunku, zmieniły wartość. Żeby porównać własne wersje, otwórz stary plik po lewej, a nowy po prawej.
+
 ## Otwieranie własnych plików
 
-Użyj przycisku „Otwórz plik .bpmn” albo upuść plik na diagram. Etykieta obok przycisku powie, czy plik powstał dla Camundy 8, dla Camundy 7, czy nie ma w nim żadnych ustawień silnika, a wiersz pod diagramem policzy jego czynności, zdarzenia, bramki i przepływy. Przycisk „Pobierz SVG” zapisuje diagram jako obraz wektorowy, na przykład do dokumentacji.
+Użyj przycisku „Otwórz plik .bpmn” albo upuść plik na diagram. W porównaniu każda strona ma własny przycisk, a „Zamień strony” odwraca porównanie. Etykieta obok przycisku powie, czy plik powstał dla Camundy 8, dla Camundy 7, czy nie ma w nim żadnych ustawień silnika, a wiersz pod diagramem policzy jego czynności, zdarzenia, bramki i przepływy. Przycisk „Pobierz SVG” zapisuje diagram jako obraz wektorowy, na przykład do dokumentacji.
 
 :::note[Gdy plik się nie wyświetla]
 Przeglądarka potrzebuje części pliku z informacją o układzie diagramu (sekcji `bpmndi:`), w której zapisano, gdzie narysowano każdy kształt. Pliki zapisane w Camunda Modelerze, Web Modelerze albo w Hubie zawsze ją mają. Pliki generowane przez kod albo XML zwracany przez niektóre API silników czasem zawierają samą logikę procesu; taki plik jest poprawnym BPMN, ale nie ma czego narysować. Otwórz go raz w modelerze i zapisz, a układ zostanie dodany.

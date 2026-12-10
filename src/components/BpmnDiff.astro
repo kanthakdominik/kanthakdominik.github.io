@@ -1,0 +1,372 @@
+---
+/**
+ * Compare two versions of a BPMN model: "before" and "after" side by side in two synchronised
+ * viewers, added / removed / changed / moved elements marked in the diagrams, and a list of
+ * changes with the exact attribute differences (engine settings included). The comparison is
+ * done by src/lib/bpmn-diff.ts; files stay in the browser.
+ *
+ *   <BpmnDiff pairs={[{ label: 'Order v1 → v2', before: '/diagrams/a.bpmn', after: '/diagrams/b.bpmn' }]} />
+ */
+interface Props {
+	pairs: { label: string; before: string; after: string }[];
+	height?: string;
+}
+const { pairs, height = '320px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { sample: 'Przykład', before: 'Przed', after: 'Po', open: 'Otwórz plik', swap: 'Zamień strony' }
+	: { sample: 'Sample', before: 'Before', after: 'After', open: 'Open file', swap: 'Swap sides' };
+---
+
+<bpmn-diff data-pairs={JSON.stringify(pairs)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="bd not-content">
+		<div class="bd-bar">
+			<label class="bd-sample">
+				<span>{t.sample}</span>
+				<select>{pairs.map((p, i) => <option value={i}>{p.label}</option>)}</select>
+			</label>
+			<button type="button" class="bd-btn bd-swap">{t.swap}</button>
+			<span class="bd-summary" aria-live="polite"></span>
+		</div>
+		<div class="bd-sides">
+			{(['before', 'after'] as const).map((side) => (
+				<div class="bd-side" data-side={side}>
+					<div class="bd-side-head">
+						<span class="bd-side-label">{t[side]}</span>
+						<span class="bd-file"></span>
+						<label class="bd-btn">
+							{t.open}
+							<input type="file" accept=".bpmn,.xml" hidden />
+						</label>
+					</div>
+					<div class="bd-canvas" style={`height:${height}`}></div>
+				</div>
+			))}
+		</div>
+		<div class="bd-list" aria-live="polite"></div>
+	</div>
+</bpmn-diff>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+	import { diffBpmn, type Change } from '../lib/bpmn-diff';
+
+	const TEXT = {
+		en: {
+			kinds: { added: 'Added', removed: 'Removed', changed: 'Changed', layout: 'Moved' } as Record<string, string>,
+			summary: (c: Record<string, number>) => `${c.added} added, ${c.removed} removed, ${c.changed} changed, ${c.layout} only moved.`,
+			same: 'The two files describe the same model.',
+			head: ['', 'Element', 'What changed'],
+			moved: 'Only the position or the route in the diagram is different.',
+			whole: (side: string) => `The whole element exists only ${side === 'after' ? 'in the new version' : 'in the old version'}.`,
+			global: 'not drawn',
+			failed: 'Could not compare: ',
+			empty: '(empty)',
+		},
+		pl: {
+			kinds: { added: 'Dodany', removed: 'Usunięty', changed: 'Zmieniony', layout: 'Przesunięty' } as Record<string, string>,
+			summary: (c: Record<string, number>) => `Dodane: ${c.added}, usunięte: ${c.removed}, zmienione: ${c.changed}, tylko przesunięte: ${c.layout}.`,
+			same: 'Oba pliki opisują ten sam model.',
+			head: ['', 'Element', 'Co się zmieniło'],
+			moved: 'Inne jest tylko położenie albo przebieg na diagramie.',
+			whole: (side: string) => `Cały element istnieje tylko ${side === 'after' ? 'w nowej wersji' : 'w starej wersji'}.`,
+			global: 'niewidoczny na diagramie',
+			failed: 'Nie udało się porównać: ',
+			empty: '(puste)',
+		},
+	};
+	const MARK: Record<string, string> = { added: 'bd-added', removed: 'bd-removed', changed: 'bd-changed', layout: 'bd-layout' };
+	const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+	class BpmnDiffElement extends HTMLElement {
+		private lang: 'en' | 'pl' = 'en';
+		private viewers: Record<string, any> = {};
+		private xml: Record<string, string> = {};
+		private changes: Change[] = [];
+		private syncing = false;
+
+		connectedCallback() {
+			this.lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			const pairs = JSON.parse(this.dataset.pairs ?? '[]');
+			for (const side of ['before', 'after']) {
+				const box = this.querySelector<HTMLElement>(`[data-side=${side}]`)!;
+				const v = new NavigatedViewer({ container: box.querySelector('.bd-canvas') });
+				this.viewers[side] = v;
+				// Keep both diagrams on the same part of the model while you pan or zoom either one.
+				v.on('canvas.viewbox.changed', (e: any) => {
+					if (this.syncing) return;
+					this.syncing = true;
+					const other = this.viewers[side === 'before' ? 'after' : 'before'];
+					try {
+						other.get('canvas').viewbox(e.viewbox);
+					} finally {
+						this.syncing = false;
+					}
+				});
+				const input = box.querySelector<HTMLInputElement>('input[type=file]')!;
+				input.addEventListener('change', async () => {
+					const f = input.files?.[0];
+					if (!f) return;
+					this.xml[side] = await f.text();
+					box.querySelector('.bd-file')!.textContent = f.name;
+					input.value = '';
+					this.compare();
+				});
+			}
+			const select = this.querySelector('select')!;
+			const load = async (i: number) => {
+				const p = pairs[i];
+				const [a, b] = await Promise.all([fetch(p.before).then((r) => r.text()), fetch(p.after).then((r) => r.text())]);
+				this.xml = { before: a, after: b };
+				this.querySelector('[data-side=before] .bd-file')!.textContent = p.before.split('/').pop();
+				this.querySelector('[data-side=after] .bd-file')!.textContent = p.after.split('/').pop();
+				this.compare();
+			};
+			select.addEventListener('change', () => load(Number(select.value)));
+			this.querySelector('.bd-swap')!.addEventListener('click', () => {
+				this.xml = { before: this.xml.after, after: this.xml.before };
+				const fa = this.querySelector('[data-side=before] .bd-file')!, fb = this.querySelector('[data-side=after] .bd-file')!;
+				[fa.textContent, fb.textContent] = [fb.textContent, fa.textContent];
+				this.compare();
+			});
+			this.querySelector('.bd-list')!.addEventListener('click', (e) => {
+				const row = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+				if (!row) return;
+				this.querySelectorAll('.bd-list .bd-on').forEach((x) => x.classList.remove('bd-on'));
+				row.classList.add('bd-on');
+				const id = row.dataset.id!;
+				for (const side of ['after', 'before']) {
+					const reg = this.viewers[side].get('elementRegistry');
+					if (reg.get(id)) {
+						this.syncing = false;
+						this.viewers[side].get('canvas').scrollToElement(reg.get(id), { top: 40, bottom: 40, left: 40, right: 40 });
+						break;
+					}
+				}
+				for (const side of ['before', 'after']) {
+					const canvas = this.viewers[side].get('canvas');
+					const reg = this.viewers[side].get('elementRegistry');
+					reg.forEach((el: any) => canvas.removeMarker(el, 'bd-focus'));
+					if (reg.get(id)) canvas.addMarker(id, 'bd-focus');
+				}
+			});
+			if (pairs[0]) load(0);
+		}
+
+		private async compare() {
+			const T = TEXT[this.lang];
+			const list = this.querySelector('.bd-list')!;
+			const summary = this.querySelector('.bd-summary')!;
+			if (!this.xml.before || !this.xml.after) return;
+			try {
+				await this.viewers.before.importXML(this.xml.before);
+				await this.viewers.after.importXML(this.xml.after);
+				this.changes = diffBpmn(this.xml.before, this.xml.after);
+			} catch (e) {
+				summary.textContent = T.failed + (e as Error).message;
+				list.innerHTML = '';
+				return;
+			}
+			// Fit the new version, the old one follows through the synchronised viewbox.
+			this.syncing = false;
+			this.viewers.after.get('canvas').zoom('fit-viewport', 'auto');
+			for (const c of this.changes) {
+				for (const side of c.kind === 'removed' ? ['before'] : c.kind === 'added' ? ['after'] : ['before', 'after']) {
+					const reg = this.viewers[side].get('elementRegistry');
+					if (reg.get(c.id)) this.viewers[side].get('canvas').addMarker(c.id, MARK[c.kind]);
+				}
+			}
+			const counts: Record<string, number> = { added: 0, removed: 0, changed: 0, layout: 0 };
+			for (const c of this.changes) counts[c.kind]++;
+			summary.textContent = this.changes.length ? T.summary(counts) : T.same;
+			if (!this.changes.length) {
+				list.innerHTML = '';
+				return;
+			}
+			const val = (v?: string) => (v === undefined ? `<span class="bd-muted">${T.empty}</span>` : `<code>${esc(v)}</code>`);
+			const rows = this.changes.map((c) => {
+				const what =
+					c.kind === 'changed'
+						? `<ul>${c.details.map((d) => `<li><span class="bd-path">${esc(d.path)}</span> ${val(d.before)} → ${val(d.after)}</li>`).join('')}</ul>`
+						: c.kind === 'layout'
+							? `<span class="bd-muted">${T.moved}</span>`
+							: `<span class="bd-muted">${T.whole(c.kind === 'added' ? 'after' : 'before')}</span>`;
+				return `<tr data-id="${esc(c.id)}" data-kind="${c.kind}"><td><span class="bd-kind">${esc(T.kinds[c.kind])}</span></td><td><b>${esc(c.name || c.id)}</b><br><span class="bd-muted">${esc(c.type)}${c.drawn ? '' : `, ${T.global}`}</span></td><td>${what}</td></tr>`;
+			});
+			list.innerHTML = `<table><thead><tr>${T.head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+		}
+	}
+	customElements.define('bpmn-diff', BpmnDiffElement);
+</script>
+
+<style>
+	.bd {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		font-size: var(--sl-text-sm);
+	}
+	.bd-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.bd-sample {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.bd-sample select,
+	.bd-btn {
+		padding: 0.15rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		cursor: pointer;
+	}
+	.bd-summary {
+		margin-inline-start: auto;
+		color: var(--sl-color-gray-2);
+	}
+	.bd-sides {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	@media (max-width: 60rem) {
+		.bd-sides {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.bd-side + .bd-side {
+		border-inline-start: 1px solid var(--sl-color-gray-5);
+	}
+	.bd-side-head {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.35rem 0.75rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.bd-side-label {
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.bd-file {
+		flex: 1;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* Diagrams are drawn black on white, in both themes. */
+	.bd-canvas {
+		background: #fff;
+		color: #000;
+	}
+	.bd-canvas :global(.bd-added .djs-visual > :nth-child(1)) {
+		stroke: #5ec2af !important;
+		stroke-width: 3px !important;
+		fill: #e2f5f1 !important;
+	}
+	.bd-canvas :global(.bd-removed .djs-visual > :nth-child(1)) {
+		stroke: #9c9eea !important;
+		stroke-width: 3px !important;
+		fill: #eeeefc !important;
+	}
+	.bd-canvas :global(.bd-changed .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-width: 3px !important;
+		fill: #e8f2fb !important;
+	}
+	.bd-canvas :global(.bd-layout .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-dasharray: 5 3;
+	}
+	.bd-canvas :global(.djs-connection.bd-added .djs-visual > path),
+	.bd-canvas :global(.djs-connection.bd-removed .djs-visual > path),
+	.bd-canvas :global(.djs-connection.bd-changed .djs-visual > path) {
+		fill: none !important;
+	}
+	.bd-canvas :global(.bd-focus .djs-outline) {
+		visibility: visible;
+		stroke: #5ba8e6;
+		stroke-width: 2px;
+	}
+	.bd-list {
+		max-height: 22rem;
+		overflow: auto;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-bg);
+	}
+	.bd-list:empty {
+		display: none;
+	}
+	.bd-list :global(table) {
+		width: 100%;
+		margin: 0;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+	}
+	.bd-list :global(th),
+	.bd-list :global(td) {
+		padding: 0.35rem 0.6rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		text-align: start;
+		vertical-align: top;
+	}
+	.bd-list :global(th) {
+		color: var(--sl-color-gray-3);
+		font-weight: 500;
+	}
+	.bd-list :global(tbody tr) {
+		cursor: pointer;
+	}
+	.bd-list :global(tbody tr:hover),
+	.bd-list :global(tr.bd-on) {
+		background: var(--fj-p-low);
+	}
+	.bd-list :global(ul) {
+		margin: 0;
+		padding-inline-start: 1rem;
+	}
+	.bd-list :global(code) {
+		font-size: 0.75rem;
+		overflow-wrap: anywhere;
+	}
+	.bd-list :global(.bd-path) {
+		font-family: var(--__sl-font-mono, ui-monospace, monospace);
+		font-size: 0.75rem;
+		color: var(--sl-color-gray-3);
+	}
+	.bd-list :global(.bd-muted) {
+		color: var(--sl-color-gray-3);
+	}
+	.bd-list :global(.bd-kind) {
+		display: inline-block;
+		padding: 0 0.45rem;
+		border-radius: 999px;
+		border: 1px solid currentColor;
+		font-size: 0.72rem;
+		white-space: nowrap;
+	}
+	.bd-list :global([data-kind='added'] .bd-kind) {
+		color: var(--fj-a-text);
+	}
+	.bd-list :global([data-kind='removed'] .bd-kind) {
+		color: var(--fj-b-text);
+	}
+	.bd-list :global([data-kind='changed'] .bd-kind),
+	.bd-list :global([data-kind='layout'] .bd-kind) {
+		color: var(--fj-p-text);
+	}
+</style>
