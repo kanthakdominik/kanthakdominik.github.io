@@ -102,6 +102,17 @@ Model zmienia się przez całe życie, a diagram nowej wersji rzadko pokazuje, c
 
 Oba diagramy poruszają się razem: przesuń albo przybliż dowolny z nich, a drugi pójdzie za nim, a kliknięcie wiersza na liście pokazuje element. Elementy są dopasowywane po identyfikatorze, tak samo jak dopasowuje je silnik. Ma to konsekwencję, którą warto znać: jeśli ktoś usunie zadanie i narysuje nowe o tej samej nazwie, porównanie pokaże jeden element usunięty i jeden dodany, a przy migracji działających instancji do nowej wersji instancje czekające na starym zadaniu trzeba ręcznie zmapować na nowe, bo ich identyfikatory już się nie zgadzają. Przykład to typowe małe wydanie: doszedł krok potwierdzenia, anulowanie zamieniło się we wstrzymanie, a trzy ustawienia, których nikt by nie zauważył na rysunku, zmieniły wartość. Żeby porównać własne wersje, otwórz stary plik po lewej, a nowy po prawej.
 
+## Jak poruszać się po dużym modelu
+
+| Narzędzie | Co robi |
+| --- | --- |
+| Szukaj elementu | Wpisz fragment nazwy, identyfikatora albo typu, na przykład „płatność”, „Gateway” albo „UserTask”, i wybierz wynik. Element zostanie zaznaczony, pokazany na diagramie i opisany w zakładce Element. Enter wybiera pierwszy wynik. |
+| Minimapa | Przycisk w rogu diagramu otwiera małą mapę całego modelu z ramką widocznej części. Przeciągnij ramkę, żeby poruszać się po modelu, który nie mieści się na ekranie. |
+| Zwinięte podprocesy | Zwinięty podproces, który ma coś w środku, ma w rogu małą strzałkę. Kliknij ją, żeby zajrzeć do środka podprocesu; ścieżka u góry diagramu prowadzi z powrotem. |
+| Pełny ekran | Oddaje diagramowi i panelom cały ekran, co pomaga przy szerokich modelach. Esc wraca do strony. |
+| PNG i SVG | Zapisują diagram jako obrazek: SVG do dokumentów, w których ma się skalować, PNG w podwójnej rozdzielczości do slajdów i zgłoszeń. |
+| Kopiuj link | Kopiuje do schowka link, który zawiera cały model, spakowany w części adresu po `#`. Kto go otworzy, zobaczy dokładnie ten sam plik, a model nadal nie trafia na żaden serwer, bo ta część linku zostaje w przeglądarce. Bardzo duże modele nie mieszczą się w linku. |
+
 ## Otwieranie własnych plików
 
 Użyj przycisku „Otwórz plik .bpmn” albo upuść plik na diagram. W porównaniu każda strona ma własny przycisk, a „Zamień strony” odwraca porównanie. Etykieta obok przycisku powie, czy plik powstał dla Camundy 8, dla Camundy 7, czy nie ma w nim żadnych ustawień silnika, a wiersz pod diagramem policzy jego czynności, zdarzenia, bramki i przepływy. Przycisk „Pobierz SVG” zapisuje diagram jako obraz wektorowy, na przykład do dokumentacji.

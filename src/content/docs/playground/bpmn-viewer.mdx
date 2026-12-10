@@ -102,6 +102,17 @@ A model changes over its life, and the diagram of the new version rarely shows w
 
 The two diagrams move together: pan or zoom either of them and the other follows, and clicking a row in the list brings the element into view. Elements are matched by their id, which is how the engine matches them too. That has a consequence worth knowing: if somebody deletes a task and draws a new one with the same name, the comparison shows one element removed and one added, and when running instances are migrated to the new version, the instances waiting at the old task have to be mapped to the new one by hand, because their ids no longer match. The sample is a typical small release: a confirmation step was added, the cancellation became an on-hold state, and three settings that nobody would notice in the picture were changed. To compare your own versions, open the old file on the left and the new one on the right.
 
+## Finding your way in a large model
+
+| Tool | What it does |
+| --- | --- |
+| Find an element | Type part of a name, an id or a type, such as "payment", "Gateway" or "UserTask", and pick a match. The element is selected, brought into view and shown in the Element tab. Enter takes the first match. |
+| Minimap | The button in the corner of the diagram opens a small map of the whole model with a frame for the visible part. Drag the frame to move around a model that does not fit on the screen. |
+| Collapsed sub-processes | A collapsed sub-process with content inside has a small arrow in its corner. Click it to open the inside of the sub-process; the path at the top of the diagram leads back. |
+| Full screen | Gives the diagram and the panels the whole screen, which helps with wide models. Esc returns to the page. |
+| PNG and SVG | Save the diagram as a picture: SVG for documents that scale, PNG at double resolution for slides and tickets. |
+| Copy link | Puts a link on the clipboard that contains the whole model, packed into the part of the address after `#`. Whoever opens it sees exactly the same file, and the model is still never sent to a server, because that part of a link stays in the browser. Very large models do not fit into a link. |
+
 ## Opening your own files
 
 Use the "Open a .bpmn file" button or drop a file onto the diagram. In the comparison, each side has its own button, and "Swap sides" turns the comparison around. The label next to the button tells you whether the file was made for Camunda 8, for Camunda 7 or contains no engine settings at all, and the line under the diagram counts its activities, events, gateways and flows. Click "Download SVG" to save the diagram as a vector image, for example for documentation.

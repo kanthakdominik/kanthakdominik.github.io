@@ -22,6 +22,7 @@ const t = pl
 			svg: 'Pobierz SVG',
 			hint: 'Kliknij element na diagramie, żeby zobaczyć jego szczegóły.',
 			tabElement: 'Element', tabInv: 'Spis procesu', tabVars: 'Zmienne',
+			find: 'Szukaj elementu…', png: 'PNG', full: 'Pełny ekran', link: 'Kopiuj link',
 			local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.',
 		}
 	: {
@@ -32,6 +33,7 @@ const t = pl
 			svg: 'Download SVG',
 			hint: 'Click an element in the diagram to see its details.',
 			tabElement: 'Element', tabInv: 'Process inventory', tabVars: 'Variables',
+			find: 'Find an element…', png: 'PNG', full: 'Full screen', link: 'Copy link',
 			local: 'The file is opened only in your browser and is never uploaded.',
 		};
 ---
@@ -50,11 +52,18 @@ const t = pl
 				<input type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
 			</label>
 			<span class="bi-flavour" aria-live="polite"></span>
+			<span class="bi-find">
+				<input type="search" placeholder={t.find} aria-label={t.find} autocomplete="off" spellcheck="false" />
+				<ul class="bi-results" hidden></ul>
+			</span>
 			<span class="bi-actions">
 				<button type="button" class="bi-btn" data-action="fit">{t.fit}</button>
 				<button type="button" class="bi-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
 				<button type="button" class="bi-btn" data-action="zoom-out" aria-label="Zoom out">−</button>
 				<button type="button" class="bi-btn" data-action="svg">{t.svg}</button>
+				<button type="button" class="bi-btn" data-action="png">{t.png}</button>
+				<button type="button" class="bi-btn" data-action="link">{t.link}</button>
+				<button type="button" class="bi-btn" data-action="full">{t.full}</button>
 			</span>
 		</div>
 		<div class="bi-main">
@@ -80,7 +89,10 @@ const t = pl
 <script>
 	import 'bpmn-js/dist/assets/diagram-js.css';
 	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import 'diagram-js-minimap/assets/diagram-js-minimap.css';
 	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+	import MinimapModule from 'diagram-js-minimap';
+	import { makeTranslate } from '../lib/bpmn-pl';
 	import { buildInventory, type Inventory } from '../lib/bpmn-inventory';
 
 	const TEXT = {
@@ -94,6 +106,9 @@ const t = pl
 			attached: 'Attached to', interrupting: 'Interrupting', yes: 'yes', no: 'no', called: 'Called process',
 			multi: 'Multi-instance', sequential: 'sequential', parallel: 'parallel', loop: 'Loop', script: 'Script',
 			failed: 'Could not open the diagram',
+			copied: 'Link copied. It contains the whole model, so whoever opens it sees exactly this file.',
+			tooLong: 'The model is too large to fit into a link.',
+			noClipboard: 'Copy this link: ',
 			inv: {
 				jobs: 'Implementations: job types and code', userTasks: 'User tasks', messages: 'Messages', signals: 'Errors, escalations and signals', timers: 'Timers', calls: 'Called processes and decisions',
 				impl: 'Implementation', kind: 'Kind', elements: 'Elements', retries: 'Retries', element: 'Element', assignee: 'Assignee', candidates: 'Candidates', form: 'Form', due: 'Due date',
@@ -119,6 +134,9 @@ const t = pl
 			attached: 'Przypięte do', interrupting: 'Przerywające', yes: 'tak', no: 'nie', called: 'Wywoływany proces',
 			multi: 'Wiele instancji', sequential: 'sekwencyjnie', parallel: 'równolegle', loop: 'Pętla', script: 'Skrypt',
 			failed: 'Nie udało się otworzyć diagramu',
+			copied: 'Link skopiowany. Zawiera cały model, więc każdy, kto go otworzy, zobaczy dokładnie ten plik.',
+			tooLong: 'Model jest za duży, żeby zmieścić go w linku.',
+			noClipboard: 'Skopiuj ten link: ',
 			inv: {
 				jobs: 'Implementacje: typy jobów i kod', userTasks: 'Zadania użytkownika', messages: 'Komunikaty', signals: 'Błędy, eskalacje i sygnały', timers: 'Timery', calls: 'Wywoływane procesy i decyzje',
 				impl: 'Implementacja', kind: 'Rodzaj', elements: 'Elementy', retries: 'Ponowienia', element: 'Element', assignee: 'Wykonawca', candidates: 'Kandydaci', form: 'Formularz', due: 'Termin',
@@ -143,6 +161,21 @@ const t = pl
 		return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 	}
 
+	/** Pack a model into a URL-safe string (deflate + base64url), and back. */
+	async function pack(text: string) {
+		const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+		const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+		let bin = '';
+		for (const b of bytes) bin += String.fromCharCode(b);
+		return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	}
+	async function unpack(code: string) {
+		const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+		const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+		const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+		return new Response(stream).text();
+	}
+
 	/** Attributes and children of a moddle element from a namespace bpmn-moddle does not know. */
 	function genericTree(el: any): string {
 		const attrs = Object.entries(el.$attrs ?? {})
@@ -163,6 +196,8 @@ const t = pl
 		private doc: Document | null = null;
 		private inv: Inventory | null = null;
 		private marked: [string, string][] = [];
+		private currentXml = '';
+		private selected: string | null = null;
 
 		async connectedCallback() {
 			const lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
@@ -170,7 +205,7 @@ const t = pl
 			this.groups = lang === 'pl' ? GROUPS_PL : GROUPS_EN;
 			this.hint = this.querySelector('.bi-hint')?.textContent ?? '';
 			const container = this.querySelector<HTMLElement>('.bi-canvas')!;
-			this.viewer = new NavigatedViewer({ container });
+			this.viewer = new NavigatedViewer({ container, additionalModules: [MinimapModule, { translate: ['value', makeTranslate(lang === 'pl')] }] });
 			const canvas = this.viewer.get('canvas');
 			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
 
@@ -201,6 +236,13 @@ const t = pl
 					if (a === 'fit') canvas.zoom('fit-viewport', 'auto');
 					if (a === 'zoom-in') canvas.zoom(canvas.zoom() * 1.2);
 					if (a === 'zoom-out') canvas.zoom(canvas.zoom() / 1.2);
+					if (a === 'png') this.downloadPng();
+					if (a === 'link') this.copyLink();
+					if (a === 'full') {
+						const box = this.querySelector<HTMLElement>('.bi')!;
+						if (document.fullscreenElement) document.exitFullscreen();
+						else box.requestFullscreen?.();
+					}
 					if (a === 'svg') {
 						const { svg } = await this.viewer.saveSVG();
 						const link = document.createElement('a');
@@ -226,24 +268,58 @@ const t = pl
 				});
 			}
 
-			let selected: string | null = null;
 			const eventBus = this.viewer.get('eventBus');
-			eventBus.on('import.done', () => (selected = null));
-			eventBus.on('element.click', (e: any) => {
-				const el = e.element.labelTarget ?? e.element;
-				if (selected && this.viewer.get('elementRegistry').get(selected)) canvas.removeMarker(selected, 'bi-selected');
-				if (!el.businessObject || el === canvas.getRootElement()) {
-					selected = null;
-					this.showHint();
-					return;
-				}
-				selected = el.id;
-				canvas.addMarker(el.id, 'bi-selected');
-				this.mark([]);
-				this.tab('element');
-				this.showElement(el.businessObject);
+			eventBus.on('import.done', () => (this.selected = null));
+			eventBus.on('element.click', (e: any) => this.select(e.element.labelTarget ?? e.element));
+			document.addEventListener('fullscreenchange', () => {
+				canvas.resized();
+				canvas.zoom('fit-viewport', 'auto');
 			});
 
+			// Search by name, id or type; the list shows up to twelve matches.
+			const find = this.querySelector<HTMLInputElement>('.bi-find input')!;
+			const results = this.querySelector<HTMLUListElement>('.bi-results')!;
+			find.addEventListener('input', () => {
+				const q = find.value.trim().toLowerCase();
+				if (!q) return (results.hidden = true);
+				const hits: any[] = [];
+				this.viewer.get('elementRegistry').forEach((el: any) => {
+					if (el.type === 'label' || !el.businessObject || el === canvas.getRootElement() || el.type.startsWith('bpmndi')) return;
+					const bo = el.businessObject;
+					if ([bo.name, bo.id, el.type.replace('bpmn:', '')].some((x) => x && String(x).toLowerCase().includes(q))) hits.push(el);
+				});
+				results.innerHTML = hits
+					.slice(0, 12)
+					.map((el) => `<li><button type="button" data-id="${esc(el.id)}">${esc(el.businessObject.name || el.id)} <span>${esc(el.type.replace('bpmn:', ''))}</span></button></li>`)
+					.join('');
+				results.hidden = !hits.length;
+			});
+			results.addEventListener('click', (e) => {
+				const id = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id;
+				const el = id && this.viewer.get('elementRegistry').get(id);
+				if (!el) return;
+				results.hidden = true;
+				this.select(el);
+				canvas.scrollToElement(el, { top: 80, bottom: 80, left: 80, right: 80 });
+			});
+			find.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') (results.querySelector('button') as HTMLButtonElement | null)?.click();
+				if (e.key === 'Escape') results.hidden = true;
+			});
+			document.addEventListener('click', (e) => {
+				if (!(e.target as HTMLElement).closest('.bi-find')) results.hidden = true;
+			});
+
+			// A link made with "Copy link" carries the model itself after #bpmn=.
+			const shared = location.hash.match(/[#&]bpmn=([\w-]+)/)?.[1];
+			if (shared) {
+				try {
+					await this.open(await unpack(shared));
+					return;
+				} catch (err) {
+					this.fail(err as Error);
+				}
+			}
 			if (samples[0]) this.loadUrl(samples[0].src);
 		}
 
@@ -271,6 +347,7 @@ const t = pl
 
 		private async open(xml: string) {
 			await this.viewer.importXML(xml);
+			this.currentXml = xml;
 			this.doc = new DOMParser().parseFromString(xml, 'application/xml');
 			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
 			const flavour = /xmlns:\w+="http:\/\/camunda\.org\/schema\/zeebe\//.test(xml)
@@ -289,6 +366,65 @@ const t = pl
 			}
 			this.renderInventory();
 			this.renderVariables();
+		}
+
+		private select(el: any) {
+			const canvas = this.viewer.get('canvas');
+			if (this.selected && this.viewer.get('elementRegistry').get(this.selected)) canvas.removeMarker(this.selected, 'bi-selected');
+			if (!el?.businessObject || el === canvas.getRootElement()) {
+				this.selected = null;
+				this.showHint();
+				return;
+			}
+			this.selected = el.id;
+			canvas.addMarker(el.id, 'bi-selected');
+			this.mark([]);
+			this.tab('element');
+			this.showElement(el.businessObject);
+		}
+
+		private status(text: string) {
+			this.querySelector('.bi-summary')!.textContent = text;
+		}
+
+		private async downloadPng() {
+			const { svg } = await this.viewer.saveSVG();
+			const img = new Image();
+			const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+			img.onload = () => {
+				const scale = 2;
+				const c = document.createElement('canvas');
+				c.width = img.width * scale;
+				c.height = img.height * scale;
+				const ctx = c.getContext('2d')!;
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(0, 0, c.width, c.height);
+				ctx.scale(scale, scale);
+				ctx.drawImage(img, 0, 0);
+				URL.revokeObjectURL(url);
+				c.toBlob((blob) => {
+					if (!blob) return;
+					const a = document.createElement('a');
+					a.href = URL.createObjectURL(blob);
+					a.download = 'diagram.png';
+					a.click();
+					setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+				}, 'image/png');
+			};
+			img.src = url;
+		}
+
+		private async copyLink() {
+			if (!this.currentXml) return;
+			const code = await pack(this.currentXml);
+			if (code.length > 60000) return this.status(this.t.tooLong);
+			const link = `${location.origin}${location.pathname}#bpmn=${code}`;
+			try {
+				await navigator.clipboard.writeText(link);
+				this.status(this.t.copied);
+			} catch {
+				this.status(this.t.noClipboard + link);
+			}
 		}
 
 		private tab(name: string) {
@@ -510,8 +646,75 @@ const t = pl
 	.bi-flavour:empty {
 		display: none;
 	}
+	.bi:fullscreen {
+		display: flex;
+		flex-direction: column;
+		background: var(--sl-color-bg);
+		overflow: auto;
+	}
+	.bi:fullscreen .bi-canvas {
+		height: 62vh !important;
+	}
+	.bi-find {
+		position: relative;
+	}
+	.bi-find input {
+		width: 12rem;
+		padding: 0.15rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+	}
+	.bi-results {
+		position: absolute;
+		z-index: 20;
+		top: calc(100% + 0.2rem);
+		left: 0;
+		min-width: 16rem;
+		max-height: 18rem;
+		margin: 0;
+		padding: 0.25rem;
+		overflow: auto;
+		list-style: none;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+	}
+	.bi-results :global(button) {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.75rem;
+		width: 100%;
+		padding: 0.25rem 0.4rem;
+		border: 0;
+		border-radius: 0.2rem;
+		background: none;
+		color: var(--sl-color-white);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bi-results :global(button:hover) {
+		background: var(--fj-p-low);
+	}
+	.bi-results :global(span) {
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+	/* Minimap: keep it light, like the canvas. */
+	.bi-canvas :global(.djs-minimap) {
+		background: #fff;
+		border-color: #c9d6e2;
+	}
+	.bi-canvas :global(.djs-minimap .viewport-dom) {
+		border-color: #5ba8e6;
+	}
 	.bi-actions {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.375rem;
 		margin-inline-start: auto;
 	}

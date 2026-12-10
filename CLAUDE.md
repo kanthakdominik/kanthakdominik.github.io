@@ -166,7 +166,8 @@ Interactive tools run client-side only (no backend):
   `BpmnInspector.astro` (samples, own file by button or drag and drop, click an element to see its BPMN
   settings, `zeebe:`/`camunda:` settings and its XML cut from the original file, SVG download; tabs "Process
   inventory" and "Variables" built by `src/lib/bpmn-inventory.ts`: job types/delegates, user tasks, messages, errors,
-  timers, calls, and a writes/reads map of variables, highlighted on the diagram). Below it on the same page
+  timers, calls, and a writes/reads map of variables, highlighted on the diagram; search box, minimap
+  (`diagram-js-minimap`), PNG, full screen, "Copy link" = model deflated into `#bpmn=` and read back on load). Below it on the same page
   `BpmnDiff.astro` compares two versions (`src/lib/bpmn-diff.ts`, by id, flattened attributes incl. engine settings,
   DI layout separately; two synced viewers). Sample pair `order-c8(-pl).bpmn` → `order-c8-v2(-pl).bpmn`.
   Samples for the playground live in `public/diagrams/playground/`.

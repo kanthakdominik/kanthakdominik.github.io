@@ -47,6 +47,9 @@ export const PL: Record<string, string> = {
 	'Intermediate Event': 'Zdarzenie pośrednie',
 	'Boundary Event': 'Zdarzenie brzegowe',
 	'End Event': 'Zdarzenie końcowe',
+	'Open minimap': 'Pokaż minimapę',
+	'Open {element}': 'Otwórz {element}',
+	'Close minimap': 'Ukryj minimapę',
 	// Modeler: palette, context pad, replace menu and popups (bpmn-js 18).
 	'Activate hand tool': 'Narzędzie przesuwania',
 	'Activate lasso tool': 'Zaznaczanie lassem',
