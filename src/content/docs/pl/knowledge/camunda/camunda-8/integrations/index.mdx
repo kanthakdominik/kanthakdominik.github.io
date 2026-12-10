@@ -111,6 +111,10 @@ Dla dużych platform korporacyjnych Camunda dostarcza gotowe integracje. Integra
 | Duże pliki w zmiennych | Każdy krok zwalnia | Używać magazynu dokumentów i trzymać odwołanie |
 | Jedno środowisko konektorów do wszystkiego bez limitów | Wolny system docelowy blokuje inne konektory | Skalować środowisko i ustawiać timeouty dla każdego konektora |
 
+## Przykład do uruchomienia
+
+[Przykład zgłoszeń do pomocy technicznej](https://github.com/kanthakdominik/camunda8-examples/tree/main/support-ticket-connectors) w repozytorium camunda8-examples to proces zbudowany wyłącznie z gotowych konektorów, bez kodu Java poza aplikacją, która wdraża model. Przychodzący webhook uruchamia instancję dla każdego żądania i zachowuje tylko dwa pola jego treści, konektor REST wyszukuje klienta w CRM i swoim wyrażeniem błędu zamienia odpowiedź 404 na błąd BPMN, a drugie wywołanie REST tworzy zgłoszenie. Adresy bazowe są sekretami konektorów. Testy uruchamiają prawdziwe środowisko konektorów obok silnika, a CRM i system zgłoszeń zastępuje WireMock. Przy budowie wyszła jedna pułapka warta zapamiętania: wyrażenie błędu widzi tylko odpowiedź i obiekt `error`, a nie zmienne procesu, a wyrażenie, którego nie da się obliczyć, kieruje job od razu do incydentu, bez ponowień.
+
 ## Źródła
 
 - [Connectors overview](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)

@@ -111,6 +111,10 @@ For large enterprise platforms, Camunda provides packaged integrations. The SAP 
 | Large files in variables | Every step slows down | Use the document store and keep a reference |
 | One connector runtime for everything without limits | A slow target system blocks other connectors | Scale the runtime and set timeouts per connector |
 
+## Runnable example
+
+The [support ticket example](https://github.com/kanthakdominik/camunda8-examples/tree/main/support-ticket-connectors) in the camunda8-examples repository is a process built only from out-of-the-box connectors, with no Java code beyond the application that deploys the model. An inbound webhook starts an instance for every request and keeps only two fields of its body, a REST connector looks the customer up in a CRM and turns a 404 into a BPMN error through its error expression, and a second REST call creates the ticket. The base URLs are connector secrets. Its tests run the real connector runtime next to the engine and use WireMock in place of the CRM and the helpdesk. Building it showed one trap worth knowing: the error expression sees only the response and the `error` object, not the process variables, and an expression that fails to evaluate sends the job straight to an incident without retries.
+
 ## Sources
 
 - [Connectors overview](https://docs.camunda.io/docs/components/connectors/introduction-to-connectors/)

@@ -101,6 +101,10 @@ Most problems with agents in production are not model problems but design proble
 
 Testing is covered in the [Testing](/knowledge/camunda/camunda-8/testing/) chapter: since 8.10, Camunda Process Test can mock model responses and assert agent results with semantic similarity or with a model acting as a judge.
 
+## Runnable example
+
+The [refund agent example](https://github.com/kanthakdominik/camunda8-examples/tree/main/refund-agent) in the camunda8-examples repository shows the loop underneath the templates, without a language model. The ad-hoc sub-process has a job type, so the engine creates a job when it starts and again after every tool completes. A job worker plays the agent: it reads what is known so far, chooses the next tool and activates it through the job result, or fulfils the completion condition when it has an answer. One of the tools is a user task, so a person approves refunds above a limit, and every decision is written with its reason to a variable that Operate shows. The choice of the next step sits behind one small interface, implemented by fixed rules so that the example runs and is tested without a model provider; a model call can take its place without any change to the process.
+
 ## Sources
 
 - [AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)

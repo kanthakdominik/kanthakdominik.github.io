@@ -101,6 +101,10 @@ Większość problemów z agentami na produkcji to nie problemy modelu, tylko pr
 
 Testowanie opisuje rozdział [Testowanie](/pl/knowledge/camunda/camunda-8/testing/): od 8.10 Camunda Process Test potrafi podstawiać odpowiedzi modelu i sprawdzać wyniki agenta przez podobieństwo semantyczne albo model w roli sędziego.
 
+## Przykład do uruchomienia
+
+[Przykład agenta zwrotów](https://github.com/kanthakdominik/camunda8-examples/tree/main/refund-agent) w repozytorium camunda8-examples pokazuje pętlę, która działa pod szablonami, bez modelu językowego. Podproces ad-hoc ma typ joba, więc silnik tworzy job przy jego starcie i ponownie po zakończeniu każdego narzędzia. Rolę agenta gra job worker: czyta to, co wiadomo do tej pory, wybiera następne narzędzie i aktywuje je wynikiem joba albo spełnia warunek zakończenia, gdy ma odpowiedź. Jednym z narzędzi jest zadanie użytkownika, więc zwroty powyżej limitu zatwierdza człowiek, a każda decyzja trafia wraz z uzasadnieniem do zmiennej widocznej w Operate. Wybór następnego kroku kryje się za jednym małym interfejsem, zaimplementowanym stałymi regułami, żeby przykład działał i był testowany bez dostawcy modelu; jego miejsce może zająć wywołanie modelu bez żadnej zmiany w procesie.
+
 ## Źródła
 
 - [AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)
