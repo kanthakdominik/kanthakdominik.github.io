@@ -1,6 +1,6 @@
 ---
 title: "Playground"
-description: "Interaktywne narzędzia do BPMN, DMN i FEEL działające w przeglądarce: symulacja tokenów, inspektor BPMN, przeglądarka DMN i plac zabaw FEEL."
+description: "Interaktywne narzędzia do BPMN, DMN i FEEL działające w przeglądarce: przeglądarki, modeler, symulacja tokenów, testery tabel decyzyjnych, FEEL i timerów, sprawdzarka modelu i ćwiczenia."
 sidebar:
   order: 0
   label: "Przegląd"
@@ -8,28 +8,48 @@ sidebar:
 
 import ElementCards from '../../../../components/ElementCards.astro';
 
-Baza wiedzy wyjaśnia, jak działają BPMN, DMN i FEEL, a plac zabaw pozwala sprawdzić to samemu. Każde narzędzie działa w całości w twojej przeglądarce. Niczego nie trzeba instalować, nic nie jest wysyłane na serwer, a otwarty plik zostaje na twoim komputerze. Narzędzia są zbudowane na otwartoźródłowych bibliotekach z [bpmn.io](https://bpmn.io/) i na feelin, czyli na tych samych klockach, z których korzystają modelery i formularze Camundy, więc to, co tu widzisz, zobaczyłbyś też w prawdziwym projekcie.
+Baza wiedzy wyjaśnia, jak działają BPMN, DMN i FEEL, a plac zabaw pozwala sprawdzić to samemu. Każde narzędzie działa w całości w twojej przeglądarce. Niczego nie trzeba instalować, nic nie jest wysyłane na serwer, a otwarty plik zostaje na twoim komputerze. Narzędzia są zbudowane na otwartoźródłowych bibliotekach z [bpmn.io](https://bpmn.io/), na bpmnlint i na feelin, czyli na tych samych klockach, z których korzystają modelery Camundy, więc to, co tu widzisz, zobaczyłbyś też w prawdziwym projekcie.
+
+Jedenaście narzędzi dzieli się na trzy grupy. Pierwsza zagląda do modeli, które już istnieją, druga pozwala coś wypróbować i zobaczyć wynik, a trzecia zadaje pytania, żebyś mógł sprawdzić, ile z bazy wiedzy naprawdę zostało w głowie.
+
+## Zajrzyj do modelu
 
 <ElementCards items={[
-	{ href: '/pl/playground/token-simulation/', symbol: 'gateway-parallel', title: 'Symulacja tokenów', text: 'Uruchamiaj instancje siedmiu modeli z bazy wiedzy i patrz, jak tokeny przechodzą przez bramki, zdarzenia brzegowe i podprocesy, w tym przez dwa klasyczne błędy modelowania.' },
-	{ href: '/pl/playground/bpmn-viewer/', symbol: 'task-service', title: 'Przeglądarka BPMN', text: 'Otwórz przykład albo własny plik, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację Camundy 8 lub Camundy 7 oraz jego XML.' },
-	{ href: '/pl/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'Przeglądarka DMN', text: 'Przełączaj się między diagramem wymagań a każdą tabelą decyzyjną i wyrażeniem w pliku, z przewodnikiem po czytaniu tabel i wyborze polityki trafień.' },
-	{ href: '/pl/playground/feel/', symbol: 'conditional-flow', title: 'Plac zabaw FEEL', text: 'Obliczaj wyrażenia i testy unarne na własnych zmiennych w trakcie pisania, z szesnastoma przykładami z codziennego modelowania i krótkimi ćwiczeniami.' },
+	{ href: '/pl/playground/bpmn-viewer/', symbol: 'task-service', title: 'Przeglądarka BPMN', text: 'Otwórz przykład albo własny plik, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację dla Camundy 8 lub 7 oraz jego XML.' },
+	{ href: '/pl/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'Przeglądarka DMN', text: 'Przełączaj się między diagramem zależności a każdą tabelą decyzyjną i wyrażeniem w pliku, z przewodnikiem po czytaniu tabel i wyborze hit policy.' },
+	{ href: '/pl/playground/model-checker/', symbol: 'gateway-exclusive', title: 'Sprawdzarka modelu', text: 'Uruchom reguły bpmnlint na modelu, a dla pliku z Camundy 7 zobacz, element po elemencie, co trzeba zmienić, zanim zadziała na Camundzie 8.' },
 ]} />
 
-## Które narzędzie odpowiada na jakie pytanie
+## Wypróbuj
+
+<ElementCards items={[
+	{ href: '/pl/playground/token-simulation/', symbol: 'gateway-parallel', title: 'Symulacja tokenów', text: 'Uruchamiaj instancje siedmiu modeli z bazy wiedzy i obserwuj, jak tokeny przechodzą przez bramki, zdarzenia brzegowe i podprocesy, łącznie z dwoma klasycznymi błędami modelowania.' },
+	{ href: '/pl/playground/modeler/', symbol: 'task', title: 'Modeler', text: 'Narysuj własny model, włącz symulację tokenów, żeby go uruchomić, śledź uwagi bpmnlint w trakcie pracy i pobierz go jako .bpmn albo .svg.' },
+	{ href: '/pl/playground/feel/', symbol: 'conditional-flow', title: 'Plac zabaw FEEL', text: 'Obliczaj wyrażenia i testy unarne na własnych zmiennych w trakcie pisania, z szesnastoma przykładami z codziennego modelowania i krótkimi ćwiczeniami.' },
+	{ href: '/pl/playground/decision-table-tester/', symbol: 'task-business-rule', title: 'Tester tabeli decyzyjnej', text: 'Wpisz wartości wejściowe i zobacz, które reguły pasują, komórka po komórce, oraz co zwraca tabela przy Unique, First, Any, Rule order i Collect.' },
+	{ href: '/pl/playground/timer-tester/', symbol: 'event-intermediate-timer', title: 'Tester timerów', text: 'Wpisz datę, czas trwania albo cykl ISO 8601 lub wyrażenie cron i zobacz, kiedy timer się uruchomi i czy dane zdarzenie przyjmie taką wartość.' },
+]} />
+
+## Sprawdź się
+
+<ElementCards items={[
+	{ href: '/pl/playground/token-quiz/', symbol: 'gateway-inclusive', title: 'Dokąd pójdzie token?', text: 'Jedenaście pytań na prawdziwych diagramach: wybierz ścieżkę tokenu, a potem zobacz odpowiedź podświetloną w modelu razem z wyjaśnieniem.' },
+	{ href: '/pl/playground/spot-the-error/', symbol: 'event-end-error', title: 'Znajdź błąd', text: 'Osiem modeli, każdy z jednym typowym błędem. Kliknij element, który podejrzewasz, przeczytaj, dlaczego jest zły, i porównaj go z poprawionym modelem.' },
+]} />
+
+## Które narzędzie odpowiada na które pytanie
 
 | Twoje pytanie | Gdzie szukać |
 | --- | --- |
-| Czy ten model utknie albo wykona coś dwa razy? | [Symulacja tokenów](/pl/playground/token-simulation/) |
-| Co dokładnie dzieje się na złączeniu włączającym albo gdy zadziała timer brzegowy? | [Symulacja tokenów](/pl/playground/token-simulation/) |
-| Jaki typ joba, ponowienia albo mapowania ma to zadanie usługowe? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
-| Czy ten plik powstał dla Camundy 7 czy Camundy 8 i co musiałaby zmienić migracja? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
+| Czy ten model utknie albo wykona coś dwa razy? | [Symulacja tokenów](/pl/playground/token-simulation/) albo narysuj go w [modelerze](/pl/playground/modeler/) i zasymuluj tam |
+| Jaki typ joba, liczbę ponowień albo mapowania ma to zadanie usługi? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
+| Czy model jest poprawnie zbudowany i co musiałaby zmienić migracja z Camundy 7? | [Sprawdzarka modelu](/pl/playground/model-checker/) |
 | Jak decyzje w tym pliku DMN zależą od siebie? | [Przeglądarka DMN](/pl/playground/dmn-viewer/) |
-| Czy ta tabela decyzyjna powinna używać Unique czy First? | [Przeglądarka DMN](/pl/playground/dmn-viewer/) |
-| Dlaczego warunek mojej bramki nigdy nie jest prawdziwy? | [Plac zabaw FEEL](/pl/playground/feel/) |
-| Jak zapisać zakres, zaprzeczenie albo listę w komórce tabeli decyzyjnej? | [Plac zabaw FEEL](/pl/playground/feel/) |
+| Która reguła wygrywa, gdy pasują dwie reguły mojej tabeli? | [Tester tabeli decyzyjnej](/pl/playground/decision-table-tester/) |
+| Dlaczego warunek mojej bramki nigdy nie jest spełniony? | [Plac zabaw FEEL](/pl/playground/feel/) |
+| Czy moje przypomnienie przyjdzie co dwa dni, czy tylko raz? | [Tester timerów](/pl/playground/timer-tester/) |
+| Czy naprawdę rozumiem bramki i zdarzenia, czy tylko tak mi się wydaje? | [Quiz](/pl/playground/token-quiz/) i [Znajdź błąd](/pl/playground/spot-the-error/) |
 
 :::tip[Przynieś własne modele]
-Przeglądarki BPMN i DMN przyjmują własne pliki przez przycisk albo przeciągnięcie. To szybki sposób, żeby zajrzeć do modelu, który przysłał ci kolega, bez otwierania modelera, albo sprawdzić przed migracją, jakie ustawienia specyficzne dla silnika zawiera plik.
+Przeglądarka BPMN, przeglądarka DMN, tester tabel decyzyjnych, sprawdzarka modelu i modeler przyjmują twoje własne pliki, przyciskiem, a większość z nich także przez przeciągnięcie. To szybki sposób, żeby zajrzeć do modelu, który przysłał kolega, bez instalowania modelera, albo sprawdzić przed migracją, jakie ustawienia silnika zawiera plik.
 :::
