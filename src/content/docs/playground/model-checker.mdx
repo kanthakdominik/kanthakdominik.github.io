@@ -1,0 +1,80 @@
+---
+title: "Model checker"
+description: "Lint a BPMN model with the bpmnlint rules and, for a Camunda 7 file, list everything that has to change before it can run on Camunda 8, element by element."
+sidebar:
+  order: 8
+---
+
+import ModelChecker from '../../../components/ModelChecker.astro';
+import DiagramLegend from '../../../components/DiagramLegend.astro';
+import Rule from '../../../components/Rule.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+A review of a BPMN model usually starts with the same questions. Does every gateway have a way out when no condition is true? Is there an element without a name that nobody will recognise in Operate? Does a task quietly join two flows that should meet at a gateway? These are questions a program can answer faster than a person, and that is what the first tab of the checker does: it runs the recommended rule set of [bpmnlint](https://github.com/bpmn-io/bpmnlint), the same linter that Camunda Modeler uses, and lists what it finds.
+
+The second tab is for models made for Camunda 7. It reads every `camunda:` attribute and extension, every JUEL expression and every element that Camunda 8 does not support, and sorts them into three groups: what the conversion handles on its own, what has a counterpart that needs a decision, and what has to be redesigned. It is the model-level part of the [migration from Camunda 7 to Camunda 8](/knowledge/camunda/migration/), turned into a list you can work through.
+
+Everything runs in your browser. A file you open is not sent anywhere, so you can safely check models from a real project.
+
+<ModelChecker samples={[
+	{ label: 'Order fulfilment (Camunda 7)', src: '/diagrams/playground/c7-order.bpmn' },
+	{ label: 'Trip booking with a transaction (Camunda 7)', src: '/diagrams/playground/c7-trip.bpmn' },
+	{ label: 'Order fulfilment (Camunda 8)', src: '/diagrams/playground/order-c8.bpmn' },
+]} />
+
+## Reading the results
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Number on an element', text: 'How many findings concern this element in the open tab. Click a finding in the list and the element is highlighted and moved into view.' },
+	{ n: 2, title: 'Error and warning', text: 'The two levels of bpmnlint. An error usually means the model is incomplete or will not behave as drawn; a warning points to something that is legal BPMN but easy to misread.' },
+	{ n: 3, title: 'Converted', text: 'A Camunda 7 setting that the Diagram Converter translates on its own, or simply drops because Camunda 8 does not need it. Look at the result, but expect no work.' },
+	{ n: 4, title: 'Review', text: 'Camunda 8 has a counterpart, but it is configured differently or behaves differently. Somebody has to decide how to carry the setting over, and often an expression has to be rewritten in FEEL.' },
+	{ n: 5, title: 'Redesign', text: 'There is no counterpart in the model. Code that ran inside the engine moves to a job worker, or the part of the process that uses an unsupported element has to be modelled differently.' },
+]} />
+
+## What the sample model shows
+
+The first sample is a small order process written the way many Camunda 7 projects were written around 2018. Each element carries one or more typical habits of that time, so the migration tab is long, and that is the point: it shows how much of a Camunda 7 model lives outside BPMN itself.
+
+<Tabs>
+	<TabItem label="Code in the engine">
+		"Check stock" calls a Java class through `camunda:class` and "Calculate loyalty points" runs a Groovy script. The warehouse gets notified by a task listener class, and the end event calls an execution listener bean. In Camunda 7 all of this ran inside the engine, in the same transaction as the process. Camunda 8 runs no custom code in the broker, so every one of these places becomes a job worker, and that is the part of a migration that takes the most time. The `camunda:asyncBefore` on the same task, on the other hand, is simply dropped, because Camunda 8 persists the state after each step anyway.
+	</TabItem>
+	<TabItem label="Expressions">
+		The model uses JUEL in seven places: in the input and output mappings, in the gateway conditions, in the assignee, in the due date and in the job priority. Camunda 8 understands only FEEL. The conditions `${inStock}` and `${!inStock}` translate directly to `=inStock` and `=not(inStock)`, but `${dateTime().plusDays(2).toDate()}` calls a Java library and has to be rewritten, for example as `=now() + duration("P2D")`.
+	</TabItem>
+	<TabItem label="Forms and people">
+		Both forms are embedded HTML forms (`embedded:app:forms/...`), which Camunda 8 does not render. They have to be rebuilt as Camunda Forms or served by your own task application. The `camunda:initiator` on the start event and `camunda:candidateStarterGroups` on the process have no counterpart in the model: the starting user is passed as a variable, and who may start a process is an authorization.
+	</TabItem>
+	<TabItem label="Messages">
+		"Stock arrived" waits for a message. In Camunda 7 the message could be correlated from code by any query, for example by process variables. In Camunda 8 every waiting message event needs a correlation key defined in the model, so you have to decide which variable identifies the order.
+	</TabItem>
+</Tabs>
+
+The quality tab of the same model finds two things that have nothing to do with the engine. The end event after the declined payment has no name, so in Operate nobody will know why an instance ended there. And the flow back from "Stock arrived" enters "Check stock" directly, next to the flow from the start event. It works, because only one token arrives at a time, but a merging exclusive gateway in front of the task would make the loop visible at first sight.
+
+The second sample books a flight and a hotel inside a transaction subprocess with a cancel event, and repeats a user task with the standard loop marker. Camunda 8 supports none of these three, so the checker marks them for redesign: the [saga pattern](/knowledge/bpmn/patterns/saga/) shows how to model the booking with compensation instead, and the loop becomes a gateway that leads back. The third sample is already a Camunda 8 model, so the migration tab only says that there is nothing to carry over, and the one quality finding is a task that two flows enter without a gateway.
+
+## Checking your own model
+
+<Steps>
+
+1. Export the model from Camunda Modeler or from the repository of your project as a `.bpmn` file. A model with several processes or a collaboration with pools works too.
+
+2. Drag the file onto the diagram or use the button above it. The checker detects the engine from the namespaces in the file: the migration tab lists findings only when the file contains the Camunda 7 namespace.
+
+3. Start with the redesign findings in the migration tab. They tell you how many job workers you will need and which parts of the process have to be modelled again, which is what decides the size of the migration.
+
+4. Go through the review findings next and write down a decision for each one, even if the decision is to drop the setting. These are the places where a model that converts without errors still behaves differently after the migration.
+
+5. Fix the quality findings last, ideally in the converted Camunda 8 model, so that you do not clean up the same model twice.
+
+</Steps>
+
+<Rule>
+	A clean result means that the model is well formed, not that it is correct. Neither bpmnlint nor the migration check executes the process, so a parallel join that waits for a branch that never comes, or a condition that is never true, passes without a word. To see how a model behaves, run it in the [token simulation](/playground/token-simulation/).
+</Rule>
+
+## Where the checks come from
+
+The quality tab uses the `bpmnlint:recommended` configuration without changes, so it reports the same problems as the linter in Camunda Modeler, with the explanations rewritten for this page. The migration check is my own list, built from the mapping tables of the Camunda 7 to 8 migration guide and from what I have seen in migrations. It is deliberately cautious: it lists a setting whenever it may need attention, so you will see more findings than the Diagram Converter reports. For the actual conversion, use the [Diagram Converter and the other migration tools](/knowledge/camunda/migration/), and treat this list as a map of where to look.

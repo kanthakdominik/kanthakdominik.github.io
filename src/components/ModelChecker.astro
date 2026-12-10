@@ -1,0 +1,468 @@
+---
+/**
+ * Model checker: opens a sample or the reader's own .bpmn file and lists findings in two tabs.
+ * "Model quality" runs bpmnlint with its recommended rules; "Migration to Camunda 8" runs
+ * src/lib/migration-check.ts on files made for Camunda 7. Each finding is explained in the
+ * page language, and clicking it highlights the element in the diagram, where badges count
+ * findings per element. Nothing is uploaded.
+ *
+ *   <ModelChecker samples={[{ label: '...', src: '/diagrams/playground/c7-order.bpmn' }]} />
+ */
+interface Props {
+	samples: { label: string; src: string }[];
+	height?: string;
+}
+const { samples, height = '380px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? { sample: 'Przykład', open: 'Otwórz plik .bpmn', quality: 'Jakość modelu', migration: 'Migracja do Camundy 8', local: 'Plik jest sprawdzany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.', drop: 'Upuść plik .bpmn, żeby go sprawdzić' }
+	: { sample: 'Sample', open: 'Open a .bpmn file', quality: 'Model quality', migration: 'Migration to Camunda 8', local: 'The file is checked only in your browser and is never uploaded.', drop: 'Drop a .bpmn file to check it' };
+---
+
+<model-checker data-samples={JSON.stringify(samples)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="mc not-content">
+		<div class="mc-bar">
+			<label class="mc-sample"><span>{t.sample}</span>
+				<select>{samples.map((s, i) => <option value={i}>{s.label}</option>)}</select>
+			</label>
+			<label class="mc-btn">{t.open}<input type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden /></label>
+		</div>
+		<div class="mc-canvas" style={`height: ${height}`}><div class="mc-drop">{t.drop}</div></div>
+		<div class="mc-tabs" role="tablist">
+			<button type="button" role="tab" data-tab="quality" aria-selected="true">{t.quality} <span class="mc-count" data-count="quality"></span></button>
+			<button type="button" role="tab" data-tab="migration" aria-selected="false">{t.migration} <span class="mc-count" data-count="migration"></span></button>
+		</div>
+		<div class="mc-summary"></div>
+		<ul class="mc-list"></ul>
+		<p class="mc-local">{t.local}</p>
+	</div>
+</model-checker>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+	import { Linter } from 'bpmnlint';
+	import StaticResolver from 'bpmnlint/lib/resolver/static-resolver';
+	import { lintCache } from '../lib/bpmnlint-rules';
+	import { checkMigration, isCamunda7, type MigrationFinding } from '../lib/migration-check';
+
+	type Lang = 'en' | 'pl';
+
+	/** Own explanations of the bpmnlint rules, in both languages. */
+	const LINT: Record<string, { en: string; pl: string }> = {
+		'ad-hoc-sub-process': { en: 'An ad-hoc sub-process may not contain start or end events, and its inner elements should not form a strict sequence.', pl: 'Podproces ad-hoc nie może mieć zdarzeń początkowych ani końcowych, a elementy w środku nie powinny tworzyć sztywnej sekwencji.' },
+		'conditional-event': { en: 'A conditional event needs a condition; without it the event can never occur.', pl: 'Zdarzenie warunkowe potrzebuje warunku; bez niego nigdy nie nastąpi.' },
+		'conditional-flows': { en: 'An outgoing flow without a condition next to flows with conditions is taken every time. Add a condition or make it the default flow.', pl: 'Przepływ bez warunku obok przepływów z warunkami jest wybierany zawsze. Dodaj warunek albo uczyń go przepływem domyślnym.' },
+		'end-event-required': { en: 'The process or sub-process has no end event, so it is not visible where it finishes.', pl: 'Proces albo podproces nie ma zdarzenia końcowego, więc nie widać, gdzie się kończy.' },
+		'event-based-gateway': { en: 'An event-based gateway must lead directly to at least two catch events or receive tasks, and nothing else.', pl: 'Bramka oparta na zdarzeniach musi prowadzić wprost do co najmniej dwóch zdarzeń oczekujących albo zadań odbioru i do niczego innego.' },
+		'event-sub-process-typed-start-event': { en: 'An event sub-process must start with a typed event, such as a message, timer or error; a plain start event can never trigger it.', pl: 'Podproces zdarzeniowy musi zaczynać się zdarzeniem z wyzwalaczem, na przykład wiadomością, timerem albo błędem; zwykłe zdarzenie początkowe nigdy go nie uruchomi.' },
+		'fake-join': { en: 'Several flows enter an activity or event directly. Each arriving token starts it again; if you meant to wait for all of them, use a parallel gateway.', pl: 'Do czynności albo zdarzenia wchodzi wprost kilka przepływów. Każdy przychodzący token uruchamia ją od nowa; jeśli chodziło o czekanie na wszystkie, użyj bramki równoległej.' },
+		'global': { en: 'Two global elements, such as messages, errors or signals, have the same name, so it is not clear which one is meant.', pl: 'Dwa elementy globalne, na przykład wiadomości, błędy albo sygnały, mają tę samą nazwę, więc nie wiadomo, o który chodzi.' },
+		'label-required': { en: 'The element has no name. Activities, events and splitting gateways should say what they do or ask.', pl: 'Element nie ma nazwy. Czynności, zdarzenia i rozdzielające bramki powinny mówić, co robią albo o co pytają.' },
+		'link-event': { en: 'Link events must come in matching pairs: every link catch needs a throw with the same name, and the other way round.', pl: 'Zdarzenia łączące muszą tworzyć pary: każde łapiące potrzebuje rzucającego o tej samej nazwie i odwrotnie.' },
+		'no-bpmndi': { en: 'The element has no diagram information, so it exists in the process but is not drawn.', pl: 'Element nie ma informacji o układzie, więc istnieje w procesie, ale nie jest narysowany.' },
+		'no-complex-gateway': { en: 'Complex gateways are hard to read and not supported by Camunda 8. Express the rule with other gateways.', pl: 'Bramki złożone są trudne do czytania i Camunda 8 ich nie obsługuje. Wyraź regułę innymi bramkami.' },
+		'no-disconnected': { en: 'The element is not connected to the flow, so no token can ever reach it.', pl: 'Element nie jest połączony z przepływem, więc żaden token nigdy do niego nie dotrze.' },
+		'no-duplicate-sequence-flows': { en: 'Two sequence flows connect the same elements, so the next element is reached twice.', pl: 'Dwa przepływy sekwencji łączą te same elementy, więc następny element zostanie osiągnięty dwa razy.' },
+		'no-gateway-join-fork': { en: 'The gateway both joins and splits. Use one gateway to join and another to split, so each has one job.', pl: 'Bramka jednocześnie łączy i rozdziela. Użyj jednej bramki do łączenia i drugiej do rozdzielania, żeby każda miała jedno zadanie.' },
+		'no-implicit-end': { en: 'The flow ends without an end event. Add one, so that it is clear the path finishes here on purpose.', pl: 'Przepływ kończy się bez zdarzenia końcowego. Dodaj je, żeby było jasne, że ścieżka celowo kończy się tutaj.' },
+		'no-implicit-split': { en: 'Several flows leave an activity or event without a gateway, which is an implicit parallel split. A gateway makes the intention visible.', pl: 'Z czynności albo zdarzenia wychodzi kilka przepływów bez bramki, czyli niejawne rozdzielenie równoległe. Bramka pokazuje zamiar wprost.' },
+		'no-implicit-start': { en: 'The element has no incoming flow and is not a start event, so it starts implicitly. Add a start event.', pl: 'Element nie ma przepływu wejściowego i nie jest zdarzeniem początkowym, więc startuje niejawnie. Dodaj zdarzenie początkowe.' },
+		'no-inclusive-gateway': { en: 'An inclusive gateway is used. It is valid, but its join is hard to reason about; check that you need it.', pl: 'Użyto bramki włączającej. Jest poprawna, ale jej złączenie trudno przewidzieć; sprawdź, czy jest potrzebna.' },
+		'no-multi-instance-termination': { en: 'A terminate end event inside a multi-instance sub-process ends only one inner instance, which is rarely what was meant.', pl: 'Zdarzenie terminate w podprocesie wieloinstancyjnym kończy tylko jedną wewnętrzną instancję, a rzadko o to chodzi.' },
+		'no-overlapping-elements': { en: 'Elements overlap in the drawing, so the diagram is hard to read.', pl: 'Elementy nachodzą na siebie na rysunku, więc diagram trudno czytać.' },
+		'single-blank-start-event': { en: 'There is more than one start event without a trigger. An engine cannot tell which one to use.', pl: 'Jest więcej niż jedno zdarzenie początkowe bez wyzwalacza. Silnik nie wie, którego użyć.' },
+		'single-event-definition': { en: 'The event has several triggers in one definition; use separate events instead.', pl: 'Zdarzenie ma kilka wyzwalaczy w jednej definicji; użyj osobnych zdarzeń.' },
+		'standard-size': { en: 'The element is drawn in a non-standard size, which makes the diagram look uneven.', pl: 'Element ma niestandardowy rozmiar, przez co diagram wygląda nierówno.' },
+		'start-event-required': { en: 'The process or sub-process has no start event.', pl: 'Proces albo podproces nie ma zdarzenia początkowego.' },
+		'sub-process-blank-start-event': { en: 'An embedded sub-process must start with a plain start event, because it starts when the token enters it.', pl: 'Podproces osadzony musi zaczynać się zwykłym zdarzeniem początkowym, bo startuje, gdy wejdzie do niego token.' },
+		'superfluous-gateway': { en: 'The gateway has one incoming and one outgoing flow, so it does nothing and can be removed.', pl: 'Bramka ma jeden przepływ wejściowy i jeden wyjściowy, więc nic nie robi i można ją usunąć.' },
+		'superfluous-label': { en: 'The label of the flow or gateway adds nothing, for example on a joining gateway.', pl: 'Etykieta przepływu albo bramki nic nie wnosi, na przykład na bramce złączającej.' },
+		'superfluous-termination': { en: 'A terminate end event is used where a normal end event would behave the same.', pl: 'Użyto zdarzenia terminate tam, gdzie zwykłe zdarzenie końcowe zachowałoby się tak samo.' },
+	};
+
+	/** Own explanations of the migration rules (see src/lib/migration-check.ts). */
+	const MIG: Record<string, { en: string; pl: string }> = {
+		async: { en: 'Camunda 8 stores the state before and after every step anyway, so asyncBefore, asyncAfter and exclusive have no counterpart and are simply dropped.', pl: 'Camunda 8 i tak zapisuje stan przed i po każdym kroku, więc asyncBefore, asyncAfter i exclusive nie mają odpowiednika i po prostu znikają.' },
+		jobPriority: { en: 'Camunda 8.10 has job priority (zeebe:jobPriorityDefinition), but it only affects workers that poll for jobs; job streaming ignores it. Check whether you still need it.', pl: 'Camunda 8.10 ma priorytet zadań (zeebe:jobPriorityDefinition), ale działa on tylko dla workerów, które pobierają zadania, a streaming go pomija. Sprawdź, czy nadal go potrzebujesz.' },
+		retries: { en: 'The number of attempts becomes the retries of zeebe:taskDefinition. The pause between attempts is set by the job worker when it fails a job, not in the model.', pl: 'Liczba prób trafia do retries w zeebe:taskDefinition. Przerwę między próbami ustawia job worker, gdy zgłasza niepowodzenie, a nie model.' },
+		javaDelegate: { en: 'A Java delegate runs inside the Camunda 7 engine. Camunda 8 runs no code from the model: the task gets a job type and the logic moves to a job worker. The code conversion recipes can rewrite delegates as workers.', pl: 'Delegat Javy działa wewnątrz silnika Camundy 7. Camunda 8 nie uruchamia kodu z modelu: zadanie dostaje typ joba, a logika przenosi się do job workera. Receptury konwersji kodu potrafią przepisać delegaty na workery.' },
+		externalTask: { en: 'The external task topic becomes the job type almost one to one. The worker keeps its logic but uses the Camunda 8 client.', pl: 'Temat zadania zewnętrznego staje się typem joba prawie jeden do jednego. Worker zachowuje logikę, ale korzysta z klienta Camundy 8.' },
+		assignment: { en: 'Assignee and candidates move to zeebe:assignmentDefinition. Expressions written in JUEL have to be rewritten in FEEL.', pl: 'Osoba przypisana i kandydaci trafiają do zeebe:assignmentDefinition. Wyrażenia w JUEL trzeba przepisać na FEEL.' },
+		taskSchedule: { en: 'Due and follow-up dates of a Camunda user task are set in zeebe:taskSchedule, as dates or FEEL expressions. Check how your expressions translate.', pl: 'Termin i datę przypomnienia zadania użytkownika Camundy ustawia się w zeebe:taskSchedule, jako daty albo wyrażenia FEEL. Sprawdź, jak przełożą się twoje wyrażenia.' },
+		taskPriority: { en: 'Camunda user tasks in Camunda 8 have their own priority setting. Check the range and the expression, because they differ from Camunda 7.', pl: 'Zadania użytkownika Camundy w wersji 8 mają własne ustawienie priorytetu. Sprawdź zakres i wyrażenie, bo różnią się od Camundy 7.' },
+		formKey: { en: 'Embedded and external task forms are not supported. Rebuild the form as a Camunda Form and link it by its id, or use your own task application.', pl: 'Formularze osadzone i zewnętrzne nie są obsługiwane. Odtwórz formularz jako formularz Camundy i podepnij go po identyfikatorze albo użyj własnej aplikacji do zadań.' },
+		formRef: { en: 'A reference to a Camunda Form becomes zeebe:formDefinition with the form id.', pl: 'Odwołanie do formularza Camundy staje się zeebe:formDefinition z identyfikatorem formularza.' },
+		latestBinding: { en: 'The element pins a version or uses a special binding. Camunda 8 uses the latest deployed version by default, so check whether the process relied on an older one.', pl: 'Element przypina wersję albo używa szczególnego wiązania. Camunda 8 domyślnie używa najnowszej wdrożonej wersji, więc sprawdź, czy proces nie polegał na starszej.' },
+		generatedForm: { en: 'Generated forms and form handler classes do not exist in Camunda 8. The form has to be rebuilt as a Camunda Form.', pl: 'Formularze generowane i klasy obsługi formularzy nie istnieją w Camundzie 8. Formularz trzeba odtworzyć jako formularz Camundy.' },
+		variableMappingCode: { en: 'Camunda 8 cannot run code to map variables for a call activity. Express the mapping with FEEL input and output mappings.', pl: 'Camunda 8 nie uruchomi kodu mapującego zmienne dla wywołania procesu. Zapisz mapowanie jako mapowania wejścia i wyjścia w FEEL.' },
+		decisionRef: { en: 'The decision reference and result variable move to zeebe:calledDecision.', pl: 'Odwołanie do decyzji i zmienna wyniku trafiają do zeebe:calledDecision.' },
+		mapDecisionResult: { en: 'Camunda 8 does not apply result mappings such as singleEntry or collectEntries. The result variable gets the decision result as it is, so check the shape the process expects.', pl: 'Camunda 8 nie stosuje mapowań wyniku takich jak singleEntry czy collectEntries. Zmienna wyniku dostaje wynik decyzji w surowej postaci, więc sprawdź, jakiego kształtu oczekuje proces.' },
+		historyTtl: { en: 'There is no counterpart in the model: how long data is kept is configured for the Camunda 8 cluster and its storage, so the attribute is dropped.', pl: 'Brak odpowiednika w modelu: to, jak długo dane są przechowywane, konfiguruje się dla klastra Camundy 8 i jego magazynu, więc atrybut znika.' },
+		starters: { en: 'Who may start the process is no longer part of the model. In Camunda 8 it is an authorization.', pl: 'To, kto może uruchomić proces, nie jest już częścią modelu. W Camundzie 8 to uprawnienie.' },
+		versionTag: { en: 'The version tag moves to zeebe:versionTag.', pl: 'Znacznik wersji trafia do zeebe:versionTag.' },
+		multiInstance: { en: 'Collection and element variable move to zeebe:loopCharacteristics. Camunda 8 can also collect the results into an output collection without extra code.', pl: 'Kolekcja i zmienna elementu trafiają do zeebe:loopCharacteristics. Camunda 8 potrafi też zebrać wyniki do kolekcji wyjściowej bez dodatkowego kodu.' },
+		errorVariables: { en: 'The variables that receive the error code and message are not carried over as they are. Check how the target version passes the error to the process.', pl: 'Zmienne, które dostają kod i komunikat błędu, nie są przenoszone wprost. Sprawdź, jak docelowa wersja przekazuje błąd do procesu.' },
+		initiator: { en: 'camunda:initiator stores the user who started the instance. Camunda 8 has no such attribute; pass the user as a variable when the instance is started.', pl: 'camunda:initiator zapisuje użytkownika, który uruchomił instancję. Camunda 8 nie ma takiego atrybutu; przekaż użytkownika jako zmienną przy starcie instancji.' },
+		inputOutput: { en: 'Input and output parameters become zeebe:ioMapping. Only FEEL is allowed, so JUEL and script mappings have to be rewritten.', pl: 'Parametry wejścia i wyjścia stają się zeebe:ioMapping. Dozwolony jest tylko FEEL, więc mapowania w JUEL i skryptach trzeba przepisać.' },
+		callVariables: { en: 'Variables passed to and from the called process become zeebe:input and zeebe:output, or you let the call activity propagate all variables.', pl: 'Zmienne przekazywane do wywoływanego procesu i z niego stają się zeebe:input i zeebe:output albo pozwalasz wywołaniu przekazać wszystkie zmienne.' },
+		executionListener: { en: 'Camunda 8 has execution listeners, but they are served by job workers, not by Java classes or scripts in the engine. Rewrite each listener as a worker, or move the logic into the process.', pl: 'Camunda 8 ma listenery wykonania, ale obsługują je job workery, a nie klasy Javy czy skrypty w silniku. Przepisz każdy listener na workera albo przenieś logikę do procesu.' },
+		taskListener: { en: 'User task listeners in Camunda 8 are also served by job workers. The listener logic has to be rewritten as a worker.', pl: 'Listenery zadań użytkownika w Camundzie 8 też obsługują job workery. Logikę listenera trzeba przepisać na workera.' },
+		properties: { en: 'Extension properties move to zeebe:properties.', pl: 'Właściwości rozszerzeń trafiają do zeebe:properties.' },
+		connector: { en: 'Camunda Connect has no counterpart. Use a Camunda 8 connector, such as the REST connector, or a job worker.', pl: 'Camunda Connect nie ma odpowiednika. Użyj connectora Camundy 8, na przykład REST, albo job workera.' },
+		errorExpression: { en: 'Error event definitions on an external task let the engine decide that a result is an error. In Camunda 8 the job worker throws the BPMN error itself.', pl: 'Definicje błędów na zadaniu zewnętrznym pozwalają silnikowi uznać wynik za błąd. W Camundzie 8 błąd BPMN zgłasza sam job worker.' },
+		fieldInjection: { en: 'Field injection configures a Java delegate. In Camunda 8 pass these values to the worker as task headers or input mappings.', pl: 'Wstrzykiwanie pól konfiguruje delegat Javy. W Camundzie 8 przekaż te wartości workerowi jako nagłówki zadania albo mapowania wejścia.' },
+		transaction: { en: 'Transaction sub-processes are not supported by Camunda 8. Model the undo logic with compensation, which Camunda 8 supports.', pl: 'Podprocesy transakcyjne nie są obsługiwane przez Camundę 8. Logikę wycofania zamodeluj kompensacją, którą Camunda 8 obsługuje.' },
+		complexGateway: { en: 'Complex gateways are not supported by Camunda 8. Express the rule with inclusive or exclusive gateways, or compute it in a task.', pl: 'Bramki złożone nie są obsługiwane przez Camundę 8. Wyraź regułę bramkami włączającymi albo wykluczającymi albo oblicz ją w zadaniu.' },
+		cancelEvent: { en: 'Cancel events belong to transaction sub-processes and are not supported by Camunda 8.', pl: 'Zdarzenia anulowania należą do podprocesów transakcyjnych i nie są obsługiwane przez Camundę 8.' },
+		standardLoop: { en: 'The standard loop marker is not supported by Camunda 8. Model the loop with a gateway that leads back, or use multi-instance.', pl: 'Znacznik zwykłej pętli nie jest obsługiwany przez Camundę 8. Zamodeluj pętlę bramką prowadzącą z powrotem albo użyj wielu instancji.' },
+		loopCardinality: { en: 'Camunda 8 multi-instance needs an input collection. A fixed count can be written as a FEEL list, for example for i in 1..n return i.', pl: 'Wiele instancji w Camundzie 8 wymaga kolekcji wejściowej. Stałą liczbę można zapisać jako listę FEEL, na przykład for i in 1..n return i.' },
+		script: { en: 'Camunda 8 runs only FEEL scripts natively. A Groovy or JavaScript script has to become a job worker or be rewritten in FEEL.', pl: 'Camunda 8 natywnie uruchamia tylko skrypty FEEL. Skrypt w Groovym albo JavaScripcie musi stać się job workerem albo zostać przepisany na FEEL.' },
+		juel: { en: 'JUEL expressions are not understood by Camunda 8. Simple comparisons translate to FEEL directly; calls to beans, the execution object or Spin need a worker or a different design.', pl: 'Camunda 8 nie rozumie wyrażeń JUEL. Proste porównania przekłada się na FEEL wprost; wywołania beanów, obiektu execution albo Spin wymagają workera albo innego rozwiązania.' },
+		correlation: { en: 'Camunda 8 correlates every message by a correlation key defined on each waiting message event and receive task. Decide which variable identifies the instance.', pl: 'Camunda 8 koreluje każdą wiadomość kluczem korelacji, zdefiniowanym na każdym oczekującym zdarzeniu wiadomości i zadaniu odbioru. Zdecyduj, która zmienna identyfikuje instancję.' },
+		scriptMapping: { en: 'Input or output mappings written as scripts cannot run in Camunda 8. Write them in FEEL.', pl: 'Mapowania wejścia albo wyjścia zapisane jako skrypty nie zadziałają w Camundzie 8. Zapisz je w FEEL.' },
+	};
+
+	const UI = {
+		en: {
+			levels: { error: 'Error', warn: 'Warning', auto: 'Converted', review: 'Review', redesign: 'Redesign' } as Record<string, string>,
+			cleanQuality: 'bpmnlint found nothing to report. Remember that it checks the structure of the model; it cannot tell whether a gateway will deadlock at runtime.',
+			notC7: 'This file contains no Camunda 7 settings, so there is nothing to migrate. Open a model made for Camunda 7 to see what would change.',
+			cleanMigration: 'The file is made for Camunda 7, but none of its settings needs attention.',
+			sumQuality: (e: number, w: number) => `${e} errors and ${w} warnings from bpmnlint's recommended rules.`,
+			sumMigration: (a: number, r: number, d: number) => `${a} converted automatically, ${r} to review, ${d} to redesign.`,
+			failed: 'Could not open the file: ',
+			model: 'model',
+		},
+		pl: {
+			levels: { error: 'Błąd', warn: 'Ostrzeżenie', auto: 'Konwersja', review: 'Do sprawdzenia', redesign: 'Do przebudowy' } as Record<string, string>,
+			cleanQuality: 'bpmnlint nie znalazł niczego do zgłoszenia. Pamiętaj, że sprawdza strukturę modelu; nie powie, czy bramka zakleszczy się w czasie działania.',
+			notC7: 'Ten plik nie zawiera ustawień Camundy 7, więc nie ma czego migrować. Otwórz model przygotowany dla Camundy 7, żeby zobaczyć, co by się zmieniło.',
+			cleanMigration: 'Plik powstał dla Camundy 7, ale żadne jego ustawienie nie wymaga uwagi.',
+			sumQuality: (e: number, w: number) => `Błędy: ${e}, ostrzeżenia: ${w}, według zalecanych reguł bpmnlint.`,
+			sumMigration: (a: number, r: number, d: number) => `Konwersja automatyczna: ${a}, do sprawdzenia: ${r}, do przebudowy: ${d}.`,
+			failed: 'Nie udało się otworzyć pliku: ',
+			model: 'model',
+		},
+	};
+
+	interface Item {
+		id: string;
+		level: string;
+		text: string;
+		detail?: string;
+	}
+
+	function esc(s: unknown) {
+		return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+	}
+
+	class ModelCheckerElement extends HTMLElement {
+		private viewer: any;
+		private lang: Lang = 'en';
+		private tab: 'quality' | 'migration' = 'quality';
+		private quality: Item[] = [];
+		private migration: Item[] | null = null;
+		private selected: string | null = null;
+
+		connectedCallback() {
+			this.lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			const canvasEl = this.querySelector<HTMLElement>('.mc-canvas')!;
+			this.viewer = new NavigatedViewer({ container: canvasEl });
+			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
+			const select = this.querySelector('select')!;
+			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
+			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			input.addEventListener('change', async () => {
+				if (input.files?.[0]) this.open(await input.files[0].text());
+				input.value = '';
+			});
+			canvasEl.addEventListener('dragover', (e) => {
+				e.preventDefault();
+				canvasEl.classList.add('mc-dragging');
+			});
+			canvasEl.addEventListener('dragleave', () => canvasEl.classList.remove('mc-dragging'));
+			canvasEl.addEventListener('drop', async (e) => {
+				e.preventDefault();
+				canvasEl.classList.remove('mc-dragging');
+				const f = e.dataTransfer?.files?.[0];
+				if (f) this.open(await f.text());
+			});
+			this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
+				b.addEventListener('click', () => {
+					this.tab = b.dataset.tab as 'quality' | 'migration';
+					this.render();
+				}),
+			);
+			if (samples[0]) this.loadUrl(samples[0].src);
+		}
+
+		private async loadUrl(src: string) {
+			try {
+				const res = await fetch(src);
+				await this.open(await res.text());
+			} catch (e) {
+				this.fail((e as Error).message);
+			}
+		}
+
+		private fail(msg: string) {
+			this.querySelector('.mc-summary')!.textContent = UI[this.lang].failed + msg;
+			this.querySelector('.mc-list')!.innerHTML = '';
+		}
+
+		private async open(xml: string) {
+			try {
+				await this.viewer.importXML(xml);
+			} catch (e) {
+				return this.fail((e as Error).message);
+			}
+			const canvas = this.viewer.get('canvas');
+			canvas.zoom('fit-viewport', 'auto');
+			const inner = canvas.viewbox().inner;
+			canvas.viewbox({ x: inner.x - 40, y: inner.y - 30, width: inner.width + 80, height: inner.height + 60 });
+			this.selected = null;
+			const L = this.lang;
+			const results = await new Linter({ resolver: new StaticResolver(lintCache) }).lint(this.viewer.getDefinitions(), { extends: 'bpmnlint:recommended' });
+			this.quality = [];
+			for (const [rule, reports] of Object.entries(results as Record<string, any[]>)) {
+				for (const r of reports) {
+					this.quality.push({ id: r.id, level: r.category === 'error' ? 'error' : 'warn', text: LINT[rule]?.[L] ?? r.message, detail: `${rule}: ${r.message}` });
+				}
+			}
+			this.migration = isCamunda7(xml)
+				? checkMigration(xml).map((f: MigrationFinding) => ({ id: f.id, level: f.level, text: MIG[f.rule]?.[L] ?? f.rule, detail: f.detail }))
+				: null;
+			const order = ['error', 'redesign', 'warn', 'review', 'auto'];
+			const sort = (a: Item, b: Item) => order.indexOf(a.level) - order.indexOf(b.level);
+			this.quality.sort(sort);
+			this.migration?.sort(sort);
+			if (this.migration && this.migration.length) this.tab = 'migration';
+			else this.tab = 'quality';
+			this.render();
+		}
+
+		private nameOf(id: string) {
+			const el = this.viewer.get('elementRegistry').get(id);
+			const bo = el?.businessObject;
+			return bo ? bo.name || id : id || UI[this.lang].model;
+		}
+
+		private render() {
+			const L = UI[this.lang];
+			this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
+			this.querySelector('[data-count="quality"]')!.textContent = String(this.quality.length);
+			this.querySelector('[data-count="migration"]')!.textContent = this.migration ? String(this.migration.length) : '–';
+			const items = this.tab === 'quality' ? this.quality : (this.migration ?? []);
+			const count = (lv: string) => items.filter((i) => i.level === lv).length;
+			let summary = '';
+			if (this.tab === 'quality') summary = items.length ? L.sumQuality(count('error'), count('warn')) : L.cleanQuality;
+			else summary = !this.migration ? L.notC7 : items.length ? L.sumMigration(count('auto'), count('review'), count('redesign')) : L.cleanMigration;
+			this.querySelector('.mc-summary')!.textContent = summary;
+
+			const list = this.querySelector<HTMLElement>('.mc-list')!;
+			list.innerHTML = items
+				.map((it, n) => `<li><button type="button" data-n="${n}" data-level="${it.level}"><span class="mc-level">${esc(L.levels[it.level])}</span><span class="mc-el">${esc(this.nameOf(it.id))}</span><span class="mc-text">${esc(it.text)}</span>${it.detail ? `<code class="mc-detail">${esc(it.detail)}</code>` : ''}</button></li>`)
+				.join('');
+			list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => this.focus(items[Number(b.dataset.n)].id)));
+
+			const overlays = this.viewer.get('overlays');
+			const registry = this.viewer.get('elementRegistry');
+			overlays.remove({ type: 'mc-badge' });
+			const per: Record<string, number> = {};
+			for (const it of items) if (registry.get(it.id)) per[it.id] = (per[it.id] ?? 0) + 1;
+			for (const [id, n] of Object.entries(per)) {
+				const el = registry.get(id);
+				if (el.waypoints) continue;
+				const badge = document.createElement('span');
+				badge.className = 'mc-badge';
+				badge.textContent = String(n);
+				overlays.add(id, 'mc-badge', { position: { top: -8, right: 8 }, html: badge });
+			}
+		}
+
+		private focus(id: string) {
+			const canvas = this.viewer.get('canvas');
+			const registry = this.viewer.get('elementRegistry');
+			if (this.selected && registry.get(this.selected)) canvas.removeMarker(this.selected, 'mc-sel');
+			const el = registry.get(id);
+			if (!el) return;
+			this.selected = id;
+			canvas.addMarker(id, 'mc-sel');
+			if (!el.waypoints && el !== canvas.getRootElement()) canvas.scrollToElement(el);
+		}
+	}
+
+	if (!customElements.get('model-checker')) customElements.define('model-checker', ModelCheckerElement);
+</script>
+
+<style>
+	.mc {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		overflow: hidden;
+		font-size: var(--sl-text-sm);
+		background: var(--fj-card, var(--sl-color-bg));
+	}
+	.mc-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--sl-color-gray-6);
+	}
+	.mc-sample {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.mc select,
+	.mc-btn {
+		padding: 0.2rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+	}
+	.mc-btn {
+		border-color: var(--fj-p);
+		cursor: pointer;
+	}
+	.mc-canvas {
+		position: relative;
+		background: #fff;
+		color: #000;
+		border-top: 1px solid var(--sl-color-gray-5);
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.mc-canvas :global(.mc-badge) {
+		display: grid;
+		place-items: center;
+		min-width: 1.3rem;
+		height: 1.3rem;
+		padding: 0 0.3rem;
+		border-radius: 999px;
+		background: #9c9eea;
+		color: #fff;
+		font: 600 0.72rem/1 sans-serif;
+		box-shadow: 0 0 0 2px #fff;
+		pointer-events: none;
+	}
+	.mc-canvas :global(.mc-sel .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-width: 4px !important;
+	}
+	.mc-drop {
+		position: absolute;
+		inset: 0.75rem;
+		z-index: 5;
+		display: none;
+		place-items: center;
+		border: 2px dashed var(--fj-p);
+		border-radius: 0.5rem;
+		background: rgb(255 255 255 / 0.85);
+		color: #1e6aa8;
+		font-size: 1rem;
+		pointer-events: none;
+	}
+	.mc-canvas.mc-dragging .mc-drop {
+		display: grid;
+	}
+	.mc-tabs {
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.5rem 0.75rem 0;
+	}
+	.mc-tabs button {
+		padding: 0.3rem 0.8rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.mc-tabs button[aria-selected='true'] {
+		border-bottom-color: var(--fj-p);
+		color: var(--fj-p-text);
+		font-weight: 600;
+	}
+	.mc-count {
+		margin-inline-start: 0.25rem;
+		padding: 0 0.4rem;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+		font-weight: 400;
+	}
+	.mc-summary {
+		padding: 0.5rem 0.75rem;
+		color: var(--sl-color-gray-2);
+	}
+	.mc-list {
+		margin: 0;
+		padding: 0 0.75rem 0.5rem;
+		list-style: none;
+		max-height: 28rem;
+		overflow: auto;
+	}
+	.mc-list :global(li) {
+		margin: 0 0 0.35rem;
+	}
+	.mc-list :global(button) {
+		display: grid;
+		grid-template-columns: 7.5rem minmax(0, 1fr);
+		gap: 0.1rem 0.75rem;
+		width: 100%;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 3px solid var(--fj-p);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.mc-list :global(button[data-level='error']),
+	.mc-list :global(button[data-level='redesign']) {
+		border-inline-start-color: var(--fj-b);
+	}
+	.mc-list :global(button[data-level='auto']) {
+		border-inline-start-color: var(--fj-a);
+	}
+	.mc-list :global(.mc-level) {
+		grid-row: span 3;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+	.mc-list :global(button[data-level='error'] .mc-level),
+	.mc-list :global(button[data-level='redesign'] .mc-level) {
+		color: var(--fj-b);
+		font-weight: 600;
+	}
+	.mc-list :global(button[data-level='auto'] .mc-level) {
+		color: var(--fj-a);
+	}
+	.mc-list :global(.mc-el) {
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.mc-list :global(.mc-detail) {
+		justify-self: start;
+		font-size: 0.72rem;
+		overflow-wrap: anywhere;
+	}
+	.mc-local {
+		margin: 0;
+		padding: 0.4rem 0.75rem;
+		border-top: 1px solid var(--sl-color-gray-5);
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+</style>

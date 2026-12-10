@@ -63,7 +63,8 @@ src/content/docs/
                                 (C8 described as of 8.10, whats-new/ per version). Courses in public/courses/.
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
-  playground/                   bpmn-viewer, dmn-viewer, feel, token-simulation (all working)
+  playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
+                                token-simulation, token-quiz, spot-the-error, model-checker
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
@@ -170,6 +171,15 @@ Interactive tools run client-side only (no backend):
   live result in FEEL notation with type and warnings, examples with notes passed from the page; types are
   recognised by shape, not class names, because the build minifies them).
 - Token simulation: `bpmn-js-token-simulation` (done, `TokenSimulator.astro`: always in simulation mode, `pause` ids for preset pause points, UI strings in Polish when `<html lang>` is pl, loads when scrolled into view).
+- Decision table tester: `DecisionTableTester.astro` (dmn file parsed with DOMParser, cells evaluated with
+  feelin `unaryTest`; Unique, First, Any, Rule order, Collect with/without aggregation; links with
+  `data-dt-pick` on the page fill in a scenario). Sample `public/diagrams/playground/hit-policies(-pl).dmn`.
+- Token quiz: `TokenQuiz.astro` (questions with diagram, options and highlighted answer passed from the page).
+- Spot the error: `SpotTheError.astro` (puzzles passed from the page: wrong and fixed diagram, error ids, explanation).
+- Model checker: `ModelChecker.astro` = bpmnlint `recommended` (rules bundled statically in
+  `src/lib/bpmnlint-rules.ts`) + Camunda 7 → 8 migration findings from `src/lib/migration-check.ts`
+  (levels auto / review / redesign; texts for each rule key in the component, EN and PL).
+  Samples `public/diagrams/playground/c7-order(-pl).bpmn` and `c7-trip(-pl).bpmn`.
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.

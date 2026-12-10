@@ -1,0 +1,80 @@
+---
+title: "Sprawdzarka modelu"
+description: "Sprawdź model BPMN regułami bpmnlint, a dla pliku z Camundy 7 zobacz, element po elemencie, co trzeba zmienić, zanim uruchomi się na Camundzie 8."
+sidebar:
+  order: 8
+---
+
+import ModelChecker from '../../../../components/ModelChecker.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Rule from '../../../../components/Rule.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Przegląd modelu BPMN zwykle zaczyna się od tych samych pytań. Czy każda bramka ma wyjście na wypadek, gdy żaden warunek nie jest spełniony? Czy jest element bez nazwy, którego nikt nie rozpozna w Operate? Czy jakieś zadanie po cichu łączy dwa przepływy, które powinny spotkać się na bramce? Na takie pytania program odpowiada szybciej niż człowiek i właśnie to robi pierwsza zakładka sprawdzarki: uruchamia zalecany zestaw reguł [bpmnlint](https://github.com/bpmn-io/bpmnlint), tego samego lintera, którego używa Camunda Modeler, i wypisuje, co znalazł.
+
+Druga zakładka dotyczy modeli przygotowanych pod Camundę 7. Czyta każdy atrybut i rozszerzenie `camunda:`, każde wyrażenie JUEL i każdy element, którego Camunda 8 nie obsługuje, a potem dzieli je na trzy grupy: to, co konwersja załatwi sama, to, co ma odpowiednik wymagający decyzji, i to, co trzeba zaprojektować od nowa. To część [migracji z Camundy 7 do Camundy 8](/pl/knowledge/camunda/migration/) dotycząca samego modelu, zamieniona w listę, którą można przejść punkt po punkcie.
+
+Wszystko działa w przeglądarce. Otwarty plik nie jest nigdzie wysyłany, więc można bezpiecznie sprawdzać modele z prawdziwego projektu.
+
+<ModelChecker samples={[
+	{ label: 'Realizacja zamówienia (Camunda 7)', src: '/diagrams/playground/c7-order-pl.bpmn' },
+	{ label: 'Rezerwacja podróży z transakcją (Camunda 7)', src: '/diagrams/playground/c7-trip-pl.bpmn' },
+	{ label: 'Realizacja zamówienia (Camunda 8)', src: '/diagrams/playground/order-c8-pl.bpmn' },
+]} />
+
+## Jak czytać wyniki
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Liczba na elemencie', text: 'Ile uwag w otwartej zakładce dotyczy tego elementu. Kliknij uwagę na liście, a element zostanie podświetlony i przesunięty w pole widzenia.' },
+	{ n: 2, title: 'Błąd i ostrzeżenie', text: 'Dwa poziomy bpmnlint. Błąd zwykle oznacza, że model jest niekompletny albo nie zachowa się tak, jak go narysowano; ostrzeżenie wskazuje coś, co jest poprawnym BPMN, ale łatwo to źle odczytać.' },
+	{ n: 3, title: 'Konwersja', text: 'Ustawienie z Camundy 7, które Diagram Converter tłumaczy sam albo po prostu pomija, bo Camunda 8 go nie potrzebuje. Warto spojrzeć na wynik, ale nie trzeba spodziewać się pracy.' },
+	{ n: 4, title: 'Do sprawdzenia', text: 'Camunda 8 ma odpowiednik, ale konfiguruje się go inaczej albo działa inaczej. Ktoś musi zdecydować, jak przenieść ustawienie, a często trzeba też przepisać wyrażenie na FEEL.' },
+	{ n: 5, title: 'Do przebudowy', text: 'W modelu nie ma odpowiednika. Kod, który działał wewnątrz silnika, przechodzi do job workera, albo fragment procesu z nieobsługiwanym elementem trzeba zamodelować inaczej.' },
+]} />
+
+## Co pokazuje przykładowy model
+
+Pierwszy przykład to mały proces zamówienia napisany tak, jak wiele projektów na Camundzie 7 pisano około 2018 roku. Każdy element niesie jeden lub kilka typowych nawyków z tamtego czasu, więc lista w zakładce migracji jest długa, i o to właśnie chodzi: widać, jak duża część modelu z Camundy 7 żyje poza samym BPMN.
+
+<Tabs>
+	<TabItem label="Kod w silniku">
+		„Sprawdź stan magazynu” wywołuje klasę Javy przez `camunda:class`, a „Nalicz punkty lojalnościowe” uruchamia skrypt w Groovym. Magazyn dostaje powiadomienie z klasy task listenera, a zdarzenie końcowe wywołuje bean execution listenera. W Camundzie 7 wszystko to działało wewnątrz silnika, w tej samej transakcji co proces. Camunda 8 nie uruchamia własnego kodu w brokerze, więc każde z tych miejsc staje się job workerem i to ta część migracji zajmuje najwięcej czasu. Za to `camunda:asyncBefore` na tym samym zadaniu po prostu znika, bo Camunda 8 i tak zapisuje stan po każdym kroku.
+	</TabItem>
+	<TabItem label="Wyrażenia">
+		Model używa JUEL w siedmiu miejscach: w mapowaniach wejścia i wyjścia, w warunkach bramki, w osobie przypisanej, w terminie wykonania i w priorytecie zadania. Camunda 8 rozumie tylko FEEL. Warunki `${inStock}` i `${!inStock}` przekładają się wprost na `=inStock` i `=not(inStock)`, ale `${dateTime().plusDays(2).toDate()}` wywołuje bibliotekę Javy i trzeba je przepisać, na przykład jako `=now() + duration("P2D")`.
+	</TabItem>
+	<TabItem label="Formularze i ludzie">
+		Oba formularze to osadzone formularze HTML (`embedded:app:forms/...`), których Camunda 8 nie wyświetla. Trzeba je odtworzyć jako Camunda Forms albo obsłużyć we własnej aplikacji zadań. `camunda:initiator` na zdarzeniu startowym i `camunda:candidateStarterGroups` na procesie nie mają odpowiednika w modelu: użytkownika, który uruchomił proces, przekazuje się jako zmienną, a to, kto może uruchomić proces, jest uprawnieniem (authorization).
+	</TabItem>
+	<TabItem label="Komunikaty">
+		„Towar dostarczony” czeka na komunikat. W Camundzie 7 komunikat można było skorelować z kodu dowolnym zapytaniem, na przykład po zmiennych procesu. W Camundzie 8 każde oczekujące zdarzenie komunikatu potrzebuje klucza korelacji zdefiniowanego w modelu, więc trzeba zdecydować, która zmienna identyfikuje zamówienie.
+	</TabItem>
+</Tabs>
+
+Zakładka jakości tego samego modelu znajduje dwie rzeczy, które nie mają nic wspólnego z silnikiem. Zdarzenie końcowe po odrzuconej płatności nie ma nazwy, więc w Operate nikt nie będzie wiedział, dlaczego instancja tam się zakończyła. A przepływ powrotny z „Towar dostarczony” wchodzi wprost do „Sprawdź stan magazynu”, obok przepływu ze zdarzenia startowego. To działa, bo naraz przychodzi tylko jeden token, ale bramka wyłączna łącząca przed zadaniem sprawiłaby, że pętla byłaby widoczna od pierwszego spojrzenia.
+
+Drugi przykład rezerwuje lot i hotel wewnątrz podprocesu transakcyjnego ze zdarzeniem anulowania, a zadanie użytkownika powtarza znacznikiem zwykłej pętli. Camunda 8 nie obsługuje żadnej z tych trzech rzeczy, więc sprawdzarka oznacza je do przebudowy: [wzorzec saga](/pl/knowledge/bpmn/patterns/saga/) pokazuje, jak zamodelować rezerwację z kompensacją, a pętla staje się bramką prowadzącą z powrotem. Trzeci przykład jest już modelem dla Camundy 8, więc zakładka migracji informuje tylko, że nie ma czego przenosić, a jedyną uwagą jakości jest zadanie, do którego wchodzą dwa przepływy bez bramki.
+
+## Sprawdzanie własnego modelu
+
+<Steps>
+
+1. Wyeksportuj model z Camunda Modelera albo z repozytorium projektu jako plik `.bpmn`. Model z kilkoma procesami albo kolaboracja z pulami też zadziała.
+
+2. Przeciągnij plik na diagram albo użyj przycisku nad nim. Sprawdzarka rozpoznaje silnik po przestrzeniach nazw w pliku: lista w zakładce migracji powstaje tylko wtedy, gdy plik zawiera przestrzeń nazw Camundy 7.
+
+3. Zacznij od uwag „do przebudowy” w zakładce migracji. Mówią, ilu job workerów będziesz potrzebować i które fragmenty procesu trzeba zamodelować ponownie, a to decyduje o rozmiarze migracji.
+
+4. Następnie przejdź przez uwagi „do sprawdzenia” i przy każdej zapisz decyzję, nawet jeśli decyzją jest usunięcie ustawienia. To miejsca, w których model przekonwertowany bez błędów nadal zachowuje się po migracji inaczej.
+
+5. Uwagi o jakości popraw na końcu, najlepiej już w przekonwertowanym modelu dla Camundy 8, żeby nie sprzątać tego samego modelu dwa razy.
+
+</Steps>
+
+<Rule>
+	Czysty wynik oznacza, że model jest poprawnie zbudowany, a nie że jest poprawny. Ani bpmnlint, ani sprawdzanie migracji nie wykonują procesu, więc bramka równoległa czekająca na gałąź, która nigdy nie przyjdzie, albo warunek, który nigdy nie jest spełniony, przechodzą bez słowa. Żeby zobaczyć, jak model się zachowuje, uruchom go w [symulacji tokenów](/pl/playground/token-simulation/).
+</Rule>
+
+## Skąd pochodzą reguły
+
+Zakładka jakości używa konfiguracji `bpmnlint:recommended` bez zmian, więc zgłasza te same problemy co linter w Camunda Modelerze, z wyjaśnieniami napisanymi na nowo na potrzeby tej strony. Sprawdzanie migracji to moja własna lista, zbudowana na podstawie tabel mapowania z przewodnika migracji z Camundy 7 do 8 i tego, co widziałem przy migracjach. Jest celowo ostrożna: wymienia ustawienie zawsze, gdy może wymagać uwagi, więc uwag będzie więcej, niż zgłasza Diagram Converter. Do samej konwersji użyj [Diagram Convertera i pozostałych narzędzi migracji](/pl/knowledge/camunda/migration/), a tę listę traktuj jako mapę miejsc, w które trzeba zajrzeć.
