@@ -41,9 +41,9 @@ const t = pl
 			steps: [
 				'Pick a sample from the list at the top or open your own .bpmn file (you can also drop it on the diagram).',
 				'Click any element in the diagram. Its type, engine settings and XML appear here.',
-				'The “Process inventory” and “Variables” tabs describe the whole model at once: what has to be built and where the variables come from.',
+				'The “Inventory” and “Variables” tabs describe the whole model at once: what has to be built and where the variables come from.',
 			],
-			tabElement: 'Element', tabInv: 'Process inventory', tabVars: 'Variables',
+			tabElement: 'Element', tabInv: 'Inventory', tabVars: 'Variables',
 			find: 'Find an element…', png: 'PNG (image)', full: 'Full screen', link: 'Copy a link to this model',
 			download: 'Download', zoomIn: 'Zoom in', zoomOut: 'Zoom out', fitLong: 'Fit the diagram to the window',
 			local: 'The file is opened only in your browser and is never uploaded.',
@@ -738,7 +738,7 @@ const I = {
 	}
 	@container bi (min-width: 52rem) {
 		.bi .bi-main {
-			grid-template-columns: minmax(0, 1fr) clamp(20rem, 38%, 26rem);
+			grid-template-columns: minmax(0, 1fr) clamp(18rem, 28%, 21rem);
 		}
 		.bi-canvas,
 		.bi:fullscreen .bi-canvas {
@@ -993,13 +993,18 @@ const I = {
 	}
 	.bi-tabs {
 		display: flex;
-		gap: 0.25rem;
-		padding: 0.4rem 0.75rem 0;
+		gap: 0;
+		padding: 0.4rem 0.3rem 0;
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
 		flex: none;
 		border-bottom: 1px solid var(--sl-color-gray-5);
 	}
 	.bi-tabs button {
-		padding: 0.3rem 0.75rem;
+		padding: 0.3rem 0.35rem;
+		white-space: nowrap;
+		font-size: 0.82rem;
 		border: 0;
 		border-bottom: 2px solid transparent;
 		margin-bottom: -1px;
@@ -1122,7 +1127,7 @@ const I = {
 	}
 	.bi-pane :global(.bi-row) {
 		display: grid;
-		grid-template-columns: 5.5rem minmax(0, 1fr);
+		grid-template-columns: 4.75rem minmax(0, 1fr);
 		gap: 0.5rem;
 		margin-top: 0.35rem;
 		align-items: baseline;
