@@ -64,7 +64,7 @@ src/content/docs/
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
-                                token-simulation, token-quiz, spot-the-error, model-checker
+                                token-simulation, token-quiz, spot-the-error, model-checker, timer-tester
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
@@ -180,6 +180,8 @@ Interactive tools run client-side only (no backend):
   `src/lib/bpmnlint-rules.ts`) + Camunda 7 → 8 migration findings from `src/lib/migration-check.ts`
   (levels auto / review / redesign; texts for each rule key in the component, EN and PL).
   Samples `public/diagrams/playground/c7-order(-pl).bpmn` and `c7-trip(-pl).bpmn`.
+- Timer tester: `TimerTester.astro` + `src/lib/timer.ts` (ISO 8601 date / duration / repeating interval and
+  six-field cron, computed in UTC without libraries; event type check per Camunda 8 rules; examples passed from the page).
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.

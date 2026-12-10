@@ -1,0 +1,77 @@
+---
+title: "Timer tester"
+description: "Type a BPMN timer value, an ISO 8601 date, duration or repeating interval, or a cron expression, and see when the timer fires and whether the event type accepts it."
+sidebar:
+  order: 9
+---
+
+import TimerTester from '../../../components/TimerTester.astro';
+import Compare from '../../../components/Compare.astro';
+import Rule from '../../../components/Rule.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A timer is the smallest piece of configuration in a BPMN model and one of the easiest to get wrong. The value is a short string, the modeler accepts almost anything you type, and the mistake shows up weeks later: a reminder that was sent once instead of every two days, a deadline that fires an hour early on a server in another time zone, or a nightly job that never runs because the cron expression has five fields instead of six. This tester takes a timer value and shows, before anything is deployed, what kind of value it is, whether the chosen event accepts it, and the exact moments when it fires.
+
+Choose the kind of timer event, set the moment when the timer starts, and type a value or pick one of the examples on the right. The times are listed in UTC and in your own time zone, and the strip above the table shows how the fires are spread out in time.
+
+<TimerTester examples={[
+	{ label: 'Escalate after three days', value: 'P3D', element: 'boundary', note: 'The most common timer: an interrupting boundary event on a user task. When nobody completes the task within three days, the task is cancelled and the token takes the escalation path.' },
+	{ label: 'Remind every two days', value: 'R/P2D', element: 'boundaryNon', note: 'A non-interrupting boundary event with a cycle and no repetition count sends a reminder every two days, for as long as the task is open. The task itself stays active.' },
+	{ label: 'Remind every two days (wrong)', value: 'P2D', element: 'boundaryNon', note: 'This is the reminder from the previous example written as a duration. It looks almost the same, but a duration fires only once, so the second reminder never comes.' },
+	{ label: 'Wait an hour and a half', value: 'PT1H30M', element: 'intermediate', note: 'An intermediate timer event holds the token for a fixed time. Note the T: without it, M would mean months, and P1H30M is not a valid duration at all.' },
+	{ label: 'A month (calendar)', value: 'P1M', element: 'intermediate', note: 'Months and years are calendar units. Set the start to 31 January and see that the timer fires on the last day of February, not on 3 March.' },
+	{ label: 'Fixed deadline', value: '2027-03-31T23:59:59+02:00', element: 'intermediate', note: 'A date with an explicit offset means the same instant on every server. The table shows it in UTC and in your time zone.' },
+	{ label: 'Fixed deadline (no zone)', value: '2027-03-31T23:59:59', element: 'intermediate', note: 'The same deadline without an offset. Camunda 8 rejects it; Camunda 7 accepts it and reads it in the time zone of whichever server picks it up.' },
+	{ label: 'Three attempts, an hour apart', value: 'R3/PT1H', element: 'boundaryNon', note: 'A cycle with a repetition count fires a fixed number of times. Here, a non-interrupting boundary event nudges a slow task three times and then stays quiet.' },
+	{ label: 'Every Monday from a date', value: 'R/2027-01-04T08:00:00+01:00[Europe/Warsaw]/P1W', element: 'start', note: 'A cycle with a start time. The first instance starts at the given moment, and a new one every week after it. The zone id keeps eight o\'clock local time across the change to summer time.' },
+	{ label: 'Business hours', value: '0 0 9-17 * * MON-FRI', element: 'start', note: 'A cron expression starts an instance at every full hour from 9:00 to 17:00 UTC, Monday to Friday. The first field is seconds.' },
+	{ label: 'Every 15 minutes', value: '0 0/15 * * * ?', element: 'start', note: 'A step in the minute field: 0, 15, 30 and 45. The question mark means "no specific value" and works like an asterisk here.' },
+	{ label: 'Unix cron (wrong)', value: '0 9 * * 1-5', element: 'start', note: 'Five fields is the format of crontab on Linux. Camunda expects six, so this expression is rejected; add a 0 for seconds in front.' },
+	{ label: 'Duration on a start event (wrong)', value: 'PT1H', element: 'start', note: 'A timer start event has nothing to count a duration from, so it takes only a date or a cycle.' },
+]} />
+
+## Four kinds of value
+
+Every timer value is one of four kinds, and the engine tells them apart by their shape. The table shows which events accept which kind in Camunda 8.
+
+| Kind | Example | Accepted by | What to watch |
+|---|---|---|---|
+| Date | `2027-03-31T23:59:59Z` | start, intermediate, both boundary events | Always give `Z` or an offset. A date in the past fires immediately. |
+| Duration | `P2DT4H` | intermediate, both boundary events | Days before `T`, time after it. On a non-interrupting event it fires once. |
+| Repeating interval | `R3/PT1H`, `R/P1D` | start, non-interrupting boundary | No number after `R` means no limit. An optional start goes in the middle. |
+| Cron | `0 0 9 * * MON-FRI` | start, non-interrupting boundary | Six fields, seconds first. Repeats until the event is left. |
+
+<Compare wrong="Duration for a recurring reminder" right="Cycle for a recurring reminder">
+<div slot="weaker">
+
+The task "Review contract" has a non-interrupting timer with the value `P2D`, because the requirement said "remind the reviewer after two days". The first reminder is sent on time, and the business assumes the process is nagging the reviewer every two days from then on. It is not: a duration fires once, and the task can sit for a month with a single reminder in its history.
+
+</div>
+<div slot="better">
+
+The same timer with the value `R/P2D` fires every two days for as long as the task is open, and disappears together with the task when it is completed. If the reminders should stop after a while, give the cycle a count, such as `R5/P2D`, and add an interrupting timer for the final escalation.
+
+</div>
+</Compare>
+
+## How the engines read the value
+
+<Tabs syncKey="engine">
+	<TabItem label="Camunda 8">
+		A date must contain `Z` or an offset; a zone id in square brackets, such as `[Europe/Berlin]`, may follow the offset. Durations and cycles follow ISO 8601, and a cron expression has six fields with seconds first. Instead of a fixed value you can write a FEEL expression that returns a string or a temporal value, for example `=dueDate` or `=date and time(deadline) - now()`. On a timer start event the expression is evaluated once, at deployment, so it cannot use process variables; on all other events it is evaluated when the token arrives. Deploying a new version of a process replaces the timer start events of the previous version. A timer never fires early, but under load it can fire a little late.
+	</TabItem>
+	<TabItem label="Camunda 7">
+		Camunda 7 accepts the same ISO 8601 formats, but a date without a zone is read in the time zone of the JVM that executes the job, which can differ between nodes and shifts around daylight saving time. Cron expressions also have six fields with seconds first. Expressions are written in JUEL, such as `${reminderCycle}`, and a cycle is evaluated once when the timer is created, unless the engine is configured to re-evaluate it when it is due. Timers are executed by the job executor, so a busy or stopped job executor delays them.
+	</TabItem>
+	<TabItem label="Specification">
+		BPMN 2.0 defines the three elements `timeDate`, `timeDuration` and `timeCycle` and leaves their content to the expression language; ISO 8601 is only the usual convention. Cron is an extension of the engines, not part of the standard, and so are the rules about which event accepts which element.
+	</TabItem>
+</Tabs>
+
+<Rule>
+	Write every date with `Z` or an offset, every cron expression with six fields, and every recurring timer as a cycle, then test the value here before it goes into the model.
+</Rule>
+
+## What the tester does not cover
+
+The tester computes the fires from the value alone. It does not evaluate expressions, because their values are known only at runtime; paste the value the expression would return, or try the expression itself in the [FEEL playground](/playground/feel/). It does not handle the special cron characters `L`, `W` and `#`, and for a cycle with a zone id it uses only the offset, so after a change to or from summer time its times can be one hour off where the engine keeps the local time. Cron expressions are evaluated in UTC, as in Camunda 8.

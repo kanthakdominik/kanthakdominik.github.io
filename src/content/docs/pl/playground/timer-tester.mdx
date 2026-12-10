@@ -1,0 +1,77 @@
+---
+title: "Tester timerów"
+description: "Wpisz wartość timera BPMN, datę, czas trwania albo interwał powtarzalny ISO 8601 lub wyrażenie cron, i zobacz, kiedy timer się uruchomi i czy dane zdarzenie ją przyjmie."
+sidebar:
+  order: 9
+---
+
+import TimerTester from '../../../../components/TimerTester.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Timer to najmniejszy kawałek konfiguracji w modelu BPMN i jeden z najłatwiejszych do zepsucia. Wartość jest krótkim napisem, modeler przyjmuje prawie wszystko, co się wpisze, a błąd wychodzi na jaw po tygodniach: przypomnienie wysłane raz zamiast co dwa dni, termin, który na serwerze w innej strefie czasowej mija godzinę za wcześnie, albo nocne zadanie, które nigdy się nie uruchamia, bo wyrażenie cron ma pięć pól zamiast sześciu. Ten tester bierze wartość timera i pokazuje, zanim cokolwiek zostanie wdrożone, jakiego rodzaju jest to wartość, czy wybrane zdarzenie ją przyjmuje i w jakich dokładnie chwilach timer się uruchomi.
+
+Wybierz rodzaj zdarzenia czasowego, ustaw chwilę, w której timer startuje, i wpisz wartość albo wybierz jeden z przykładów po prawej. Czasy są podane w UTC i w Twojej strefie czasowej, a pasek nad tabelą pokazuje, jak uruchomienia rozkładają się w czasie.
+
+<TimerTester examples={[
+	{ label: 'Eskalacja po trzech dniach', value: 'P3D', element: 'boundary', note: 'Najczęstszy timer: przerywające zdarzenie brzegowe na zadaniu użytkownika. Jeśli nikt nie zakończy zadania w ciągu trzech dni, zadanie zostaje anulowane, a token idzie ścieżką eskalacji.' },
+	{ label: 'Przypomnienie co dwa dni', value: 'R/P2D', element: 'boundaryNon', note: 'Nieprzerywające zdarzenie brzegowe z cyklem bez liczby powtórzeń wysyła przypomnienie co dwa dni, tak długo, jak zadanie jest otwarte. Samo zadanie pozostaje aktywne.' },
+	{ label: 'Przypomnienie co dwa dni (źle)', value: 'P2D', element: 'boundaryNon', note: 'To przypomnienie z poprzedniego przykładu zapisane jako czas trwania. Wygląda prawie tak samo, ale czas trwania działa tylko raz, więc drugie przypomnienie nigdy nie przychodzi.' },
+	{ label: 'Czekaj półtorej godziny', value: 'PT1H30M', element: 'intermediate', note: 'Pośrednie zdarzenie czasowe zatrzymuje token na określony czas. Zwróć uwagę na T: bez niego M oznaczałoby miesiące, a P1H30M w ogóle nie jest poprawnym czasem trwania.' },
+	{ label: 'Miesiąc (kalendarzowy)', value: 'P1M', element: 'intermediate', note: 'Miesiące i lata to jednostki kalendarzowe. Ustaw start na 31 stycznia i zobacz, że timer uruchamia się ostatniego dnia lutego, a nie 3 marca.' },
+	{ label: 'Stały termin', value: '2027-03-31T23:59:59+02:00', element: 'intermediate', note: 'Data z jawnym przesunięciem oznacza tę samą chwilę na każdym serwerze. Tabela pokazuje ją w UTC i w Twojej strefie czasowej.' },
+	{ label: 'Stały termin (bez strefy)', value: '2027-03-31T23:59:59', element: 'intermediate', note: 'Ten sam termin bez przesunięcia. Camunda 8 go odrzuci; Camunda 7 go przyjmie i odczyta w strefie czasowej serwera, który akurat go obsłuży.' },
+	{ label: 'Trzy ponaglenia co godzinę', value: 'R3/PT1H', element: 'boundaryNon', note: 'Cykl z liczbą powtórzeń uruchamia się określoną liczbę razy. Tutaj nieprzerywające zdarzenie brzegowe trzy razy ponagla w sprawie wolnego zadania, a potem milknie.' },
+	{ label: 'Co poniedziałek od daty', value: 'R/2027-01-04T08:00:00+01:00[Europe/Warsaw]/P1W', element: 'start', note: 'Cykl z czasem startu. Pierwsza instancja startuje we wskazanej chwili, a kolejne co tydzień. Identyfikator strefy zachowuje godzinę ósmą czasu lokalnego po zmianie na czas letni.' },
+	{ label: 'Godziny pracy', value: '0 0 9-17 * * MON-FRI', element: 'start', note: 'Wyrażenie cron uruchamia instancję o każdej pełnej godzinie od 9:00 do 17:00 UTC, od poniedziałku do piątku. Pierwsze pole to sekundy.' },
+	{ label: 'Co 15 minut', value: '0 0/15 * * * ?', element: 'start', note: 'Krok w polu minut: 0, 15, 30 i 45. Znak zapytania oznacza „bez konkretnej wartości” i działa tu jak gwiazdka.' },
+	{ label: 'Cron z Uniksa (źle)', value: '0 9 * * 1-5', element: 'start', note: 'Pięć pól to format crontaba z Linuksa. Camunda oczekuje sześciu, więc to wyrażenie zostanie odrzucone; dopisz z przodu 0 dla sekund.' },
+	{ label: 'Czas trwania na starcie (źle)', value: 'PT1H', element: 'start', note: 'Startowe zdarzenie czasowe nie ma od czego liczyć czasu trwania, więc przyjmuje tylko datę albo cykl.' },
+]} />
+
+## Cztery rodzaje wartości
+
+Każda wartość timera należy do jednego z czterech rodzajów, a silnik rozróżnia je po kształcie. Tabela pokazuje, które zdarzenia przyjmują który rodzaj w Camundzie 8.
+
+| Rodzaj | Przykład | Przyjmują go | Na co uważać |
+|---|---|---|---|
+| Data | `2027-03-31T23:59:59Z` | startowe, pośrednie, oba brzegowe | Zawsze podawaj `Z` albo przesunięcie. Data z przeszłości uruchamia timer natychmiast. |
+| Czas trwania | `P2DT4H` | pośrednie, oba brzegowe | Dni przed `T`, godziny po nim. Na zdarzeniu nieprzerywającym działa raz. |
+| Interwał powtarzalny | `R3/PT1H`, `R/P1D` | startowe, brzegowe nieprzerywające | Brak liczby po `R` oznacza brak limitu. Opcjonalny start idzie w środek. |
+| Cron | `0 0 9 * * MON-FRI` | startowe, brzegowe nieprzerywające | Sześć pól, sekundy na początku. Powtarza się, dopóki token nie opuści zdarzenia. |
+
+<Compare wrong="Czas trwania dla powtarzanego przypomnienia" right="Cykl dla powtarzanego przypomnienia">
+<div slot="weaker">
+
+Zadanie „Sprawdź umowę” ma nieprzerywający timer z wartością `P2D`, bo wymaganie brzmiało „przypomnij recenzentowi po dwóch dniach”. Pierwsze przypomnienie przychodzi na czas, a biznes zakłada, że od tej pory proces ponagla recenzenta co dwa dni. Tak nie jest: czas trwania działa raz, a zadanie może leżeć miesiąc z jednym przypomnieniem w historii.
+
+</div>
+<div slot="better">
+
+Ten sam timer z wartością `R/P2D` uruchamia się co dwa dni, tak długo, jak zadanie jest otwarte, i znika razem z zadaniem, gdy zostanie zakończone. Jeśli przypomnienia mają po pewnym czasie ustać, nadaj cyklowi liczbę powtórzeń, na przykład `R5/P2D`, i dodaj przerywający timer dla ostatecznej eskalacji.
+
+</div>
+</Compare>
+
+## Jak silniki odczytują wartość
+
+<Tabs syncKey="engine">
+	<TabItem label="Camunda 8">
+		Data musi zawierać `Z` albo przesunięcie; po przesunięciu może stać identyfikator strefy w nawiasach kwadratowych, na przykład `[Europe/Berlin]`. Czasy trwania i cykle są zgodne z ISO 8601, a wyrażenie cron ma sześć pól z sekundami na początku. Zamiast stałej wartości można napisać wyrażenie FEEL, które zwraca napis albo wartość czasową, na przykład `=dueDate` albo `=date and time(deadline) - now()`. Na startowym zdarzeniu czasowym wyrażenie jest obliczane raz, przy wdrożeniu, więc nie może korzystać ze zmiennych procesu; na pozostałych zdarzeniach jest obliczane w chwili, gdy dochodzi do nich token. Wdrożenie nowej wersji procesu zastępuje startowe zdarzenia czasowe poprzedniej wersji. Timer nigdy nie uruchamia się za wcześnie, ale pod obciążeniem może uruchomić się trochę później.
+	</TabItem>
+	<TabItem label="Camunda 7">
+		Camunda 7 przyjmuje te same formaty ISO 8601, ale datę bez strefy odczytuje w strefie czasowej JVM, która wykonuje job, a ta może się różnić między węzłami i przesuwa się przy zmianie czasu. Wyrażenia cron także mają sześć pól z sekundami na początku. Wyrażenia pisze się w JUEL, na przykład `${reminderCycle}`, a cykl jest obliczany raz, przy tworzeniu timera, chyba że silnik skonfigurowano tak, by obliczał go ponownie w chwili uruchomienia. Timery wykonuje job executor, więc zajęty albo zatrzymany job executor je opóźnia.
+	</TabItem>
+	<TabItem label="Specyfikacja">
+		BPMN 2.0 definiuje trzy elementy `timeDate`, `timeDuration` i `timeCycle`, a ich treść zostawia językowi wyrażeń; ISO 8601 to tylko przyjęty zwyczaj. Cron jest rozszerzeniem silników, a nie częścią standardu, podobnie jak zasady, które zdarzenie przyjmuje który element.
+	</TabItem>
+</Tabs>
+
+<Rule>
+	Każdą datę zapisuj z `Z` albo przesunięciem, każde wyrażenie cron z sześcioma polami, a każdy powtarzany timer jako cykl, i sprawdź wartość tutaj, zanim trafi do modelu.
+</Rule>
+
+## Czego tester nie obejmuje
+
+Tester oblicza uruchomienia z samej wartości. Nie oblicza wyrażeń, bo ich wartości są znane dopiero w czasie działania; wklej wartość, którą wyrażenie by zwróciło, albo wypróbuj samo wyrażenie w [piaskownicy FEEL](/pl/playground/feel/). Nie obsługuje specjalnych znaków crona `L`, `W` i `#`, a dla cyklu z identyfikatorem strefy używa tylko przesunięcia, więc po zmianie czasu na letni lub zimowy jego godziny mogą się różnić o godzinę tam, gdzie silnik zachowuje czas lokalny. Wyrażenia cron są obliczane w UTC, tak jak w Camundzie 8.

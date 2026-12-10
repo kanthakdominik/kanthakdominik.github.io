@@ -1,0 +1,541 @@
+---
+/**
+ * Timer tester: type a BPMN timer value (ISO 8601 date, duration, repeating interval or a
+ * six-field cron expression), pick the kind of timer event and the moment the timer starts,
+ * and see when it fires. The parsing and the arithmetic live in src/lib/timer.ts.
+ *
+ *   <TimerTester examples={[
+ *     { label: 'Reminder after two days', value: 'P2D', element: 'boundaryNon', note: 'A full sentence.' },
+ *   ]} />
+ *
+ * element: start | intermediate | boundary | boundaryNon
+ */
+interface Example {
+	label: string;
+	value: string;
+	element: 'start' | 'intermediate' | 'boundary' | 'boundaryNon';
+	note: string;
+}
+interface Props {
+	examples: Example[];
+}
+const { examples } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? {
+			element: 'Zdarzenie', value: 'Wartość timera', from: 'Timer startuje', now: 'Teraz', examples: 'Przykłady',
+			start: 'Startowe zdarzenie czasowe', intermediate: 'Pośrednie zdarzenie czasowe', boundary: 'Brzegowe, przerywające', boundaryNon: 'Brzegowe, nieprzerywające',
+			fromHint: 'Dla zdarzenia startowego to chwila wdrożenia, dla pozostałych chwila, w której token dochodzi do zdarzenia.',
+		}
+	: {
+			element: 'Event', value: 'Timer value', from: 'Timer starts at', now: 'Now', examples: 'Examples',
+			start: 'Timer start event', intermediate: 'Intermediate timer event', boundary: 'Boundary, interrupting', boundaryNon: 'Boundary, non-interrupting',
+			fromHint: 'For a start event this is the deployment; for the others, the moment the token reaches the event.',
+		};
+const uid = Math.random().toString(36).slice(2, 8);
+---
+
+<timer-tester data-examples={JSON.stringify(examples)} data-lang={pl ? 'pl' : 'en'}>
+	<div class="tt not-content">
+		<div class="tt-grid">
+			<div class="tt-left">
+				<div class="tt-row">
+					<label>
+						<span class="tt-label">{t.element}</span>
+						<select class="tt-element">
+							<option value="start">{t.start}</option>
+							<option value="intermediate">{t.intermediate}</option>
+							<option value="boundary">{t.boundary}</option>
+							<option value="boundaryNon">{t.boundaryNon}</option>
+						</select>
+					</label>
+					<label>
+						<span class="tt-label">{t.from}</span>
+						<span class="tt-from-wrap">
+							<input class="tt-from" type="datetime-local" step="1" />
+							<button type="button" class="tt-now">{t.now}</button>
+						</span>
+					</label>
+				</div>
+				<p class="tt-hint">{t.fromHint}</p>
+				<label for={`tt-value-${uid}`} class="tt-label">{t.value}</label>
+				<input id={`tt-value-${uid}`} class="tt-value" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+				<div class="tt-result" aria-live="polite">
+					<div class="tt-head"><span class="tt-kind"></span><span class="tt-summary"></span></div>
+					<ul class="tt-notes"></ul>
+					<div class="tt-line" aria-hidden="true"></div>
+					<table class="tt-fires"></table>
+					<table class="tt-cron"></table>
+				</div>
+			</div>
+			<div class="tt-right">
+				<p class="tt-label">{t.examples}</p>
+				<p class="tt-note"></p>
+				<ul class="tt-examples">
+					{examples.map((e, i) => <li><button type="button" data-i={i}>{e.label}<code>{e.value}</code></button></li>)}
+				</ul>
+			</div>
+		</div>
+	</div>
+</timer-tester>
+
+<script>
+	import { evaluateTimer, TimerError, type Duration, type TimerResult } from '../lib/timer';
+
+	const TEXT = {
+		en: {
+			kinds: { date: 'Date', duration: 'Duration', cycle: 'Repeating interval', cron: 'Cron' },
+			once: (when: string) => `Fires once, at ${when}.`,
+			after: (d: string) => `Fires once, ${d} after the timer starts.`,
+			cycle: (n: number | null, d: string, start?: string) =>
+				`Fires ${n === null ? 'again and again, until the event is left' : n === 1 ? 'once' : `${n} times`}, every ${d}, ${start ? `starting at ${start}` : 'the first time one interval after the timer starts'}.`,
+			cron: 'Fires at every second that matches all six fields, in UTC.',
+			head: ['#', 'UTC', 'Your time', 'After start'],
+			more: 'and so on',
+			fields: { second: 'Second', minute: 'Minute', hour: 'Hour', dayOfMonth: 'Day of month', month: 'Month', dayOfWeek: 'Day of week' } as Record<string, string>,
+			every: 'every',
+			units: { years: ['year', 'years'], months: ['month', 'months'], weeks: ['week', 'weeks'], days: ['day', 'days'], hours: ['hour', 'hours'], minutes: ['minute', 'minutes'], seconds: ['second', 'seconds'] } as Record<string, string[]>,
+			short: { d: 'd', h: 'h', m: 'min', s: 's' },
+			element: {
+				start: 'In Camunda 8 a timer start event takes a date or a cycle. A duration is not allowed here, because there is no token to count from.',
+				intermediate: 'An intermediate timer event takes a date or a duration. A cycle makes no sense here, because the token waits for one moment and moves on.',
+				boundary: 'An interrupting boundary timer takes a date or a duration. It can fire only once, since it ends the activity it is attached to.',
+				boundaryNon: '',
+			} as Record<string, string>,
+			boundaryDuration: 'On a non-interrupting boundary event a duration fires only once. For a reminder every two days, use a cycle such as R/P2D.',
+			notes: {
+				noZone: 'The date has no Z and no offset. Camunda 8 rejects it. Camunda 7 reads it in the time zone of the server, which differs between machines; here it is read in your browser\'s zone.',
+				past: 'The date has already passed, so the timer fires immediately.',
+				nonPositive: 'A zero or negative duration fires immediately.',
+				calendar: 'Years and months are calendar units, so their length varies. One month after 31 January is the last day of February, as in java.time.',
+				startPast: 'The start time has already passed, so the first fire happens immediately and the rest follow the original schedule.',
+				zoneId: 'The engine uses the zone id to keep the local time across daylight saving changes. This tester uses only the offset, so after a change its times can be one hour off.',
+				zeroReps: 'R0 means zero repetitions: the timer never fires.',
+				cronNever: 'No date in the next six years matches this expression, so the timer would never fire.',
+				bothDays: 'Both the day of month and the day of week are restricted. This tester requires a day to match both. Restrict only one of them and put * or ? in the other, so that nobody has to know how the engine combines them.',
+			} as Record<string, string>,
+			errors: {
+				empty: 'Type a timer value, or pick an example.',
+				expression: 'This is an expression, and its value is known only when the engine evaluates it. Paste the value it produces, or try the expression in the FEEL playground.',
+				badDuration: 'This is not a valid ISO 8601 duration. A duration starts with P, puts days before the T and hours, minutes and seconds after it, for example P2DT4H30M.',
+				badDate: 'This is not a valid ISO 8601 date and time. Use the form 2027-03-01T09:00:00Z or 2027-03-01T09:00:00+01:00.',
+				badCycle: 'This is not a valid repeating interval. Use R, the number of repetitions (empty for no limit), and a duration, optionally with a start date: R3/PT1H or R/2027-01-04T08:00:00Z/P1W.',
+				cycleEnd: 'Only a repetition count, an optional start and a duration are supported (R/start/duration). An interval with an end date is not; give the number of repetitions instead.',
+				cycleZero: 'The interval of a cycle has to be longer than zero.',
+				cronFive: 'Five fields is the Unix cron format. Camunda expects six, with seconds first: put 0 in front, for example 0 0 9 * * MON-FRI.',
+				cronCount: 'A cron expression needs six fields separated by spaces: second, minute, hour, day of month, month and day of week.',
+				cronSpecial: 'L, W and # are special characters that this tester does not handle. Check this expression against your engine\'s documentation.',
+				cronValue: 'A cron field contains something that is not a number, a name, *, ?, a range, a list or a step.',
+				cronRange: 'A value in a cron field is outside the allowed range.',
+			} as Record<string, string>,
+		},
+		pl: {
+			kinds: { date: 'Data', duration: 'Czas trwania', cycle: 'Interwał powtarzalny', cron: 'Cron' },
+			once: (when: string) => `Uruchamia się raz, ${when}.`,
+			after: (d: string) => `Uruchamia się raz, ${d} po starcie timera.`,
+			cycle: (n: number | null, d: string, start?: string) =>
+				`Uruchamia się ${n === null ? 'raz za razem, dopóki token nie opuści zdarzenia' : n === 1 ? 'raz' : `${n} razy`}, co ${d}, ${start ? `począwszy od ${start}` : 'pierwszy raz po jednym interwale od startu timera'}.`,
+			cron: 'Uruchamia się w każdej sekundzie, która pasuje do wszystkich sześciu pól, w czasie UTC.',
+			head: ['#', 'UTC', 'Twój czas', 'Od startu'],
+			more: 'i tak dalej',
+			fields: { second: 'Sekunda', minute: 'Minuta', hour: 'Godzina', dayOfMonth: 'Dzień miesiąca', month: 'Miesiąc', dayOfWeek: 'Dzień tygodnia' } as Record<string, string>,
+			every: 'każda wartość',
+			units: { years: ['rok', 'lata', 'lat'], months: ['miesiąc', 'miesiące', 'miesięcy'], weeks: ['tydzień', 'tygodnie', 'tygodni'], days: ['dzień', 'dni', 'dni'], hours: ['godzina', 'godziny', 'godzin'], minutes: ['minuta', 'minuty', 'minut'], seconds: ['sekunda', 'sekundy', 'sekund'] } as Record<string, string[]>,
+			short: { d: 'd', h: 'h', m: 'min', s: 's' },
+			element: {
+				start: 'W Camundzie 8 startowe zdarzenie czasowe przyjmuje datę albo cykl. Czas trwania nie jest tu dozwolony, bo nie ma tokenu, od którego można by liczyć.',
+				intermediate: 'Pośrednie zdarzenie czasowe przyjmuje datę albo czas trwania. Cykl nie ma tu sensu, bo token czeka na jedną chwilę i idzie dalej.',
+				boundary: 'Przerywający timer brzegowy przyjmuje datę albo czas trwania. Może zadziałać tylko raz, bo kończy czynność, do której jest przypięty.',
+				boundaryNon: '',
+			} as Record<string, string>,
+			boundaryDuration: 'Na nieprzerywającym zdarzeniu brzegowym czas trwania działa tylko raz. Przypomnienie co dwa dni wymaga cyklu, na przykład R/P2D.',
+			notes: {
+				noZone: 'Data nie ma Z ani przesunięcia. Camunda 8 ją odrzuci. Camunda 7 odczyta ją w strefie czasowej serwera, która różni się między maszynami; tutaj jest odczytana w strefie Twojej przeglądarki.',
+				past: 'Ta data już minęła, więc timer uruchomi się natychmiast.',
+				nonPositive: 'Zerowy albo ujemny czas trwania uruchamia timer natychmiast.',
+				calendar: 'Lata i miesiące to jednostki kalendarzowe, więc ich długość się zmienia. Miesiąc po 31 stycznia to ostatni dzień lutego, tak jak w java.time.',
+				startPast: 'Czas startu już minął, więc pierwsze uruchomienie następuje natychmiast, a kolejne trzymają się pierwotnego harmonogramu.',
+				zoneId: 'Silnik używa identyfikatora strefy, żeby zachować lokalną godzinę przy zmianie czasu na letni lub zimowy. Ten tester używa tylko przesunięcia, więc po takiej zmianie jego godziny mogą się różnić o godzinę.',
+				zeroReps: 'R0 oznacza zero powtórzeń: timer nigdy się nie uruchomi.',
+				cronNever: 'Żadna data w ciągu najbliższych sześciu lat nie pasuje do tego wyrażenia, więc timer nigdy by się nie uruchomił.',
+				bothDays: 'Ograniczony jest zarówno dzień miesiąca, jak i dzień tygodnia. Ten tester wymaga, żeby dzień pasował do obu. Ogranicz tylko jedno z nich, a w drugim wpisz * albo ?, żeby nikt nie musiał wiedzieć, jak silnik je łączy.',
+			} as Record<string, string>,
+			errors: {
+				empty: 'Wpisz wartość timera albo wybierz przykład.',
+				expression: 'To jest wyrażenie, a jego wartość jest znana dopiero wtedy, gdy silnik je obliczy. Wklej wartość, którą zwraca, albo wypróbuj wyrażenie w piaskownicy FEEL.',
+				badDuration: 'To nie jest poprawny czas trwania ISO 8601. Czas trwania zaczyna się od P, dni stoją przed T, a godziny, minuty i sekundy po nim, na przykład P2DT4H30M.',
+				badDate: 'To nie jest poprawna data i godzina ISO 8601. Użyj postaci 2027-03-01T09:00:00Z albo 2027-03-01T09:00:00+01:00.',
+				badCycle: 'To nie jest poprawny interwał powtarzalny. Użyj R, liczby powtórzeń (pustej dla braku limitu) i czasu trwania, opcjonalnie z datą startu: R3/PT1H albo R/2027-01-04T08:00:00Z/P1W.',
+				cycleEnd: 'Obsługiwana jest tylko liczba powtórzeń, opcjonalny start i czas trwania (R/start/czas). Interwał z datą końca nie jest; podaj zamiast tego liczbę powtórzeń.',
+				cycleZero: 'Interwał cyklu musi być dłuższy od zera.',
+				cronFive: 'Pięć pól to format crona z Uniksa. Camunda oczekuje sześciu, z sekundami na początku: dopisz 0 z przodu, na przykład 0 0 9 * * MON-FRI.',
+				cronCount: 'Wyrażenie cron wymaga sześciu pól oddzielonych spacjami: sekunda, minuta, godzina, dzień miesiąca, miesiąc i dzień tygodnia.',
+				cronSpecial: 'L, W i # to znaki specjalne, których ten tester nie obsługuje. Sprawdź to wyrażenie w dokumentacji swojego silnika.',
+				cronValue: 'Pole crona zawiera coś, co nie jest liczbą, nazwą, *, ?, zakresem, listą ani krokiem.',
+				cronRange: 'Wartość w polu crona jest poza dozwolonym zakresem.',
+			} as Record<string, string>,
+		},
+	};
+	const ALLOWED: Record<string, string[]> = {
+		start: ['date', 'cycle', 'cron'],
+		intermediate: ['date', 'duration'],
+		boundary: ['date', 'duration'],
+		boundaryNon: ['date', 'duration', 'cycle', 'cron'],
+	};
+	const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+	class TimerTester extends HTMLElement {
+		private lang: 'en' | 'pl' = 'en';
+		connectedCallback() {
+			this.lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			const examples = JSON.parse(this.dataset.examples ?? '[]');
+			const value = this.querySelector<HTMLInputElement>('.tt-value')!;
+			const element = this.querySelector<HTMLSelectElement>('.tt-element')!;
+			const from = this.querySelector<HTMLInputElement>('.tt-from')!;
+			const setNow = () => {
+				const d = new Date();
+				d.setSeconds(0, 0);
+				from.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+			};
+			setNow();
+			this.querySelector('.tt-now')!.addEventListener('click', () => (setNow(), this.run()));
+			for (const el of [value, element, from]) el.addEventListener('input', () => this.run());
+			element.addEventListener('change', () => this.run());
+			this.querySelectorAll<HTMLButtonElement>('.tt-examples button').forEach((b) =>
+				b.addEventListener('click', () => {
+					const e = examples[Number(b.dataset.i)];
+					value.value = e.value;
+					element.value = e.element;
+					this.querySelector('.tt-note')!.textContent = e.note;
+					this.querySelectorAll('.tt-examples button').forEach((x) => x.removeAttribute('aria-current'));
+					b.setAttribute('aria-current', 'true');
+					this.run();
+				}),
+			);
+			(this.querySelector('.tt-examples button') as HTMLButtonElement | null)?.click();
+		}
+
+		private plural(n: number, forms: string[]) {
+			if (this.lang === 'en') return n === 1 ? forms[0] : forms[1];
+			if (n === 1) return forms[0];
+			const a = n % 10, b = n % 100;
+			return a >= 2 && a <= 4 && (b < 12 || b > 14) ? forms[1] : forms[2];
+		}
+		private human(d: Duration) {
+			const T = TEXT[this.lang];
+			const acc: Record<string, string> = { godzina: 'godzinę', minuta: 'minutę', sekunda: 'sekundę' };
+			const parts = (['years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds'] as const)
+				.filter((k) => d[k])
+				.map((k) => {
+					const w = this.plural(d[k], T.units[k]);
+					return `${d[k]} ${this.lang === 'pl' ? (acc[w] ?? w) : w}`;
+				});
+			if (!parts.length) return '0';
+			const and = this.lang === 'pl' ? ' i ' : ' and ';
+			return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')}${and}${parts[parts.length - 1]}`;
+		}
+		/** "every hour" rather than "every 1 hour". */
+		private every(d: Duration) {
+			const h = this.human(d);
+			return /^1 [^,]+$/.test(h) && !h.includes(this.lang === 'pl' ? ' i ' : ' and ') ? h.slice(2) : h;
+		}
+		private fmt(t: number, utc: boolean) {
+			return new Intl.DateTimeFormat(this.lang === 'pl' ? 'pl-PL' : 'en-GB', {
+				weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+				...(utc ? { timeZone: 'UTC' } : {}),
+			}).format(t);
+		}
+		private diff(ms: number) {
+			const s = TEXT[this.lang].short;
+			if (ms <= 0) return '0';
+			let r = Math.round(ms / 1000);
+			const d = Math.floor(r / 86400); r -= d * 86400;
+			const h = Math.floor(r / 3600); r -= h * 3600;
+			const m = Math.floor(r / 60); r -= m * 60;
+			return [d && `${d} ${s.d}`, h && `${h} ${s.h}`, m && `${m} ${s.m}`, r && `${r} ${s.s}`].filter(Boolean).slice(0, 3).join(' ');
+		}
+
+		private run() {
+			const T = TEXT[this.lang];
+			const value = this.querySelector<HTMLInputElement>('.tt-value')!.value;
+			const element = this.querySelector<HTMLSelectElement>('.tt-element')!.value;
+			const fromStr = this.querySelector<HTMLInputElement>('.tt-from')!.value;
+			const from = fromStr ? new Date(fromStr).getTime() : Date.now();
+			const kind = this.querySelector('.tt-kind')!;
+			const summary = this.querySelector('.tt-summary')!;
+			const notes = this.querySelector('.tt-notes')!;
+			const fires = this.querySelector('.tt-fires')!;
+			const cron = this.querySelector('.tt-cron')!;
+			const line = this.querySelector<HTMLElement>('.tt-line')!;
+			const result = this.querySelector('.tt-result')!;
+			let r: TimerResult;
+			try {
+				r = evaluateTimer(value, from, 8);
+			} catch (e) {
+				const code = e instanceof TimerError ? e.code : 'empty';
+				result.setAttribute('data-state', code === 'empty' ? 'empty' : 'error');
+				kind.textContent = '';
+				summary.textContent = T.errors[code] ?? String(e);
+				notes.innerHTML = fires.innerHTML = cron.innerHTML = line.innerHTML = '';
+				return;
+			}
+			result.setAttribute('data-state', 'ok');
+			kind.textContent = T.kinds[r.kind];
+			const when = (t: number) => `${this.fmt(t, true)} UTC`;
+			summary.textContent =
+				r.kind === 'date' ? T.once(when(r.start!))
+				: r.kind === 'duration' ? T.after(this.human(r.duration!))
+				: r.kind === 'cycle' ? T.cycle(r.repetitions ?? null, this.every(r.duration!), r.start !== undefined ? when(r.start) : undefined)
+				: T.cron;
+			const list: string[] = [];
+			if (!ALLOWED[element].includes(r.kind)) list.push(T.element[element]);
+			if (element === 'boundaryNon' && r.kind === 'duration') list.push(T.boundaryDuration);
+			for (const n of r.notes) list.push(T.notes[n]);
+			notes.innerHTML = list.map((n, i) => `<li${i === 0 && !ALLOWED[element].includes(r.kind) ? ' class="tt-bad"' : ''}>${esc(n)}</li>`).join('');
+
+			// When the reader's zone is UTC for every fire, a second time column would only repeat the first.
+			const local = r.fires.some((f) => new Date(f).getTimezoneOffset() !== 0);
+			const head = local ? T.head : [T.head[0], T.head[1], T.head[3]];
+			fires.innerHTML = r.fires.length
+				? `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${r.fires
+						.map((f, i) => `<tr><td>${i + 1}</td><td>${esc(this.fmt(f, true))}</td>${local ? `<td>${esc(this.fmt(f, false))}</td>` : ''}<td class="tt-after">${esc(this.diff(f - from))}</td></tr>`)
+						.join('')}${r.more ? `<tr class="tt-more"><td></td><td colspan="${head.length - 1}">… ${T.more}</td></tr>` : ''}</tbody>`
+				: '';
+
+			// A calm strip: the start of the timer on the left, each fire as a dot at its relative position.
+			if (r.fires.length) {
+				const end = Math.max(...r.fires, from + 1);
+				const pos = (t: number) => (((t - from) / (end - from)) * 100).toFixed(2);
+				line.innerHTML = `<span class="tt-origin"></span>${r.fires.map((f, i) => `<span class="tt-dot" style="left:${pos(f)}%" title="${i + 1}"></span>`).join('')}`;
+			} else line.innerHTML = '';
+
+			cron.innerHTML = r.cron
+				? `<tbody>${r.cron
+						.map((f) => {
+							const names = f.name === 'month' ? (v: number) => String(v) : f.name === 'dayOfWeek'
+								? (v: number) => new Intl.DateTimeFormat(this.lang === 'pl' ? 'pl-PL' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + v))
+								: (v: number) => String(v);
+							const vals = f.all ? T.every : f.values.length > 14 ? `${f.values.slice(0, 12).map(names).join(', ')}, …` : f.values.map(names).join(', ');
+							return `<tr><th>${T.fields[f.name]}</th><td><code>${esc(f.raw)}</code></td><td>${esc(vals)}</td></tr>`;
+						})
+						.join('')}</tbody>`
+				: '';
+		}
+	}
+	customElements.define('timer-tester', TimerTester);
+</script>
+
+<style>
+	.tt {
+		margin: 1.5rem 0;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background: var(--fj-card, var(--sl-color-bg));
+		font-size: var(--sl-text-sm);
+	}
+	.tt-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		gap: 1rem;
+	}
+	@media (max-width: 50rem) {
+		.tt-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.tt-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.tt-row label {
+		display: flex;
+		flex-direction: column;
+	}
+	.tt-label {
+		display: block;
+		margin: 0 0 0.25rem;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+	.tt-hint {
+		margin: 0.35rem 0 0.75rem;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+	.tt-from-wrap {
+		display: flex;
+		gap: 0.35rem;
+	}
+	.tt select,
+	.tt input,
+	.tt-now {
+		padding: 0.3rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-white);
+		font: inherit;
+	}
+	.tt-now {
+		cursor: pointer;
+	}
+	.tt-value {
+		width: 100%;
+		font-family: var(--__sl-font-mono, ui-monospace, monospace) !important;
+		font-size: 1rem !important;
+	}
+	.tt-result {
+		margin-top: 0.75rem;
+		padding: 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 3px solid var(--fj-a);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+	}
+	.tt-result[data-state='error'] {
+		border-inline-start-color: var(--fj-b);
+	}
+	.tt-result[data-state='empty'] {
+		border-inline-start-color: var(--sl-color-gray-4);
+	}
+	.tt-head {
+		display: flex;
+		gap: 0.6rem;
+		align-items: baseline;
+	}
+	.tt-kind:not(:empty) {
+		flex: none;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		font-size: 0.75rem;
+	}
+	.tt-summary {
+		color: var(--sl-color-white);
+	}
+	.tt-notes {
+		margin: 0.5rem 0 0;
+		padding-inline-start: 1.1rem;
+		color: var(--sl-color-gray-2);
+	}
+	.tt-notes:empty {
+		display: none;
+	}
+	.tt-notes :global(li) {
+		margin: 0.2rem 0;
+	}
+	.tt-notes :global(li::marker) {
+		color: var(--fj-b);
+	}
+	.tt-notes :global(.tt-bad) {
+		color: var(--sl-color-white);
+	}
+	.tt-line {
+		position: relative;
+		height: 1.4rem;
+		margin: 0.9rem 0.5rem 0.4rem;
+	}
+	.tt-line:empty {
+		display: none;
+	}
+	.tt-line::before {
+		content: '';
+		position: absolute;
+		inset: 50% 0 auto;
+		border-top: 1px solid var(--sl-color-gray-4);
+	}
+	.tt-line :global(.tt-origin),
+	.tt-line :global(.tt-dot) {
+		position: absolute;
+		top: 50%;
+		width: 0.7rem;
+		height: 0.7rem;
+		margin: -0.35rem 0 0 -0.35rem;
+		border-radius: 50%;
+	}
+	.tt-line :global(.tt-origin) {
+		left: 0;
+		border: 2px solid var(--sl-color-gray-3);
+		background: var(--sl-color-bg);
+	}
+	.tt-line :global(.tt-dot) {
+		background: var(--fj-a);
+	}
+	.tt-fires,
+	.tt-cron {
+		width: 100%;
+		margin: 0.5rem 0 0;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+	}
+	.tt-fires:empty,
+	.tt-cron:empty {
+		display: none;
+	}
+	.tt-fires :global(th),
+	.tt-fires :global(td),
+	.tt-cron :global(th),
+	.tt-cron :global(td) {
+		padding: 0.2rem 0.4rem;
+		border-bottom: 1px solid var(--sl-color-gray-6, var(--sl-color-gray-5));
+		text-align: start;
+		vertical-align: top;
+	}
+	.tt-fires :global(th),
+	.tt-cron :global(th) {
+		color: var(--sl-color-gray-3);
+		font-weight: 500;
+	}
+	.tt-fires :global(.tt-after) {
+		white-space: nowrap;
+	}
+	.tt-fires :global(.tt-more td) {
+		color: var(--sl-color-gray-3);
+		border-bottom: 0;
+	}
+	.tt-examples {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.tt-examples li {
+		margin: 0 0 0.3rem;
+	}
+	.tt-examples button {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		width: 100%;
+		padding: 0.3rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.tt-examples button[aria-current='true'] {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.tt-examples code {
+		font-size: 0.72rem;
+		overflow-wrap: anywhere;
+	}
+	.tt-note {
+		margin: 0 0 0.75rem;
+		padding: 0.5rem 0.75rem;
+		border-inline-start: 3px solid var(--fj-p);
+		color: var(--sl-color-gray-2);
+	}
+	.tt-note:empty {
+		display: none;
+	}
+</style>
