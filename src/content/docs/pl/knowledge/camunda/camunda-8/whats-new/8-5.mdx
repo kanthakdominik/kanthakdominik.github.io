@@ -31,7 +31,7 @@ W wersji 8.5 zaczyna się kilka długich wątków Camundy 8. Zadaniami użytkown
 
 ## Kompensacja
 
-Kompensacja pozwala procesowi wycofać pracę, którą już wykonał. Do zadania dołącza się <BpmnSymbol name="event-boundary-compensation" size={20} /> brzegowe zdarzenie kompensacji powiązane z czynnością kompensującą, a gdy proces dojdzie do wysyłającego zdarzenia kompensacji, silnik uruchamia czynności kompensujące zakończonych zadań w odwrotnej kolejności. To wzorzec sagi wyrażony w BPMN: zarezerwuj hotel, zarezerwuj lot, a jeśli płatność się nie uda, anuluj lot i hotel. Camunda 7 wspierała to od lat, więc 8.5 usunęła też jeden z powodów, dla których niektórych modeli nie dało się przenieść do Camundy 8 bez przeprojektowania. Desktop Modeler 5.22 dodał odpowiednie wsparcie modelowania.
+Kompensacja pozwala procesowi wycofać pracę, którą już wykonał. Do zadania dołącza się <BpmnSymbol name="event-boundary-compensation" size={20} /> brzegowe zdarzenie kompensacji powiązane z czynnością kompensującą, a gdy proces dojdzie do wysyłającego zdarzenia kompensacji, silnik uruchamia czynności kompensujące zadań, które już się zakończyły. Camunda 8 uruchamia je wszystkie naraz, bez określonej kolejności; gdy kolejność ma znaczenie, kolejne zdarzenia wysyłające, z których każde wskazuje jedną czynność, wykonują je po kolei. To wzorzec sagi wyrażony w BPMN: zarezerwuj hotel, zarezerwuj lot, a jeśli płatność się nie uda, anuluj lot i hotel. Camunda 7 wspierała to od lat, więc 8.5 usunęła też jeden z powodów, dla których niektórych modeli nie dało się przenieść do Camundy 8 bez przeprojektowania. Desktop Modeler 5.22 dodał odpowiednie wsparcie modelowania.
 
 ## Utrzymanie bez przestojów
 

@@ -31,7 +31,7 @@ Version 8.5 is where several long threads of Camunda 8 begin. User tasks started
 
 ## Compensation
 
-Compensation lets a process undo work that it has already completed. A task gets a <BpmnSymbol name="event-boundary-compensation" size={20} /> compensation boundary event attached to a compensation activity, and when a compensation throw event is reached, the engine runs the compensation activities of the tasks that completed, in reverse order. This is the saga pattern expressed in BPMN: book the hotel, book the flight, and if the payment fails, cancel the flight and the hotel. Camunda 7 had supported it for years, so 8.5 also removed one of the reasons why some models could not move to Camunda 8 without redesign. Desktop Modeler 5.22 added the matching modelling support.
+Compensation lets a process undo work that it has already completed. A task gets a <BpmnSymbol name="event-boundary-compensation" size={20} /> compensation boundary event attached to a compensation activity, and when a compensation throw event is reached, the engine runs the compensation activities of the tasks that have completed. Camunda 8 starts all of them at once, in no particular order; when the order matters, separate throw events that each name one activity run them one after another. This is the saga pattern expressed in BPMN: book the hotel, book the flight, and if the payment fails, cancel the flight and the hotel. Camunda 7 had supported it for years, so 8.5 also removed one of the reasons why some models could not move to Camunda 8 without redesign. Desktop Modeler 5.22 added the matching modelling support.
 
 ## Operating without downtime
 
