@@ -45,9 +45,9 @@ const t = pl
 			<div class="tq-options" role="group"></div>
 			<div class="tq-explain" aria-live="polite" hidden></div>
 			<div class="tq-nav">
-				<button type="button" data-nav="prev">{t.prev}</button>
-				<button type="button" data-nav="next">{t.next}</button>
-				<button type="button" data-nav="again" hidden>{t.again}</button>
+				<button type="button" class="pg-btn" data-nav="prev">{t.prev}</button>
+				<button type="button" class="pg-btn pg-btn--primary" data-nav="next">{t.next}</button>
+				<button type="button" class="pg-btn" data-nav="again" hidden>{t.again}</button>
 			</div>
 			<p class="tq-done" aria-live="polite"></p>
 		</div>
@@ -181,7 +181,8 @@ const t = pl
 	.tq {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		overflow: hidden;
 		background: var(--fj-card, var(--sl-color-bg));
 	}
@@ -190,7 +191,7 @@ const t = pl
 		align-items: center;
 		gap: 1rem;
 		padding: 0.5rem 0.9rem;
-		background: var(--sl-color-gray-6);
+		border-bottom: 1px solid var(--sl-color-gray-5);
 		font-size: var(--sl-text-sm);
 	}
 	.tq-dots {
@@ -281,20 +282,6 @@ const t = pl
 		display: flex;
 		gap: 0.5rem;
 		margin-top: 0.75rem;
-	}
-	.tq-nav button {
-		padding: 0.25rem 0.75rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		font: inherit;
-		font-size: var(--sl-text-sm);
-		cursor: pointer;
-	}
-	.tq-nav button:disabled {
-		opacity: 0.4;
-		cursor: default;
 	}
 	.tq-done {
 		margin: 0.6rem 0 0;

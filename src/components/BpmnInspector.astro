@@ -19,10 +19,11 @@ const t = pl
 			open: 'Otwórz plik .bpmn',
 			drop: 'Upuść plik .bpmn, żeby go otworzyć',
 			fit: 'Dopasuj',
-			svg: 'Pobierz SVG',
+			svg: 'SVG (wektor)',
 			hint: 'Kliknij element na diagramie, żeby zobaczyć jego szczegóły.',
 			tabElement: 'Element', tabInv: 'Spis procesu', tabVars: 'Zmienne',
-			find: 'Szukaj elementu…', png: 'PNG', full: 'Pełny ekran', link: 'Kopiuj link',
+			find: 'Szukaj elementu…', png: 'PNG (obraz)', full: 'Pełny ekran', link: 'Kopiuj link do tego modelu',
+			download: 'Pobierz', zoomIn: 'Powiększ', zoomOut: 'Pomniejsz', fitLong: 'Dopasuj diagram do okna',
 			local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.',
 		}
 	: {
@@ -30,45 +31,68 @@ const t = pl
 			open: 'Open a .bpmn file',
 			drop: 'Drop a .bpmn file to open it',
 			fit: 'Fit',
-			svg: 'Download SVG',
+			svg: 'SVG (vector)',
 			hint: 'Click an element in the diagram to see its details.',
 			tabElement: 'Element', tabInv: 'Process inventory', tabVars: 'Variables',
-			find: 'Find an element…', png: 'PNG', full: 'Full screen', link: 'Copy link',
+			find: 'Find an element…', png: 'PNG (image)', full: 'Full screen', link: 'Copy a link to this model',
+			download: 'Download', zoomIn: 'Zoom in', zoomOut: 'Zoom out', fitLong: 'Fit the diagram to the window',
 			local: 'The file is opened only in your browser and is never uploaded.',
 		};
+const icon = (d: string) =>
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const I = {
+	upload: icon('M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'),
+	search: icon('M11 4a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM20 20l-4-4'),
+	download: icon('M12 4v11M7 10l5 5 5-5M4 20h16'),
+	chevron: icon('M6 9l6 6 6-6'),
+	link: icon('M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'),
+	full: icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
+	plus: icon('M12 5v14M5 12h14'),
+	minus: icon('M5 12h14'),
+	fit: icon('M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 10h6v4H9z'),
+};
 ---
 
 <bpmn-inspector data-samples={JSON.stringify(samples)} data-lang={pl ? 'pl' : 'en'}>
 	<div class="bi not-content">
-		<div class="bi-bar">
+		<div class="bi-bar pg-bar">
 			<label class="bi-sample">
-				<span>{t.sample}</span>
-				<select>
+				<span class="sr-only">{t.sample}</span>
+				<select class="pg-select" title={t.sample}>
 					{samples.map((s, i) => <option value={i}>{s.label}</option>)}
 				</select>
 			</label>
-			<label class="bi-btn bi-file">
+			<label class="pg-btn pg-btn--primary bi-file" tabindex="0">
+				<Fragment set:html={I.upload} />
 				{t.open}
 				<input type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
 			</label>
 			<span class="bi-flavour" aria-live="polite"></span>
-			<span class="bi-find">
-				<input type="search" placeholder={t.find} aria-label={t.find} autocomplete="off" spellcheck="false" />
-				<ul class="bi-results" hidden></ul>
-			</span>
-			<span class="bi-actions">
-				<button type="button" class="bi-btn" data-action="fit">{t.fit}</button>
-				<button type="button" class="bi-btn" data-action="zoom-in" aria-label="Zoom in">+</button>
-				<button type="button" class="bi-btn" data-action="zoom-out" aria-label="Zoom out">−</button>
-				<button type="button" class="bi-btn" data-action="svg">{t.svg}</button>
-				<button type="button" class="bi-btn" data-action="png">{t.png}</button>
-				<button type="button" class="bi-btn" data-action="link">{t.link}</button>
-				<button type="button" class="bi-btn" data-action="full">{t.full}</button>
+			<span class="bi-tools">
+				<span class="bi-find">
+					<Fragment set:html={I.search} />
+					<input class="pg-input" type="search" placeholder={t.find} aria-label={t.find} autocomplete="off" spellcheck="false" />
+					<ul class="bi-results" hidden></ul>
+				</span>
+				<details class="bi-menu">
+					<summary class="pg-btn" title={t.download}><Fragment set:html={I.download} /><span class="bi-menu-label">{t.download}</span><Fragment set:html={I.chevron} /></summary>
+					<div class="bi-menu-list">
+						<button type="button" data-action="svg">{t.svg}</button>
+						<button type="button" data-action="png">{t.png}</button>
+					</div>
+				</details>
+				<button type="button" class="pg-btn pg-icon" data-action="link" aria-label={t.link} title={t.link}><Fragment set:html={I.link} /></button>
+				<button type="button" class="pg-btn pg-icon" data-action="full" aria-label={t.full} title={t.full}><Fragment set:html={I.full} /></button>
 			</span>
 		</div>
 		<div class="bi-main">
 			<div class="bi-canvas" style={`height: ${height}`} role="img" aria-label="BPMN diagram">
 				<div class="bi-drop">{t.drop}</div>
+				<div class="bi-zoom">
+					<button type="button" data-action="zoom-out" aria-label={t.zoomOut} title={t.zoomOut}><Fragment set:html={I.minus} /></button>
+					<button type="button" data-action="fit" aria-label={t.fitLong} title={t.fitLong}><Fragment set:html={I.fit} /></button>
+					<button type="button" data-action="zoom-in" aria-label={t.zoomIn} title={t.zoomIn}><Fragment set:html={I.plus} /></button>
+				</div>
 			</div>
 			<div class="bi-tabs" role="tablist">
 				<button type="button" role="tab" data-tab="element" aria-selected="true">{t.tabElement}</button>
@@ -213,6 +237,13 @@ const t = pl
 			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
 
 			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			const fileBtn = this.querySelector<HTMLElement>('.bi-file')!;
+			fileBtn.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					input.click();
+				}
+			});
 			input.addEventListener('change', () => {
 				if (input.files?.[0]) this.loadFile(input.files[0]);
 				input.value = '';
@@ -233,6 +264,7 @@ const t = pl
 			this.querySelectorAll<HTMLButtonElement>('button[data-action]').forEach((btn) => {
 				btn.addEventListener('click', async () => {
 					const a = btn.dataset.action;
+					btn.closest('details')?.removeAttribute('open');
 					if (a === 'fit') canvas.zoom('fit-viewport', 'auto');
 					if (a === 'zoom-in') canvas.zoom(canvas.zoom() * 1.2);
 					if (a === 'zoom-out') canvas.zoom(canvas.zoom() / 1.2);
@@ -606,40 +638,17 @@ const t = pl
 	.bi {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		background: var(--fj-card);
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		overflow: hidden;
 		font-size: var(--sl-text-sm);
 	}
-	.bi-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 0.75rem;
-		padding: 0.5rem 0.75rem;
-		background: var(--sl-color-gray-6);
-		border-bottom: 1px solid var(--sl-color-gray-5);
-	}
-	.bi-sample {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-	}
-	.bi-sample select,
-	.bi-btn {
-		padding: 0.15rem 0.5rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		font: inherit;
-		cursor: pointer;
-	}
-	.bi-file {
-		border-color: var(--fj-p);
-	}
 	.bi-flavour {
-		padding: 0.1rem 0.5rem;
+		padding: 0.25rem 0.65rem;
 		border-radius: 999px;
+		font-size: 0.78rem;
+		font-weight: 500;
 		background: var(--fj-a-low);
 		color: var(--fj-a-text);
 	}
@@ -655,17 +664,120 @@ const t = pl
 	.bi:fullscreen .bi-canvas {
 		height: 62vh !important;
 	}
+	/* Above the minimap (z-index 175), so the menus open over the canvas. */
+	.bi-bar {
+		position: relative;
+		z-index: 200;
+	}
+	.bi-sample select {
+		max-width: 20rem;
+	}
+	.bi-file input {
+		display: none;
+	}
+	.bi-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-inline-start: auto;
+	}
 	.bi-find {
 		position: relative;
+		display: flex;
+		align-items: center;
+	}
+	.bi-find > :global(svg) {
+		position: absolute;
+		left: 0.6rem;
+		width: 0.95rem;
+		height: 0.95rem;
+		color: var(--sl-color-gray-3);
+		pointer-events: none;
 	}
 	.bi-find input {
-		width: 12rem;
-		padding: 0.15rem 0.5rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
+		width: 13rem;
+		padding-inline-start: 2rem;
+	}
+	.bi-menu {
+		position: relative;
+	}
+	.bi-menu summary {
+		list-style: none;
+	}
+	.bi-menu summary::-webkit-details-marker {
+		display: none;
+	}
+	.bi-menu summary > :global(svg:last-child) {
+		width: 0.8rem;
+		height: 0.8rem;
+		margin-inline-start: -0.1rem;
+		opacity: 0.6;
+	}
+	.bi-menu[open] summary {
+		border-color: var(--fj-p);
+	}
+	.bi-menu-list {
+		position: absolute;
+		z-index: 20;
+		top: calc(100% + 0.3rem);
+		right: 0;
+		display: grid;
+		min-width: 10rem;
+		padding: 0.3rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background: var(--fj-card);
+		box-shadow: 0 8px 24px rgb(15 30 45 / 0.14);
+	}
+	.bi-menu-list button {
+		padding: 0.4rem 0.6rem;
+		border: 0;
+		border-radius: 0.35rem;
+		background: none;
 		color: var(--sl-color-white);
 		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bi-menu-list button:hover {
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	/* Zoom controls float on the (always white) canvas, so they use fixed light colours. */
+	.bi-zoom {
+		position: absolute;
+		z-index: 4;
+		left: 0.75rem;
+		bottom: 0.75rem;
+		display: flex;
+		border: 1px solid #d5dee8;
+		border-radius: 0.5rem;
+		background: #fff;
+		box-shadow: 0 2px 8px rgb(15 30 45 / 0.1);
+		overflow: hidden;
+	}
+	.bi-zoom button {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: #3b4a5a;
+		cursor: pointer;
+	}
+	.bi-zoom button + button {
+		border-inline-start: 1px solid #e6ecf2;
+	}
+	.bi-zoom button:hover {
+		background: #e4f1fc;
+		color: #1e6aa8;
+	}
+	.bi-zoom :global(svg) {
+		width: 1rem;
+		height: 1rem;
 	}
 	.bi-results {
 		position: absolute;
@@ -678,10 +790,10 @@ const t = pl
 		padding: 0.25rem;
 		overflow: auto;
 		list-style: none;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-bg);
-		box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background: var(--fj-card);
+		box-shadow: 0 8px 24px rgb(15 30 45 / 0.14);
 	}
 	.bi-results :global(button) {
 		display: flex;
@@ -704,19 +816,53 @@ const t = pl
 		color: var(--sl-color-gray-3);
 		font-size: 0.75rem;
 	}
-	/* Minimap: keep it light, like the canvas. */
+	/* Minimap: a small light card like the zoom controls; closed, it is a single map icon. */
 	.bi-canvas :global(.djs-minimap) {
+		top: 0.75rem;
+		right: 0.75rem;
+		border-color: #d5dee8;
+		border-radius: 0.5rem;
 		background: #fff;
-		border-color: #c9d6e2;
+		box-shadow: 0 2px 8px rgb(15 30 45 / 0.1);
+		color: #3b4a5a;
 	}
 	.bi-canvas :global(.djs-minimap .viewport-dom) {
 		border-color: #5ba8e6;
+		border-radius: 0.25rem;
 	}
-	.bi-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.375rem;
-		margin-inline-start: auto;
+	.bi-canvas :global(.djs-minimap .toggle) {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		padding: 0 !important;
+	}
+	.bi-canvas :global(.djs-minimap .toggle:hover) {
+		background: #e4f1fc;
+		color: #1e6aa8;
+	}
+	.bi-canvas :global(.djs-minimap .toggle::before) {
+		content: '';
+		width: 1rem;
+		height: 1rem;
+		background: currentColor;
+		-webkit-mask: var(--bi-map) center / contain no-repeat;
+		mask: var(--bi-map) center / contain no-repeat;
+	}
+	.bi-canvas :global(.djs-minimap.open .toggle) {
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: 0 0 0 0.4rem;
+		background: rgb(255 255 255 / 0.9);
+	}
+	.bi-canvas :global(.djs-minimap.open .toggle::before) {
+		--bi-map: var(--bi-close);
+		width: 0.8rem;
+		height: 0.8rem;
+	}
+	.bi-canvas {
+		--bi-map: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='round'%3E%3Cpath d='M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14'/%3E%3C/svg%3E");
+		--bi-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
 	}
 	.bi-main {
 		display: grid;
@@ -785,7 +931,6 @@ const t = pl
 	}
 	.bi-pane {
 		padding: 0.5rem 1rem 0.75rem;
-		background: var(--sl-color-bg);
 		max-height: 18rem;
 		overflow: auto;
 	}

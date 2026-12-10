@@ -24,16 +24,16 @@ const t = pl
 
 <bpmn-modeler data-lang={pl ? 'pl' : 'en'}>
 	<div class="bm not-content">
-		<div class="bm-bar">
-			<button type="button" class="bm-new">{t.newDiagram}</button>
-			<button type="button" class="bm-open">{t.open}</button>
+		<div class="bm-bar pg-bar">
+			<button type="button" class="pg-btn bm-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7l-4-4zM14 3v4h4M12 11v6M9 14h6"/></svg><span class="bm-new-label">{t.newDiagram}</span></button>
+			<button type="button" class="pg-btn pg-btn--primary bm-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>{t.open}</button>
 			<input type="file" accept=".bpmn,.xml" hidden />
 			<span class="bm-sep"></span>
-			<button type="button" class="bm-dl-bpmn">{t.bpmn}</button>
-			<button type="button" class="bm-dl-svg">{t.svg}</button>
+			<button type="button" class="pg-btn bm-dl-bpmn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>{t.bpmn}</button>
+			<button type="button" class="pg-btn bm-dl-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>{t.svg}</button>
 			<span class="bm-sep"></span>
-			<button type="button" class="bm-lint-toggle" aria-pressed="true">{t.check} <span class="bm-count">0</span></button>
-			<button type="button" class="bm-full">{t.full}</button>
+			<button type="button" class="pg-btn bm-lint-toggle" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM8 12l3 3 5-6"/></svg>{t.check} <span class="bm-count">0</span></button>
+			<button type="button" class="pg-btn pg-icon bm-full" aria-label={t.full} title={t.full}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 			<span class="bm-status" aria-live="polite"></span>
 		</div>
 		<div class="bm-body">
@@ -142,21 +142,22 @@ const t = pl
 			});
 
 			const newBtn = this.querySelector<HTMLButtonElement>('.bm-new')!;
-			const newLabel = newBtn.textContent!;
+			const newText = newBtn.querySelector('.bm-new-label')!;
+			const newLabel = newText.textContent!;
 			newBtn.addEventListener('click', async () => {
 				// A second click within a few seconds confirms, so a draft is never lost by one stray click.
 				if (!newBtn.dataset.armed) {
 					newBtn.dataset.armed = '1';
-					newBtn.textContent = L.confirm;
+					newText.textContent = L.confirm;
 					this.confirmTimer = window.setTimeout(() => {
 						delete newBtn.dataset.armed;
-						newBtn.textContent = newLabel;
+						newText.textContent = newLabel;
 					}, 4000);
 					return;
 				}
 				clearTimeout(this.confirmTimer);
 				delete newBtn.dataset.armed;
-				newBtn.textContent = newLabel;
+				newText.textContent = newLabel;
 				localStorage.removeItem(KEY);
 				await this.open(starter(this.lang));
 				this.status('');
@@ -280,7 +281,8 @@ const t = pl
 	.bm {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		background: var(--fj-card, var(--sl-color-bg));
 		font-size: var(--sl-text-sm);
 		overflow: hidden;
@@ -297,26 +299,6 @@ const t = pl
 	}
 	.bm:fullscreen .bm-canvas {
 		height: 100% !important;
-	}
-	.bm-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.5rem 0.75rem;
-		border-bottom: 1px solid var(--sl-color-gray-5);
-	}
-	.bm-bar button {
-		padding: 0.25rem 0.6rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-bg);
-		color: var(--sl-color-gray-2);
-		font: inherit;
-		cursor: pointer;
-	}
-	.bm-bar button:hover {
-		border-color: var(--fj-p);
 	}
 	.bm-bar button[data-armed] {
 		border-color: var(--fj-b);

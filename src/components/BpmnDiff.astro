@@ -20,12 +20,12 @@ const t = pl
 
 <bpmn-diff data-pairs={JSON.stringify(pairs)} data-lang={pl ? 'pl' : 'en'}>
 	<div class="bd not-content">
-		<div class="bd-bar">
+		<div class="bd-bar pg-bar">
 			<label class="bd-sample">
-				<span>{t.sample}</span>
-				<select>{pairs.map((p, i) => <option value={i}>{p.label}</option>)}</select>
+				<span class="sr-only">{t.sample}</span>
+				<select class="pg-select" title={t.sample}>{pairs.map((p, i) => <option value={i}>{p.label}</option>)}</select>
 			</label>
-			<button type="button" class="bd-btn bd-swap">{t.swap}</button>
+			<button type="button" class="pg-btn bd-swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>{t.swap}</button>
 			<span class="bd-summary" aria-live="polite"></span>
 		</div>
 		<div class="bd-sides">
@@ -34,7 +34,7 @@ const t = pl
 					<div class="bd-side-head">
 						<span class="bd-side-label">{t[side]}</span>
 						<span class="bd-file"></span>
-						<label class="bd-btn">
+						<label class="pg-btn bd-open">
 							{t.open}
 							<input type="file" accept=".bpmn,.xml" hidden />
 						</label>
@@ -205,33 +205,21 @@ const t = pl
 	.bd {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		background: var(--fj-card);
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		overflow: hidden;
 		font-size: var(--sl-text-sm);
-	}
-	.bd-bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 0.75rem;
-		padding: 0.5rem 0.75rem;
-		background: var(--sl-color-gray-6);
-		border-bottom: 1px solid var(--sl-color-gray-5);
 	}
 	.bd-sample {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
 	}
-	.bd-sample select,
-	.bd-btn {
-		padding: 0.15rem 0.5rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		font: inherit;
-		cursor: pointer;
+	.bd-side-head .bd-open {
+		height: 1.75rem;
+		padding: 0 0.6rem;
+		font-size: 0.8rem;
 	}
 	.bd-summary {
 		margin-inline-start: auto;
@@ -253,7 +241,7 @@ const t = pl
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.35rem 0.75rem;
+		padding: 0.45rem 0.75rem;
 		border-bottom: 1px solid var(--sl-color-gray-5);
 	}
 	.bd-side-label {

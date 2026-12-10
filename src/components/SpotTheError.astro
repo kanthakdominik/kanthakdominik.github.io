@@ -42,10 +42,10 @@ const t = pl
 			<p class="se-feedback" aria-live="polite"></p>
 			<div class="se-explain" hidden></div>
 			<div class="se-nav">
-				<button type="button" data-nav="prev">{t.prev}</button>
-				<button type="button" data-nav="give">{t.give}</button>
-				<button type="button" data-nav="fixed" hidden>{t.showFixed}</button>
-				<button type="button" data-nav="next">{t.next}</button>
+				<button type="button" class="pg-btn" data-nav="prev">{t.prev}</button>
+				<button type="button" class="pg-btn" data-nav="give">{t.give}</button>
+				<button type="button" class="pg-btn" data-nav="fixed" hidden>{t.showFixed}</button>
+				<button type="button" class="pg-btn pg-btn--primary" data-nav="next">{t.next}</button>
 			</div>
 		</div>
 	</div>
@@ -198,7 +198,8 @@ const t = pl
 	.se {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		overflow: hidden;
 		background: var(--fj-card, var(--sl-color-bg));
 	}
@@ -207,7 +208,7 @@ const t = pl
 		align-items: center;
 		gap: 1rem;
 		padding: 0.5rem 0.9rem;
-		background: var(--sl-color-gray-6);
+		border-bottom: 1px solid var(--sl-color-gray-5);
 		font-size: var(--sl-text-sm);
 	}
 	.se-title {
@@ -265,21 +266,7 @@ const t = pl
 		gap: 0.5rem;
 		margin-top: 0.75rem;
 	}
-	.se-nav button {
-		padding: 0.25rem 0.75rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		font: inherit;
-		font-size: var(--sl-text-sm);
-		cursor: pointer;
-	}
 	.se-nav button[data-nav='fixed'] {
 		border-color: var(--fj-a);
-	}
-	.se-nav button:disabled {
-		opacity: 0.4;
-		cursor: default;
 	}
 </style>

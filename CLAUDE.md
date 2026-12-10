@@ -195,6 +195,11 @@ Interactive tools run client-side only (no backend):
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.
+Controls use the shared classes from `src/styles/theme.css` (`.pg-bar`, `.pg-btn`, `.pg-btn--primary`,
+`.pg-icon`, `.pg-group`, `.pg-select`, `.pg-input`): calm, rounded, card background, inline SVG icons
+(stroke `currentColor`, 1.75). Do not style a tool's own buttons (no black boxy buttons, no grey toolbars:
+Dominik found that look "like Windows 98"). Controls drawn on the white canvas (zoom, minimap, bpmn-js palette,
+token simulation) are white cards with a soft shadow; theme.css styles the bpmn-js ones globally.
 
 ## Page design and layout
 

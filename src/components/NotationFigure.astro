@@ -21,7 +21,7 @@ const { src, title } = Astro.props;
 	</div>
 	<figcaption class="notation-caption">
 		<span>{title}</span>
-		<a href={src} download>.svg</a>
+		<a class="pg-btn notation-dl" href={src} download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>.svg</a>
 	</figcaption>
 </figure>
 
@@ -29,7 +29,9 @@ const { src, title } = Astro.props;
 	.notation-figure {
 		margin: 1.5rem 0;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		background: var(--fj-card);
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		overflow: hidden;
 	}
 	.notation-canvas {
@@ -48,16 +50,10 @@ const { src, title } = Astro.props;
 		gap: 0.75rem;
 		flex-wrap: wrap;
 		padding: 0.5rem 0.75rem;
-		background: var(--sl-color-gray-6);
+		border-top: 1px solid var(--sl-color-gray-5);
 		font-size: var(--sl-text-sm);
 	}
-	.notation-caption a {
+	.notation-dl {
 		margin-inline-start: auto;
-		padding: 0.125rem 0.5rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-black);
-		color: var(--sl-color-white);
-		text-decoration: none;
 	}
 </style>

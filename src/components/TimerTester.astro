@@ -42,7 +42,7 @@ const uid = Math.random().toString(36).slice(2, 8);
 				<div class="tt-row">
 					<label>
 						<span class="tt-label">{t.element}</span>
-						<select class="tt-element">
+						<select class="pg-select tt-element">
 							<option value="start">{t.start}</option>
 							<option value="intermediate">{t.intermediate}</option>
 							<option value="boundary">{t.boundary}</option>
@@ -52,14 +52,14 @@ const uid = Math.random().toString(36).slice(2, 8);
 					<label>
 						<span class="tt-label">{t.from}</span>
 						<span class="tt-from-wrap">
-							<input class="tt-from" type="datetime-local" step="1" />
-							<button type="button" class="tt-now">{t.now}</button>
+							<input class="pg-input tt-from" type="datetime-local" step="1" />
+							<button type="button" class="pg-btn tt-now">{t.now}</button>
 						</span>
 					</label>
 				</div>
 				<p class="tt-hint">{t.fromHint}</p>
 				<label for={`tt-value-${uid}`} class="tt-label">{t.value}</label>
-				<input id={`tt-value-${uid}`} class="tt-value" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+				<input id={`tt-value-${uid}`} class="pg-input tt-value" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
 				<div class="tt-result" aria-live="polite">
 					<div class="tt-head"><span class="tt-kind"></span><span class="tt-summary"></span></div>
 					<ul class="tt-notes"></ul>
@@ -330,7 +330,8 @@ const uid = Math.random().toString(36).slice(2, 8);
 		margin: 1.5rem 0;
 		padding: 1rem;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.5rem;
+		border-radius: 0.75rem;
+		box-shadow: 0 1px 3px rgb(15 30 45 / 0.06);
 		background: var(--fj-card, var(--sl-color-bg));
 		font-size: var(--sl-text-sm);
 	}
@@ -370,21 +371,9 @@ const uid = Math.random().toString(36).slice(2, 8);
 		display: flex;
 		gap: 0.35rem;
 	}
-	.tt select,
-	.tt input,
-	.tt-now {
-		padding: 0.3rem 0.5rem;
-		border: 1px solid var(--sl-color-gray-4);
-		border-radius: 0.25rem;
-		background: var(--sl-color-bg);
-		color: var(--sl-color-white);
-		font: inherit;
-	}
-	.tt-now {
-		cursor: pointer;
-	}
-	.tt-value {
+	.tt .tt-value {
 		width: 100%;
+		height: 2.5rem;
 		font-family: var(--__sl-font-mono, ui-monospace, monospace) !important;
 		font-size: 1rem !important;
 	}
@@ -511,15 +500,16 @@ const uid = Math.random().toString(36).slice(2, 8);
 		flex-direction: column;
 		gap: 0.1rem;
 		width: 100%;
-		padding: 0.3rem 0.5rem;
+		padding: 0.4rem 0.6rem;
 		border: 1px solid var(--sl-color-gray-5);
-		border-radius: 0.25rem;
-		background: var(--sl-color-bg);
+		border-radius: 0.5rem;
+		background: var(--fj-card);
 		color: var(--sl-color-gray-2);
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
 	}
+	.tt-examples button:hover,
 	.tt-examples button[aria-current='true'] {
 		border-color: var(--fj-p);
 		background: var(--fj-p-low);
