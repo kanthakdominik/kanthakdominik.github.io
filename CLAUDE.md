@@ -164,7 +164,9 @@ Interactive tools run client-side only (no backend):
 
 - BPMN viewer: bpmn-js. `BpmnViewer.astro` embeds a diagram on any page; the playground page uses
   `BpmnInspector.astro` (samples, own file by button or drag and drop, click an element to see its BPMN
-  settings, `zeebe:`/`camunda:` settings and its XML cut from the original file, SVG download).
+  settings, `zeebe:`/`camunda:` settings and its XML cut from the original file, SVG download; tabs "Process
+  inventory" and "Variables" built by `src/lib/bpmn-inventory.ts`: job types/delegates, user tasks, messages, errors,
+  timers, calls, and a writes/reads map of variables, highlighted on the diagram).
   Samples for the playground live in `public/diagrams/playground/`.
 - DMN viewer: dmn-js (done, `DmnViewer.astro`: samples, own file, a row of buttons for the DRD and every
   decision). Sample `public/diagrams/playground/order-pricing(-pl).dmn` (Unique and First tables, literal expression).

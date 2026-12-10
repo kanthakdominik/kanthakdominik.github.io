@@ -21,6 +21,7 @@ const t = pl
 			fit: 'Dopasuj',
 			svg: 'Pobierz SVG',
 			hint: 'Kliknij element na diagramie, żeby zobaczyć jego szczegóły.',
+			tabElement: 'Element', tabInv: 'Spis procesu', tabVars: 'Zmienne',
 			local: 'Plik jest otwierany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.',
 		}
 	: {
@@ -30,6 +31,7 @@ const t = pl
 			fit: 'Fit',
 			svg: 'Download SVG',
 			hint: 'Click an element in the diagram to see its details.',
+			tabElement: 'Element', tabInv: 'Process inventory', tabVars: 'Variables',
 			local: 'The file is opened only in your browser and is never uploaded.',
 		};
 ---
@@ -59,9 +61,16 @@ const t = pl
 			<div class="bi-canvas" style={`height: ${height}`} role="img" aria-label="BPMN diagram">
 				<div class="bi-drop">{t.drop}</div>
 			</div>
-			<aside class="bi-panel" aria-live="polite">
+			<div class="bi-tabs" role="tablist">
+				<button type="button" role="tab" data-tab="element" aria-selected="true">{t.tabElement}</button>
+				<button type="button" role="tab" data-tab="inv" aria-selected="false">{t.tabInv} <span class="bi-n" data-n="inv"></span></button>
+				<button type="button" role="tab" data-tab="vars" aria-selected="false">{t.tabVars} <span class="bi-n" data-n="vars"></span></button>
+			</div>
+			<aside class="bi-panel" data-pane="element" aria-live="polite">
 				<p class="bi-hint">{t.hint}</p>
 			</aside>
+			<div class="bi-pane" data-pane="inv" hidden></div>
+			<div class="bi-pane" data-pane="vars" hidden></div>
 		</div>
 		<p class="bi-summary"></p>
 		<p class="bi-local">{t.local}</p>
@@ -72,6 +81,7 @@ const t = pl
 	import 'bpmn-js/dist/assets/diagram-js.css';
 	import 'bpmn-js/dist/assets/bpmn-js.css';
 	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+	import { buildInventory, type Inventory } from '../lib/bpmn-inventory';
 
 	const TEXT = {
 		en: {
@@ -84,6 +94,20 @@ const t = pl
 			attached: 'Attached to', interrupting: 'Interrupting', yes: 'yes', no: 'no', called: 'Called process',
 			multi: 'Multi-instance', sequential: 'sequential', parallel: 'parallel', loop: 'Loop', script: 'Script',
 			failed: 'Could not open the diagram',
+			inv: {
+				jobs: 'Implementations: job types and code', userTasks: 'User tasks', messages: 'Messages', signals: 'Errors, escalations and signals', timers: 'Timers', calls: 'Called processes and decisions',
+				impl: 'Implementation', kind: 'Kind', elements: 'Elements', retries: 'Retries', element: 'Element', assignee: 'Assignee', candidates: 'Candidates', form: 'Form', due: 'Due date',
+				message: 'Message', key: 'Correlation key', waiting: 'Waiting', sending: 'Sending', nameCol: 'Name', code: 'Code', thrown: 'Thrown by', caught: 'Caught by', value: 'Value', target: 'Target', details: 'Details',
+				kinds: { jobType: 'job type', class: 'Java class', delegateExpression: 'delegate expression', expression: 'expression', topic: 'external task topic', connector: 'connector', error: 'error', escalation: 'escalation', signal: 'signal', timeDate: 'date', timeDuration: 'duration', timeCycle: 'cycle', none: 'no value', process: 'process', decision: 'decision' } as Record<string, string>,
+				any: 'any (catch-all)', empty: 'This model has no tasks, messages, errors, timers or calls to list.', noKey: 'none in the model',
+				intro: 'Everything the model asks someone to build or configure. Click a name to find the element in the diagram.',
+			},
+			vars: {
+				variable: 'Variable', writes: 'Written by', reads: 'Read by', note: 'Note',
+				local: 'local to the element', outside: 'not set in the model: comes from the start of the instance, a message or a job worker', unused: 'not read in the model',
+				empty: 'The model does not mention any variables in its expressions or mappings.',
+				intro: 'Where the model itself writes and reads each variable: mappings, conditions, result variables, multi-instance, correlation keys and assignments. Job workers and connectors can read and write any variable, which the model does not show. Click a variable to see its writers (green) and readers (blue) in the diagram.',
+			},
 		},
 		pl: {
 			type: 'Typ', id: 'Id', name: 'Nazwa', noName: '(bez nazwy)', doc: 'Dokumentacja',
@@ -95,6 +119,20 @@ const t = pl
 			attached: 'Przypięte do', interrupting: 'Przerywające', yes: 'tak', no: 'nie', called: 'Wywoływany proces',
 			multi: 'Wiele instancji', sequential: 'sekwencyjnie', parallel: 'równolegle', loop: 'Pętla', script: 'Skrypt',
 			failed: 'Nie udało się otworzyć diagramu',
+			inv: {
+				jobs: 'Implementacje: typy jobów i kod', userTasks: 'Zadania użytkownika', messages: 'Komunikaty', signals: 'Błędy, eskalacje i sygnały', timers: 'Timery', calls: 'Wywoływane procesy i decyzje',
+				impl: 'Implementacja', kind: 'Rodzaj', elements: 'Elementy', retries: 'Ponowienia', element: 'Element', assignee: 'Wykonawca', candidates: 'Kandydaci', form: 'Formularz', due: 'Termin',
+				message: 'Komunikat', key: 'Klucz korelacji', waiting: 'Czekają', sending: 'Wysyłają', nameCol: 'Nazwa', code: 'Kod', thrown: 'Rzucają', caught: 'Łapią', value: 'Wartość', target: 'Cel', details: 'Szczegóły',
+				kinds: { jobType: 'typ joba', class: 'klasa Javy', delegateExpression: 'wyrażenie delegata', expression: 'wyrażenie', topic: 'temat external task', connector: 'konektor', error: 'błąd', escalation: 'eskalacja', signal: 'sygnał', timeDate: 'data', timeDuration: 'czas trwania', timeCycle: 'cykl', none: 'brak wartości', process: 'proces', decision: 'decyzja' } as Record<string, string>,
+				any: 'dowolny (łapie wszystko)', empty: 'W tym modelu nie ma zadań, komunikatów, błędów, timerów ani wywołań do wypisania.', noKey: 'brak w modelu',
+				intro: 'Wszystko, co model każe komuś zbudować albo skonfigurować. Kliknij nazwę, żeby znaleźć element na diagramie.',
+			},
+			vars: {
+				variable: 'Zmienna', writes: 'Zapisują', reads: 'Czytają', note: 'Uwaga',
+				local: 'lokalna dla elementu', outside: 'nie jest ustawiana w modelu: przychodzi ze startu instancji, z komunikatu albo od job workera', unused: 'nie jest czytana w modelu',
+				empty: 'Model nie wspomina żadnych zmiennych w swoich wyrażeniach ani mapowaniach.',
+				intro: 'Gdzie sam model zapisuje i czyta każdą zmienną: mapowania, warunki, zmienne wynikowe, wiele instancji, klucze korelacji i przypisania. Job workery i konektory mogą czytać i zapisywać dowolne zmienne, czego model nie pokazuje. Kliknij zmienną, żeby zobaczyć na diagramie, kto ją zapisuje (zielone) i kto czyta (niebieskie).',
+			},
 		},
 	};
 
@@ -123,6 +161,8 @@ const t = pl
 		private groups = GROUPS_EN;
 		private hint = '';
 		private doc: Document | null = null;
+		private inv: Inventory | null = null;
+		private marked: [string, string][] = [];
 
 		async connectedCallback() {
 			const lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
@@ -172,6 +212,20 @@ const t = pl
 				});
 			});
 
+			this.querySelectorAll<HTMLButtonElement>('.bi-tabs button').forEach((b) => b.addEventListener('click', () => this.tab(b.dataset.tab!)));
+			for (const pane of this.querySelectorAll<HTMLElement>('.bi-pane')) {
+				pane.addEventListener('click', (e) => {
+					const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-ids],[data-var]');
+					if (!btn) return;
+					pane.querySelectorAll('.bi-on').forEach((x) => x.classList.remove('bi-on'));
+					btn.classList.add('bi-on');
+					if (btn.dataset.var) {
+						const v = this.inv?.variables.find((x) => x.name === btn.dataset.var);
+						if (v) this.mark([...v.writes.map((id) => [id, 'bi-w'] as [string, string]), ...v.reads.filter((id) => !v.writes.includes(id)).map((id) => [id, 'bi-r'] as [string, string])]);
+					} else this.mark(btn.dataset.ids!.split(',').map((id) => [id, 'bi-hl']));
+				});
+			}
+
 			let selected: string | null = null;
 			const eventBus = this.viewer.get('eventBus');
 			eventBus.on('import.done', () => (selected = null));
@@ -185,6 +239,8 @@ const t = pl
 				}
 				selected = el.id;
 				canvas.addMarker(el.id, 'bi-selected');
+				this.mark([]);
+				this.tab('element');
 				this.showElement(el.businessObject);
 			});
 
@@ -225,6 +281,88 @@ const t = pl
 			this.querySelector('.bi-flavour')!.textContent = flavour;
 			this.showHint();
 			this.summarise();
+			this.marked = [];
+			try {
+				this.inv = buildInventory(xml);
+			} catch {
+				this.inv = null;
+			}
+			this.renderInventory();
+			this.renderVariables();
+		}
+
+		private tab(name: string) {
+			this.querySelectorAll<HTMLButtonElement>('.bi-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+			this.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== name));
+		}
+
+		/** Highlight elements on the canvas, replacing the previous highlight, and bring the first into view. */
+		private mark(list: [string, string][]) {
+			const canvas = this.viewer.get('canvas');
+			const reg = this.viewer.get('elementRegistry');
+			for (const [id, cls] of this.marked) if (reg.get(id)) canvas.removeMarker(id, cls);
+			this.marked = list.filter(([id]) => reg.get(id));
+			for (const [id, cls] of this.marked) canvas.addMarker(id, cls);
+			if (this.marked[0]) {
+				canvas.scrollToElement(reg.get(this.marked[0][0]), { top: 60, bottom: 60, left: 60, right: 60 });
+				// The lists sit under the diagram; make sure the highlighted part is on screen.
+				const box = this.querySelector<HTMLElement>('.bi-canvas')!.getBoundingClientRect();
+				if (box.top < 0 || box.bottom > window.innerHeight) this.querySelector('.bi-canvas')!.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+			}
+		}
+
+		private chips(ids: string[]) {
+			if (!ids.length) return '<span class="bi-muted">–</span>';
+			const names = this.inv!.names;
+			return ids.map((id) => `<button type="button" class="bi-chip" data-ids="${esc(id)}">${esc(names[id] ?? id)}</button>`).join(' ');
+		}
+
+		private table(title: string, head: string[], rows: string[][]) {
+			if (!rows.length) return '';
+			return `<h4>${esc(title)}</h4><div class="bi-scroll"><table class="bi-table"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
+				.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)
+				.join('')}</tbody></table></div>`;
+		}
+
+		private renderInventory() {
+			const pane = this.querySelector<HTMLElement>('[data-pane="inv"]')!;
+			const T = this.t.inv;
+			const inv = this.inv;
+			const count = this.querySelector('[data-n="inv"]')!;
+			if (!inv) {
+				pane.innerHTML = '';
+				count.textContent = '';
+				return;
+			}
+			const code = (x?: string) => (x ? `<code>${esc(x)}</code>` : '<span class="bi-muted">–</span>');
+			const k = (x: string) => esc(T.kinds[x] ?? x);
+			const parts = [
+				this.table(T.jobs, [T.impl, T.kind, T.elements, T.retries], inv.jobs.map((j) => [code(j.impl), k(j.kind), this.chips(j.ids), code(j.retries)])),
+				this.table(T.userTasks, [T.element, T.assignee, T.candidates, T.form, T.due], inv.userTasks.map((u) => [this.chips([u.id]), code(u.assignee), code(u.candidates), code(u.form), code(u.due)])),
+				this.table(T.messages, [T.message, T.key, T.waiting, T.sending], inv.messages.map((m) => [esc(m.name), m.key ? code(m.key) : `<span class="bi-muted">${esc(T.noKey)}</span>`, this.chips(m.catchers), this.chips(m.throwers)])),
+				this.table(T.signals, [T.kind, T.nameCol, T.code, T.thrown, T.caught], inv.signals.map((x) => [k(x.kind), x.name === '*' ? `<span class="bi-muted">${esc(T.any)}</span>` : esc(x.name), code(x.code), this.chips(x.throwers), this.chips(x.catchers)])),
+				this.table(T.timers, [T.element, T.kind, T.value], inv.timers.map((x) => [this.chips([x.id]), k(x.kind), code(x.value)])),
+				this.table(T.calls, [T.element, T.kind, T.target, T.details], inv.calls.map((c) => [this.chips([c.id]), k(c.kind), code(c.target), code(c.detail)])),
+			].filter(Boolean);
+			const n = inv.jobs.length + inv.userTasks.length + inv.messages.length + inv.signals.length + inv.timers.length + inv.calls.length;
+			count.textContent = n ? String(n) : '';
+			pane.innerHTML = parts.length ? `<p class="bi-muted">${esc(T.intro)}</p>${parts.join('')}` : `<p class="bi-muted">${esc(T.empty)}</p>`;
+		}
+
+		private renderVariables() {
+			const pane = this.querySelector<HTMLElement>('[data-pane="vars"]')!;
+			const T = this.t.vars;
+			const vars = this.inv?.variables ?? [];
+			this.querySelector('[data-n="vars"]')!.textContent = vars.length ? String(vars.length) : '';
+			if (!vars.length) {
+				pane.innerHTML = `<p class="bi-muted">${esc(T.empty)}</p>`;
+				return;
+			}
+			const rows = vars.map((v) => {
+				const note = v.local ? T.local : !v.writes.length ? T.outside : !v.reads.length ? T.unused : '';
+				return [`<button type="button" class="bi-chip bi-var" data-var="${esc(v.name)}"><code>${esc(v.name)}</code></button>`, this.chips(v.writes), this.chips(v.reads), note ? `<span class="bi-muted">${esc(note)}</span>` : ''];
+			});
+			pane.innerHTML = `<p class="bi-muted">${esc(T.intro)}</p>${this.table('', [T.variable, T.writes, T.reads, T.note], rows).replace('<h4></h4>', '')}`;
 		}
 
 		private showHint() {
@@ -412,10 +550,118 @@ const t = pl
 		stroke: #5ba8e6 !important;
 		stroke-width: 3px !important;
 	}
+	.bi-tabs {
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.4rem 0.75rem 0;
+		border-top: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-bg);
+	}
+	.bi-tabs button {
+		padding: 0.3rem 0.75rem;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.bi-tabs button[aria-selected='true'] {
+		border-bottom-color: var(--fj-p);
+		color: var(--sl-color-white);
+	}
+	.bi-n:not(:empty) {
+		display: inline-block;
+		min-width: 1.4em;
+		padding: 0 0.3em;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-2);
+		font-size: 0.72rem;
+		text-align: center;
+	}
+	.bi-pane {
+		padding: 0.5rem 1rem 0.75rem;
+		background: var(--sl-color-bg);
+		max-height: 18rem;
+		overflow: auto;
+	}
+	.bi-pane :global(p) {
+		margin: 0.25rem 0 0.5rem;
+	}
+	.bi-pane :global(h4) {
+		margin: 0.9rem 0 0.35rem;
+		padding-bottom: 0.2rem;
+		border-bottom: 2px solid var(--fj-a);
+		font-size: var(--sl-text-sm);
+		width: fit-content;
+	}
+	.bi-pane :global(.bi-scroll) {
+		overflow-x: auto;
+	}
+	.bi-pane :global(.bi-table) {
+		width: 100%;
+		margin: 0;
+		border-collapse: collapse;
+		font-size: 0.8rem;
+	}
+	.bi-pane :global(th),
+	.bi-pane :global(td) {
+		padding: 0.25rem 0.4rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		text-align: start;
+		vertical-align: top;
+	}
+	.bi-pane :global(th) {
+		color: var(--sl-color-gray-3);
+		font-weight: 500;
+	}
+	.bi-pane :global(code) {
+		font-size: 0.76rem;
+		overflow-wrap: anywhere;
+	}
+	.bi-pane :global(.bi-muted) {
+		color: var(--sl-color-gray-3);
+	}
+	.bi-pane :global(.bi-chip) {
+		display: inline-block;
+		white-space: nowrap;
+		margin: 0 0.15rem 0.15rem 0;
+		padding: 0.05rem 0.45rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		font-size: 0.78rem;
+		cursor: pointer;
+	}
+	.bi-pane :global(.bi-chip:hover),
+	.bi-pane :global(.bi-chip.bi-on) {
+		border-color: var(--fj-p);
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.bi-pane :global(.bi-var) {
+		border-radius: 0.25rem;
+	}
+	.bi-pane :global(.bi-var code) {
+		overflow-wrap: normal;
+	}
+	.bi-canvas :global(.bi-hl .djs-visual > :nth-child(1)),
+	.bi-canvas :global(.bi-r .djs-visual > :nth-child(1)) {
+		stroke: #5ba8e6 !important;
+		stroke-width: 3px !important;
+		fill: #e8f2fb !important;
+	}
+	.bi-canvas :global(.bi-w .djs-visual > :nth-child(1)) {
+		stroke: #5ec2af !important;
+		stroke-width: 3px !important;
+		fill: #e2f5f1 !important;
+	}
 	.bi-panel {
 		min-height: 6rem;
 		padding: 0.75rem 1rem;
-		border-top: 1px solid var(--sl-color-gray-5);
 		background: var(--sl-color-bg);
 	}
 	.bi-panel :global(h4) {

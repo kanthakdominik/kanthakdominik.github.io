@@ -1,6 +1,6 @@
 ---
 title: Przeglądarka BPMN
-description: Otwórz przykład albo własny plik .bpmn, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację Camundy 8 lub Camundy 7 oraz jego XML.
+description: Otwórz przykład albo własny plik .bpmn, kliknij element, żeby zobaczyć jego ustawienia i XML, i wypisz wszystkie typy jobów, zadania użytkownika, komunikaty, timery i zmienne modelu.
 sidebar:
   order: 1
 ---
@@ -9,13 +9,14 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnInspector from '../../../../components/BpmnInspector.astro';
 import Rule from '../../../../components/Rule.astro';
 
-Plik BPMN ma dwie twarze. Jedna to diagram, o którym rozmawiają ludzie, a druga to XML, który wykonuje silnik. Zwykle widać tylko pierwszą, a druga chowa się w panelu właściwości modelera, który trzeba zainstalować. Ta przeglądarka pokazuje obie obok siebie. Wybierz jeden z przykładów albo otwórz własny plik, a potem kliknij dowolny element: panel po prawej powie, czym ten element jest w pojęciach BPMN, jakie ustawienia odczytuje z niego silnik Camundy i jak wygląda jego XML.
+Plik BPMN ma dwie twarze. Jedna to diagram, o którym rozmawiają ludzie, a druga to XML, który wykonuje silnik. Zwykle widać tylko pierwszą, a druga chowa się w panelu właściwości modelera, który trzeba zainstalować. Ta przeglądarka pokazuje obie obok siebie. Wybierz jeden z przykładów albo otwórz własny plik, a potem kliknij dowolny element: panel pod diagramem powie, czym ten element jest w pojęciach BPMN, jakie ustawienia odczytuje z niego silnik Camundy i jak wygląda jego XML.
 
 Przeglądarka jest zbudowana na [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), tej samej bibliotece, która rysuje diagramy w Camunda Modelerze. Wszystko dzieje się w twojej przeglądarce: otwarty plik jest czytany lokalnie i nigdzie nie jest wysyłany.
 
 <BpmnInspector samples={[
 	{ label: 'Camunda 8: realizacja zamówienia', src: '/diagrams/playground/order-c8-pl.bpmn' },
 	{ label: 'Camunda 7: zamówienie z krokami asynchronicznymi', src: '/diagrams/camunda/c7-transactions-pl.bpmn' },
+	{ label: 'Camunda 7: zamówienie z delegatami, formularzami i listenerami', src: '/diagrams/playground/c7-order-pl.bpmn' },
 	{ label: 'Czysty BPMN: rozliczenie szkody', src: '/diagrams/bpmn/exclusive-gateway-pl.bpmn' },
 ]} />
 
@@ -68,6 +69,19 @@ Część BPMN pliku da się przenieść między silnikami, a zapisane w nim usta
 </Rule>
 
 To także główny powód, dla którego migracja z Camundy 7 do Camundy 8 to coś więcej niż skopiowanie plików. Diagramy zostają, ale każdy atrybut `camunda:` trzeba przełożyć na odpowiednik `zeebe:` albo na inne rozwiązanie. Rozdział o [migracji z 7 do 8](/pl/knowledge/camunda/migration/) opisuje narzędzia, które robią dużą część tej pracy automatycznie.
+
+## Spis procesu i zmienne
+
+Klikanie element po elemencie wystarcza przy małym modelu, ale prawdziwy ma dziesiątki zadań, a pytanie na przeglądzie zwykle nie brzmi „czym jest ten element”, tylko „czego ten model potrzebuje”. Dwie pozostałe zakładki pod diagramem odpowiadają na nie od razu dla całego pliku.
+
+| Zakładka | Co wypisuje | Kiedy pomaga |
+| --- | --- | --- |
+| Spis procesu | Każdy typ joba, delegat Javy albo temat external task z elementami, które z niego korzystają; zadania użytkownika z wykonawcą, kandydatami, formularzem i terminem; komunikaty z kluczami korelacji oraz elementami, które na nie czekają albo je wysyłają; błędy, eskalacje i sygnały z elementami, które je rzucają i łapią; timery z ich wartościami; wywoływane procesy i decyzje. | Przed implementacją, jako lista workerów, formularzy i integracji do zbudowania. Na przeglądzie, żeby sprawdzić, czy każdy błąd rzucany przez workera jest gdzieś łapany i czy każdy oczekiwany komunikat ma klucz korelacji. |
+| Zmienne | Każda zmienna, o której wspomina model, z elementami, które ją zapisują, i elementami, które ją czytają. Kliknij zmienną, a na diagramie jej źródła zrobią się zielone, a odbiorcy niebiescy. | Gdy warunek nie działa, bo brakuje zmiennej, żeby zobaczyć, skąd miała przyjść. Przed refaktoryzacją, żeby znaleźć każde miejsce zależne od zmiennej, której nazwę chcesz zmienić. |
+
+Mapa zmiennych czyta tylko to, co mówi sam model: mapowania wejścia i wyjścia, warunki, zmienne wynikowe, ustawienia wielu instancji, klucze korelacji, przypisania i timery. Job worker albo konektor może czytać i zapisywać dowolną zmienną, a tego w pliku nie widać. Zmienna oznaczona jako „nie jest ustawiana w modelu” nie musi więc być błędem; mówi tylko, że wartość musi przyjść z zewnątrz, ze startu instancji, z komunikatu albo od workera, i że ktoś powinien wiedzieć, skąd dokładnie.
+
+Otwórz drugi przykład z Camundy 7, żeby zobaczyć obie zakładki na modelu pełnym ustawień silnika. Spis pokazuje klasę Javy, temat external task, osadzony formularz zadania i komunikat bez klucza korelacji, a mapa zmiennych pokazuje, że `starter` zapisuje zdarzenie początkowe przez `camunda:initiator`, a czyta go przypisanie wykonawcy w „Spakuj zamówienie”.
 
 ## Otwieranie własnych plików
 
