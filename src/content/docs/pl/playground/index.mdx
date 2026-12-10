@@ -10,12 +10,13 @@ import ElementCards from '../../../../components/ElementCards.astro';
 
 Baza wiedzy wyjaśnia, jak działają BPMN, DMN i FEEL, a plac zabaw pozwala sprawdzić to samemu. Każde narzędzie działa w całości w twojej przeglądarce. Niczego nie trzeba instalować, nic nie jest wysyłane na serwer, a otwarty plik zostaje na twoim komputerze. Narzędzia są zbudowane na otwartoźródłowych bibliotekach z [bpmn.io](https://bpmn.io/), na bpmnlint i na feelin, czyli na tych samych klockach, z których korzystają modelery Camundy, więc to, co tu widzisz, zobaczyłbyś też w prawdziwym projekcie.
 
-Jedenaście narzędzi dzieli się na trzy grupy. Pierwsza zagląda do modeli, które już istnieją, druga pozwala coś wypróbować i zobaczyć wynik, a trzecia zadaje pytania, żebyś mógł sprawdzić, ile z bazy wiedzy naprawdę zostało w głowie.
+Dwanaście narzędzi dzieli się na trzy grupy. Pierwsza zagląda do modeli, które już istnieją, druga pozwala coś wypróbować i zobaczyć wynik, a trzecia zadaje pytania, żebyś mógł sprawdzić, ile z bazy wiedzy naprawdę zostało w głowie.
 
 ## Zajrzyj do modelu
 
 <ElementCards items={[
 	{ href: '/pl/playground/bpmn-viewer/', symbol: 'task-service', title: 'Przeglądarka BPMN', text: 'Otwórz przykład albo własny plik, kliknij dowolny element i zobacz jego ustawienia BPMN, konfigurację dla Camundy 8 lub 7 oraz jego XML.' },
+	{ href: '/pl/playground/bpmn-diff/', symbol: 'task-send', title: 'Porównanie wersji BPMN', text: 'Postaw obok siebie dwie wersje modelu i zobacz, co dodano, usunięto, zmieniono albo tylko przesunięto, aż do ponowień, timerów i innych ustawień silnika.' },
 	{ href: '/pl/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'Przeglądarka DMN', text: 'Przełączaj się między diagramem zależności a każdą tabelą decyzyjną i wyrażeniem w pliku, z przewodnikiem po czytaniu tabel i wyborze hit policy.' },
 	{ href: '/pl/playground/model-checker/', symbol: 'gateway-exclusive', title: 'Sprawdzarka modelu', text: 'Uruchom reguły bpmnlint na modelu, a dla pliku z Camundy 7 zobacz, element po elemencie, co trzeba zmienić, zanim zadziała na Camundzie 8.' },
 ]} />
@@ -43,6 +44,7 @@ Jedenaście narzędzi dzieli się na trzy grupy. Pierwsza zagląda do modeli, kt
 | --- | --- |
 | Czy ten model utknie albo wykona coś dwa razy? | [Symulacja tokenów](/pl/playground/token-simulation/) albo narysuj go w [modelerze](/pl/playground/modeler/) i zasymuluj tam |
 | Jaki typ joba, liczbę ponowień albo mapowania ma to zadanie usługi? | [Przeglądarka BPMN](/pl/playground/bpmn-viewer/) |
+| Co dokładnie zmieniło się między starą a nową wersją tego modelu? | [Porównanie wersji BPMN](/pl/playground/bpmn-diff/) |
 | Czy model jest poprawnie zbudowany i co musiałaby zmienić migracja z Camundy 7? | [Sprawdzarka modelu](/pl/playground/model-checker/) |
 | Jak decyzje w tym pliku DMN zależą od siebie? | [Przeglądarka DMN](/pl/playground/dmn-viewer/) |
 | Która reguła wygrywa, gdy pasują dwie reguły mojej tabeli? | [Tester tabeli decyzyjnej](/pl/playground/decision-table-tester/) |
@@ -51,5 +53,5 @@ Jedenaście narzędzi dzieli się na trzy grupy. Pierwsza zagląda do modeli, kt
 | Czy naprawdę rozumiem bramki i zdarzenia, czy tylko tak mi się wydaje? | [Quiz](/pl/playground/token-quiz/) i [Znajdź błąd](/pl/playground/spot-the-error/) |
 
 :::tip[Przynieś własne modele]
-Przeglądarka BPMN, przeglądarka DMN, tester tabel decyzyjnych, sprawdzarka modelu i modeler przyjmują twoje własne pliki, przyciskiem, a większość z nich także przez przeciągnięcie. To szybki sposób, żeby zajrzeć do modelu, który przysłał kolega, bez instalowania modelera, albo sprawdzić przed migracją, jakie ustawienia silnika zawiera plik.
+Przeglądarka BPMN, porównanie wersji, przeglądarka DMN, tester tabel decyzyjnych, sprawdzarka modelu i modeler przyjmują twoje własne pliki, przyciskiem, a większość z nich także przez przeciągnięcie. To szybki sposób, żeby zajrzeć do modelu, który przysłał kolega, bez instalowania modelera, albo sprawdzić przed migracją, jakie ustawienia silnika zawiera plik.
 :::

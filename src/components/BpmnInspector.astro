@@ -20,7 +20,12 @@ const t = pl
 			drop: 'Upuść plik .bpmn, żeby go otworzyć',
 			fit: 'Dopasuj',
 			svg: 'SVG (wektor)',
-			hint: 'Kliknij element na diagramie, żeby zobaczyć jego szczegóły.',
+			hint: 'Jak z tego korzystać',
+			steps: [
+				'Wybierz przykład z listy u góry albo otwórz własny plik .bpmn (możesz go też upuścić na diagram).',
+				'Kliknij dowolny element na diagramie. Tutaj pojawi się jego typ, ustawienia silnika i XML.',
+				'Zakładki „Spis procesu” i „Zmienne” opisują cały model naraz: co trzeba zbudować i skąd biorą się zmienne.',
+			],
 			tabElement: 'Element', tabInv: 'Spis procesu', tabVars: 'Zmienne',
 			find: 'Szukaj elementu…', png: 'PNG (obraz)', full: 'Pełny ekran', link: 'Kopiuj link do tego modelu',
 			download: 'Pobierz', zoomIn: 'Powiększ', zoomOut: 'Pomniejsz', fitLong: 'Dopasuj diagram do okna',
@@ -32,7 +37,12 @@ const t = pl
 			drop: 'Drop a .bpmn file to open it',
 			fit: 'Fit',
 			svg: 'SVG (vector)',
-			hint: 'Click an element in the diagram to see its details.',
+			hint: 'How to use it',
+			steps: [
+				'Pick a sample from the list at the top or open your own .bpmn file (you can also drop it on the diagram).',
+				'Click any element in the diagram. Its type, engine settings and XML appear here.',
+				'The “Process inventory” and “Variables” tabs describe the whole model at once: what has to be built and where the variables come from.',
+			],
 			tabElement: 'Element', tabInv: 'Process inventory', tabVars: 'Variables',
 			find: 'Find an element…', png: 'PNG (image)', full: 'Full screen', link: 'Copy a link to this model',
 			download: 'Download', zoomIn: 'Zoom in', zoomOut: 'Zoom out', fitLong: 'Fit the diagram to the window',
@@ -60,6 +70,7 @@ const I = {
 				<span class="sr-only">{t.sample}</span>
 				<select class="pg-select" title={t.sample}>
 					{samples.map((s, i) => <option value={i}>{s.label}</option>)}
+					<option value="file" hidden></option>
 				</select>
 			</label>
 			<label class="pg-btn pg-btn--primary bi-file" tabindex="0">
@@ -94,16 +105,18 @@ const I = {
 					<button type="button" data-action="zoom-in" aria-label={t.zoomIn} title={t.zoomIn}><Fragment set:html={I.plus} /></button>
 				</div>
 			</div>
+			<div class="bi-side">
 			<div class="bi-tabs" role="tablist">
 				<button type="button" role="tab" data-tab="element" aria-selected="true">{t.tabElement}</button>
 				<button type="button" role="tab" data-tab="inv" aria-selected="false">{t.tabInv} <span class="bi-n" data-n="inv"></span></button>
 				<button type="button" role="tab" data-tab="vars" aria-selected="false">{t.tabVars} <span class="bi-n" data-n="vars"></span></button>
 			</div>
 			<aside class="bi-panel" data-pane="element" aria-live="polite">
-				<p class="bi-hint">{t.hint}</p>
+				<div class="bi-hint"><p class="bi-hint-title">{t.hint}</p><ol>{t.steps.map((s) => <li>{s}</li>)}</ol></div>
 			</aside>
 			<div class="bi-pane" data-pane="inv" hidden></div>
 			<div class="bi-pane" data-pane="vars" hidden></div>
+			</div>
 		</div>
 		<p class="bi-summary"></p>
 		<p class="bi-local">{t.local}</p>
@@ -130,6 +143,7 @@ const I = {
 			attached: 'Attached to', interrupting: 'Interrupting', yes: 'yes', no: 'no', called: 'Called process',
 			multi: 'Multi-instance', sequential: 'sequential', parallel: 'parallel', loop: 'Loop', script: 'Script',
 			failed: 'Could not open the diagram',
+			ownFile: 'Your file', xmlFailed: 'The diagram is drawn, but the file is not well-formed XML (for example an unescaped quote inside an attribute), so the lists cannot be built. Fix the file in a modeler and open it again.',
 			copied: 'Link copied. It contains the whole model, so whoever opens it sees exactly this file.',
 			tooLong: 'The model is too large to fit into a link.',
 			noClipboard: 'Copy this link: ',
@@ -143,7 +157,8 @@ const I = {
 			},
 			vars: {
 				variable: 'Variable', writes: 'Written by', reads: 'Read by', note: 'Note',
-				local: 'local to the element', outside: 'not set in the model: comes from the start of the instance, a message or a job worker', unused: 'not read in the model',
+				local: 'local', outside: 'from outside', unused: 'not read', filter: 'Filter variables…', about: 'Where does this come from?', none: 'No variable matches.',
+				legend: 'The tags mean: “from outside” — nothing in the model sets the variable, so it must come from the start of the instance, a message or a job worker; “not read” — the model writes it but no expression reads it (a worker may still use it); “local” — it lives only inside one element, for example as a multi-instance item.',
 				empty: 'The model does not mention any variables in its expressions or mappings.',
 				intro: 'Where the model itself writes and reads each variable: mappings, conditions, result variables, multi-instance, correlation keys and assignments. Job workers and connectors can read and write any variable, which the model does not show. Click a variable to see its writers (green) and readers (blue) in the diagram.',
 			},
@@ -158,6 +173,7 @@ const I = {
 			attached: 'Przypięte do', interrupting: 'Przerywające', yes: 'tak', no: 'nie', called: 'Wywoływany proces',
 			multi: 'Wiele instancji', sequential: 'sekwencyjnie', parallel: 'równolegle', loop: 'Pętla', script: 'Skrypt',
 			failed: 'Nie udało się otworzyć diagramu',
+			ownFile: 'Twój plik', xmlFailed: 'Diagram się narysował, ale plik nie jest poprawnym XML (na przykład ma niezakodowany cudzysłów w atrybucie), więc nie da się zbudować list. Popraw plik w modelerze i otwórz go ponownie.',
 			copied: 'Link skopiowany. Zawiera cały model, więc każdy, kto go otworzy, zobaczy dokładnie ten plik.',
 			tooLong: 'Model jest za duży, żeby zmieścić go w linku.',
 			noClipboard: 'Skopiuj ten link: ',
@@ -171,7 +187,8 @@ const I = {
 			},
 			vars: {
 				variable: 'Zmienna', writes: 'Zapisują', reads: 'Czytają', note: 'Uwaga',
-				local: 'lokalna dla elementu', outside: 'nie jest ustawiana w modelu: przychodzi ze startu instancji, z komunikatu albo od job workera', unused: 'nie jest czytana w modelu',
+				local: 'lokalna', outside: 'z zewnątrz', unused: 'nieczytana', filter: 'Filtruj zmienne…', about: 'Skąd te dane?', none: 'Żadna zmienna nie pasuje.',
+				legend: 'Znaczniki: „z zewnątrz” — nic w modelu nie ustawia tej zmiennej, więc musi przyjść ze startu instancji, z komunikatu albo od job workera; „nieczytana” — model ją zapisuje, ale żadne wyrażenie jej nie czyta (worker może jej jednak używać); „lokalna” — istnieje tylko wewnątrz jednego elementu, na przykład jako element listy przy wielu instancjach.',
 				empty: 'Model nie wspomina żadnych zmiennych w swoich wyrażeniach ani mapowaniach.',
 				intro: 'Gdzie sam model zapisuje i czyta każdą zmienną: mapowania, warunki, zmienne wynikowe, wiele instancji, klucze korelacji i przypisania. Job workery i konektory mogą czytać i zapisywać dowolne zmienne, czego model nie pokazuje. Kliknij zmienną, żeby zobaczyć na diagramie, kto ją zapisuje (zielone) i kto czyta (niebieskie).',
 			},
@@ -227,14 +244,16 @@ const I = {
 			const lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
 			this.t = TEXT[lang];
 			this.groups = lang === 'pl' ? GROUPS_PL : GROUPS_EN;
-			this.hint = this.querySelector('.bi-hint')?.textContent ?? '';
+			this.hint = this.querySelector('.bi-hint')?.outerHTML ?? '';
 			const container = this.querySelector<HTMLElement>('.bi-canvas')!;
 			this.viewer = new NavigatedViewer({ container, additionalModules: [MinimapModule, { translate: ['value', makeTranslate(lang === 'pl')] }] });
 			const canvas = this.viewer.get('canvas');
 			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
 
 			const select = this.querySelector('select')!;
-			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
+			select.addEventListener('change', () => {
+				if (select.value !== 'file') this.loadUrl(samples[Number(select.value)].src);
+			});
 
 			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
 			const fileBtn = this.querySelector<HTMLElement>('.bi-file')!;
@@ -366,6 +385,11 @@ const I = {
 		}
 
 		private async loadFile(file: File) {
+			const select = this.querySelector('select')!;
+			const own = select.querySelector<HTMLOptionElement>('option[value="file"]')!;
+			own.textContent = `${this.t.ownFile}: ${file.name}`;
+			own.hidden = false;
+			select.value = 'file';
 			try {
 				await this.open(await file.text());
 			} catch (err) {
@@ -393,7 +417,8 @@ const I = {
 			this.marked = [];
 			try {
 				this.inv = buildInventory(xml);
-			} catch {
+			} catch (err) {
+				console.error('BPMN inventory failed', err);
 				this.inv = null;
 			}
 			this.renderInventory();
@@ -485,11 +510,27 @@ const I = {
 			return ids.map((id) => `<button type="button" class="bi-chip" data-ids="${esc(id)}">${esc(names[id] ?? id)}</button>`).join(' ');
 		}
 
-		private table(title: string, head: string[], rows: string[][]) {
-			if (!rows.length) return '';
-			return `<h4>${esc(title)}</h4><div class="bi-scroll"><table class="bi-table"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
-				.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`)
-				.join('')}</tbody></table></div>`;
+		/** One entry of a list: a head line and labelled rows, each row only when it has content. */
+		private item(head: string, rows: [string, string | undefined][]) {
+			const body = rows
+				.filter(([, v]) => v)
+				.map(([l, v]) => `<div class="bi-row"><span class="bi-row-l">${esc(l)}</span><span class="bi-row-v">${v}</span></div>`)
+				.join('');
+			return `<li class="bi-item"><div class="bi-item-head">${head}</div>${body}</li>`;
+		}
+
+		private section(title: string, items: string[]) {
+			if (!items.length) return '';
+			return `<h4>${esc(title)} <span class="bi-n">${items.length}</span></h4><ul class="bi-list">${items.join('')}</ul>`;
+		}
+
+		private about(text: string) {
+			return `<details class="bi-about"><summary>${esc(this.t.vars.about)}</summary><p>${esc(text)}</p></details>`;
+		}
+
+		private broken(pane: HTMLElement, count: Element) {
+			pane.innerHTML = `<p class="bi-error">${esc(this.t.xmlFailed)}</p>`;
+			count.textContent = '';
 		}
 
 		private renderInventory() {
@@ -497,44 +538,54 @@ const I = {
 			const T = this.t.inv;
 			const inv = this.inv;
 			const count = this.querySelector('[data-n="inv"]')!;
-			if (!inv) {
-				pane.innerHTML = '';
-				count.textContent = '';
-				return;
-			}
-			const code = (x?: string) => (x ? `<code>${esc(x)}</code>` : '<span class="bi-muted">–</span>');
-			const k = (x: string) => esc(T.kinds[x] ?? x);
+			if (!inv) return this.broken(pane, count);
+			const code = (x?: string) => (x ? `<code>${esc(x)}</code>` : undefined);
+			const k = (x: string) => `<span class="bi-kind">${esc(T.kinds[x] ?? x)}</span>`;
+			const chips = (ids: string[]) => (ids.length ? this.chips(ids) : undefined);
 			const parts = [
-				this.table(T.jobs, [T.impl, T.kind, T.elements, T.retries], inv.jobs.map((j) => [code(j.impl), k(j.kind), this.chips(j.ids), code(j.retries)])),
-				this.table(T.userTasks, [T.element, T.assignee, T.candidates, T.form, T.due], inv.userTasks.map((u) => [this.chips([u.id]), code(u.assignee), code(u.candidates), code(u.form), code(u.due)])),
-				this.table(T.messages, [T.message, T.key, T.waiting, T.sending], inv.messages.map((m) => [esc(m.name), m.key ? code(m.key) : `<span class="bi-muted">${esc(T.noKey)}</span>`, this.chips(m.catchers), this.chips(m.throwers)])),
-				this.table(T.signals, [T.kind, T.nameCol, T.code, T.thrown, T.caught], inv.signals.map((x) => [k(x.kind), x.name === '*' ? `<span class="bi-muted">${esc(T.any)}</span>` : esc(x.name), code(x.code), this.chips(x.throwers), this.chips(x.catchers)])),
-				this.table(T.timers, [T.element, T.kind, T.value], inv.timers.map((x) => [this.chips([x.id]), k(x.kind), code(x.value)])),
-				this.table(T.calls, [T.element, T.kind, T.target, T.details], inv.calls.map((c) => [this.chips([c.id]), k(c.kind), code(c.target), code(c.detail)])),
+				this.section(T.jobs, inv.jobs.map((j) => this.item(`<code>${esc(j.impl)}</code> ${k(j.kind)}`, [[T.elements, chips(j.ids)], [T.retries, code(j.retries)]]))),
+				this.section(T.userTasks, inv.userTasks.map((u) => this.item(this.chips([u.id]), [[T.assignee, code(u.assignee)], [T.candidates, code(u.candidates)], [T.form, code(u.form)], [T.due, code(u.due)]]))),
+				this.section(T.messages, inv.messages.map((m) => this.item(`<strong>${esc(m.name)}</strong>`, [[T.key, m.key ? code(m.key) : `<span class="bi-muted">${esc(T.noKey)}</span>`], [T.waiting, chips(m.catchers)], [T.sending, chips(m.throwers)]]))),
+				this.section(T.signals, inv.signals.map((x) => this.item(`${x.name === '*' ? `<span class="bi-muted">${esc(T.any)}</span>` : `<strong>${esc(x.name)}</strong>`} ${k(x.kind)}`, [[T.code, code(x.code)], [T.thrown, chips(x.throwers)], [T.caught, chips(x.catchers)]]))),
+				this.section(T.timers, inv.timers.map((x) => this.item(`${this.chips([x.id])} ${k(x.kind)}`, [[T.value, code(x.value)]]))),
+				this.section(T.calls, inv.calls.map((c) => this.item(`${this.chips([c.id])} ${k(c.kind)}`, [[T.target, code(c.target)], [T.details, code(c.detail)]]))),
 			].filter(Boolean);
 			const n = inv.jobs.length + inv.userTasks.length + inv.messages.length + inv.signals.length + inv.timers.length + inv.calls.length;
 			count.textContent = n ? String(n) : '';
-			pane.innerHTML = parts.length ? `<p class="bi-muted">${esc(T.intro)}</p>${parts.join('')}` : `<p class="bi-muted">${esc(T.empty)}</p>`;
+			pane.innerHTML = parts.length ? this.about(T.intro) + parts.join('') : `<p class="bi-muted">${esc(T.empty)}</p>`;
 		}
 
 		private renderVariables() {
 			const pane = this.querySelector<HTMLElement>('[data-pane="vars"]')!;
 			const T = this.t.vars;
-			const vars = this.inv?.variables ?? [];
-			this.querySelector('[data-n="vars"]')!.textContent = vars.length ? String(vars.length) : '';
+			const count = this.querySelector('[data-n="vars"]')!;
+			if (!this.inv) return this.broken(pane, count);
+			const vars = this.inv.variables;
+			count.textContent = vars.length ? String(vars.length) : '';
 			if (!vars.length) {
 				pane.innerHTML = `<p class="bi-muted">${esc(T.empty)}</p>`;
 				return;
 			}
-			const rows = vars.map((v) => {
-				const note = v.local ? T.local : !v.writes.length ? T.outside : !v.reads.length ? T.unused : '';
-				return [`<button type="button" class="bi-chip bi-var" data-var="${esc(v.name)}"><code>${esc(v.name)}</code></button>`, this.chips(v.writes), this.chips(v.reads), note ? `<span class="bi-muted">${esc(note)}</span>` : ''];
+			const items = vars.map((v) => {
+				const tag = v.local ? T.local : !v.writes.length ? T.outside : !v.reads.length ? T.unused : '';
+				const head = `<button type="button" class="bi-var" data-var="${esc(v.name)}"><code>${esc(v.name)}</code></button>${tag ? `<span class="bi-tag" data-tag="${v.local ? 'local' : !v.writes.length ? 'outside' : 'unused'}">${esc(tag)}</span>` : ''}`;
+				return this.item(head, [[T.writes, v.writes.length ? this.chips(v.writes) : undefined], [T.reads, v.reads.length ? this.chips(v.reads) : undefined]]).replace('<li class="bi-item">', `<li class="bi-item" data-name="${esc(v.name.toLowerCase())}">`);
 			});
-			pane.innerHTML = `<p class="bi-muted">${esc(T.intro)}</p>${this.table('', [T.variable, T.writes, T.reads, T.note], rows).replace('<h4></h4>', '')}`;
+			pane.innerHTML = `${this.about(`${T.intro} ${T.legend}`)}<input type="search" class="pg-input bi-filter" placeholder="${esc(T.filter)}" aria-label="${esc(T.filter)}" autocomplete="off" spellcheck="false" /><ul class="bi-list">${items.join('')}</ul><p class="bi-muted bi-nomatch" hidden>${esc(T.none)}</p>`;
+			const filter = pane.querySelector<HTMLInputElement>('.bi-filter')!;
+			filter.addEventListener('input', () => {
+				const q = filter.value.trim().toLowerCase();
+				let shown = 0;
+				pane.querySelectorAll<HTMLElement>('.bi-item').forEach((li) => {
+					li.hidden = !!q && !li.dataset.name!.includes(q);
+					if (!li.hidden) shown++;
+				});
+				pane.querySelector<HTMLElement>('.bi-nomatch')!.hidden = shown > 0;
+			});
 		}
 
 		private showHint() {
-			this.querySelector('.bi-panel')!.innerHTML = `<p class="bi-hint">${esc(this.hint)}</p>`;
+			this.querySelector('.bi-panel')!.innerHTML = this.hint;
 		}
 
 		private summarise() {
@@ -636,7 +687,12 @@ const I = {
 
 <style>
 	.bi {
-		margin: 1.5rem 0;
+		/* Wider than the text column (the page has no right-hand panel), centred on it. */
+		container: bi / inline-size;
+		--bi-w: 100%;
+		--bi-h: min(38rem, calc(100vh - 14rem));
+		width: var(--bi-w);
+		margin: 1.5rem calc((100% - var(--bi-w)) / 2);
 		border: 1px solid var(--sl-color-gray-5);
 		border-radius: 0.75rem;
 		background: var(--fj-card);
@@ -655,7 +711,16 @@ const I = {
 	.bi-flavour:empty {
 		display: none;
 	}
+	@media (min-width: 50rem) {
+		.bi {
+			--bi-w: min(80rem, calc(100vw - var(--sl-sidebar-width, 18.75rem) - 4rem));
+		}
+	}
 	.bi:fullscreen {
+		--bi-w: 100%;
+		--bi-h: calc(100vh - 7.5rem);
+		margin: 0;
+		border-radius: 0;
 		display: flex;
 		flex-direction: column;
 		background: var(--sl-color-bg);
@@ -664,13 +729,40 @@ const I = {
 	.bi:fullscreen .bi-canvas {
 		height: 62vh !important;
 	}
+	/* Wide: diagram on the left, the panel on the right at the same height, like a modeler. */
+	.bi-side {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	@container bi (min-width: 52rem) {
+		.bi .bi-main {
+			grid-template-columns: minmax(0, 1fr) clamp(20rem, 38%, 26rem);
+		}
+		.bi-canvas,
+		.bi:fullscreen .bi-canvas {
+			height: var(--bi-h) !important;
+		}
+		.bi-side {
+			height: var(--bi-h);
+			border-top: 0;
+			border-inline-start: 1px solid var(--sl-color-gray-5);
+		}
+		.bi-panel,
+		.bi-pane {
+			flex: 1;
+			min-height: 0;
+			overflow: auto;
+		}
+	}
 	/* Above the minimap (z-index 175), so the menus open over the canvas. */
 	.bi-bar {
 		position: relative;
 		z-index: 200;
 	}
 	.bi-sample select {
-		max-width: 20rem;
+		max-width: 17rem;
 	}
 	.bi-file input {
 		display: none;
@@ -696,7 +788,7 @@ const I = {
 		pointer-events: none;
 	}
 	.bi-find input {
-		width: 13rem;
+		width: 12rem;
 		padding-inline-start: 2rem;
 	}
 	.bi-menu {
@@ -903,13 +995,14 @@ const I = {
 		display: flex;
 		gap: 0.25rem;
 		padding: 0.4rem 0.75rem 0;
-		border-top: 1px solid var(--sl-color-gray-5);
-		background: var(--sl-color-bg);
+		flex: none;
+		border-bottom: 1px solid var(--sl-color-gray-5);
 	}
 	.bi-tabs button {
 		padding: 0.3rem 0.75rem;
 		border: 0;
 		border-bottom: 2px solid transparent;
+		margin-bottom: -1px;
 		background: none;
 		color: var(--sl-color-gray-2);
 		font: inherit;
@@ -930,9 +1023,7 @@ const I = {
 		text-align: center;
 	}
 	.bi-pane {
-		padding: 0.5rem 1rem 0.75rem;
-		max-height: 18rem;
-		overflow: auto;
+		padding: 0.75rem 1rem;
 	}
 	.bi-pane :global(p) {
 		margin: 0.25rem 0 0.5rem;
@@ -943,26 +1034,6 @@ const I = {
 		border-bottom: 2px solid var(--fj-a);
 		font-size: var(--sl-text-sm);
 		width: fit-content;
-	}
-	.bi-pane :global(.bi-scroll) {
-		overflow-x: auto;
-	}
-	.bi-pane :global(.bi-table) {
-		width: 100%;
-		margin: 0;
-		border-collapse: collapse;
-		font-size: 0.8rem;
-	}
-	.bi-pane :global(th),
-	.bi-pane :global(td) {
-		padding: 0.25rem 0.4rem;
-		border-bottom: 1px solid var(--sl-color-gray-5);
-		text-align: start;
-		vertical-align: top;
-	}
-	.bi-pane :global(th) {
-		color: var(--sl-color-gray-3);
-		font-weight: 500;
 	}
 	.bi-pane :global(code) {
 		font-size: 0.76rem;
@@ -990,12 +1061,6 @@ const I = {
 		background: var(--fj-p-low);
 		color: var(--fj-p-text);
 	}
-	.bi-pane :global(.bi-var) {
-		border-radius: 0.25rem;
-	}
-	.bi-pane :global(.bi-var code) {
-		overflow-wrap: normal;
-	}
 	.bi-canvas :global(.bi-hl .djs-visual > :nth-child(1)),
 	.bi-canvas :global(.bi-r .djs-visual > :nth-child(1)) {
 		stroke: #5ba8e6 !important;
@@ -1007,10 +1072,105 @@ const I = {
 		stroke-width: 3px !important;
 		fill: #e2f5f1 !important;
 	}
+	.bi-pane :global(.bi-about) {
+		margin: 0 0 0.6rem;
+		font-size: 0.8rem;
+	}
+	.bi-pane :global(.bi-about summary) {
+		cursor: pointer;
+		color: var(--fj-p-text);
+	}
+	.bi-pane :global(.bi-about p) {
+		color: var(--sl-color-gray-3);
+	}
+	.bi-pane :global(.bi-filter) {
+		width: 100%;
+		margin: 0 0 0.6rem;
+	}
+	.bi-pane :global(h4) :global(.bi-n) {
+		margin-inline-start: 0.25rem;
+		font-weight: 500;
+	}
+	.bi-pane :global(.bi-list) {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0 0 0.75rem;
+		padding: 0;
+		list-style: none;
+	}
+	.bi-pane :global(.bi-item) {
+		margin: 0;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+	}
+	.bi-pane :global(.bi-item[hidden]) {
+		display: none;
+	}
+	.bi-pane :global(.bi-item:has(.bi-on)) {
+		border-color: var(--fj-p);
+		box-shadow: 0 0 0 3px var(--fj-p-low);
+	}
+	.bi-pane :global(.bi-item-head) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.bi-pane :global(.bi-item-head code) {
+		font-size: 0.82rem;
+	}
+	.bi-pane :global(.bi-row) {
+		display: grid;
+		grid-template-columns: 5.5rem minmax(0, 1fr);
+		gap: 0.5rem;
+		margin-top: 0.35rem;
+		align-items: baseline;
+	}
+	.bi-pane :global(.bi-row-l),
+	.bi-pane :global(.bi-kind) {
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+	.bi-pane :global(.bi-var) {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.bi-pane :global(.bi-var code) {
+		font-size: 0.85rem;
+		font-weight: 600;
+		overflow-wrap: normal;
+	}
+	.bi-pane :global(.bi-var:hover code),
+	.bi-pane :global(.bi-var.bi-on code) {
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+	}
+	.bi-pane :global(.bi-tag) {
+		margin-inline-start: auto;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-2);
+		font-size: 0.7rem;
+	}
+	.bi-pane :global(.bi-tag[data-tag='outside']) {
+		background: var(--fj-b-low);
+		color: var(--fj-b-text);
+	}
+	.bi-pane :global(.bi-tag[data-tag='local']) {
+		background: var(--fj-a-low);
+		color: var(--fj-a-text);
+	}
+	.bi-pane :global(.bi-error) {
+		color: var(--fj-b-text);
+	}
 	.bi-panel {
 		min-height: 6rem;
 		padding: 0.75rem 1rem;
-		background: var(--sl-color-bg);
+
 	}
 	.bi-panel :global(h4) {
 		margin: 1rem 0 0.4rem;
@@ -1067,6 +1227,40 @@ const I = {
 		background: var(--sl-color-gray-6);
 		font-size: 0.75rem;
 		white-space: pre;
+	}
+	.bi-panel :global(.bi-hint-title) {
+		margin: 0 0 0.5rem;
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+	.bi-panel :global(.bi-hint ol) {
+		display: grid;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		counter-reset: bi-step;
+	}
+	.bi-panel :global(.bi-hint li) {
+		position: relative;
+		margin: 0;
+		padding-inline-start: 2rem;
+		counter-increment: bi-step;
+	}
+	.bi-panel :global(.bi-hint li::before) {
+		content: counter(bi-step);
+		position: absolute;
+		left: 0;
+		top: 0;
+		display: grid;
+		place-items: center;
+		width: 1.4rem;
+		height: 1.4rem;
+		border-radius: 50%;
+		background: var(--fj-p-low);
+		color: var(--fj-p-text);
+		font-size: 0.75rem;
+		font-weight: 600;
 	}
 	.bi-panel :global(.bi-muted),
 	.bi-panel :global(.bi-hint) {

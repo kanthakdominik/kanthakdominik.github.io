@@ -1,0 +1,26 @@
+---
+title: Porównanie wersji BPMN
+description: Postaw obok siebie dwie wersje modelu BPMN i zobacz każdy element dodany, usunięty, zmieniony albo tylko przesunięty, razem z dokładnymi różnicami w ustawieniach, także w ustawieniach silnika.
+sidebar:
+  order: 1.5
+---
+
+import BpmnDiff from '../../../../components/BpmnDiff.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+
+Model zmienia się przez całe życie, a diagram nowej wersji rzadko pokazuje, co jest inne. Zmienioną nazwę zadania łatwo zauważyć, ale liczba ponowień zmieniona z pięciu na trzy, skrócony timer albo podmieniona grupa kandydatów są na rysunku niewidoczne i wychodzą dopiero w XML. Porównanie poniżej stawia dwie wersje obok siebie, oznacza każdy element dodany, usunięty, zmieniony albo tylko przesunięty i wypisuje dokładnie, które ustawienia się różnią, łącznie z ustawieniami silnika.
+
+<BpmnDiff pairs={[
+	{ label: 'Realizacja zamówienia: wersja 1 → wersja 2', before: '/diagrams/playground/order-c8-pl.bpmn', after: '/diagrams/playground/order-c8-v2-pl.bpmn' },
+]} />
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Zielony', text: 'Element, który istnieje tylko w nowej wersji. Jest oznaczony na prawym diagramie.' },
+	{ n: 2, title: 'Fioletowy', text: 'Element usunięty. Jest oznaczony na lewym diagramie, bo nowa wersja już go nie ma.' },
+	{ n: 3, title: 'Niebieski', text: 'Element, który istnieje w obu wersjach, ale zmieniła się jego nazwa, ustawienia albo połączenia. Lista pokazuje każdą różnicę jako ścieżkę ze starą i nową wartością.' },
+	{ n: 4, title: 'Niebieski przerywany', text: 'Element, który tylko się przesunął albo którego przepływ biegnie inaczej. Dla silnika nic się nie zmienia.' },
+]} />
+
+Oba diagramy poruszają się razem: przesuń albo przybliż dowolny z nich, a drugi pójdzie za nim, a kliknięcie wiersza na liście pokazuje element. Elementy są dopasowywane po identyfikatorze, tak samo jak dopasowuje je silnik. Ma to konsekwencję, którą warto znać: jeśli ktoś usunie zadanie i narysuje nowe o tej samej nazwie, porównanie pokaże jeden element usunięty i jeden dodany, a przy migracji działających instancji do nowej wersji instancje czekające na starym zadaniu trzeba ręcznie zmapować na nowe, bo ich identyfikatory już się nie zgadzają. Przykład to typowe małe wydanie: doszedł krok potwierdzenia, anulowanie zamieniło się we wstrzymanie, a trzy ustawienia, których nikt by nie zauważył na rysunku, zmieniły wartość. Żeby porównać własne wersje, otwórz stary plik po lewej, a nowy po prawej.
+
+Żeby obejrzeć jeden plik element po elemencie, razem ze spisem procesu i zmiennymi, użyj [przeglądarki BPMN](/pl/playground/bpmn-viewer/).

@@ -10,12 +10,13 @@ import ElementCards from '../../../components/ElementCards.astro';
 
 The knowledge base explains how BPMN, DMN and FEEL work; the playground lets you check it with your own hands. Every tool here runs entirely in your browser. Nothing is installed, nothing is sent to a server, and a file you open stays on your computer. The tools are built on the open-source libraries from [bpmn.io](https://bpmn.io/), on bpmnlint and on feelin, the same building blocks that Camunda's own modelers use, so what you see here is what you would see in a real project.
 
-The eleven tools fall into three groups. The first group looks inside models that already exist, the second lets you try things out and watch the result, and the third asks you questions, so that you can find out how much of the knowledge base has stayed with you.
+The twelve tools fall into three groups. The first group looks inside models that already exist, the second lets you try things out and watch the result, and the third asks you questions, so that you can find out how much of the knowledge base has stayed with you.
 
 ## Look inside a model
 
 <ElementCards items={[
 	{ href: '/playground/bpmn-viewer/', symbol: 'task-service', title: 'BPMN viewer', text: 'Open a sample or your own file, click any element and see its BPMN settings, its Camunda 8 or Camunda 7 configuration and its XML.' },
+	{ href: '/playground/bpmn-diff/', symbol: 'task-send', title: 'Compare BPMN versions', text: 'Put two versions of a model side by side and see what was added, removed, changed or only moved, down to retries, timers and other engine settings.' },
 	{ href: '/playground/dmn-viewer/', symbol: 'task-business-rule', title: 'DMN viewer', text: 'Switch between the requirements diagram and every decision table and expression in a file, with a guide to reading tables and choosing a hit policy.' },
 	{ href: '/playground/model-checker/', symbol: 'gateway-exclusive', title: 'Model checker', text: 'Run the bpmnlint rules on a model and, for a Camunda 7 file, list element by element what has to change before it runs on Camunda 8.' },
 ]} />
@@ -43,6 +44,7 @@ The eleven tools fall into three groups. The first group looks inside models tha
 | --- | --- |
 | Will this model get stuck, or run something twice? | [Token simulation](/playground/token-simulation/), or draw it in the [modeler](/playground/modeler/) and simulate it there |
 | Which job type, retries or mappings does this service task have? | [BPMN viewer](/playground/bpmn-viewer/) |
+| What exactly changed between the old and the new version of this model? | [Compare BPMN versions](/playground/bpmn-diff/) |
 | Is this model well formed, and what would a migration from Camunda 7 have to change? | [Model checker](/playground/model-checker/) |
 | How do the decisions in this DMN file depend on each other? | [DMN viewer](/playground/dmn-viewer/) |
 | Which rule wins when two rules of my decision table match? | [Decision table tester](/playground/decision-table-tester/) |
@@ -51,5 +53,5 @@ The eleven tools fall into three groups. The first group looks inside models tha
 | Do I really understand gateways and events, or do I only think I do? | [Quiz](/playground/token-quiz/) and [Spot the error](/playground/spot-the-error/) |
 
 :::tip[Bring your own models]
-The BPMN viewer, the DMN viewer, the decision table tester, the model checker and the modeler all accept your own files by a button, and most of them also by drag and drop. This is a quick way to look inside a model that a colleague sent you without installing a modeler, or to check which engine-specific settings a file carries before a migration.
+The BPMN viewer, the version comparison, the DMN viewer, the decision table tester, the model checker and the modeler all accept your own files by a button, and most of them also by drag and drop. This is a quick way to look inside a model that a colleague sent you without installing a modeler, or to check which engine-specific settings a file carries before a migration.
 :::

@@ -167,8 +167,13 @@ Interactive tools run client-side only (no backend):
   settings, `zeebe:`/`camunda:` settings and its XML cut from the original file, SVG download; tabs "Process
   inventory" and "Variables" built by `src/lib/bpmn-inventory.ts`: job types/delegates, user tasks, messages, errors,
   timers, calls, and a writes/reads map of variables, highlighted on the diagram; search box, minimap
-  (`diagram-js-minimap`), PNG, full screen, "Copy link" = model deflated into `#bpmn=` and read back on load). Below it on the same page
-  `BpmnDiff.astro` compares two versions (`src/lib/bpmn-diff.ts`, by id, flattened attributes incl. engine settings,
+  (`diagram-js-minimap`), PNG, full screen, "Copy link" = model deflated into `#bpmn=` and read back on load).
+  Layout (Dominik 2026-12-10, after "chaotic, the variables table is unreadable"): the tool is wider than the
+  text column (centred breakout, the page has no right panel); from 52rem of its own width diagram left + panel
+  right at the same height (container query), narrower = stacked without inner scrolling; inventory and
+  variables are cards (head + labelled rows), variables have a filter and short tags; the empty Element tab
+  shows three numbered "how to use it" steps. One tool per page: the version diff lives on its own page
+  `playground/bpmn-diff.mdx`, where `BpmnDiff.astro` compares two versions (`src/lib/bpmn-diff.ts`, by id, flattened attributes incl. engine settings,
   DI layout separately; two synced viewers). Sample pair `order-c8(-pl).bpmn` → `order-c8-v2(-pl).bpmn`.
   Samples for the playground live in `public/diagrams/playground/`.
 - DMN viewer: dmn-js (done, `DmnViewer.astro`: samples, own file, a row of buttons for the DRD and every

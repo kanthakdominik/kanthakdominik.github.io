@@ -1,0 +1,26 @@
+---
+title: Compare BPMN versions
+description: Put two versions of a BPMN model side by side and see every element that was added, removed, changed or only moved, with the exact settings that differ, engine settings included.
+sidebar:
+  order: 1.5
+---
+
+import BpmnDiff from '../../../components/BpmnDiff.astro';
+import DiagramLegend from '../../../components/DiagramLegend.astro';
+
+A model changes over its life, and the diagram of the new version rarely shows what is different. A renamed task is easy to spot, but a retry count that went from five to three, a timer that was shortened or a candidate group that was replaced are invisible in the picture and only show up in the XML. The comparison below puts two versions side by side, marks every element that was added, removed, changed or only moved, and lists the exact settings that differ, engine settings included.
+
+<BpmnDiff pairs={[
+	{ label: 'Order fulfilment: version 1 → version 2', before: '/diagrams/playground/order-c8.bpmn', after: '/diagrams/playground/order-c8-v2.bpmn' },
+]} />
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Green', text: 'An element that exists only in the new version. It is marked in the right-hand diagram.' },
+	{ n: 2, title: 'Violet', text: 'An element that was removed. It is marked in the left-hand diagram, because the new version no longer has it.' },
+	{ n: 3, title: 'Blue', text: 'An element that exists in both versions but whose name, settings or connections changed. The list shows each difference as a path with the old and the new value.' },
+	{ n: 4, title: 'Dashed blue', text: 'An element that only moved or whose flow was routed differently. Nothing changes for the engine.' },
+]} />
+
+The two diagrams move together: pan or zoom either of them and the other follows, and clicking a row in the list brings the element into view. Elements are matched by their id, which is how the engine matches them too. That has a consequence worth knowing: if somebody deletes a task and draws a new one with the same name, the comparison shows one element removed and one added, and when running instances are migrated to the new version, the instances waiting at the old task have to be mapped to the new one by hand, because their ids no longer match. The sample is a typical small release: a confirmation step was added, the cancellation became an on-hold state, and three settings that nobody would notice in the picture were changed. To compare your own versions, open the old file on the left and the new one on the right.
+
+To look at a single file element by element, with its inventory and variables, use the [BPMN viewer](/playground/bpmn-viewer/).

@@ -8,10 +8,8 @@ sidebar:
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 import BpmnInspector from '../../../components/BpmnInspector.astro';
 import Rule from '../../../components/Rule.astro';
-import BpmnDiff from '../../../components/BpmnDiff.astro';
-import DiagramLegend from '../../../components/DiagramLegend.astro';
 
-A BPMN file has two faces. One is the diagram that people discuss, and the other is the XML that an engine executes. Most of the time you see only the first, and the second hides in a properties panel of a modeler that you have to install. This viewer shows both side by side. Pick one of the samples or open your own file, then click any element: the panel under the diagram tells you what the element is in BPMN terms, which settings a Camunda engine reads from it, and what its XML looks like.
+A BPMN file has two faces. One is the diagram that people discuss, and the other is the XML that an engine executes. Most of the time you see only the first, and the second hides in a properties panel of a modeler that you have to install. This viewer shows both side by side. Pick one of the samples or open your own file, then click any element: the panel next to the diagram tells you what the element is in BPMN terms, which settings a Camunda engine reads from it, and what its XML looks like.
 
 The viewer is built on [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), the same rendering library that Camunda Modeler uses. Everything happens in your browser: a file you open is read locally and is never sent anywhere.
 
@@ -74,7 +72,7 @@ This is also the main reason why migrating from Camunda 7 to Camunda 8 is more t
 
 ## Process inventory and variables
 
-Clicking element after element works for a small model, but a real one has dozens of tasks, and the question in a review is usually not "what is this element" but "what does this model need". The two other tabs under the diagram answer that question for the whole file at once.
+Clicking element after element works for a small model, but a real one has dozens of tasks, and the question in a review is usually not "what is this element" but "what does this model need". The two other tabs of the panel answer that question for the whole file at once.
 
 | Tab | What it lists | When it helps |
 | --- | --- | --- |
@@ -85,23 +83,6 @@ The variable map reads only what the model itself says: input and output mapping
 
 Open the second Camunda 7 sample to see both tabs on a model full of engine-specific settings. The inventory lists a Java class, an external task topic, an embedded task form and a message without a correlation key, and the variable map shows that `starter` is written by the start event's `camunda:initiator` and read by the assignee of "Pack order".
 
-## Comparing two versions
-
-A model changes over its life, and the diagram of the new version rarely shows what is different. A renamed task is easy to spot, but a retry count that went from five to three, a timer that was shortened or a candidate group that was replaced are invisible in the picture and only show up in the XML. The comparison below puts two versions side by side, marks every element that was added, removed, changed or only moved, and lists the exact settings that differ, engine settings included.
-
-<BpmnDiff pairs={[
-	{ label: 'Order fulfilment: version 1 → version 2', before: '/diagrams/playground/order-c8.bpmn', after: '/diagrams/playground/order-c8-v2.bpmn' },
-]} />
-
-<DiagramLegend items={[
-	{ n: 1, title: 'Green', text: 'An element that exists only in the new version. It is marked in the right-hand diagram.' },
-	{ n: 2, title: 'Violet', text: 'An element that was removed. It is marked in the left-hand diagram, because the new version no longer has it.' },
-	{ n: 3, title: 'Blue', text: 'An element that exists in both versions but whose name, settings or connections changed. The list shows each difference as a path with the old and the new value.' },
-	{ n: 4, title: 'Dashed blue', text: 'An element that only moved or whose flow was routed differently. Nothing changes for the engine.' },
-]} />
-
-The two diagrams move together: pan or zoom either of them and the other follows, and clicking a row in the list brings the element into view. Elements are matched by their id, which is how the engine matches them too. That has a consequence worth knowing: if somebody deletes a task and draws a new one with the same name, the comparison shows one element removed and one added, and when running instances are migrated to the new version, the instances waiting at the old task have to be mapped to the new one by hand, because their ids no longer match. The sample is a typical small release: a confirmation step was added, the cancellation became an on-hold state, and three settings that nobody would notice in the picture were changed. To compare your own versions, open the old file on the left and the new one on the right.
-
 ## Finding your way in a large model
 
 | Tool | What it does |
@@ -109,13 +90,13 @@ The two diagrams move together: pan or zoom either of them and the other follows
 | Find an element | Type part of a name, an id or a type, such as "payment", "Gateway" or "UserTask", and pick a match. The element is selected, brought into view and shown in the Element tab. Enter takes the first match. |
 | Minimap | The button in the corner of the diagram opens a small map of the whole model with a frame for the visible part. Drag the frame to move around a model that does not fit on the screen. |
 | Collapsed sub-processes | A collapsed sub-process with content inside has a small arrow in its corner. Click it to open the inside of the sub-process; the path at the top of the diagram leads back. |
-| Full screen | Gives the diagram and the panels the whole screen, which helps with wide models. Esc returns to the page. |
-| PNG and SVG | Save the diagram as a picture: SVG for documents that scale, PNG at double resolution for slides and tickets. |
-| Copy link | Puts a link on the clipboard that contains the whole model, packed into the part of the address after `#`. Whoever opens it sees exactly the same file, and the model is still never sent to a server, because that part of a link stays in the browser. Very large models do not fit into a link. |
+| Full screen (corner icon) | Gives the diagram and the panels the whole screen, which helps with wide models. Esc returns to the page. |
+| Download | The menu saves the diagram as a picture: SVG for documents that scale, PNG at double resolution for slides and tickets. |
+| Link (chain icon) | Puts a link on the clipboard that contains the whole model, packed into the part of the address after `#`. Whoever opens it sees exactly the same file, and the model is still never sent to a server, because that part of a link stays in the browser. Very large models do not fit into a link. |
 
 ## Opening your own files
 
-Use the "Open a .bpmn file" button or drop a file onto the diagram. In the comparison, each side has its own button, and "Swap sides" turns the comparison around. The label next to the button tells you whether the file was made for Camunda 8, for Camunda 7 or contains no engine settings at all, and the line under the diagram counts its activities, events, gateways and flows. Click "Download SVG" to save the diagram as a vector image, for example for documentation.
+Use the "Open a .bpmn file" button or drop a file onto the diagram; the list at the top then shows the name of your file. The label next to the button tells you whether the file was made for Camunda 8, for Camunda 7 or contains no engine settings at all, and the line under the diagram counts its activities, events, gateways and flows. To see what changed between two versions of the same file, use the [version comparison](/playground/bpmn-diff/).
 
 :::note[If a file does not appear]
 The viewer needs the diagram interchange part of the file (the `bpmndi:` section), which stores where every shape is drawn. Files exported by Camunda Modeler, Web Modeler or the Hub always have it. Files generated by code, or the XML returned by some engine APIs, sometimes contain only the process logic; such a file is valid BPMN, but there is nothing to draw. Open it in a modeler once and save it, and the layout will be added.
