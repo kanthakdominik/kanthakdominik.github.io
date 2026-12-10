@@ -44,59 +44,7 @@ const { src, height = '400px', title, pause } = Astro.props;
 	import 'bpmn-js-token-simulation/assets/css/bpmn-js-token-simulation.css';
 	import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
 	import TokenSimulationModule from 'bpmn-js-token-simulation/lib/viewer';
-
-	const PL: Record<string, string> = {
-		'Token Simulation': 'Symulacja tokenów',
-		'Play Simulation': 'Uruchom symulację',
-		'Pause Simulation': 'Wstrzymaj symulację',
-		'Play/Pause Simulation': 'Uruchom lub wstrzymaj symulację',
-		'Reset Simulation': 'Zacznij od nowa',
-		'Toggle Simulation Log': 'Pokaż lub ukryj dziennik',
-		'Simulation Log': 'Dziennik symulacji',
-		'Close': 'Zamknij',
-		'No Entries': 'Brak wpisów',
-		'Set Sequence Flow': 'Wybierz przepływ',
-		'Set animation speed = {speed}': 'Prędkość animacji = {speed}',
-		'Trigger Event': 'Wywołaj zdarzenie',
-		'Add pause point': 'Dodaj punkt zatrzymania',
-		'Remove pause point': 'Usuń punkt zatrzymania',
-		'Focus process instance {scopeId}': 'Pokaż tylko instancję {scopeId}',
-		'Found unsupported elements': 'W modelu są nieobsługiwane elementy',
-		'Not supported': 'Nieobsługiwane',
-		'Finished': 'Zakończono',
-		'Process started': 'Proces rozpoczęty',
-		'Process finished': 'Proces zakończony',
-		'Process canceled': 'Proces przerwany',
-		'SubProcess started': 'Podproces rozpoczęty',
-		'SubProcess finished': 'Podproces zakończony',
-		'SubProcess canceled': 'Podproces przerwany',
-		'{name} started': '{name}: start',
-		'{name} finished': '{name}: koniec',
-		'{name} canceled': '{name}: przerwano',
-		'Service Task': 'Zadanie usługowe',
-		'User Task': 'Zadanie użytkownika',
-		'Call Activity': 'Wywołanie procesu',
-		'Script Task': 'Zadanie skryptowe',
-		'Business Rule Task': 'Zadanie reguły biznesowej',
-		'Manual Task': 'Zadanie ręczne',
-		'Receive Task': 'Zadanie odbioru',
-		'Send Task': 'Zadanie wysyłki',
-		'Task': 'Zadanie',
-		'Exclusive Gateway': 'Bramka wykluczająca',
-		'Parallel Gateway': 'Bramka równoległa',
-		'Inclusive Gateway': 'Bramka włączająca',
-		'Start Event': 'Zdarzenie początkowe',
-		'Intermediate Event': 'Zdarzenie pośrednie',
-		'Boundary Event': 'Zdarzenie brzegowe',
-		'End Event': 'Zdarzenie końcowe',
-	};
-
-	function makeTranslate(polish: boolean) {
-		return (template: string, replacements: Record<string, unknown> = {}) => {
-			const text = polish ? (PL[template] ?? template) : template;
-			return text.replace(/{([^}]+)}/g, (_, key) => String(replacements[key] ?? `{${key}}`));
-		};
-	}
+	import { makeTranslate } from '../lib/bpmn-pl';
 
 	class TokenSimulatorElement extends HTMLElement {
 		private started = false;

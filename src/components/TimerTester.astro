@@ -24,8 +24,8 @@ const pl = Astro.locals.starlightRoute?.lang === 'pl';
 const t = pl
 	? {
 			element: 'Zdarzenie', value: 'Wartość timera', from: 'Timer startuje', now: 'Teraz', examples: 'Przykłady',
-			start: 'Startowe zdarzenie czasowe', intermediate: 'Pośrednie zdarzenie czasowe', boundary: 'Brzegowe, przerywające', boundaryNon: 'Brzegowe, nieprzerywające',
-			fromHint: 'Dla zdarzenia startowego to chwila wdrożenia, dla pozostałych chwila, w której token dochodzi do zdarzenia.',
+			start: 'Czasowe zdarzenie początkowe', intermediate: 'Pośrednie zdarzenie czasowe', boundary: 'Brzegowe, przerywające', boundaryNon: 'Brzegowe, nieprzerywające',
+			fromHint: 'Dla zdarzenia początkowego to chwila wdrożenia, dla pozostałych chwila, w której token dochodzi do zdarzenia.',
 		}
 	: {
 			element: 'Event', value: 'Timer value', from: 'Timer starts at', now: 'Now', examples: 'Examples',
@@ -143,7 +143,7 @@ const uid = Math.random().toString(36).slice(2, 8);
 			units: { years: ['rok', 'lata', 'lat'], months: ['miesiąc', 'miesiące', 'miesięcy'], weeks: ['tydzień', 'tygodnie', 'tygodni'], days: ['dzień', 'dni', 'dni'], hours: ['godzina', 'godziny', 'godzin'], minutes: ['minuta', 'minuty', 'minut'], seconds: ['sekunda', 'sekundy', 'sekund'] } as Record<string, string[]>,
 			short: { d: 'd', h: 'h', m: 'min', s: 's' },
 			element: {
-				start: 'W Camundzie 8 startowe zdarzenie czasowe przyjmuje datę albo cykl. Czas trwania nie jest tu dozwolony, bo nie ma tokenu, od którego można by liczyć.',
+				start: 'W Camundzie 8 czasowe zdarzenie początkowe przyjmuje datę albo cykl. Czas trwania nie jest tu dozwolony, bo nie ma tokenu, od którego można by liczyć.',
 				intermediate: 'Pośrednie zdarzenie czasowe przyjmuje datę albo czas trwania. Cykl nie ma tu sensu, bo token czeka na jedną chwilę i idzie dalej.',
 				boundary: 'Przerywający timer brzegowy przyjmuje datę albo czas trwania. Może zadziałać tylko raz, bo kończy czynność, do której jest przypięty.',
 				boundaryNon: '',

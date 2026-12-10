@@ -1,0 +1,68 @@
+---
+title: "Modeler"
+description: "Narysuj model BPMN w przeglądarce, uruchom go w symulacji tokenów, śledź uwagi bpmnlint w trakcie pracy i pobierz go jako .bpmn albo .svg."
+sidebar:
+  order: 10
+---
+
+import BpmnModeler from '../../../../components/BpmnModeler.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Rule from '../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Pozostałe narzędzia na tej stronie pokazują modele, które ktoś już narysował. To pozwala narysować własny. To ten sam edytor, na którym zbudowane są Camunda Modeler i Web Modeler, czyli [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), z dwoma dodatkami, które przydają się w nauce: symulacją tokenów, którą można włączyć w dowolnej chwili, żeby zobaczyć, jak model działa, oraz panelem, który po każdej zmianie sprawdza model regułami bpmnlint. Użyj go, żeby naszkicować proces podczas rozmowy, wypróbować pomysł z któregoś rozdziału o BPMN albo odpowiedzieć na pytanie „co by było, gdyby”, bez instalowania czegokolwiek.
+
+Twoja praca jest zapisywana jako szkic w tej przeglądarce po każdej zmianie, więc możesz zamknąć stronę i wrócić do niej później. Nic nie jest wysyłane na serwer.
+
+<BpmnModeler />
+
+## Co jest na ekranie
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Paleta po lewej', text: 'Przeciągnij element na płótno albo kliknij go, a potem kliknij płótno. Cztery narzędzia na górze przesuwają płótno, zaznaczają lassem, dodają lub usuwają miejsce między elementami i łączą dwa elementy.' },
+	{ n: 2, title: 'Menu kontekstowe obok zaznaczonego elementu', text: 'Dołącza kolejny element, od razu połączony, zmienia typ elementu przez ikonę klucza albo go usuwa. To najszybszy sposób budowania przepływu: po pierwszym elemencie paleta rzadko jest potrzebna.' },
+	{ n: 3, title: 'Przełącznik symulacji tokenów', text: 'Zamienia płótno w symulator. Uruchom token ze zdarzenia początkowego, wybieraj przepływy wychodzące na bramkach i wywołuj zdarzenia ręcznie. Wyłącz go, żeby wrócić do edycji.' },
+	{ n: 4, title: 'Panel uwag po prawej', text: 'Zalecane reguły bpmnlint, sprawdzane po każdej zmianie. Kliknij uwagę, żeby zaznaczyć element, którego dotyczy. Przycisk na pasku narzędzi chowa panel, gdy potrzebujesz więcej miejsca.' },
+	{ n: 5, title: 'Pasek narzędzi', text: 'Zaczyna nowy diagram (drugie kliknięcie potwierdza, żeby szkic nie zginął przez przypadek), otwiera plik .bpmn, który można też upuścić na płótno, pobiera model jako .bpmn albo jako obrazek .svg i przełącza na pełny ekran.' },
+]} />
+
+## Pierwszy model w pięć minut
+
+<Steps>
+
+1. **Zmień nazwy elementów startowych.** Kliknij dwukrotnie „Wykonaj pracę” i wpisz nazwę prawdziwej czynności, na przykład „Sprawdź wniosek”. Tak samo działa to dla zdarzeń, bramek i przepływów, a etykieta zostaje przy swoim elemencie, gdy go przesuwasz.
+
+2. **Dodaj decyzję.** Zaznacz zadanie, kliknij romb w menu kontekstowym, żeby dołączyć bramkę, i nazwij ją pytaniem: „Wniosek kompletny?”. Bramkę, która zadaje pytanie, czyta się łatwiej niż taką, która nosi nazwę pracy wykonanej przed nią.
+
+3. **Narysuj obie odpowiedzi.** Z bramki dołącz zadanie „Zatwierdź wniosek” i połącz je ze zdarzeniem końcowym. Potem dołącz drugie zadanie „Poproś o brakujące dokumenty” i połącz je z powrotem ze „Sprawdź wniosek”. Nazwij oba przepływy „tak” i „nie”.
+
+4. **Przeczytaj uwagi.** Panel zgłasza teraz jedną rzecz: do „Sprawdź wniosek” wchodzą wprost dwa przepływy, jeden ze zdarzenia początkowego i jeden z pętli. Model działa, bo naraz przychodzi tylko jeden token, ale bramka wykluczająca przed zadaniem pokazuje scalenie wprost. Dodaj ją, podłącz do niej oba przepływy, a uwaga zniknie.
+
+5. **Uruchom go.** Włącz symulację tokenów, wystartuj token przyciskiem odtwarzania na zdarzeniu początkowym i wybierz gałąź na bramce. Przepuść token przez pętlę raz lub dwa razy, zanim pozwolisz mu dojść do końca, i obserwuj, przez które elementy przechodzi.
+
+6. **Zachowaj wynik.** Pobierz model jako .bpmn, żeby otworzyć go w Camunda Modelerze, albo jako .svg, żeby wstawić rysunek do dokumentu. Plik .bpmn to zwykły plik BPMN 2.0, który odczyta każde narzędzie.
+
+</Steps>
+
+## Skróty klawiszowe
+
+Najpierw kliknij płótno, żeby miało fokus. Na Macu używaj Cmd zamiast Ctrl.
+
+| Klawisze | Co robią |
+|---|---|
+| Ctrl + Z, Ctrl + Y | Cofnij i ponów. Każda zmiana, także zmieniona etykieta, to jeden krok. |
+| Ctrl + C, Ctrl + V, Ctrl + X, Ctrl + D | Kopiuj, wklej, wytnij i powiel zaznaczenie. |
+| Delete albo Backspace | Usuń zaznaczone elementy. |
+| Ctrl + A, Ctrl + F | Zaznacz wszystkie elementy, szukaj w diagramie po nazwie. |
+| E, R | Edytuj etykietę zaznaczonego elementu, zmień jego typ. |
+| H, L, S, C | Narzędzie przesuwania, lasso, narzędzie miejsca, narzędzie łączenia. |
+| Ctrl + plus, Ctrl + minus, Ctrl + 0 | Przybliż, oddal, przywróć powiększenie. |
+| T | Włącz lub wyłącz symulację tokenów. Gdy jest włączona, spacja ją wstrzymuje, R zaczyna od nowa, a L pokazuje dziennik. |
+
+<Rule>
+	Ten modeler rysuje BPMN, ale nie konfiguruje silnika. Użyj go, żeby uzgodnić przebieg, a potem otwórz plik w Camunda Modelerze, żeby dodać typy jobów, formularze i warunki.
+</Rule>
+
+## Czego nie robi
+
+Nie ma panelu właściwości, więc nie ustawisz tu typów jobów, mapowań wejścia i wyjścia, formularzy ani warunków. Ustawienia, które już są w otwieranym pliku, zostają przy zapisie bez zmian, zarówno ustawienia `zeebe:` z Camundy 8, jak i `camunda:` z Camundy 7, ale nie są pokazywane; [przeglądarka BPMN](/pl/playground/bpmn-viewer/) wyświetla je dla każdego klikniętego elementu. Szkic jest przechowywany tylko w tej przeglądarce, więc nie przenosi się na inne urządzenie, a wyczyszczenie danych strony go usuwa; wszystko, co chcesz zachować, pobierz jako plik .bpmn. Do dokładniejszego przeglądu gotowego modelu otwórz go w [sprawdzarce modelu](/pl/playground/model-checker/), która pokazuje też, co trzeba zmienić, zanim model z Camundy 7 zadziała na Camundzie 8.

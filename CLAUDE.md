@@ -64,7 +64,8 @@ src/content/docs/
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
     engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
-                                token-simulation, token-quiz, spot-the-error, model-checker, timer-tester
+                                token-simulation, token-quiz, spot-the-error, model-checker, timer-tester,
+                                modeler
   blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
@@ -178,10 +179,14 @@ Interactive tools run client-side only (no backend):
 - Spot the error: `SpotTheError.astro` (puzzles passed from the page: wrong and fixed diagram, error ids, explanation).
 - Model checker: `ModelChecker.astro` = bpmnlint `recommended` (rules bundled statically in
   `src/lib/bpmnlint-rules.ts`) + Camunda 7 → 8 migration findings from `src/lib/migration-check.ts`
-  (levels auto / review / redesign; texts for each rule key in the component, EN and PL).
+  (levels auto / review / redesign; texts for each rule key in the component, EN and PL; lint texts in `src/lib/lint-texts.ts`).
   Samples `public/diagrams/playground/c7-order(-pl).bpmn` and `c7-trip(-pl).bpmn`.
 - Timer tester: `TimerTester.astro` + `src/lib/timer.ts` (ISO 8601 date / duration / repeating interval and
   six-field cron, computed in UTC without libraries; event type check per Camunda 8 rules; examples passed from the page).
+- Modeler: `BpmnModeler.astro` (bpmn-js Modeler + `bpmn-js-token-simulation` toggle, live bpmnlint panel, draft in
+  `localStorage` key `playground.modeler.v1`, open/drop a file, download .bpmn/.svg, full screen; no properties panel).
+- Shared helpers: `src/lib/bpmn-pl.ts` (Polish strings for bpmn-js, its popup menus and the token simulation,
+  `makeTranslate`), `src/lib/lint-texts.ts` (own EN/PL explanations of the bpmnlint rules).
 
 Wrap each tool in a component under `src/components/` using a custom element plus a
 `<script>` (as `BpmnViewer.astro` does) so it hydrates without a UI framework.

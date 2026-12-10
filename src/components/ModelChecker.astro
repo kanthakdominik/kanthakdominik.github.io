@@ -45,42 +45,11 @@ const t = pl
 	import { Linter } from 'bpmnlint';
 	import StaticResolver from 'bpmnlint/lib/resolver/static-resolver';
 	import { lintCache } from '../lib/bpmnlint-rules';
+	import { LINT } from '../lib/lint-texts';
 	import { checkMigration, isCamunda7, type MigrationFinding } from '../lib/migration-check';
 
 	type Lang = 'en' | 'pl';
 
-	/** Own explanations of the bpmnlint rules, in both languages. */
-	const LINT: Record<string, { en: string; pl: string }> = {
-		'ad-hoc-sub-process': { en: 'An ad-hoc sub-process may not contain start or end events, and its inner elements should not form a strict sequence.', pl: 'Podproces ad-hoc nie może mieć zdarzeń początkowych ani końcowych, a elementy w środku nie powinny tworzyć sztywnej sekwencji.' },
-		'conditional-event': { en: 'A conditional event needs a condition; without it the event can never occur.', pl: 'Zdarzenie warunkowe potrzebuje warunku; bez niego nigdy nie nastąpi.' },
-		'conditional-flows': { en: 'An outgoing flow without a condition next to flows with conditions is taken every time. Add a condition or make it the default flow.', pl: 'Przepływ bez warunku obok przepływów z warunkami jest wybierany zawsze. Dodaj warunek albo uczyń go przepływem domyślnym.' },
-		'end-event-required': { en: 'The process or sub-process has no end event, so it is not visible where it finishes.', pl: 'Proces albo podproces nie ma zdarzenia końcowego, więc nie widać, gdzie się kończy.' },
-		'event-based-gateway': { en: 'An event-based gateway must lead directly to at least two catch events or receive tasks, and nothing else.', pl: 'Bramka oparta na zdarzeniach musi prowadzić wprost do co najmniej dwóch zdarzeń oczekujących albo zadań odbioru i do niczego innego.' },
-		'event-sub-process-typed-start-event': { en: 'An event sub-process must start with a typed event, such as a message, timer or error; a plain start event can never trigger it.', pl: 'Podproces zdarzeniowy musi zaczynać się zdarzeniem z wyzwalaczem, na przykład wiadomością, timerem albo błędem; zwykłe zdarzenie początkowe nigdy go nie uruchomi.' },
-		'fake-join': { en: 'Several flows enter an activity or event directly. Each arriving token starts it again; if you meant to wait for all of them, use a parallel gateway.', pl: 'Do czynności albo zdarzenia wchodzi wprost kilka przepływów. Każdy przychodzący token uruchamia ją od nowa; jeśli chodziło o czekanie na wszystkie, użyj bramki równoległej.' },
-		'global': { en: 'Two global elements, such as messages, errors or signals, have the same name, so it is not clear which one is meant.', pl: 'Dwa elementy globalne, na przykład wiadomości, błędy albo sygnały, mają tę samą nazwę, więc nie wiadomo, o który chodzi.' },
-		'label-required': { en: 'The element has no name. Activities, events and splitting gateways should say what they do or ask.', pl: 'Element nie ma nazwy. Czynności, zdarzenia i rozdzielające bramki powinny mówić, co robią albo o co pytają.' },
-		'link-event': { en: 'Link events must come in matching pairs: every link catch needs a throw with the same name, and the other way round.', pl: 'Zdarzenia łączące muszą tworzyć pary: każde łapiące potrzebuje rzucającego o tej samej nazwie i odwrotnie.' },
-		'no-bpmndi': { en: 'The element has no diagram information, so it exists in the process but is not drawn.', pl: 'Element nie ma informacji o układzie, więc istnieje w procesie, ale nie jest narysowany.' },
-		'no-complex-gateway': { en: 'Complex gateways are hard to read and not supported by Camunda 8. Express the rule with other gateways.', pl: 'Bramki złożone są trudne do czytania i Camunda 8 ich nie obsługuje. Wyraź regułę innymi bramkami.' },
-		'no-disconnected': { en: 'The element is not connected to the flow, so no token can ever reach it.', pl: 'Element nie jest połączony z przepływem, więc żaden token nigdy do niego nie dotrze.' },
-		'no-duplicate-sequence-flows': { en: 'Two sequence flows connect the same elements, so the next element is reached twice.', pl: 'Dwa przepływy sekwencji łączą te same elementy, więc następny element zostanie osiągnięty dwa razy.' },
-		'no-gateway-join-fork': { en: 'The gateway both joins and splits. Use one gateway to join and another to split, so each has one job.', pl: 'Bramka jednocześnie łączy i rozdziela. Użyj jednej bramki do łączenia i drugiej do rozdzielania, żeby każda miała jedno zadanie.' },
-		'no-implicit-end': { en: 'The flow ends without an end event. Add one, so that it is clear the path finishes here on purpose.', pl: 'Przepływ kończy się bez zdarzenia końcowego. Dodaj je, żeby było jasne, że ścieżka celowo kończy się tutaj.' },
-		'no-implicit-split': { en: 'Several flows leave an activity or event without a gateway, which is an implicit parallel split. A gateway makes the intention visible.', pl: 'Z czynności albo zdarzenia wychodzi kilka przepływów bez bramki, czyli niejawne rozdzielenie równoległe. Bramka pokazuje zamiar wprost.' },
-		'no-implicit-start': { en: 'The element has no incoming flow and is not a start event, so it starts implicitly. Add a start event.', pl: 'Element nie ma przepływu wejściowego i nie jest zdarzeniem początkowym, więc startuje niejawnie. Dodaj zdarzenie początkowe.' },
-		'no-inclusive-gateway': { en: 'An inclusive gateway is used. It is valid, but its join is hard to reason about; check that you need it.', pl: 'Użyto bramki włączającej. Jest poprawna, ale jej złączenie trudno przewidzieć; sprawdź, czy jest potrzebna.' },
-		'no-multi-instance-termination': { en: 'A terminate end event inside a multi-instance sub-process ends only one inner instance, which is rarely what was meant.', pl: 'Zdarzenie terminate w podprocesie wieloinstancyjnym kończy tylko jedną wewnętrzną instancję, a rzadko o to chodzi.' },
-		'no-overlapping-elements': { en: 'Elements overlap in the drawing, so the diagram is hard to read.', pl: 'Elementy nachodzą na siebie na rysunku, więc diagram trudno czytać.' },
-		'single-blank-start-event': { en: 'There is more than one start event without a trigger. An engine cannot tell which one to use.', pl: 'Jest więcej niż jedno zdarzenie początkowe bez wyzwalacza. Silnik nie wie, którego użyć.' },
-		'single-event-definition': { en: 'The event has several triggers in one definition; use separate events instead.', pl: 'Zdarzenie ma kilka wyzwalaczy w jednej definicji; użyj osobnych zdarzeń.' },
-		'standard-size': { en: 'The element is drawn in a non-standard size, which makes the diagram look uneven.', pl: 'Element ma niestandardowy rozmiar, przez co diagram wygląda nierówno.' },
-		'start-event-required': { en: 'The process or sub-process has no start event.', pl: 'Proces albo podproces nie ma zdarzenia początkowego.' },
-		'sub-process-blank-start-event': { en: 'An embedded sub-process must start with a plain start event, because it starts when the token enters it.', pl: 'Podproces osadzony musi zaczynać się zwykłym zdarzeniem początkowym, bo startuje, gdy wejdzie do niego token.' },
-		'superfluous-gateway': { en: 'The gateway has one incoming and one outgoing flow, so it does nothing and can be removed.', pl: 'Bramka ma jeden przepływ wejściowy i jeden wyjściowy, więc nic nie robi i można ją usunąć.' },
-		'superfluous-label': { en: 'The label of the flow or gateway adds nothing, for example on a joining gateway.', pl: 'Etykieta przepływu albo bramki nic nie wnosi, na przykład na bramce złączającej.' },
-		'superfluous-termination': { en: 'A terminate end event is used where a normal end event would behave the same.', pl: 'Użyto zdarzenia terminate tam, gdzie zwykłe zdarzenie końcowe zachowałoby się tak samo.' },
-	};
 
 	/** Own explanations of the migration rules (see src/lib/migration-check.ts). */
 	const MIG: Record<string, { en: string; pl: string }> = {

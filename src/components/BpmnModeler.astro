@@ -1,0 +1,443 @@
+---
+/**
+ * BPMN modeler in the browser: bpmn-js Modeler with the token simulation toggle, live bpmnlint
+ * findings, a draft kept in localStorage, opening a file (button or drag and drop) and download
+ * as .bpmn or .svg. Polish UI strings when the page is Polish.
+ *
+ *   <BpmnModeler />
+ */
+interface Props {
+	height?: string;
+}
+const { height = '560px' } = Astro.props;
+const pl = Astro.locals.starlightRoute?.lang === 'pl';
+const t = pl
+	? {
+			newDiagram: 'Nowy diagram', open: 'Otwórz plik', bpmn: 'Pobierz .bpmn', svg: 'Pobierz .svg', full: 'Pełny ekran',
+			check: 'Uwagi', checkTitle: 'Uwagi bpmnlint', none: 'Brak uwag. Model jest poprawnie zbudowany.',
+		}
+	: {
+			newDiagram: 'New diagram', open: 'Open file', bpmn: 'Download .bpmn', svg: 'Download .svg', full: 'Full screen',
+			check: 'Findings', checkTitle: 'bpmnlint findings', none: 'No findings. The model is well formed.',
+		};
+---
+
+<bpmn-modeler data-lang={pl ? 'pl' : 'en'}>
+	<div class="bm not-content">
+		<div class="bm-bar">
+			<button type="button" class="bm-new">{t.newDiagram}</button>
+			<button type="button" class="bm-open">{t.open}</button>
+			<input type="file" accept=".bpmn,.xml" hidden />
+			<span class="bm-sep"></span>
+			<button type="button" class="bm-dl-bpmn">{t.bpmn}</button>
+			<button type="button" class="bm-dl-svg">{t.svg}</button>
+			<span class="bm-sep"></span>
+			<button type="button" class="bm-lint-toggle" aria-pressed="true">{t.check} <span class="bm-count">0</span></button>
+			<button type="button" class="bm-full">{t.full}</button>
+			<span class="bm-status" aria-live="polite"></span>
+		</div>
+		<div class="bm-body">
+			<div class="bm-canvas" style={`height:${height}`}></div>
+			<aside class="bm-lint" aria-label={t.checkTitle}>
+				<p class="bm-lint-title">{t.checkTitle}</p>
+				<p class="bm-lint-none">{t.none}</p>
+				<ul class="bm-lint-list"></ul>
+			</aside>
+		</div>
+	</div>
+</bpmn-modeler>
+
+<script>
+	import 'bpmn-js/dist/assets/diagram-js.css';
+	import 'bpmn-js/dist/assets/bpmn-js.css';
+	import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+	import 'bpmn-js-token-simulation/assets/css/bpmn-js-token-simulation.css';
+	import Modeler from 'bpmn-js/lib/Modeler';
+	import TokenSimulationModule from 'bpmn-js-token-simulation';
+	import { Linter } from 'bpmnlint';
+	import StaticResolver from 'bpmnlint/lib/resolver/static-resolver';
+	import { lintCache } from '../lib/bpmnlint-rules';
+	import { LINT } from '../lib/lint-texts';
+	import { makeTranslate } from '../lib/bpmn-pl';
+
+	const KEY = 'playground.modeler.v1';
+	const UI = {
+		en: {
+			saved: (time: string) => `Draft saved in this browser at ${time}.`,
+			restored: 'Your last draft was restored from this browser.',
+			confirm: 'Click again to discard the draft',
+			opened: (name: string) => `Opened ${name}.`,
+			failed: 'This file could not be read as BPMN: ',
+			start: 'Start', task: 'Do the work', end: 'Done',
+		},
+		pl: {
+			saved: (time: string) => `Szkic zapisany w tej przeglądarce o ${time}.`,
+			restored: 'Przywrócono Twój ostatni szkic z tej przeglądarki.',
+			confirm: 'Kliknij jeszcze raz, by porzucić szkic',
+			opened: (name: string) => `Otwarto ${name}.`,
+			failed: 'Tego pliku nie da się odczytać jako BPMN: ',
+			start: 'Start', task: 'Wykonaj pracę', end: 'Gotowe',
+		},
+	};
+	const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+	function starter(lang: 'en' | 'pl') {
+		const u = UI[lang];
+		return `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1" name="${u.start}"><bpmn:outgoing>Flow_1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_1" name="${u.task}"><bpmn:incoming>Flow_1</bpmn:incoming><bpmn:outgoing>Flow_2</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="EndEvent_1" name="${u.end}"><bpmn:incoming>Flow_2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_1" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_1" targetRef="EndEvent_1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+    <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1"><dc:Bounds x="182" y="162" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_1_di" bpmnElement="Task_1"><dc:Bounds x="270" y="140" width="100" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="EndEvent_1_di" bpmnElement="EndEvent_1"><dc:Bounds x="422" y="162" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="218" y="180" /><di:waypoint x="270" y="180" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="370" y="180" /><di:waypoint x="422" y="180" /></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+	}
+
+	class BpmnModelerElement extends HTMLElement {
+		private modeler: any;
+		private lang: 'en' | 'pl' = 'en';
+		private saveTimer = 0;
+		private lintTimer = 0;
+		private confirmTimer = 0;
+		private selected: string | null = null;
+
+		async connectedCallback() {
+			this.lang = this.dataset.lang === 'pl' ? 'pl' : 'en';
+			const L = UI[this.lang];
+			this.modeler = new Modeler({
+				container: this.querySelector('.bm-canvas'),
+				additionalModules: [TokenSimulationModule, { translate: ['value', makeTranslate(this.lang === 'pl')] }],
+			});
+			this.modeler.on('commandStack.changed', () => {
+				clearTimeout(this.saveTimer);
+				this.saveTimer = window.setTimeout(() => this.save(), 600);
+				this.scheduleLint();
+			});
+			this.modeler.on('import.done', () => this.scheduleLint());
+
+			const draft = localStorage.getItem(KEY);
+			if (draft && (await this.open(draft))) this.status(L.restored);
+			else await this.open(starter(this.lang));
+
+			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
+			this.querySelector('.bm-open')!.addEventListener('click', () => input.click());
+			input.addEventListener('change', () => input.files?.[0] && this.openFile(input.files[0]));
+			const canvas = this.querySelector<HTMLElement>('.bm-canvas')!;
+			canvas.addEventListener('dragover', (e) => e.preventDefault());
+			canvas.addEventListener('drop', (e) => {
+				const f = e.dataTransfer?.files?.[0];
+				if (f) {
+					e.preventDefault();
+					this.openFile(f);
+				}
+			});
+
+			const newBtn = this.querySelector<HTMLButtonElement>('.bm-new')!;
+			const newLabel = newBtn.textContent!;
+			newBtn.addEventListener('click', async () => {
+				// A second click within a few seconds confirms, so a draft is never lost by one stray click.
+				if (!newBtn.dataset.armed) {
+					newBtn.dataset.armed = '1';
+					newBtn.textContent = L.confirm;
+					this.confirmTimer = window.setTimeout(() => {
+						delete newBtn.dataset.armed;
+						newBtn.textContent = newLabel;
+					}, 4000);
+					return;
+				}
+				clearTimeout(this.confirmTimer);
+				delete newBtn.dataset.armed;
+				newBtn.textContent = newLabel;
+				localStorage.removeItem(KEY);
+				await this.open(starter(this.lang));
+				this.status('');
+			});
+
+			this.querySelector('.bm-dl-bpmn')!.addEventListener('click', async () => {
+				const { xml } = await this.modeler.saveXML({ format: true });
+				this.download(xml, 'application/xml', 'bpmn');
+			});
+			this.querySelector('.bm-dl-svg')!.addEventListener('click', async () => {
+				const { svg } = await this.modeler.saveSVG();
+				this.download(svg, 'image/svg+xml', 'svg');
+			});
+			const toggle = this.querySelector<HTMLButtonElement>('.bm-lint-toggle')!;
+			toggle.addEventListener('click', () => {
+				const on = toggle.getAttribute('aria-pressed') !== 'true';
+				toggle.setAttribute('aria-pressed', String(on));
+				this.querySelector('.bm')!.classList.toggle('bm-nolint', !on);
+			});
+			this.querySelector('.bm-full')!.addEventListener('click', () => {
+				const box = this.querySelector<HTMLElement>('.bm')!;
+				if (document.fullscreenElement) document.exitFullscreen();
+				else box.requestFullscreen?.();
+			});
+			document.addEventListener('fullscreenchange', () => this.modeler.get('canvas').resized());
+			this.querySelector('.bm-lint-list')!.addEventListener('click', (e) => {
+				const id = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id;
+				if (!id) return;
+				const el = this.modeler.get('elementRegistry').get(id);
+				if (!el) return;
+				this.modeler.get('selection').select(el);
+				this.modeler.get('canvas').scrollToElement(el);
+			});
+		}
+
+		private async open(xml: string) {
+			try {
+				await this.modeler.importXML(xml);
+				this.fit();
+				return true;
+			} catch (e) {
+				this.status(UI[this.lang].failed + (e as Error).message);
+				return false;
+			}
+		}
+
+		/** Fit the diagram, at most at 100 %, leaving room on the left for the palette and the simulation toggle. */
+		private fit() {
+			const canvas = this.modeler.get('canvas');
+			const inner = canvas.viewbox().inner;
+			const box = this.querySelector<HTMLElement>('.bm-canvas')!;
+			const cw = box.clientWidth, ch = box.clientHeight;
+			const left = 150, pad = 40;
+			if (!inner.width || !cw) return canvas.zoom('fit-viewport', 'auto');
+			const scale = Math.min(1, (cw - left - pad) / inner.width, (ch - 2 * pad) / inner.height);
+			canvas.viewbox({ x: inner.x - left / scale, y: inner.y - pad / scale - Math.max(0, (ch - 2 * pad) / scale - inner.height) / 2, width: cw / scale, height: ch / scale });
+		}
+
+		private async openFile(file: File) {
+			if (await this.open(await file.text())) {
+				this.save();
+				this.status(UI[this.lang].opened(file.name));
+			}
+		}
+
+		private async save() {
+			try {
+				const { xml } = await this.modeler.saveXML({ format: true });
+				localStorage.setItem(KEY, xml);
+				const time = new Intl.DateTimeFormat(this.lang === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
+				this.status(UI[this.lang].saved(time));
+			} catch {
+				/* storage full or blocked: the modeler keeps working */
+			}
+		}
+
+		private status(text: string) {
+			this.querySelector('.bm-status')!.textContent = text;
+		}
+
+		private download(data: string, type: string, ext: string) {
+			const defs = this.modeler.getDefinitions();
+			const process = defs?.rootElements?.find((e: any) => e.$type === 'bpmn:Process');
+			const base = (process?.name || process?.id || 'diagram').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'diagram';
+			const a = document.createElement('a');
+			a.href = URL.createObjectURL(new Blob([data], { type }));
+			a.download = `${base}.${ext}`;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+		}
+
+		private scheduleLint() {
+			clearTimeout(this.lintTimer);
+			this.lintTimer = window.setTimeout(() => this.lint(), 400);
+		}
+
+		private async lint() {
+			const defs = this.modeler.getDefinitions();
+			if (!defs) return;
+			const results = await new Linter({ resolver: new StaticResolver(lintCache) }).lint(defs, { extends: 'bpmnlint:recommended' });
+			const registry = this.modeler.get('elementRegistry');
+			const items: string[] = [];
+			for (const [rule, reports] of Object.entries(results as Record<string, any[]>)) {
+				for (const r of reports) {
+					const el = registry.get(r.id);
+					const name = el?.businessObject?.name || r.id;
+					items.push(
+						`<li><button type="button" data-id="${esc(r.id)}" data-level="${r.category === 'error' ? 'error' : 'warn'}"><span class="bm-el">${esc(name)}</span><span>${esc(LINT[rule]?.[this.lang] ?? r.message)}</span></button></li>`,
+					);
+				}
+			}
+			this.querySelector('.bm-lint-list')!.innerHTML = items.join('');
+			this.querySelector('.bm-count')!.textContent = String(items.length);
+			this.querySelector('.bm-lint-none')!.toggleAttribute('hidden', items.length > 0);
+		}
+	}
+	customElements.define('bpmn-modeler', BpmnModelerElement);
+</script>
+
+<style>
+	.bm {
+		margin: 1.5rem 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background: var(--fj-card, var(--sl-color-bg));
+		font-size: var(--sl-text-sm);
+		overflow: hidden;
+	}
+	.bm:fullscreen {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		border-radius: 0;
+		background: var(--sl-color-bg);
+	}
+	.bm:fullscreen .bm-body {
+		flex: 1;
+	}
+	.bm:fullscreen .bm-canvas {
+		height: 100% !important;
+	}
+	.bm-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.5rem 0.75rem;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+	}
+	.bm-bar button {
+		padding: 0.25rem 0.6rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		cursor: pointer;
+	}
+	.bm-bar button:hover {
+		border-color: var(--fj-p);
+	}
+	.bm-bar button[data-armed] {
+		border-color: var(--fj-b);
+		color: var(--sl-color-white);
+	}
+	.bm-lint-toggle[aria-pressed='true'] {
+		background: var(--fj-p-low) !important;
+		color: var(--fj-p-text) !important;
+	}
+	.bm-count {
+		display: inline-block;
+		min-width: 1.4em;
+		padding: 0 0.3em;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6, var(--sl-color-gray-5));
+		text-align: center;
+		font-size: 0.75rem;
+	}
+	.bm-sep {
+		width: 1px;
+		height: 1.2rem;
+		background: var(--sl-color-gray-5);
+	}
+	.bm-status {
+		margin-inline-start: auto;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+	}
+	.bm-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 17rem;
+	}
+	.bm-nolint .bm-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.bm-nolint .bm-lint {
+		display: none;
+	}
+	@media (max-width: 50rem) {
+		.bm-body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.bm-lint {
+			max-height: 14rem;
+			border-inline-start: 0 !important;
+			border-top: 1px solid var(--sl-color-gray-5);
+		}
+	}
+	.bm-canvas {
+		position: relative;
+		/* The diagram stays on white in both themes, like the other playground tools. */
+		background: #fff;
+		color: #22242a;
+	}
+	.bm-lint {
+		padding: 0.6rem 0.75rem;
+		border-inline-start: 1px solid var(--sl-color-gray-5);
+		overflow: auto;
+	}
+	.bm-lint-title {
+		margin: 0 0 0.4rem;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+	.bm-lint-none {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+	}
+	.bm-lint-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.bm-lint-list :global(li) {
+		margin: 0 0 0.35rem;
+	}
+	.bm-lint-list :global(button) {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		width: 100%;
+		padding: 0.35rem 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 3px solid var(--fj-p);
+		border-radius: 0.25rem;
+		background: var(--sl-color-bg);
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		font-size: 0.8rem;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bm-lint-list :global(button[data-level='error']) {
+		border-inline-start-color: var(--fj-b);
+	}
+	.bm-lint-list :global(.bm-el) {
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+	/* Fiord colours for the token simulation (the canvas is white in both themes, so fixed light values). */
+	.bm-canvas :global(.bts-container),
+	.bm-canvas :global(.bjs-container) {
+		--token-simulation-primary: #5ba8e6;
+		--token-simulation-paused: #9c9eea;
+	}
+	.bm-canvas :global(.bjs-container.simulation .djs-container) {
+		box-shadow: inset 0 0 0 2px var(--token-simulation-primary);
+	}
+	.bm-canvas :global(.bjs-container.simulation.paused .djs-container) {
+		box-shadow: inset 0 0 0 2px var(--token-simulation-paused);
+	}
+	.bm-canvas :global(.djs-container svg:focus) {
+		outline: none;
+	}
+	/* The log holds the same information, and the pop-up notes would cover the diagram. */
+	.bm-canvas :global(.bts-notifications) {
+		display: none;
+	}
+	.bm-canvas :global(.bts-log) {
+		font-size: 0.8rem;
+	}
+</style>

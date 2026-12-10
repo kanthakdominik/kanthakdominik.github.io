@@ -1,0 +1,68 @@
+---
+title: "Modeler"
+description: "Draw a BPMN model in the browser, run it with the token simulation, see bpmnlint findings as you work, and download it as .bpmn or .svg."
+sidebar:
+  order: 10
+---
+
+import BpmnModeler from '../../../components/BpmnModeler.astro';
+import DiagramLegend from '../../../components/DiagramLegend.astro';
+import Rule from '../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+The other tools on this site show models that somebody has already drawn. This one lets you draw your own. It is the same editor that Camunda Modeler and Web Modeler are built on, [bpmn-js](https://bpmn.io/toolkit/bpmn-js/), with two additions that make it useful for learning: the token simulation, which you can switch on at any moment to watch the model run, and a panel that checks the model with bpmnlint after every change. Use it to sketch a process during a conversation, to try out an idea from one of the BPMN chapters, or to answer the question "what would happen if" without installing anything.
+
+Your work is saved as a draft in this browser after every change, so you can close the page and come back to it later. Nothing is sent to a server.
+
+<BpmnModeler />
+
+## What is on the screen
+
+<DiagramLegend items={[
+	{ n: 1, title: 'Palette on the left', text: 'Drag an element onto the canvas or click it and then click the canvas. The four tools at the top move the canvas, select with a lasso, make or remove space between elements, and connect two elements.' },
+	{ n: 2, title: 'Context pad next to the selected element', text: 'Appends the next element, already connected, changes the type of the element through the wrench, or deletes it. This is the fastest way to build a flow: you rarely need the palette after the first element.' },
+	{ n: 3, title: 'Token simulation switch', text: 'Turns the canvas into a simulator. Start a token from a start event, choose the outgoing flows at gateways and trigger events by hand. Switch it off to continue editing.' },
+	{ n: 4, title: 'Findings panel on the right', text: 'The bpmnlint recommended rules, checked after every change. Click a finding to select the element it is about. The button in the toolbar hides the panel when you want more room.' },
+	{ n: 5, title: 'Toolbar', text: 'Starts a new diagram (a second click confirms, so the draft is not lost by accident), opens a .bpmn file, which you can also drop onto the canvas, downloads the model as .bpmn or as a picture in .svg, and switches to full screen.' },
+]} />
+
+## A first model in five minutes
+
+<Steps>
+
+1. **Rename the starting elements.** Double-click "Do the work" and type the name of a real activity, for example "Check application". The same works for events, gateways and flows, and the label stays attached to its element when you move it.
+
+2. **Add a decision.** Select the task, click the diamond in the context pad to append a gateway, and name it as a question: "Application complete?". A gateway that asks a question is easier to read than one named after the work that comes before it.
+
+3. **Draw both answers.** From the gateway append a task "Approve application" and connect it to the end event. Then append a second task "Request missing documents" and connect it back to "Check application". Name the two flows "yes" and "no".
+
+4. **Read the findings.** The panel now reports one thing: two flows enter "Check application" directly, one from the start event and one from the loop. The model works, because only one token arrives at a time, but an exclusive gateway in front of the task makes the merge visible. Add it, connect both flows to it, and the finding disappears.
+
+5. **Run it.** Switch on the token simulation, start a token with the play button on the start event, and choose a branch at the gateway. Send the token round the loop once or twice before you let it finish, and watch which elements it passes.
+
+6. **Keep the result.** Download the model as .bpmn to open it in Camunda Modeler, or as .svg to put the picture in a document. The .bpmn file is a standard BPMN 2.0 file that any tool can read.
+
+</Steps>
+
+## Keyboard shortcuts
+
+Click on the canvas first, so that it has the focus. On a Mac, use Cmd instead of Ctrl.
+
+| Keys | What they do |
+|---|---|
+| Ctrl + Z, Ctrl + Y | Undo and redo. Every change, including a renamed label, is one step. |
+| Ctrl + C, Ctrl + V, Ctrl + X, Ctrl + D | Copy, paste, cut and duplicate the selection. |
+| Delete or Backspace | Delete the selected elements. |
+| Ctrl + A, Ctrl + F | Select all elements, search the diagram by name. |
+| E, R | Edit the label of the selected element, change its type. |
+| H, L, S, C | Hand tool, lasso, space tool, connect tool. |
+| Ctrl + plus, Ctrl + minus, Ctrl + 0 | Zoom in, zoom out, reset the zoom. |
+| T | Switch the token simulation on or off. While it is on, Space pauses it, R resets it and L shows the log. |
+
+<Rule>
+	This modeler draws BPMN, but it does not configure an engine. Use it to agree on the flow, then open the file in Camunda Modeler to add job types, forms and conditions.
+</Rule>
+
+## What it does not do
+
+There is no properties panel, so you cannot set job types, input and output mappings, forms or conditions here. Settings that are already in a file you open are kept as they are when you save it, both the `zeebe:` settings of Camunda 8 and the `camunda:` settings of Camunda 7, but they are not shown; the [BPMN viewer](/playground/bpmn-viewer/) displays them for any element you click. The draft is stored in this browser only, so it does not move to another device, and clearing the site data removes it; download the .bpmn file for anything you want to keep. For a closer review of a finished model, open it in the [model checker](/playground/model-checker/), which also lists what would have to change before a Camunda 7 model can run on Camunda 8.

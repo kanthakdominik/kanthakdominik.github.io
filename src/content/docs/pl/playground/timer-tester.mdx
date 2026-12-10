@@ -27,7 +27,7 @@ Wybierz rodzaj zdarzenia czasowego, ustaw chwilę, w której timer startuje, i w
 	{ label: 'Godziny pracy', value: '0 0 9-17 * * MON-FRI', element: 'start', note: 'Wyrażenie cron uruchamia instancję o każdej pełnej godzinie od 9:00 do 17:00 UTC, od poniedziałku do piątku. Pierwsze pole to sekundy.' },
 	{ label: 'Co 15 minut', value: '0 0/15 * * * ?', element: 'start', note: 'Krok w polu minut: 0, 15, 30 i 45. Znak zapytania oznacza „bez konkretnej wartości” i działa tu jak gwiazdka.' },
 	{ label: 'Cron z Uniksa (źle)', value: '0 9 * * 1-5', element: 'start', note: 'Pięć pól to format crontaba z Linuksa. Camunda oczekuje sześciu, więc to wyrażenie zostanie odrzucone; dopisz z przodu 0 dla sekund.' },
-	{ label: 'Czas trwania na starcie (źle)', value: 'PT1H', element: 'start', note: 'Startowe zdarzenie czasowe nie ma od czego liczyć czasu trwania, więc przyjmuje tylko datę albo cykl.' },
+	{ label: 'Czas trwania na starcie (źle)', value: 'PT1H', element: 'start', note: 'Czasowe zdarzenie początkowe nie ma od czego liczyć czasu trwania, więc przyjmuje tylko datę albo cykl.' },
 ]} />
 
 ## Cztery rodzaje wartości
@@ -36,10 +36,10 @@ Każda wartość timera należy do jednego z czterech rodzajów, a silnik rozró
 
 | Rodzaj | Przykład | Przyjmują go | Na co uważać |
 |---|---|---|---|
-| Data | `2027-03-31T23:59:59Z` | startowe, pośrednie, oba brzegowe | Zawsze podawaj `Z` albo przesunięcie. Data z przeszłości uruchamia timer natychmiast. |
+| Data | `2027-03-31T23:59:59Z` | początkowe, pośrednie, oba brzegowe | Zawsze podawaj `Z` albo przesunięcie. Data z przeszłości uruchamia timer natychmiast. |
 | Czas trwania | `P2DT4H` | pośrednie, oba brzegowe | Dni przed `T`, godziny po nim. Na zdarzeniu nieprzerywającym działa raz. |
-| Interwał powtarzalny | `R3/PT1H`, `R/P1D` | startowe, brzegowe nieprzerywające | Brak liczby po `R` oznacza brak limitu. Opcjonalny start idzie w środek. |
-| Cron | `0 0 9 * * MON-FRI` | startowe, brzegowe nieprzerywające | Sześć pól, sekundy na początku. Powtarza się, dopóki token nie opuści zdarzenia. |
+| Interwał powtarzalny | `R3/PT1H`, `R/P1D` | początkowe, brzegowe nieprzerywające | Brak liczby po `R` oznacza brak limitu. Opcjonalny start idzie w środek. |
+| Cron | `0 0 9 * * MON-FRI` | początkowe, brzegowe nieprzerywające | Sześć pól, sekundy na początku. Powtarza się, dopóki token nie opuści zdarzenia. |
 
 <Compare wrong="Czas trwania dla powtarzanego przypomnienia" right="Cykl dla powtarzanego przypomnienia">
 <div slot="weaker">
@@ -58,7 +58,7 @@ Ten sam timer z wartością `R/P2D` uruchamia się co dwa dni, tak długo, jak z
 
 <Tabs syncKey="engine">
 	<TabItem label="Camunda 8">
-		Data musi zawierać `Z` albo przesunięcie; po przesunięciu może stać identyfikator strefy w nawiasach kwadratowych, na przykład `[Europe/Berlin]`. Czasy trwania i cykle są zgodne z ISO 8601, a wyrażenie cron ma sześć pól z sekundami na początku. Zamiast stałej wartości można napisać wyrażenie FEEL, które zwraca napis albo wartość czasową, na przykład `=dueDate` albo `=date and time(deadline) - now()`. Na startowym zdarzeniu czasowym wyrażenie jest obliczane raz, przy wdrożeniu, więc nie może korzystać ze zmiennych procesu; na pozostałych zdarzeniach jest obliczane w chwili, gdy dochodzi do nich token. Wdrożenie nowej wersji procesu zastępuje startowe zdarzenia czasowe poprzedniej wersji. Timer nigdy nie uruchamia się za wcześnie, ale pod obciążeniem może uruchomić się trochę później.
+		Data musi zawierać `Z` albo przesunięcie; po przesunięciu może stać identyfikator strefy w nawiasach kwadratowych, na przykład `[Europe/Berlin]`. Czasy trwania i cykle są zgodne z ISO 8601, a wyrażenie cron ma sześć pól z sekundami na początku. Zamiast stałej wartości można napisać wyrażenie FEEL, które zwraca napis albo wartość czasową, na przykład `=dueDate` albo `=date and time(deadline) - now()`. Na czasowym zdarzeniu początkowym wyrażenie jest obliczane raz, przy wdrożeniu, więc nie może korzystać ze zmiennych procesu; na pozostałych zdarzeniach jest obliczane w chwili, gdy dochodzi do nich token. Wdrożenie nowej wersji procesu zastępuje czasowe zdarzenia początkowe poprzedniej wersji. Timer nigdy nie uruchamia się za wcześnie, ale pod obciążeniem może uruchomić się trochę później.
 	</TabItem>
 	<TabItem label="Camunda 7">
 		Camunda 7 przyjmuje te same formaty ISO 8601, ale datę bez strefy odczytuje w strefie czasowej JVM, która wykonuje job, a ta może się różnić między węzłami i przesuwa się przy zmianie czasu. Wyrażenia cron także mają sześć pól z sekundami na początku. Wyrażenia pisze się w JUEL, na przykład `${reminderCycle}`, a cykl jest obliczany raz, przy tworzeniu timera, chyba że silnik skonfigurowano tak, by obliczał go ponownie w chwili uruchomienia. Timery wykonuje job executor, więc zajęty albo zatrzymany job executor je opóźnia.
