@@ -97,7 +97,7 @@ client.newPublishMessageCommand()
 | `CamundaError.bpmnError(code, message)` | Zgłasza błąd BPMN, który może przechwycić zdarzenie brzegowe |
 | `CamundaError.jobError(...)` | Oznacza joba jako nieudanego, z komunikatem, liczbą pozostałych ponowień i backoffem |
 
-Więcej w rozdziałach [programowanie](/pl/knowledge/camunda/camunda-8/development/) i [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/). Kompletna aplikacja Spring Boot 4.1 z tymi adnotacjami, idempotentnym workerem, błędem BPMN i testami Camunda Process Test dla każdej ścieżki to [przykład obsługi zamówienia](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment).
+Więcej w rozdziałach [programowanie](/pl/knowledge/camunda/camunda-8/development/) i [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/). Kompletna aplikacja Spring Boot 4.1 z tymi adnotacjami, idempotentnym workerem, błędem BPMN i testami Camunda Process Test dla każdej ścieżki to [przykład obsługi zamówienia](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment). Trzy kolejne przykłady w tym samym repozytorium pokazują [sagę z kompensacją](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga), [zadania użytkownika z listenerem](https://github.com/kanthakdominik/camunda8-examples/tree/main/loan-approval) oraz [multi-instance z ponowieniami i incydentami](https://github.com/kanthakdominik/camunda8-examples/tree/main/invoice-batch).
 
 ## Komendy CamundaClient
 

@@ -49,6 +49,10 @@ Two announcements needed action. Helm chart 10, released with 8.5, could not be 
 New code written from 8.5 on should use engine-managed user tasks; job-based user tasks were the old way and are now deprecated.
 </Rule>
 
+## Runnable example
+
+The [travel booking saga](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga) in the camunda8-examples repository uses compensation on 8.10: two bookings with compensation handlers, two business errors that start the undo, and two compensation throw events with `activityRef` that cancel the flight before the hotel.
+
 ## Sources
 
 - [Camunda 8.5 release](https://camunda.com/blog/2024/04/camunda-8-5-release/) (Camunda blog, 9 April 2024)

@@ -112,6 +112,10 @@ Camunda 7 opiera trwałość i współbieżność na relacyjnej bazie danych. Ni
 | Brzegowe zdarzenie błędu łapiące wszystko | Prawdziwe błędy cicho trafiają na ścieżkę biznesową | Przechwytywać tylko konkretne kody błędów |
 | Ignorowanie odpowiedzi „resource exhausted” | Żądania giną przy szczytowym obciążeniu | Ponawiać z opóźnieniem albo zostawić to oficjalnemu klientowi |
 
+## Przykłady do uruchomienia
+
+Dwa przykłady w repozytorium camunda8-examples pokazują te mechanizmy na prawdziwym silniku 8.10. [Paczka faktur](https://github.com/kanthakdominik/camunda8-examples/tree/main/invoice-batch) oznacza job jako nieudany z mniejszą liczbą ponowień i rosnącym odstępem, aż na jednej instancji aktywności multi-instance powstaje incydent, a jej test rozwiązuje go tak, jak zrobiłby to operator: najpierw nowe ponowienia dla joba, potem incydent. [Saga rezerwacji podróży](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga) zamienia dwa wyniki biznesowe na błędy BPMN i wycofuje zakończone rezerwacje kompensacją, a każdy krok jest napisany tak, by można go bezpiecznie wykonać dwa razy.
+
 ## Źródła
 
 - [Incidents](https://docs.camunda.io/docs/components/concepts/incidents/)

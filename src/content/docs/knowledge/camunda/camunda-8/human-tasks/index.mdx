@@ -102,6 +102,10 @@ The engine stores tasks in its database, and the Java `TaskService` or the REST 
 | A boundary timer that cancels the task without anyone noticing | Work disappears from the list | Use a non-interrupting timer for reminders and escalation |
 | Keeping job-based user tasks | Missing features and no listeners | Switch to Camunda user tasks and migrate instances |
 
+## Runnable example
+
+The [loan approval example](https://github.com/kanthakdominik/camunda8-examples/tree/main/loan-approval) in the camunda8-examples repository puts this chapter into code: a Camunda user task for a candidate group, a priority computed with FEEL, a completing task listener that denies a rejection without a reason, so that the caller gets a 409 and the task stays open, and a non-interrupting timer that reminds the group after a day. Its tests act as the credit officer through the Orchestration Cluster API.
+
 ## Sources
 
 - [User tasks](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)

@@ -97,7 +97,7 @@ client.newPublishMessageCommand()
 | `CamundaError.bpmnError(code, message)` | Throws a BPMN error that a boundary event can catch |
 | `CamundaError.jobError(...)` | Fails the job with a message, remaining retries and a backoff |
 
-More in [development](/knowledge/camunda/camunda-8/development/) and [reliability](/knowledge/camunda/camunda-8/reliability/). A complete Spring Boot 4.1 application with these annotations, an idempotent worker, a BPMN error and Camunda Process Test tests for every path is the [order fulfilment example](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment).
+More in [development](/knowledge/camunda/camunda-8/development/) and [reliability](/knowledge/camunda/camunda-8/reliability/). A complete Spring Boot 4.1 application with these annotations, an idempotent worker, a BPMN error and Camunda Process Test tests for every path is the [order fulfilment example](https://github.com/kanthakdominik/camunda8-examples/tree/main/order-fulfilment). Three more examples in the same repository cover a [saga with compensation](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga), [user tasks with a task listener](https://github.com/kanthakdominik/camunda8-examples/tree/main/loan-approval) and [multi-instance with retries and incidents](https://github.com/kanthakdominik/camunda8-examples/tree/main/invoice-batch).
 
 ## CamundaClient commands
 

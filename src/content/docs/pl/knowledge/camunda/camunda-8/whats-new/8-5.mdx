@@ -49,6 +49,10 @@ Dwa ogłoszenia wymagały działania. Do chartu Helm 10, wydanego z 8.5, nie da�
 Nowy kod pisany od 8.5 powinien używać zadań użytkownika zarządzanych przez silnik; zadania oparte na jobach to stary sposób i są już przestarzałe.
 </Rule>
 
+## Przykład do uruchomienia
+
+[Saga rezerwacji podróży](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga) w repozytorium camunda8-examples używa kompensacji na 8.10: dwie rezerwacje z czynnościami kompensującymi, dwa błędy biznesowe, które uruchamiają wycofanie, i dwa wysyłające zdarzenia kompensacji z `activityRef`, które anulują lot przed hotelem.
+
 ## Źródła
 
 - [Camunda 8.5 release](https://camunda.com/blog/2024/04/camunda-8-5-release/) (blog Camundy, 9 kwietnia 2024)

@@ -112,6 +112,10 @@ Camunda 7 relies on the relational database for both durability and concurrency.
 | A catch-all error boundary event | Real bugs are silently routed into a business path | Catch specific error codes only |
 | Ignoring "resource exhausted" responses | Requests are lost under peak load | Retry with a delay, or let the official client do it |
 
+## Runnable examples
+
+Two examples in the camunda8-examples repository show these mechanisms against a real 8.10 engine. The [invoice batch](https://github.com/kanthakdominik/camunda8-examples/tree/main/invoice-batch) fails a job with fewer retries and a growing backoff until it becomes an incident on one instance of a multi-instance activity, and its test resolves the incident the way an operator would: new retries for the job first, then the incident. The [travel booking saga](https://github.com/kanthakdominik/camunda8-examples/tree/main/travel-booking-saga) turns two business outcomes into BPMN errors and undoes completed bookings with compensation, with every step written so that it can safely run twice.
+
 ## Sources
 
 - [Incidents](https://docs.camunda.io/docs/components/concepts/incidents/)

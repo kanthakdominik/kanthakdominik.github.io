@@ -102,6 +102,10 @@ Silnik przechowuje zadania w swojej bazie, a javowy `TaskService` albo REST API 
 | Timer brzegowy, który anuluje zadanie bez wiedzy kogokolwiek | Praca znika z listy | Do przypomnień i eskalacji użyć timera nieprzerywającego |
 | Pozostawienie zadań opartych na jobach | Brak funkcji i listenerów | Przejść na zadania użytkownika Camundy i zmigrować instancje |
 
+## Przykład do uruchomienia
+
+[Przykład wniosku kredytowego](https://github.com/kanthakdominik/camunda8-examples/tree/main/loan-approval) w repozytorium camunda8-examples przenosi ten rozdział do kodu: Camunda user task dla grupy kandydatów, priorytet wyliczany w FEEL, listener zadania na zdarzeniu completing, który odrzuca odmowę bez uzasadnienia, tak że wywołujący dostaje 409, a zadanie zostaje otwarte, oraz nieprzerywający timer, który po dniu przypomina grupie o zadaniu. Testy działają jak pracownik działu kredytów przez Orchestration Cluster REST API.
+
 ## Źródła
 
 - [User tasks](https://docs.camunda.io/docs/components/modeler/bpmn/user-tasks/)
