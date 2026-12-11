@@ -148,6 +148,12 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     are generated: edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English)
     together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
     C7 course file is the shell and `build.py` translates its interface for English.
+  - Flowable (21 modules planned, as of Flowable OSS 8.0.0; written one module at a time since 2026-12-11),
+    keys `flcourse.en.v1` (EN) and `flcourse.v1` (PL). Same mechanism as Camunda 8: edit `tools/course-flowable/mNN.py`
+    (Polish) and `tools/course-flowable/en/mNN.py` (English) together, plus `meta.py`, then run
+    `python3 tools/course-flowable/build.py . pl` and `... . en`. Visuals go in `tools/course-visuals/flowable/mNN.py`.
+    Frames comparing with Camunda use `class="call c7"` ("W Camunda 7" / "In Camunda 7"). Update the ready-module
+    count on the card in `CourseCards.astro` after each module.
   - After any of these builds, run `python3 scripts/course-chrome.py` again.
 - Visuals in lessons (Dominik 2026-12-09: only where they help understand something complex, not in
   every lesson): helpers in `tools/course-visuals/vis.py` (terminal, container list, app window,

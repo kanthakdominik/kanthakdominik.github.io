@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowable course</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Flowable course (state: Flowable OSS 8.0). Shell shared with the Camunda 7 course.
+   VOICE everyday learning, calm and exact – a study course, not a landing page
+   IDEA the course is itself a BPMN process: modules are tasks on one sequence flow, your progress is the token
+   PICTURE course map drawn as a BPMN diagram (start event → 20 tasks → end event), tasks fill as lessons are done
+   COLOUR white ground, near-black ink header band, Camunda orange as the token/progress accent, cool tints only for callouts
+   TYPE IBM Plex Sans for text and titles, IBM Plex Mono for code and IDs
+   LAYOUT laptop: ink header with progress + search, sidebar syllabus left, reading column right; phone: header, map, drawer syllabus */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#5a5f6a,#a5aab5);
+--line:light-dark(#e2e4e9,#2b2e35);--panel:light-dark(#f5f5f3,#191b20);--hover:light-dark(#ecece8,#23262c);
+--band:#15171c;--bandink:#f3f4f6;--acc:#fc5d0d;--accink:light-dark(#b23c00,#ff8d52);--accsoft:light-dark(#fff1e8,#2d1a0e);
+--code:light-dark(#f6f6f4,#1a1c21);--ok:light-dark(#1d7a46,#5fd193);--okbg:light-dark(#eaf6ef,#13261b);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdeceb,#2c1513);
+--c8:light-dark(#eef2fc,#182034);--c8ink:light-dark(#2849a8,#a9bdff);--prod:light-dark(#fdf3ea,#2a1d13);--tip:light-dark(#edf6ef,#15241a);--tipink:light-dark(#1d6b3d,#7fd6a0);--warn:light-dark(#fdf6d8,#2a2410);--warnink:light-dark(#7a5a00,#f0cf6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--accink)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{position:sticky;top:0;z-index:30;background:var(--band);color:var(--bandink);display:flex;align-items:center;gap:16px;padding:10px max(16px,2vw);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:600;font-size:17px;white-space:nowrap}
+.brand svg{flex:none}
+.menu{display:none;background:none;border:1px solid #3a3d45;border-radius:8px;width:44px;height:40px;cursor:pointer;color:var(--bandink)}
+.prog{display:flex;align-items:center;gap:10px;flex:1 1 220px;max-width:420px}
+.bar{flex:1;height:8px;background:#30333b;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .4s}
+.prog span{font-size:14px;color:#c9ccd3;white-space:nowrap}
+.search{position:relative;margin-left:auto;flex:0 1 300px}
+.search input{width:100%;height:40px;border-radius:8px;border:1px solid #3a3d45;background:#20232a;color:#f3f4f6;padding:0 12px;font:16px "IBM Plex Sans",sans-serif}
+.search input::placeholder{color:#9a9ea8}
+#results{position:absolute;right:0;top:46px;width:min(440px,92vw);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none;max-height:70vh;overflow:auto}
+#results a{display:block;padding:10px 14px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line)}
+#results a:hover,#results a:focus{background:var(--hover)}
+#results small{display:block;color:var(--mute);font-size:13px}
+#results mark{background:var(--accsoft);color:inherit}
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100% - 60px)}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px 40px;position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto}
+.side .home{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600}
+.side .home:hover{background:var(--hover)}
+.mod{margin-top:2px}
+.mh{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+.mh:hover{background:var(--hover)}
+.mh .n{font:500 13px "IBM Plex Mono",monospace;color:var(--mute)}
+.mh .t{font-size:14.5px;line-height:1.3}
+.mh .f{font:500 12.5px "IBM Plex Mono",monospace;color:var(--mute);white-space:nowrap}
+.mod.done .mh .f{color:var(--ok)}
+.mod.cur .mh{background:var(--hover)}
+.mod.cur .mh .t{font-weight:600}
+.ls{list-style:none;margin:2px 0 8px;padding:0 0 0 30px;display:none}
+.mod.open .ls{display:block}
+.ls a{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35}
+.ls a:hover{background:var(--hover)}
+.ls a.on{background:var(--accsoft);color:var(--accink);font-weight:500}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--mute);margin-top:2px;position:relative}
+.dot.y{background:var(--ok);border-color:var(--ok)}
+.dot.y::after{content:"";position:absolute;left:4px;top:1.5px;width:3px;height:6px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dot.sq{border-radius:3px}
+main{padding:clamp(20px,3.5vw,48px) clamp(16px,4vw,56px) 80px}
+.loading{color:var(--mute)}
+.wrap{max-width:780px}
+.home-wrap{max-width:1180px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+.lead{font-size:18px;color:var(--mute);max-width:62ch;margin:0 0 24px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin:8px 0 8px}
+.stat b{display:block;font-size:28px;line-height:1.1;font-weight:600;white-space:nowrap}
+.stat span{font-size:14px;color:var(--mute)}
+.cta{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:10px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer}
+.cta:hover{filter:brightness(1.07)}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-decoration:none;color:var(--ink);cursor:pointer}
+.ghost:hover{background:var(--hover)}
+.mapbox{margin:22px 0 10px;border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--bg)}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig a{cursor:pointer}
+.fig .tk rect.box{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.fig .tk:hover rect.box{fill:var(--hover)}
+.fig .tk.done rect.box{fill:var(--ink)}
+.fig .tk.done text{fill:var(--bg)}
+.fig .tk.cur rect.box{stroke:var(--acc);stroke-width:3}
+.fig text{font-family:"IBM Plex Sans",sans-serif;fill:var(--ink)}
+.fig .num{font:500 12px "IBM Plex Mono",monospace;fill:var(--mute)}
+.fig .tk.done .num{fill:#b9bcc4}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);padding:4px 6px 0}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;border:1.5px solid var(--ink);vertical-align:-1px;margin-right:6px}
+.tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:30px 0}
+.track{border-top:2px solid var(--ink);padding-top:10px}
+.track h3{margin:0 0 6px;font-size:16px}
+.track p{margin:0;font-size:14.5px;color:var(--mute)}
+.crumb{font-size:14px;color:var(--mute);margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.crumb a{color:var(--mute)}
+.meta{font-size:14px;color:var(--mute);margin:0 0 22px;display:flex;gap:16px;flex-wrap:wrap}
+.intro{background:var(--panel);border-radius:12px;padding:14px 18px;margin:0 0 24px;font-size:16px}
+.prose h2,.prose h3{line-height:1.2;margin:1.6em 0 .5em}
+.prose p,.prose li{max-width:72ch}
+.prose ul,.prose ol{padding-left:1.3em}
+.prose li{margin:.25em 0}
+.prose code{font:14.5px "IBM Plex Mono",monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.prose pre{margin:0;padding:14px 16px;background:var(--code);border-radius:10px;overflow-x:auto;font:13.5px/1.55 "IBM Plex Mono",monospace;border:1px solid var(--line)}
+.prose pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal;white-space:pre}
+.code{position:relative;margin:16px 0}
+.copy{position:absolute;top:6px;right:6px;font-size:13px;padding:4px 10px;min-height:30px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer}
+.copy:hover{color:var(--ink)}
+.tbl{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+.prose table{border-collapse:collapse;width:100%;font-size:14.5px}
+.prose th,.prose td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.prose th{background:var(--panel);font-weight:600}
+.prose tr:last-child td{border-bottom:0}
+.prose td code{overflow-wrap:normal;white-space:nowrap}
+.call{border-radius:12px;padding:12px 18px;margin:20px 0;font-size:15.5px}
+.call p:first-of-type{margin-top:6px}.call>*:last-child{margin-bottom:4px}
+.call-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.call.c8,.call.c7{background:var(--c8)}.call.c8 .tag,.call.c7 .tag{background:var(--c8ink);color:var(--bg)}
+.call.prod{background:var(--prod)}.call.prod .tag{background:var(--accink);color:var(--bg)}
+.call.tip{background:var(--tip)}.call.tip .tag{background:var(--tipink);color:var(--bg)}
+.call.warn{background:var(--warn)}.call.warn .tag{background:var(--warnink);color:var(--bg)}
+.call pre{background:var(--bg)}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.foot .nav{display:flex;gap:10px;flex-wrap:wrap}
+.mark.on{border-color:var(--ok);color:var(--ok);background:var(--okbg)}
+.q{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+.q h3{margin:0 0 12px;font-size:17px;line-height:1.4;font-weight:600}
+.q h3 span{font:500 13px "IBM Plex Mono",monospace;color:var(--mute);margin-right:8px}
+.opt{display:block;width:100%;text-align:left;padding:10px 14px;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:44px;line-height:1.4}
+.opt:hover:not(:disabled){background:var(--hover)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.ex{margin:10px 0 0;font-size:15px;padding:10px 14px;border-radius:8px;background:var(--panel)}
+.ex b{margin-right:6px}
+.score{position:sticky;top:72px;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.score b{font-size:18px}
+.scrim{display:none}
+.hljs-keyword,.hljs-literal,.hljs-built_in,.hljs-selector-tag{color:light-dark(#8a2be2,#c89bff)}
+.hljs-string,.hljs-attr-value{color:light-dark(#1d7a46,#7fd6a0)}
+.hljs-comment{color:var(--mute);font-style:italic}
+.hljs-title,.hljs-title.class_,.hljs-type{color:light-dark(#2849a8,#a9bdff)}
+.hljs-number{color:var(--accink)}
+.hljs-attr,.hljs-name,.hljs-tag{color:light-dark(#9a3a00,#ffb27f)}
+.hljs-meta{color:light-dark(#6b6f78,#9ca1ab)}
+@media(max-width:900px){
+.search{flex:1 1 100%;order:5}
+.menu{display:inline-flex;align-items:center;justify-content:center}
+.shell{grid-template-columns:minmax(0,1fr)}
+.side{position:fixed;top:0;left:0;bottom:0;height:100%;width:min(320px,86vw);z-index:40;transform:translateX(-102%);transition:transform .25s;padding-top:20px}
+body.nav .side{transform:none}
+body.nav .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
+}
+@media(max-width:640px){
+.search{flex:1 1 100%;order:5}
+.prog .left{display:none}
+.brand{font-size:16px}
+.prog{flex:1 1 120px}
+.top{gap:10px}
+.score{top:118px}
+.prose th,.prose td{padding:6px 8px}
+.prose table{min-width:540px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script id="site-theme">try{const t=localStorage.getItem('starlight-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style id="site-chrome">
+:root{--bg:light-dark(#ffffff,#16191f);--ink:light-dark(#17222d,#e6edf3);--mute:light-dark(#5b6875,#9aa7b4);
+--line:light-dark(#dde7f0,#2a3340);--panel:light-dark(#fafcfe,#131b24);--hover:light-dark(#eef5fb,#1c2733);
+--acc:light-dark(#2a9d89,#6fcbb9);--accink:light-dark(#1c7464,#a6e3d7);--accsoft:light-dark(#e2f5f1,#15302c);
+--code:light-dark(#f3f8fc,#141d27);--c8:light-dark(#e4f1fc,#16324a);--c8ink:light-dark(#1e6aa8,#a9d4f6);
+--fp:light-dark(#5ba8e6,#6db4ec);--fptext:light-dark(#1e6aa8,#a9d4f6);--fplow:light-dark(#e4f1fc,#16324a);
+--fblow:light-dark(#ededfc,#22243f);--fnav:light-dark(#f5fafe,#141e29);--stripline:light-dark(#bfe6dd,#24504a);
+--hh:64px;--sh:46px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.fig text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accink)}
+.top{background:var(--fnav);color:var(--ink);border-top:3px solid var(--fp);border-bottom:1px solid var(--line);min-height:var(--hh);gap:20px}
+.top .sp{flex:1}
+.site{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:18px;white-space:nowrap;color:var(--mute)}
+.site b{font-weight:600;color:var(--fptext)}
+.site .dk{width:34px;height:34px;flex:none}
+.top .search{margin-left:0}
+.search input{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.search input::placeholder{color:var(--mute)}
+.lang{font-size:15px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.lang:hover{color:var(--fptext)}
+.menu{color:var(--ink);border-color:var(--line)}
+.strip{position:sticky;top:var(--hh);z-index:29;display:flex;align-items:center;gap:20px;min-height:var(--sh);padding:6px max(16px,2vw);background:var(--accsoft);border-bottom:1px solid var(--stripline);color:var(--accink);font-size:14.5px;flex-wrap:wrap}
+.strip .back{color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .back:hover{text-decoration:underline}
+.strip .brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .prog{max-width:380px}
+.strip .bar{background:light-dark(#c4e9e0,#21423d)}
+.strip .bar i{background:linear-gradient(90deg,var(--fp),var(--acc))}
+.strip .prog span{color:var(--accink)}
+.cta{background:var(--acc);color:light-dark(#fff,#0d1f1b)}
+.ls a.on{box-shadow:inset 3px 0 0 var(--acc)}
+.track{border-top-color:var(--fp)}
+@media(min-width:901px){
+.side{background:linear-gradient(180deg,var(--fplow) 0%,var(--panel) 45%,var(--fblow) 100%);top:calc(var(--hh) + var(--sh));height:calc(100vh - var(--hh) - var(--sh))}
+}
+/* Visual blocks for lessons (since 2026-12-09): terminal, container list, app window, diagrams. */
+.vis{margin:22px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 6px 18px light-dark(rgba(23,34,45,.07),rgba(0,0,0,.35))}
+.vis-h{display:flex;align-items:center;gap:7px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.vis-h i{width:10px;height:10px;border-radius:50%;background:light-dark(#d5dde5,#3a4552)}
+.vis-h b{margin-left:8px;font-weight:600}
+.vis-h .url{margin-left:10px;flex:1;max-width:420px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 10px;font:12.5px "IBM Plex Mono",monospace}
+.vis figcaption,.vis-cap{padding:8px 14px;font-size:13.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--panel)}
+.term pre.t{margin:0;border:0;border-radius:0;background:#0f1720;color:#d3dee9;padding:14px 16px;font:13.5px/1.65 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre}
+.term .pr{color:#6fcbb9;user-select:none}.term .cm{color:#7f93a6}.term .ok{color:#8bdcae}.term .hl{color:#a9d4f6}.term .wa{color:#f0cf6a}
+.dock table{width:100%;border-collapse:collapse;font-size:14px}
+.dock th{font-weight:600;text-align:left;font-size:12.5px;color:var(--mute);padding:8px 14px;border-bottom:1px solid var(--line);background:none}
+.dock td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dock tr:last-child td{border-bottom:0}
+.dock td code{font-size:13px;background:none;padding:0}
+.dock .st{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:500}
+.dock .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.dock .st.off{color:var(--mute)}.dock .st.off::before{background:var(--mute)}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:200px}
+.app-side{background:var(--panel);border-right:1px solid var(--line);padding:12px;font-size:13.5px}
+.app-side b{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 8px}
+.app-side div{padding:5px 8px;border-radius:6px}.app-side div.on{background:var(--accsoft);color:var(--accink);font-weight:600}
+.app-main{padding:14px;min-width:0}
+.app-main svg{width:100%;height:auto;display:block}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;padding:14px}
+.kv span{color:var(--mute)}.kv code{font-size:13.5px}
+.mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:light-dark(#fff,#0d1f1b);font:600 12.5px/1 sans-serif;margin-right:6px;vertical-align:1px}
+.diag svg{width:100%;height:auto;display:block;padding:14px}
+.diag svg text{font-family:inherit;fill:var(--ink);font-size:14px}
+.diag .mu{font-size:12px}
+.vis .fx{white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;padding:10px 12px;border-radius:8px;background:var(--code);overflow-x:auto}
+.vis .code{margin:0}.vis .code .copy{top:8px;right:8px;background:#1b2632;color:#c3d0dc;border-color:#334355}
+.vis .tbl{margin:0;border:0;border-radius:0}
+.app-main.diag svg{max-width:680px;margin:0 auto;padding:6px}
+/* Wider lesson column, the same width as the site's main column (Dominik 2026-12-11). */
+.wrap{max-width:62rem}
+.prose p,.prose li{max-width:none}
+@media(min-width:1152px){body{font-size:17px}}
+.diag .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.diag .bx2{fill:var(--accsoft);stroke:var(--acc);stroke-width:1.6}
+.diag .bx3{fill:var(--c8);stroke:var(--fp);stroke-width:1.6}
+.diag .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.diag .mu{fill:var(--mute);font-size:12px}
+.diag .tok{fill:var(--acc)}
+@media(max-width:640px){.app{grid-template-columns:1fr}.app-side{display:none}}
+@media(max-width:900px){.site span{display:none}.strip .back span{display:none}.strip{position:static}}
+</style>
+</head>
+<body>
+<!--chrome-->
+<header class="top">
+  <button id="menu" class="menu" aria-label="Contents" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <a href="/" class="site"><svg class="dk" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="dkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F86D0"/><stop offset="1" stop-color="#6F72D9"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#dkg)"/><text x="32" y="41.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="-0.5" fill="#fff">DK</text></svg><span><b>Dominik Kanthak</b> · Process Automation</span></a>
+  <div class="sp"></div>
+  <div class="search"><input id="q" type="search" placeholder="Search the course, e.g. sentry" autocomplete="off" aria-label="Search the course"><div id="results" role="listbox"></div></div>
+  <a class="lang" href="/pl/courses/flowable/" hreflang="pl">Polski</a>
+</header>
+<div class="strip">
+  <a class="back" href="/courses/">← <span>All courses</span></a>
+  <a href="#home" class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>Flowable course</a>
+  <div class="prog" title="Course progress"><div class="bar"><i id="pbar"></i></div><span id="ptext">…</span></div>
+</div>
+<!--/chrome-->
+<div class="shell">
+  <nav id="side" class="side" aria-label="Modules"></nav>
+  <main id="main"><p class="loading">Loading the course…</p></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<script type="application/json" id="course-data">{"title": "Flowable – course", "modules": [{"id": "m01", "n": 1, "t": "What Flowable is", "track": "Foundations", "intro": "Where Flowable came from, how the open source edition differs from the commercial platform, what releases 7 and 8 changed and where Flowable stands next to Camunda 7 and 8. This module gives you the map that all the following ones refer to.", "lessons": [{"id": "m01-1", "t": "From Activiti to Flowable", "h": "<p>The story of Flowable starts a few years before Flowable itself, in the <strong>Activiti<\/strong> project. In May 2010 Alfresco, a company known for its document management system, announced a new process engine under the Apache licence. It was led by Tom Baeyens and Joram Barrez, who had earlier built jBPM at JBoss. From the start Activiti was meant to be a lightweight Java library: the engine ran inside the same application as the business code, kept its state in a relational database and executed models written in BPMN 2.0, which was just becoming the standard.<\/p>\n<p>That single project gave rise to the two engines that dominate the Java world today. In March 2013 the Camunda team, which had been developing Activiti together with Alfresco, made its own fork and called it Camunda BPM; it later became Camunda 7. Three years later, in October 2016, the two lead developers of Activiti, Joram Barrez and Tijs Rademakers, left Alfresco. They wrote plainly that talks about the direction of the project had not led to an agreement and that a fork was the only way to keep developing their ideas. That is how <strong>Flowable<\/strong> was born.<\/p>\n<table>\n<thead><tr><th>Date<\/th><th>Event<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>May 2010<\/td><td>Alfresco announces Activiti<\/td><\/tr>\n<tr><td>March 2013<\/td><td>Camunda forks it, the start of Camunda BPM (later Camunda 7)<\/td><\/tr>\n<tr><td>October 2016<\/td><td>The Flowable fork; first version 5.22.0, based on Activiti 5.21<\/td><\/tr>\n<tr><td>February 2017<\/td><td>Flowable 6.0 with a rewritten process execution core<\/td><\/tr>\n<tr><td>October 2017<\/td><td>Flowable 6.2.0 with the first CMMN engine<\/td><\/tr>\n<tr><td>October 2020<\/td><td>Flowable 6.6.0: external workers and Event Registry events in BPMN<\/td><\/tr>\n<tr><td>September 2023<\/td><td>Flowable 7.0: Java 17, Spring Boot 3, the end of the UI apps in open source<\/td><\/tr>\n<tr><td>February 2026<\/td><td>Flowable 8.0: Spring Boot 4, Spring 7, Jackson 3<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>This shared past has very practical consequences. If you know Camunda 7, you will recognise familiar names in Flowable straight away: <code>RuntimeService<\/code>, <code>TaskService<\/code>, <code>RepositoryService<\/code>, <code>JavaDelegate<\/code>, tables prefixed with <code>ACT_<\/code> or expressions such as <code>${orderService.check(execution)}<\/code>. The similarity is not complete, though. After the fork the two projects evolved separately for more than ten years, so the same names often hide different details, and in some areas, such as CMMN and the Event Registry, Flowable went in a direction Camunda did not take.<\/p>\n<aside class=\"call c7\"><div class=\"call-h\"><span class=\"tag\">In Camunda 7<\/span><b>A cousin, not a twin<\/b><\/div><p>Camunda 7 and Flowable share an ancestor, but they parted ways in 2013. Code written for one API can usually be moved to the other, but not just by changing the imports. The XML extensions differ (<code>camunda:<\/code> versus <code>flowable:<\/code>), and so do the details of queries, the configuration and some engine behaviour. Module 20 brings these differences together in one map.<\/p><\/aside>\n<p>Activiti did not disappear after the fork. Alfresco kept developing it, and in later years the project moved towards a Kubernetes-oriented edition (Activiti 7). Today, however, it is chosen far less often than Flowable or Camunda, and in this course it appears only as historical background.<\/p>", "min": 5, "txt": "The story of Flowable starts a few years before Flowable itself, in the Activiti project. In May 2010 Alfresco, a company known for its document management system, announced a new process engine under the Apache licence. It was led by Tom Baeyens and Joram Barrez, who had earlier built jBPM at JBoss. From the start Activiti was meant to be a lightweight Java library: the engine ran inside the same application as the business code, kept its state in a relational database and executed models written in BPMN 2.0, which was just becoming the standard. That single project gave rise to the two engines that dominate the Java world today. In March 2013 the Camunda team, which had been developing Activiti together with Alfresco, made its own fork and called it Camunda BPM; it later became Camunda 7. Three years later, in October 2016, the two lead developers of Activiti, Joram Barrez and Tijs Rademakers, left Alfresco. They wrote plainly that talks about the direction of the project had not led to an agreement and that a fork was the only way to keep developing their ideas. That is how Flowable was born. Date Event May 2010 Alfresco announces Activiti March 2013 Camunda forks it, the start of Camunda BPM (later Camunda 7) October 2016 The Flowable fork; first version 5.22.0, based on Activiti 5.21 February 2017 Flowable 6.0 with a rewritten process execution core October 2017 Flowable 6.2.0 with the first CMMN engine October 2020 Flowable 6.6.0: external workers and Event Registry events in BPMN September 2023 Flowable 7.0: Java 17, Spring Boot 3, the end of the UI apps in open source February 2026 Flowable 8.0: Spring Boot 4, Spring 7, Jackson 3 This shared past has very practical consequences. If you know Camunda 7, you will recognise familiar names in Flowable straight away: RuntimeService , TaskService , RepositoryService , JavaDelegate , tables prefixed with ACT_ or expressions such as ${orderService.check(execution)} . The similarity is not complete, though. After the fork the two projects evolved separately for more than ten years, so the same names often hide different details, and in some areas, such as CMMN and the Event Registry, Flowable went in a direction Camunda did not take. In Camunda 7 A cousin, not a twin Camunda 7 and Flowable share an ancestor, but they parted ways in 2013. Code written for one API can usually be moved to the other, but not just by changing the imports. The XML extensions differ ( camunda: versus flowable: ), and so do the details of queries, the configuration and some engine behaviour. Module 20 brings these differences together in one map. Activiti did not disappear after the fork. Alfresco kept developing it, and in later years the project moved towards a Kubernetes-oriented edition (Activiti 7). Today, however, it is chosen far less often than Flowable or Camunda, and in this course it appears only as historical background."}, {"id": "m01-2", "t": "Open source and the commercial platform", "h": "<p>The name Flowable covers two different things, and it is worth separating them from the start, because documentation, articles and job offers often use one word for both.<\/p>\n<p><strong>Flowable Open Source<\/strong> is a set of Java engines under the Apache 2.0 licence, developed in public on GitHub and published to Maven Central. It gives you the BPMN, CMMN and DMN engines, the Event Registry, the app engine, identity management (IDM), a REST API and Spring Boot starters. You can embed it in your own application or run it as a ready REST application in Docker. What it does not give you is any ready-made screen: since version 7 the open source edition has no modeler, no task list and no admin console.<\/p>\n<p><strong>The commercial platform<\/strong> is the set of products from the company Flowable, built on the same engines. Its versions are numbered by year and release, for example 2025.1, 2025.2 or 2026.1, and follow their own release cycle, independent of open source. In the documentation as of November 2026 the platform consists of several products:<\/p>\n<table>\n<thead><tr><th>Product<\/th><th>What it is for<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Flowable Case Platform<\/td><td>A ready application for working with processes and cases: task list, forms, search, permissions.<\/td><\/tr>\n<tr><td>Flowable Agentic Case Platform<\/td><td>The same, extended with AI agents that act inside cases and processes.<\/td><\/tr>\n<tr><td>Flowable Design<\/td><td>Modelling in the browser: processes, cases, decisions, forms and data models.<\/td><\/tr>\n<tr><td>Flowable Hub<\/td><td>Managing environments and inspecting running instances; replaces the older Flowable Control.<\/td><\/tr>\n<tr><td>Flowable Forms<\/td><td>The form engine used by the platform's applications.<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>The names of the commercial products have changed several times in recent years. In older material you will come across Flowable Work, Flowable Engage, Flowable Orchestrate or AI Studio. The idea stays the same: the core is the open source engines, and around them the company adds applications for users, tools for modelling and management, and features that open source does not have, such as the AI agent engine available since version 2025.1.<\/p>\n<aside class=\"call warn\"><div class=\"call-h\"><span class=\"tag\">Watch out<\/span><b>Check which edition the documentation describes<\/b><\/div><p>The official documentation at documentation.flowable.com mainly describes the commercial platform. Some chapters also apply to the open source engines, but many features, for example forms, AI agents or data models, only work in the paid edition. For every feature you find, make sure it is in the <code>org.flowable<\/code> artifacts on Maven Central before you plan a project around it.<\/p><\/aside>\n<p>This course mainly teaches the open source edition, because anyone can run it on their own computer and it is the common foundation. The commercial platform gets its own module 19, which covers what it adds to open source and when it is worth paying for.<\/p>", "min": 5, "txt": "The name Flowable covers two different things, and it is worth separating them from the start, because documentation, articles and job offers often use one word for both. Flowable Open Source is a set of Java engines under the Apache 2.0 licence, developed in public on GitHub and published to Maven Central. It gives you the BPMN, CMMN and DMN engines, the Event Registry, the app engine, identity management (IDM), a REST API and Spring Boot starters. You can embed it in your own application or run it as a ready REST application in Docker. What it does not give you is any ready-made screen: since version 7 the open source edition has no modeler, no task list and no admin console. The commercial platform is the set of products from the company Flowable, built on the same engines. Its versions are numbered by year and release, for example 2025.1, 2025.2 or 2026.1, and follow their own release cycle, independent of open source. In the documentation as of November 2026 the platform consists of several products: Product What it is for Flowable Case Platform A ready application for working with processes and cases: task list, forms, search, permissions. Flowable Agentic Case Platform The same, extended with AI agents that act inside cases and processes. Flowable Design Modelling in the browser: processes, cases, decisions, forms and data models. Flowable Hub Managing environments and inspecting running instances; replaces the older Flowable Control. Flowable Forms The form engine used by the platform's applications. The names of the commercial products have changed several times in recent years. In older material you will come across Flowable Work, Flowable Engage, Flowable Orchestrate or AI Studio. The idea stays the same: the core is the open source engines, and around them the company adds applications for users, tools for modelling and management, and features that open source does not have, such as the AI agent engine available since version 2025.1. Watch out Check which edition the documentation describes The official documentation at documentation.flowable.com mainly describes the commercial platform. Some chapters also apply to the open source engines, but many features, for example forms, AI agents or data models, only work in the paid edition. For every feature you find, make sure it is in the org.flowable artifacts on Maven Central before you plan a project around it. This course mainly teaches the open source edition, because anyone can run it on their own computer and it is the common foundation. The commercial platform gets its own module 19, which covers what it adds to open source and when it is worth paying for."}, {"id": "m01-3", "t": "What versions 7 and 8 changed", "h": "<p>If you find a Flowable tutorial from a few years ago, it may well start by launching the Flowable UI application and drawing a process in the browser. That tutorial will not work today, because the last two major releases changed a lot about what open source contains.<\/p>\n<p><strong>Flowable 7.0<\/strong> (September 2023) moved the project to a modern stack and slimmed it down at the same time:<\/p>\n<ul>\n<li>Java 17 is required, and the Spring integration runs on Spring Boot 3 and Jakarta EE instead of the old <code>javax<\/code>.<\/li>\n<li>The Flowable UI applications were removed: Modeler, Task, Admin and IDM. They were built on AngularJS and the Oryx editor, both long out of support.<\/li>\n<li>The Form and Content engines were removed. The last version of those artifacts is 6.8.1.<\/li>\n<li>Async history was removed: historic data is written in the same transaction as the runtime data.<\/li>\n<\/ul>\n<p><strong>Flowable 8.0<\/strong> (February 2026) is another jump in dependencies plus a few new capabilities:<\/p>\n<ul>\n<li>Spring Framework 7 and Spring Boot 4; Spring Boot 3 is no longer supported. The minimum Java version stays at 17.<\/li>\n<li>The default JSON library is Jackson 3. During the transition you can go back to Jackson 2 with <code>flowable.variable-json-mapper=jackson2<\/code>.<\/li>\n<li>Support for JUnit 3 and 4 is gone; tests are written in JUnit 5.<\/li>\n<li>Expressions support lambdas, a <code>stream()<\/code> method on collections and Java records.<\/li>\n<li>Instance history remembers the user who ended it (<code>endUserId<\/code>), and the migration of process and case instances gained new options.<\/li>\n<\/ul>\n<aside class=\"call tip\"><div class=\"call-h\"><span class=\"tag\">Tip<\/span><b>How to spot outdated material<\/b><\/div><p>If an example imports <code>javax.*<\/code>, uses <code>flowable-ui<\/code>, forms from the Form engine or JUnit 4's <code>@RunWith<\/code>, it is about version 6. If it runs on Spring Boot 3, it is about version 7. With version 8, pay special attention to code that touches JSON nodes directly, because some method names changed in Jackson 3.<\/p><\/aside>\n<p>The next open source release will be 8.1.0 and is to run on Spring Boot 4.1; the Flowable team does not plan fixes in the 8.0.x line. The course describes the state of version 8.0.0, and I will add differences from later releases in frames.<\/p>", "min": 4, "txt": "If you find a Flowable tutorial from a few years ago, it may well start by launching the Flowable UI application and drawing a process in the browser. That tutorial will not work today, because the last two major releases changed a lot about what open source contains. Flowable 7.0 (September 2023) moved the project to a modern stack and slimmed it down at the same time: Java 17 is required, and the Spring integration runs on Spring Boot 3 and Jakarta EE instead of the old javax . The Flowable UI applications were removed: Modeler, Task, Admin and IDM. They were built on AngularJS and the Oryx editor, both long out of support. The Form and Content engines were removed. The last version of those artifacts is 6.8.1. Async history was removed: historic data is written in the same transaction as the runtime data. Flowable 8.0 (February 2026) is another jump in dependencies plus a few new capabilities: Spring Framework 7 and Spring Boot 4; Spring Boot 3 is no longer supported. The minimum Java version stays at 17. The default JSON library is Jackson 3. During the transition you can go back to Jackson 2 with flowable.variable-json-mapper=jackson2 . Support for JUnit 3 and 4 is gone; tests are written in JUnit 5. Expressions support lambdas, a stream() method on collections and Java records. Instance history remembers the user who ended it ( endUserId ), and the migration of process and case instances gained new options. Tip How to spot outdated material If an example imports javax.* , uses flowable-ui , forms from the Form engine or JUnit 4's @RunWith , it is about version 6. If it runs on Spring Boot 3, it is about version 7. With version 8, pay special attention to code that touches JSON nodes directly, because some method names changed in Jackson 3. The next open source release will be 8.1.0 and is to run on Spring Boot 4.1; the Flowable team does not plan fixes in the 8.0.x line. The course describes the state of version 8.0.0, and I will add differences from later releases in frames."}, {"id": "m01-4", "t": "Flowable next to Camunda 7 and 8", "h": "<p>The question most often heard by someone who knows Camunda is: how exactly does Flowable differ? The answer depends on which Camunda you compare it with, because Camunda 7 and Camunda 8 are two completely different engines.<\/p>\n<p>Flowable shares its architecture with <strong>Camunda 7<\/strong>. Both engines are Java libraries that can be embedded in an application, both keep their state in a relational database, run Java code in the engine's thread and share a transaction with it. The differences lie in scope and in what was developed after the fork. With <strong>Camunda 8<\/strong> Flowable shares almost nothing except the notation: Zeebe is a separate, distributed system, keeps its state in a replicated log, and business code is run by external job workers.<\/p>\n<table>\n<thead><tr><th>Aspect<\/th><th>Flowable OSS 8.0<\/th><th>Camunda 7<\/th><th>Camunda 8<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Kind of engine<\/td><td>Java library, state in a relational database<\/td><td>Java library, state in a relational database<\/td><td>Distributed Zeebe cluster, state in an event log<\/td><\/tr>\n<tr><td>Standards<\/td><td>BPMN, CMMN, DMN<\/td><td>BPMN, DMN, formerly CMMN<\/td><td>BPMN, DMN<\/td><\/tr>\n<tr><td>Expression language<\/td><td>UEL (JUEL) with extensions<\/td><td>JUEL, FEEL in DMN<\/td><td>FEEL<\/td><\/tr>\n<tr><td>Code in the process<\/td><td>Java delegates in the engine or external workers<\/td><td>Java delegates in the engine or External Tasks<\/td><td>External job workers only<\/td><\/tr>\n<tr><td>Event-driven integration<\/td><td>Event Registry (Kafka, JMS, RabbitMQ)<\/td><td>None built in, own code<\/td><td>Connectors, Kafka included<\/td><\/tr>\n<tr><td>Ready web applications<\/td><td>None, REST only<\/td><td>Cockpit, Tasklist, Admin<\/td><td>Operate, Tasklist, Hub<\/td><\/tr>\n<tr><td>Licence in production<\/td><td>Apache 2.0, free of charge<\/td><td>CE ended with 7.24; EE supported until 2030<\/td><td>Self-Managed needs an enterprise licence<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>Three observations follow from this table. First, Flowable is today the most mature open source engine with the Camunda 7 architecture that is still being developed; next to it there are only the new Camunda 7 forks, such as Operaton and CIB seven, described in the knowledge base. Second, Flowable puts a strong emphasis on CMMN, the modelling of cases whose course is not fixed in advance. Third, you pay for the absence of licence fees with the absence of ready screens: in open source everything a person sees has to be built by you, or you buy the commercial platform.<\/p>\n<aside class=\"call c7\"><div class=\"call-h\"><span class=\"tag\">In Camunda 7<\/span><b>Where to look for differences<\/b><\/div><p>If you are coming from Camunda 7, do not look for differences in the core API, because that is where there are fewest. Look for them in the XML extensions, in the handling of asynchronous work (the async executor instead of the job executor), in the fact that Flowable has no Cockpit, and in features Camunda did not have: CMMN developed on a par with BPMN, the Event Registry and the app engine.<\/p><\/aside>", "min": 5, "txt": "The question most often heard by someone who knows Camunda is: how exactly does Flowable differ? The answer depends on which Camunda you compare it with, because Camunda 7 and Camunda 8 are two completely different engines. Flowable shares its architecture with Camunda 7 . Both engines are Java libraries that can be embedded in an application, both keep their state in a relational database, run Java code in the engine's thread and share a transaction with it. The differences lie in scope and in what was developed after the fork. With Camunda 8 Flowable shares almost nothing except the notation: Zeebe is a separate, distributed system, keeps its state in a replicated log, and business code is run by external job workers. Aspect Flowable OSS 8.0 Camunda 7 Camunda 8 Kind of engine Java library, state in a relational database Java library, state in a relational database Distributed Zeebe cluster, state in an event log Standards BPMN, CMMN, DMN BPMN, DMN, formerly CMMN BPMN, DMN Expression language UEL (JUEL) with extensions JUEL, FEEL in DMN FEEL Code in the process Java delegates in the engine or external workers Java delegates in the engine or External Tasks External job workers only Event-driven integration Event Registry (Kafka, JMS, RabbitMQ) None built in, own code Connectors, Kafka included Ready web applications None, REST only Cockpit, Tasklist, Admin Operate, Tasklist, Hub Licence in production Apache 2.0, free of charge CE ended with 7.24; EE supported until 2030 Self-Managed needs an enterprise licence Three observations follow from this table. First, Flowable is today the most mature open source engine with the Camunda 7 architecture that is still being developed; next to it there are only the new Camunda 7 forks, such as Operaton and CIB seven, described in the knowledge base. Second, Flowable puts a strong emphasis on CMMN, the modelling of cases whose course is not fixed in advance. Third, you pay for the absence of licence fees with the absence of ready screens: in open source everything a person sees has to be built by you, or you buy the commercial platform. In Camunda 7 Where to look for differences If you are coming from Camunda 7, do not look for differences in the core API, because that is where there are fewest. Look for them in the XML extensions, in the handling of asynchronous work (the async executor instead of the job executor), in the fact that Flowable has no Cockpit, and in features Camunda did not have: CMMN developed on a par with BPMN, the Event Registry and the app engine."}, {"id": "m01-5", "t": "When to choose Flowable", "h": "<p>No engine is best at everything. Flowable has a few strengths that decide the choice in certain projects, and a few limitations you need to know about before you decide.<\/p>\n<p>Flowable is a good choice when:<\/p>\n<ul>\n<li><strong>The process is part of a Java application.<\/strong> An engine embedded in Spring Boot gives you a shared transaction with the business code, simple tests and no infrastructure beyond the database.<\/li>\n<li><strong>The work is case-like.<\/strong> Handling complaints, applications or investigations, where a person decides what to do next, fits CMMN well, and Flowable has one of the most mature CMMN engines in open source.<\/li>\n<li><strong>Processes must react to events from Kafka or queues.<\/strong> The Event Registry lets you start and correlate instances from messages without writing your own consumer.<\/li>\n<li><strong>The licence matters.<\/strong> Apache 2.0 lets you use the engine in production free of charge and without restrictions, including in products you sell on.<\/li>\n<li><strong>The organisation is leaving Camunda 7 Community Edition<\/strong> and wants to keep a similar architecture. Flowable is then one option next to the Camunda 7 forks, and its advantage is a longer history of independent development.<\/li>\n<\/ul>\n<p>Flowable is a weaker choice when:<\/p>\n<ul>\n<li>You need a ready task list and an operations console, and you do not want to build them or buy the commercial platform.<\/li>\n<li>Processes must handle very high traffic spread over many services in different languages. The architecture of Camunda 8, or a workflow-as-code engine such as Temporal, scales more naturally then.<\/li>\n<li>The team does not work in Java. External workers and the REST API make it possible, but most of Flowable's capabilities are best used from Java.<\/li>\n<\/ul>\n<aside class=\"call prod\"><div class=\"call-h\"><span class=\"tag\">From a real project<\/span><b>Choosing an engine means choosing screens<\/b><\/div><p>In projects with an open source engine, most of the time often goes not into modelling processes but into building the task list, the forms and a tool for the support team that has to repair stuck instances. Before you choose Flowable OSS, estimate that cost and compare it with the licence price of the commercial platform or of another engine.<\/p><\/aside>", "min": 4, "txt": "No engine is best at everything. Flowable has a few strengths that decide the choice in certain projects, and a few limitations you need to know about before you decide. Flowable is a good choice when: The process is part of a Java application. An engine embedded in Spring Boot gives you a shared transaction with the business code, simple tests and no infrastructure beyond the database. The work is case-like. Handling complaints, applications or investigations, where a person decides what to do next, fits CMMN well, and Flowable has one of the most mature CMMN engines in open source. Processes must react to events from Kafka or queues. The Event Registry lets you start and correlate instances from messages without writing your own consumer. The licence matters. Apache 2.0 lets you use the engine in production free of charge and without restrictions, including in products you sell on. The organisation is leaving Camunda 7 Community Edition and wants to keep a similar architecture. Flowable is then one option next to the Camunda 7 forks, and its advantage is a longer history of independent development. Flowable is a weaker choice when: You need a ready task list and an operations console, and you do not want to build them or buy the commercial platform. Processes must handle very high traffic spread over many services in different languages. The architecture of Camunda 8, or a workflow-as-code engine such as Temporal, scales more naturally then. The team does not work in Java. External workers and the REST API make it possible, but most of Flowable's capabilities are best used from Java. From a real project Choosing an engine means choosing screens In projects with an open source engine, most of the time often goes not into modelling processes but into building the task list, the forms and a tool for the support team that has to repair stuck instances. Before you choose Flowable OSS, estimate that cost and compare it with the licence price of the commercial platform or of another engine."}, {"id": "m01-6", "t": "How to use this course", "h": "<p>The course has 21 modules arranged in six tracks. The first three modules lay the foundation and are worth taking in order: after them you will have a running engine in Docker and a Spring Boot project, which the exercises build on. After that you can pick tracks as you need them. Someone who models processes will get the most from modules 4, 7 and 9–11, a developer from 4–8 and 12–15, and someone responsible for operations from 16–18.<\/p>\n<p>Lessons contain four kinds of frames:<\/p>\n<ul>\n<li><strong>In Camunda 7<\/strong> shows how the same thing works in Camunda, most often version 7, with which Flowable shares the most. If you do not know it, you can skip these.<\/li>\n<li><strong>Tip<\/strong> is practical advice that saves time.<\/li>\n<li><strong>Watch out<\/strong> warns about a trap that is easy to fall into.<\/li>\n<li><strong>From a real project<\/strong> describes a situation from real projects.<\/li>\n<\/ul>\n<p>Every module ends with a quiz. You pass it with at least 70% correct answers, and your progress is saved in this browser.<\/p>\n<p><strong>What you need:<\/strong> Java 17 or newer (21 is best for Spring Boot 4), Maven, Docker and an editor that is comfortable for writing XML. Flowable Open Source has no modeler of its own, so the models in the course are short and shown in full, and the BPMN viewer in the Playground section of this site is enough to look at them.<\/p>\n<aside class=\"call tip\"><div class=\"call-h\"><span class=\"tag\">Tip<\/span><b>The course and the knowledge base complement each other<\/b><\/div><p>The course assumes you know the basics of BPMN. If an element of the notation, for example an event-based gateway or an event sub-process, is new to you, turn to the BPMN chapters in the knowledge base. They describe it independently of any engine, while the course focuses on how it works in Flowable.<\/p><\/aside>", "min": 3, "txt": "The course has 21 modules arranged in six tracks. The first three modules lay the foundation and are worth taking in order: after them you will have a running engine in Docker and a Spring Boot project, which the exercises build on. After that you can pick tracks as you need them. Someone who models processes will get the most from modules 4, 7 and 9–11, a developer from 4–8 and 12–15, and someone responsible for operations from 16–18. Lessons contain four kinds of frames: In Camunda 7 shows how the same thing works in Camunda, most often version 7, with which Flowable shares the most. If you do not know it, you can skip these. Tip is practical advice that saves time. Watch out warns about a trap that is easy to fall into. From a real project describes a situation from real projects. Every module ends with a quiz. You pass it with at least 70% correct answers, and your progress is saved in this browser. What you need: Java 17 or newer (21 is best for Spring Boot 4), Maven, Docker and an editor that is comfortable for writing XML. Flowable Open Source has no modeler of its own, so the models in the course are short and shown in full, and the BPMN viewer in the Playground section of this site is enough to look at them. Tip The course and the knowledge base complement each other The course assumes you know the basics of BPMN. If an element of the notation, for example an event-based gateway or an event sub-process, is new to you, turn to the BPMN chapters in the knowledge base. They describe it independently of any engine, while the course focuses on how it works in Flowable."}], "quiz": [{"q": "Which project does Flowable come from?", "o": ["jBPM", "Activiti", "Camunda 7", "Bonita"], "c": 1, "e": "Flowable is a fork of Activiti from October 2016, made by its lead developers, Joram Barrez and Tijs Rademakers."}, {"q": "What do Flowable and Camunda 7 have in common?", "o": ["The same source code to this day", "A common ancestor, Activiti, and a similar architecture of a Java library with a relational database", "A shared Zeebe engine", "Nothing but the BPMN notation"], "c": 1, "e": "Both engines grew out of Activiti: Camunda forked it in 2013, Flowable in 2016. Since then they have evolved separately."}, {"q": "What has Flowable Open Source lacked since version 7?", "o": ["The CMMN engine", "The REST API", "The UI applications: modeler, task list and admin console", "The DMN engine"], "c": 2, "e": "Version 7 removed the Flowable UI applications and the Form and Content engines. CMMN, DMN and the REST API stayed."}, {"q": "Which Spring version does Flowable 8.0 require?", "o": ["Spring Boot 2", "Spring Boot 3", "Spring Boot 4 and Spring Framework 7", "Any, because Flowable does not depend on Spring"], "c": 2, "e": "Flowable 8.0 moved to Spring Boot 4 and Spring 7; Spring Boot 3 is no longer supported. The engine itself can also run without Spring."}, {"q": "Which JSON library is the default in Flowable 8.0?", "o": ["Gson", "Jackson 2", "Jackson 3", "JSON-B"], "c": 2, "e": "Jackson 3 is the default. During the transition you can go back to Jackson 2 with the property flowable.variable-json-mapper=jackson2."}, {"q": "Which licence is Flowable Open Source under?", "o": ["GPL 3", "Apache 2.0", "An enterprise licence is required in production", "AGPL"], "c": 1, "e": "The open source engines are under Apache 2.0 and can be used in production free of charge. The commercial platform is paid."}, {"q": "Which standard does Flowable develop on a par with BPMN, while Camunda 8 does not support it?", "o": ["DMN", "CMMN", "FEEL", "BPEL"], "c": 1, "e": "Flowable has an extensive CMMN engine for case modelling. Camunda 8 supports only BPMN and DMN."}], "qmin": 4}]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+const SHORT=["What Flowable is"];
+const TRACKS=[["Foundations", "Modules 1–3: what Flowable is, the architecture of its engines, a local environment in Docker."], ["BPMN in Flowable", "Modules 4–8: elements and extensions, expressions and variables, Java code, user tasks, time, events and transactions."], ["CMMN and DMN", "Modules 9–11: CMMN cases from the basics and in practice, DMN decisions."], ["Integrations", "Modules 12–14: the Event Registry, the REST API and external workers, Spring Boot and the app engine."], ["Operations and quality", "Modules 15–19: testing, history and queries, instance migration, production, the commercial edition."], ["Wrapping up", "Modules 20–21: Flowable compared with Camunda, and lessons from practice with self-check questions."]];
+const KEY="flcourse.en.v1";
+let C=null,S={done:{},quiz:{},last:null},flat=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const qres=m=>{const a=(S.quiz[m.id]||{});let ok=0,n=0;m.quiz.forEach((q,i)=>{if(a[i]!=null){n++;if(a[i]===q.c)ok++}});return{ok,n,all:m.quiz.length}};
+const qpass=m=>{const r=qres(m);return r.n===r.all&&r.ok/r.all>=.7};
+const modDone=m=>m.lessons.every(l=>S.done[l.id])&&qpass(m);
+const modCount=m=>m.lessons.filter(l=>S.done[l.id]).length+(qpass(m)?1:0);
+function fmt(min){const h=Math.floor(min/60),m=min%60;return h?`${h} h ${m} min`:`${m} min`}
+function totals(){let all=0,left=0,ld=0,ln=0;C.modules.forEach(m=>{m.lessons.forEach(l=>{all+=l.min;ln++;if(S.done[l.id])ld++;else left+=l.min});all+=m.qmin;if(!qpass(m))left+=m.qmin});return{all,left,ld,ln,qd:C.modules.filter(qpass).length}}
+function nextUp(){for(const it of flat){if(it.type==="l"&&!S.done[it.id])return it;if(it.type==="q"&&!qpass(it.m))return it}return null}
+function header(){const t=totals(),units=t.ln+C.modules.length,doneU=t.ld+t.qd,p=Math.round(doneU/units*100);$("#pbar").style.width=p+"%";$("#ptext").innerHTML=`${p}%<span class="left"> · ${fmt(t.left)} left</span>`}
+function side(curMod,curId){
+  let h=`<a class="home" href="#home"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="4" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="5" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9h2" stroke="currentColor" stroke-width="1.6"/></svg>Course map</a>`;
+  C.modules.forEach((m,i)=>{const cnt=modCount(m),tot=m.lessons.length+1,isCur=m.id===curMod;
+    h+=`<div class="mod${isCur?" cur open":""}${modDone(m)?" done":""}" data-m="${m.id}"><button class="mh" aria-expanded="${isCur}"><span class="n">${String(m.n).padStart(2,"0")}</span><span class="t">${esc(m.t)}</span><span class="f">${cnt}/${tot}</span></button><ul class="ls">`;
+    m.lessons.forEach(l=>{h+=`<li><a href="#${l.id}" class="${l.id===curId?"on":""}"><span class="dot${S.done[l.id]?" y":""}"></span><span>${esc(l.t)}</span></a></li>`});
+    const qid=m.id+"-quiz";h+=`<li><a href="#${qid}" class="${qid===curId?"on":""}"><span class="dot sq${qpass(m)?" y":""}"></span><span>Module quiz (${m.quiz.length} questions)</span></a></li></ul></div>`});
+  const sd=$("#side");sd.innerHTML=h;
+  sd.querySelectorAll(".mh").forEach(b=>b.addEventListener("click",()=>{const d=b.parentElement;d.classList.toggle("open");b.setAttribute("aria-expanded",d.classList.contains("open"))}));
+  const on=sd.querySelector("a.on");if(on)on.scrollIntoView({block:"nearest"});
+}
+function wrapTxt(t,max){const w=t.split(" "),out=[];let cur="";w.forEach(x=>{if((cur+" "+x).trim().length>max&&cur){out.push(cur);cur=x}else cur=(cur+" "+x).trim()});if(cur)out.push(cur);if(out.length>2){out[1]=out.slice(1).join(" ");out.length=2;if(out[1].length>max)out[1]=out[1].slice(0,max-1)+"…"}return out}
+let mapRO=null;
+function drawMap(fig){
+  const svg=fig.querySelector("svg");const nx=nextUp();
+  const draw=()=>{const W=fig.clientWidth;const cols=W>=1000?5:W>=720?4:W>=470?3:2;const rows=Math.ceil(C.modules.length/cols);
+    const padX=W<520?34:46,gap=W<520?22:34,bw=(W-padX*2-gap*(cols-1))/cols,bh=W<520?70:76,rg=W<520?40:48,top=24;
+    const H=top+rows*bh+(rows-1)*rg+28;fig.style.height=H+"px";svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    const pos=C.modules.map((m,i)=>{const r=Math.floor(i/cols),c0=i%cols,c=r%2?cols-1-c0:c0;return{x:padX+c*(bw+gap),y:top+r*(bh+rg),r}});
+    let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g stroke="currentColor" stroke-width="1.4" fill="none" style="color:var(--mute)">`;
+    const p0=pos[0];s+=`<path d="M${p0.x-padX+10+16} ${p0.y+bh/2}H${p0.x-2}" marker-end="url(#ah)"/>`;
+    for(let i=0;i<pos.length-1;i++){const a=pos[i],b=pos[i+1];
+      if(a.r===b.r){const ltr=b.x>a.x;s+=ltr?`<path d="M${a.x+bw} ${a.y+bh/2}H${b.x-2}" marker-end="url(#ah)"/>`:`<path d="M${a.x} ${a.y+bh/2}H${b.x+bw+2}" marker-end="url(#ah)"/>`}
+      else{const cx=a.x+bw/2;s+=`<path d="M${cx} ${a.y+bh}V${b.y-2}" marker-end="url(#ah)"/>`}}
+    const L=pos[pos.length-1],lr=L.r%2===1,ex=lr?L.x-24:L.x+bw+24;
+    s+=lr?`<path d="M${L.x} ${L.y+bh/2}H${ex+13}" marker-end="url(#ah)"/>`:`<path d="M${L.x+bw} ${L.y+bh/2}H${ex-13}" marker-end="url(#ah)"/>`;
+    s+=`</g><circle cx="${p0.x-padX+18}" cy="${p0.y+bh/2}" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6"/><circle cx="${ex}" cy="${L.y+bh/2}" r="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="3.4"/>`;
+    const maxc=Math.max(8,Math.floor((bw-22)/7.4));
+    C.modules.forEach((m,i)=>{const p=pos[i],done=modDone(m),cur=nx&&nx.m.id===m.id,frac=modCount(m)/(m.lessons.length+1);
+      const lines=wrapTxt(SHORT[i]||m.t,maxc);const target=(cur?nx.id:m.lessons[0].id);
+      s+=`<a href="#${target}" class="tk${done?" done":""}${cur?" cur":""}" aria-label="Module ${m.n}: ${esc(m.t)}"><rect class="box" x="${p.x}" y="${p.y}" width="${bw}" height="${bh}" rx="10"/>`;
+      if(!done&&frac>0)s+=`<rect x="${p.x+1.5}" y="${p.y+bh-7}" width="${(bw-3)*frac}" height="5.5" rx="2.5" fill="var(--acc)"/>`;
+      s+=`<text class="num" x="${p.x+11}" y="${p.y+19}">${String(m.n).padStart(2,"0")}</text>`;
+      lines.forEach((ln,k)=>{s+=`<text x="${p.x+11}" y="${p.y+(lines.length>1?38:44)+k*17}" font-size="${W<520?13.5:14.5}" font-weight="500">${esc(ln)}</text>`});
+      if(cur)s+=`<circle cx="${p.x+bw-14}" cy="${p.y+15}" r="6" fill="var(--acc)"/>`;
+      s+=`</a>`});
+    svg.innerHTML=s};
+  if(mapRO)mapRO.disconnect();mapRO=new ResizeObserver(draw);mapRO.observe(fig);draw();
+}
+function home(){
+  const t=totals(),nx=nextUp();document.title="Flowable course";
+  let cont=nx?`<a class="cta" href="#${nx.id}">${t.ld||t.qd?"Continue":"Start"}: ${esc(nx.title)} <span aria-hidden="true">→</span></a>`:`<span class="cta">Course completed</span>`;
+  $("#main").innerHTML=`<div class="home-wrap"><h1>Flowable from the engine to production</h1><p class="lead">A course on Flowable Open Source as of version 8.0 (February 2026), from the history and architecture of its engines through BPMN, CMMN, DMN and the Event Registry to testing, production and a comparison with Camunda: ${C.modules.length} modules, ${t.ln} lessons, a quiz after each module. Your progress is saved in this browser.</p>
+  <div class="stats"><div class="stat"><b>${t.ld}/${t.ln}</b><span>lessons done</span></div><div class="stat"><b>${t.qd}/${C.modules.length}</b><span>quizzes passed (≥70%)</span></div><div class="stat"><b>${fmt(t.left)}</b><span>left of ${fmt(t.all)}</span></div>${cont}</div>
+  <div class="mapbox"><div class="fig" id="map"><svg role="img" aria-label="Course map as a BPMN process"></svg></div><div class="legend"><span><i></i>module to do</span><span><i style="background:var(--acc);border-color:var(--acc)"></i>module in progress</span><span><i style="background:var(--ink)"></i>module completed</span><span><i style="border-color:var(--acc);border-width:2.5px"></i>you are here</span></div></div>
+  <div class="tracks">${TRACKS.map(x=>`<div class="track"><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div>
+  <p style="font-size:14px;color:var(--mute)">Frames marked <b>In Camunda 7</b> point out the differences for those who know Camunda; module 20 brings the comparison together. The course is being written module by module since December 2026, as of Flowable 8.0.0. <a href="/pl/courses/flowable/">Wersja polska</a>. <button class="ghost" id="reset" style="margin-left:8px">Reset progress</button></p></div>`;
+  drawMap($("#map"));
+  const r=$("#reset");r.addEventListener("click",()=>{if(r.dataset.arm){S={done:{},quiz:{},last:null};save();render()}else{r.dataset.arm=1;r.textContent="Sure? Click again"}});
+}
+function enhance(root){
+  root.querySelectorAll("table").forEach(t=>{const d=document.createElement("div");d.className="tbl";t.parentNode.insertBefore(d,t);d.appendChild(t)});
+  root.querySelectorAll("pre").forEach(p=>{const d=document.createElement("div");d.className="code";p.parentNode.insertBefore(d,p);d.appendChild(p);
+    const c=p.querySelector("code");const lang=((c&&c.className)||"").replace("language-","");
+    if(window.hljs&&c&&lang&&hljs.getLanguage(lang)){try{hljs.highlightElement(c)}catch(e){}}
+    const b=document.createElement("button");b.className="copy";b.textContent="Copy";d.appendChild(b);
+    b.addEventListener("click",()=>{navigator.clipboard.writeText(p.innerText).then(()=>{b.textContent="Copied"},()=>{b.textContent="Select manually"});setTimeout(()=>b.textContent="Copy",1600)})});
+}
+function navBtns(i){const prev=flat[i-1],next=flat[i+1];return `<div class="nav">${prev?`<a class="ghost" href="#${prev.id}">← Back</a>`:""}${next?`<a class="cta" id="next" href="#${next.id}">Next: ${esc(next.title)} →</a>`:`<a class="cta" href="#home">Course map</a>`}</div>`}
+function lesson(it,i){
+  const m=it.m,l=it.l,idx=m.lessons.indexOf(l);document.title=l.t+" · Flowable course";
+  $("#main").innerHTML=`<article class="wrap"><div class="crumb"><a href="#home">Course map</a><span>›</span><span>Module ${String(m.n).padStart(2,"0")} · ${esc(m.t)}</span><span>· ${esc(m.track)}</span></div>
+  <h1>${esc(l.t)}</h1><p class="meta"><span>Lesson ${idx+1} of ${m.lessons.length}</span><span>about ${l.min} min</span></p>
+  ${idx===0?`<div class="intro">${esc(m.intro)}</div>`:""}<div class="prose">${l.h}</div>
+  <div class="foot"><button class="ghost mark${S.done[l.id]?" on":""}" id="mark">${S.done[l.id]?"✓ Done":"Mark as done"}</button>${navBtns(i)}</div></article>`;
+  enhance($("#main"));
+  $("#mark").addEventListener("click",()=>{S.done[l.id]=!S.done[l.id];save();lesson(it,i);header();side(m.id,l.id)});
+  const n=$("#next");if(n)n.addEventListener("click",()=>{S.done[l.id]=true;save()});
+}
+function quiz(it,i){
+  const m=it.m;document.title="Quiz: "+m.t+" · Flowable course";const a=S.quiz[m.id]||(S.quiz[m.id]={});
+  const r=qres(m);
+  let h=`<article class="wrap"><div class="crumb"><a href="#home">Course map</a><span>›</span><span>Module ${String(m.n).padStart(2,"0")} · ${esc(m.t)}</span></div><h1>Quiz: ${esc(m.t)}</h1>
+  <div class="score"><span><b>${r.ok}/${r.all}</b> correct · answered ${r.n}/${r.all}${r.n===r.all?(r.ok/r.all>=.7?" · passed":" · review needed (pass mark 70%)"):""}</span><button class="ghost" id="qreset">Start over</button></div>`;
+  m.quiz.forEach((q,qi)=>{const ans=a[qi];h+=`<div class="q" data-q="${qi}"><h3><span>${qi+1}.</span>${esc(q.q)}</h3>`;
+    q.o.forEach((o,oi)=>{let cls="opt";if(ans!=null){if(oi===q.c)cls+=" right";else if(oi===ans)cls+=" wrong"}h+=`<button class="${cls}" data-o="${oi}"${ans!=null?" disabled":""}>${esc(o)}</button>`});
+    if(ans!=null)h+=`<p class="ex"><b style="color:${ans===q.c?"var(--ok)":"var(--bad)"}">${ans===q.c?"Dobrze.":"Nie tym razem."}</b>${esc(q.e)}</p>`;h+=`</div>`});
+  h+=`<div class="foot"><span style="color:var(--mute);font-size:14px">Zaliczenie: wszystkie odpowiedzi i co najmniej 70% poprawnych.</span>${navBtns(i)}</div></article>`;
+  $("#main").innerHTML=h;
+  $("#main").querySelectorAll(".q").forEach(el=>el.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{const y=window.scrollY;a[+el.dataset.q]=+b.dataset.o;save();quiz(it,i);window.scrollTo(0,y);header();side(m.id,it.id)})));
+  $("#qreset").addEventListener("click",()=>{S.quiz[m.id]={};save();quiz(it,i);header();side(m.id,it.id)});
+}
+function search(){
+  const box=$("#results"),q=$("#q").value.trim().toLowerCase();if(q.length<2){box.style.display="none";return}
+  const hits=[];flat.forEach(it=>{if(it.type!=="l")return;const l=it.l,t=l.t.toLowerCase(),x=l.txt.toLowerCase();const p=x.indexOf(q);if(t.includes(q)||p>=0)hits.push({it,score:t.includes(q)?0:1,p})});
+  hits.sort((a,b)=>a.score-b.score);
+  box.innerHTML=hits.length?hits.slice(0,10).map(h=>{const x=h.it.l.txt;let sn="";if(h.p>=0){const s=Math.max(0,h.p-50),e=Math.min(x.length,h.p+q.length+70);sn=esc((s?"…":"")+x.slice(s,h.p))+"<mark>"+esc(x.slice(h.p,h.p+q.length))+"</mark>"+esc(x.slice(h.p+q.length,e))+"…"}
+    return `<a href="#${h.it.id}">${esc(h.it.l.t)}<small>Module ${h.it.m.n} · ${esc(h.it.m.t)}</small>${sn?`<small>${sn}</small>`:""}</a>`}).join(""):`<a>No results for “${esc(q)}”</a>`;
+  box.style.display="block";
+}
+function render(){
+  const id=(location.hash||"#home").slice(1);document.body.classList.remove("nav");$("#menu").setAttribute("aria-expanded","false");
+  $("#results").style.display="none";
+  const i=flat.findIndex(x=>x.id===id);header();
+  if(i<0){side(null,null);home();window.scrollTo(0,0);return}
+  const it=flat[i];S.last=it.id;save();side(it.m.id,it.id);
+  if(it.type==="l")lesson(it,i);else quiz(it,i);window.scrollTo(0,0);
+}
+function start(){
+  load();
+  Promise.resolve(JSON.parse(document.getElementById("course-data").textContent)).then(d=>{C=d;
+    C.modules.forEach(m=>{m.lessons.forEach(l=>flat.push({type:"l",id:l.id,m,l,title:l.t}));flat.push({type:"q",id:m.id+"-quiz",m,title:"Quiz: "+m.t})});
+    render()}).catch(e=>{$("#main").innerHTML=`<p class="loading">Could not load the course content (${esc(e.message)}). Reload the page.</p>`});
+  window.addEventListener("hashchange",render);
+  $("#q").addEventListener("input",search);
+  $("#q").addEventListener("keydown",e=>{if(e.key==="Escape"){$("#q").value="";search()}if(e.key==="Enter"){const f=$("#results a[href]");if(f){location.hash=f.getAttribute("href");$("#q").value="";search()}}});
+  document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("#results").style.display="none"});
+  $("#results").addEventListener("click",e=>{if(e.target.closest("a[href]")){$("#q").value=""}});
+  $("#menu").addEventListener("click",()=>{const o=document.body.classList.toggle("nav");$("#menu").setAttribute("aria-expanded",o)});
+  $("#scrim").addEventListener("click",()=>document.body.classList.remove("nav"));
+}
+start();
+}
+</script>
+</body>
+</html>
