@@ -431,3 +431,19 @@ html .bts-container {
 .pg-wide :where(code, button, td, th, li, p, span, label) {
 	overflow-wrap: break-word;
 }
+
+/*
+ * Wider main column (Dominik 2026-12-11: the default 45rem column left too much empty room on
+ * both sides and made every page long). Pages with a sidebar get a 62rem column; the text is a
+ * touch larger on wide screens so that lines stay comfortable to read. Diagrams, tables, cards
+ * and tabs fill the column; playground tools (.pg-wide) still break out of it. The home page
+ * (no sidebar) keeps Starlight's own width.
+ */
+html[data-has-sidebar] {
+	--sl-content-width: 62rem;
+}
+@media (min-width: 72rem) {
+	html[data-has-sidebar] .sl-markdown-content {
+		font-size: 1.0625rem;
+	}
+}

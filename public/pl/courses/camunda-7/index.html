@@ -237,7 +237,11 @@ a{color:var(--accink)}
 .vis .fx{white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;padding:10px 12px;border-radius:8px;background:var(--code);overflow-x:auto}
 .vis .code{margin:0}.vis .code .copy{top:8px;right:8px;background:#1b2632;color:#c3d0dc;border-color:#334355}
 .vis .tbl{margin:0;border:0;border-radius:0}
-.app-main.diag svg{max-width:560px;margin:0 auto;padding:6px}
+.app-main.diag svg{max-width:680px;margin:0 auto;padding:6px}
+/* Wider lesson column, the same width as the site's main column (Dominik 2026-12-11). */
+.wrap{max-width:62rem}
+.prose p,.prose li{max-width:none}
+@media(min-width:1152px){body{font-size:17px}}
 .diag .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
 .diag .bx2{fill:var(--accsoft);stroke:var(--acc);stroke-width:1.6}
 .diag .bx3{fill:var(--c8);stroke:var(--fp);stroke-width:1.6}

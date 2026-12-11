@@ -243,6 +243,12 @@ module uses the **same mechanism, scheme and colours** (primary + accent 1), so 
 looks the same; `data-module` on `<html>` only names the module. A new section gets an entry in
 the list.
 
+Column width (Dominik 2026-12-11, "too much empty room on both sides"): every page with a sidebar
+has a 62rem main column (`--sl-content-width` in theme.css) and slightly larger body text (17px)
+from 72rem of viewport width, so lines stay readable. Components fill the column (no fixed
+max-widths in px); playground tools still break out of it with `.pg-wide`. Course lessons use the
+same 62rem column (`.wrap` in `scripts/course-chrome.py`).
+
 ### Three approaches, mixed where they fit
 
 Do not put every element on every page. Pick what suits the content, and vary between pages.
