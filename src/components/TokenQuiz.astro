@@ -32,12 +32,13 @@ const t = pl
 ---
 
 <token-quiz data-questions={JSON.stringify(questions)} data-t={JSON.stringify({ right: t.right, wrong: t.wrong, done: t.done(0, 0) })}>
-	<div class="tq not-content">
+	<div class="tq pg-wide not-content">
 		<div class="tq-head">
 			<span class="tq-count">{t.q} <b class="tq-i">1</b> {t.of} {questions.length}</span>
 			<span class="tq-dots" aria-hidden="true">{questions.map(() => <i></i>)}</span>
 			<span class="tq-score">{t.score}: <b>0</b></span>
 		</div>
+		<div class="tq-main">
 		<div class="tq-canvas" style={`height: ${height}`}></div>
 		<div class="tq-body">
 			<p class="tq-situation"></p>
@@ -50,6 +51,7 @@ const t = pl
 				<button type="button" class="pg-btn" data-nav="again" hidden>{t.again}</button>
 			</div>
 			<p class="tq-done" aria-live="polite"></p>
+		</div>
 		</div>
 	</div>
 </token-quiz>
@@ -127,6 +129,7 @@ const t = pl
 					return;
 				}
 			}
+			this.viewer.get('canvas').resized();
 			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
 			this.paint();
 		}
@@ -226,6 +229,24 @@ const t = pl
 	}
 	.tq-canvas :global(.tq-hl.djs-shape .djs-visual > :nth-child(1)) {
 		fill: #e4f1fc !important;
+	}
+	/* Wide: the diagram on the left, the question and the answers next to it. */
+	.tq-main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@container pg (min-width: 52rem) {
+		.tq .tq-main {
+			grid-template-columns: minmax(0, 1fr) clamp(20rem, 36%, 26rem);
+		}
+		.tq .tq-canvas {
+			height: 30rem !important;
+		}
+		.tq .tq-body {
+			max-height: 30rem;
+			overflow: auto;
+			border-inline-start: 1px solid var(--sl-color-gray-5);
+		}
 	}
 	.tq-body {
 		padding: 0.9rem;

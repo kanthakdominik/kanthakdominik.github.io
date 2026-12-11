@@ -408,3 +408,26 @@ html .bts-container {
 	color: #3b4a5a;
 	cursor: pointer;
 }
+
+/*
+ * Playground tools are wider than the text column: the page has no right-hand panel, so a
+ * tool takes the room on both sides of the text, centred on it (Dominik 2026-12-10). On a
+ * phone it keeps the column width.
+ */
+.pg-wide {
+	--pg-w: 100%;
+	box-sizing: border-box;
+	width: var(--pg-w);
+	max-width: none;
+	margin-inline: calc((100% - var(--pg-w)) / 2) !important;
+	container: pg / inline-size;
+}
+@media (min-width: 50rem) {
+	.pg-wide {
+		--pg-w: min(80rem, calc(100vw - var(--sl-sidebar-width, 18.75rem) - 4rem));
+	}
+}
+/* Long names of tasks, job types and variables wrap inside cards and chips instead of overflowing. */
+.pg-wide :where(code, button, td, th, li, p, span, label) {
+	overflow-wrap: break-word;
+}

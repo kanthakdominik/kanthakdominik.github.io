@@ -30,12 +30,13 @@ const t = pl
 ---
 
 <spot-the-error data-puzzles={JSON.stringify(puzzles)} data-t={JSON.stringify(t)}>
-	<div class="se not-content">
+	<div class="se pg-wide not-content">
 		<div class="se-head">
 			<span>{t.n} <b class="se-i">1</b> {t.of} {puzzles.length}</span>
 			<span class="se-title"></span>
 			<span class="se-found">{t.found}: <b>0</b></span>
 		</div>
+		<div class="se-main">
 		<p class="se-hint"></p>
 		<div class="se-canvas" style={`height: ${height}`}></div>
 		<div class="se-body">
@@ -47,6 +48,7 @@ const t = pl
 				<button type="button" class="pg-btn" data-nav="fixed" hidden>{t.showFixed}</button>
 				<button type="button" class="pg-btn pg-btn--primary" data-nav="next">{t.next}</button>
 			</div>
+		</div>
 		</div>
 	</div>
 </spot-the-error>
@@ -102,6 +104,7 @@ const t = pl
 		private async load(src: string) {
 			const res = await fetch(src);
 			await this.viewer.importXML(await res.text());
+			this.viewer.get('canvas').resized();
 			this.viewer.get('canvas').zoom('fit-viewport', 'auto');
 		}
 
@@ -215,6 +218,40 @@ const t = pl
 		flex: 1;
 		font-weight: 600;
 		color: var(--sl-color-white);
+	}
+	/* Narrow: question, diagram, answer from top to bottom. Wide: the diagram on the left,
+	   the question and the answer next to it. */
+	.se-main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: 'hint' 'canvas' 'body';
+	}
+	.se-hint {
+		grid-area: hint;
+	}
+	.se-canvas {
+		grid-area: canvas;
+	}
+	.se-body {
+		grid-area: body;
+	}
+	@container pg (min-width: 52rem) {
+		.se .se-main {
+			grid-template-columns: minmax(0, 1fr) clamp(20rem, 36%, 26rem);
+			grid-template-rows: auto 1fr;
+			grid-template-areas: 'canvas hint' 'canvas body';
+		}
+		.se .se-canvas {
+			height: 30rem !important;
+			border-top: 0;
+		}
+		.se .se-hint,
+		.se .se-body {
+			border-inline-start: 1px solid var(--sl-color-gray-5);
+		}
+		.se .se-body {
+			overflow: auto;
+		}
 	}
 	.se-hint {
 		margin: 0;

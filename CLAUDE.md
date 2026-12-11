@@ -205,6 +205,11 @@ Controls use the shared classes from `src/styles/theme.css` (`.pg-bar`, `.pg-btn
 (stroke `currentColor`, 1.75). Do not style a tool's own buttons (no black boxy buttons, no grey toolbars:
 Dominik found that look "like Windows 98"). Controls drawn on the white canvas (zoom, minimap, bpmn-js palette,
 token simulation) are white cards with a soft shadow; theme.css styles the bpmn-js ones globally.
+Every playground tool root also gets `.pg-wide` (theme.css): wider than the text column, centred on it, and a
+size container named `pg`. Tools with a diagram and results use `@container pg (min-width: 52rem)` to put the
+diagram on the left and the panel (findings, question, answer) on the right at the same height; narrower, they
+stack without inner scroll boxes. Long names must wrap (no `white-space: nowrap` on names or chips). A select of
+samples shows "Your file: name" after a file is opened. One tool per page.
 
 ## Page design and layout
 

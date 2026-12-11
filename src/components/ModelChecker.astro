@@ -15,25 +15,29 @@ interface Props {
 const { samples, height = '380px' } = Astro.props;
 const pl = Astro.locals.starlightRoute?.lang === 'pl';
 const t = pl
-	? { sample: 'Przykład', open: 'Otwórz plik .bpmn', quality: 'Jakość modelu', migration: 'Migracja do Camundy 8', local: 'Plik jest sprawdzany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.', drop: 'Upuść plik .bpmn, żeby go sprawdzić' }
-	: { sample: 'Sample', open: 'Open a .bpmn file', quality: 'Model quality', migration: 'Migration to Camunda 8', local: 'The file is checked only in your browser and is never uploaded.', drop: 'Drop a .bpmn file to check it' };
+	? { sample: 'Przykład', open: 'Otwórz plik .bpmn', quality: 'Jakość modelu', migration: 'Migracja na C8', own: 'Twój plik', local: 'Plik jest sprawdzany tylko w twojej przeglądarce i nigdzie nie jest wysyłany.', drop: 'Upuść plik .bpmn, żeby go sprawdzić' }
+	: { sample: 'Sample', open: 'Open a .bpmn file', quality: 'Model quality', migration: 'Migration to C8', own: 'Your file', local: 'The file is checked only in your browser and is never uploaded.', drop: 'Drop a .bpmn file to check it' };
 ---
 
 <model-checker data-samples={JSON.stringify(samples)} data-lang={pl ? 'pl' : 'en'}>
-	<div class="mc not-content">
+	<div class="mc pg-wide not-content">
 		<div class="mc-bar pg-bar">
 			<label class="mc-sample"><span class="sr-only">{t.sample}</span>
-				<select class="pg-select" title={t.sample}>{samples.map((s, i) => <option value={i}>{s.label}</option>)}</select>
+				<select class="pg-select" title={t.sample}>{samples.map((s, i) => <option value={i}>{s.label}</option>)}<option value="file" hidden data-own={t.own}></option></select>
 			</label>
 			<label class="pg-btn pg-btn--primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>{t.open}<input type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden /></label>
 		</div>
+		<div class="mc-main">
 		<div class="mc-canvas" style={`height: ${height}`}><div class="mc-drop">{t.drop}</div></div>
+		<div class="mc-side">
 		<div class="mc-tabs" role="tablist">
 			<button type="button" role="tab" data-tab="quality" aria-selected="true">{t.quality} <span class="mc-count" data-count="quality"></span></button>
 			<button type="button" role="tab" data-tab="migration" aria-selected="false">{t.migration} <span class="mc-count" data-count="migration"></span></button>
 		</div>
 		<div class="mc-summary"></div>
 		<ul class="mc-list"></ul>
+		</div>
+		</div>
 		<p class="mc-local">{t.local}</p>
 	</div>
 </model-checker>
@@ -141,10 +145,21 @@ const t = pl
 			this.viewer = new NavigatedViewer({ container: canvasEl });
 			const samples = JSON.parse(this.dataset.samples ?? '[]') as { src: string }[];
 			const select = this.querySelector('select')!;
-			select.addEventListener('change', () => this.loadUrl(samples[Number(select.value)].src));
+			select.addEventListener('change', () => {
+				if (select.value !== 'file') this.loadUrl(samples[Number(select.value)].src);
+			});
+			const showOwn = (file: File) => {
+				const own = select.querySelector<HTMLOptionElement>('option[value="file"]')!;
+				own.textContent = `${own.dataset.own}: ${file.name}`;
+				own.hidden = false;
+				select.value = 'file';
+			};
 			const input = this.querySelector<HTMLInputElement>('input[type=file]')!;
 			input.addEventListener('change', async () => {
-				if (input.files?.[0]) this.open(await input.files[0].text());
+				if (input.files?.[0]) {
+					showOwn(input.files[0]);
+					this.open(await input.files[0].text());
+				}
 				input.value = '';
 			});
 			canvasEl.addEventListener('dragover', (e) => {
@@ -156,7 +171,10 @@ const t = pl
 				e.preventDefault();
 				canvasEl.classList.remove('mc-dragging');
 				const f = e.dataTransfer?.files?.[0];
-				if (f) this.open(await f.text());
+				if (f) {
+					showOwn(f);
+					this.open(await f.text());
+				}
 			});
 			this.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
 				b.addEventListener('click', () => {
@@ -188,6 +206,7 @@ const t = pl
 				return this.fail((e as Error).message);
 			}
 			const canvas = this.viewer.get('canvas');
+			canvas.resized();
 			canvas.zoom('fit-viewport', 'auto');
 			const inner = canvas.viewbox().inner;
 			canvas.viewbox({ x: inner.x - 40, y: inner.y - 30, width: inner.width + 80, height: inner.height + 60 });
@@ -285,8 +304,7 @@ const t = pl
 		position: relative;
 		background: #fff;
 		color: #000;
-		border-top: 1px solid var(--sl-color-gray-5);
-		border-bottom: 1px solid var(--sl-color-gray-5);
+
 	}
 	.mc-canvas :global(.mc-badge) {
 		display: grid;
@@ -321,13 +339,58 @@ const t = pl
 	.mc-canvas.mc-dragging .mc-drop {
 		display: grid;
 	}
+	.mc {
+		--mc-h: min(36rem, calc(100vh - 14rem));
+	}
+	.mc-main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.mc-side {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	/* Wide: the diagram on the left and the findings next to it, at the same height. */
+	@container pg (min-width: 52rem) {
+		.mc .mc-main {
+			grid-template-columns: minmax(0, 1fr) clamp(19rem, 32%, 24rem);
+		}
+		.mc .mc-canvas {
+			height: var(--mc-h) !important;
+		}
+		.mc .mc-side {
+			height: var(--mc-h);
+			border-top: 0;
+			border-inline-start: 1px solid var(--sl-color-gray-5);
+		}
+		.mc .mc-list {
+			flex: 1;
+			min-height: 0;
+			overflow: auto;
+		}
+		.mc .mc-list :global(button) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.mc .mc-list :global(.mc-level) {
+			grid-row: auto;
+		}
+	}
 	.mc-tabs {
 		display: flex;
-		gap: 0.25rem;
-		padding: 0.5rem 0.75rem 0;
+		flex: none;
+		gap: 0;
+		padding: 0.4rem 0.3rem 0;
+		border-bottom: 1px solid var(--sl-color-gray-5);
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	.mc-tabs button {
-		padding: 0.3rem 0.8rem;
+		padding: 0.3rem 0.45rem;
+		margin-bottom: -1px;
+		white-space: nowrap;
+		font-size: 0.82rem;
 		border: 0;
 		border-bottom: 2px solid transparent;
 		background: none;
@@ -355,8 +418,7 @@ const t = pl
 		margin: 0;
 		padding: 0 0.75rem 0.5rem;
 		list-style: none;
-		max-height: 28rem;
-		overflow: auto;
+
 	}
 	.mc-list :global(li) {
 		margin: 0 0 0.35rem;
@@ -369,8 +431,8 @@ const t = pl
 		padding: 0.45rem 0.6rem;
 		border: 1px solid var(--sl-color-gray-5);
 		border-inline-start: 3px solid var(--fj-p);
-		border-radius: 0.25rem;
-		background: var(--sl-color-bg);
+		border-radius: 0.5rem;
+		background: var(--fj-card);
 		color: var(--sl-color-gray-2);
 		font: inherit;
 		text-align: start;
