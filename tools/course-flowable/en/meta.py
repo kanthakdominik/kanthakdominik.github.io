@@ -7,4 +7,4 @@ TRACKS = [
     ["Wrapping up", "Modules 20–21: Flowable compared with Camunda, and lessons from practice with self-check questions."],
 ]
 LEAD = "A course on Flowable Open Source as of version 8.0 (February 2026), from the history and architecture of its engines through BPMN, CMMN, DMN and the Event Registry to testing, production and a comparison with Camunda:"
-FOOT = "Frames marked <b>In Camunda 7</b> point out the differences for those who know Camunda; module 20 brings the comparison together. The course is being written module by module since December 2026, as of Flowable 8.0.0. <a href=\"/pl/courses/flowable/\">Wersja polska</a>. "
+FOOT = "Frames marked <b>In Camunda 7</b> point out the differences for those who know Camunda; module 20 brings the comparison together. As of Flowable 8.0.0 (December 2026); examples checked on a running engine. <a href=\"/pl/courses/flowable/\">Wersja polska</a>. "
