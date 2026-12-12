@@ -7,4 +7,4 @@ TRACKS = [
     ["Wrapping up", "Modules 21–22: Temporal compared with BPMN, and lessons from practice with self-check questions."],
 ]
 LEAD = "A Temporal course as of server 1.32 and Java SDK 1.42 (December 2026), from the idea of durable execution through the programming model, versioning and testing to production and a comparison with BPMN engines:"
-FOOT = "Frames marked <b>In BPMN</b> show how the same is done in Camunda and Flowable; module 21 brings the comparison together. The course is being written module by module since December 2026; examples checked on a running server. <a href=\"/pl/courses/temporal/\">Wersja polska</a>. "
+FOOT = "Frames marked <b>In BPMN</b> show how the same is done in Camunda and Flowable; module 21 brings the comparison together. As of server 1.32.3 and Java SDK 1.42.0 (December 2026); examples checked on a running server. <a href=\"/pl/courses/temporal/\">Wersja polska</a>. "

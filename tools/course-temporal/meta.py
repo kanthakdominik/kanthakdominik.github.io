@@ -7,4 +7,4 @@ TRACKS = [
     ["Na koniec", "Moduły 21–22: Temporal a BPMN oraz lekcje z praktyki i pytania kontrolne."],
 ]
 LEAD = "Kurs Temporal według stanu na serwer 1.32 i Java SDK 1.42 (grudzień 2026), od idei trwałego wykonania przez model programowania, wersjonowanie i testy po produkcję i porównanie z silnikami BPMN:"
-FOOT = "Ramki <b>W BPMN</b> pokazują, jak to samo robi się w Camundzie i Flowable; moduł 21 zbiera porównanie w całość. Kurs powstaje moduł po module, od grudnia 2026; przykłady sprawdzone na działającym serwerze. <a href=\"/courses/temporal/\">English version</a>. "
+FOOT = "Ramki <b>W BPMN</b> pokazują, jak to samo robi się w Camundzie i Flowable; moduł 21 zbiera porównanie w całość. Stan na serwer 1.32.3 i Java SDK 1.42.0 (grudzień 2026); przykłady sprawdzone na działającym serwerze. <a href=\"/courses/temporal/\">English version</a>. "

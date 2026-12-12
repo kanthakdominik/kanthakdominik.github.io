@@ -154,10 +154,10 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     `python3 tools/course-flowable/build.py . pl` and `... . en`. Visuals go in `tools/course-visuals/flowable/mNN.py`.
     Frames comparing with Camunda use `class="call c7"` ("W Camunda 7" / "In Camunda 7"). Keep the lesson count on the card in
     `CourseCards.astro` in step with the build output.
-  - Temporal (22 modules planned, as of server 1.32 and Java SDK 1.42; written one module at a time since
-    2026-12-12), keys `tmcourse.en.v1` (EN) and `tmcourse.v1` (PL). Same mechanism as Flowable: `tools/course-temporal/mNN.py`
+  - Temporal (22 modules, 125 lessons, as of server 1.32.3 and Java SDK 1.42.0; finished 2026-12-12),
+    keys `tmcourse.en.v1` (EN) and `tmcourse.v1` (PL). Same mechanism as Flowable: `tools/course-temporal/mNN.py`
     (+ `en/mNN.py`, shared code in `mNN_code.py`), visuals in `tools/course-visuals/temporal/mNN.py`. Frames comparing with
-    BPMN engines use `class="call c7"` ("W BPMN" / "In BPMN"). Update the ready-module count on the card after each module.
+    BPMN engines use `class="call c7"` ("W BPMN" / "In BPMN"). Keep the lesson count on the card in step with the build output.
   - After any of these builds, run `python3 scripts/course-chrome.py` again.
 - Visuals in lessons (Dominik 2026-12-09: only where they help understand something complex, not in
   every lesson): helpers in `tools/course-visuals/vis.py` (terminal, container list, app window,
