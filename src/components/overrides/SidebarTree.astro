@@ -20,7 +20,6 @@ const { sublist, nested } = Astro.props;
 // book icon in accent 1, so they read as "a course", not as one more chapter.
 const isCourse = (href: string) => /\/courses\/[^/]+\/?$/.test(href);
 const lang = Astro.locals.starlightRoute.lang === 'pl' ? 'pl' : 'en';
-const courseNote = lang === 'pl' ? 'interaktywny, z quizami' : 'interactive, with quizzes';
 
 const hrefs = (e: Entry): string[] => (e.type === 'link' ? [e.href] : e.entries.flatMap(hrefs));
 const hasCurrent = (e: Entry): boolean => (e.type === 'link' ? e.isCurrent : e.entries.some(hasCurrent));
@@ -40,7 +39,6 @@ const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
 						<Icon name="open-book" size="1.15rem" />
 						<span class="course-text">
 							<span class="course-name">{entry.label}</span>
-							<span class="course-note">{courseNote}</span>
 						</span>
 					</a>
 				</li>
@@ -194,10 +192,6 @@ const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
 	}
 	.course-name {
 		font-weight: 600;
-	}
-	.course-note {
-		font-size: var(--sl-text-xs);
-		opacity: 0.85;
 	}
 	a > *:not(:last-child),
 	.group-label > *:not(:last-child) {
