@@ -13,9 +13,8 @@ working examples.
   paraphrase Camunda docs, the BPMN spec, books or blog posts. Link to sources instead.
 - Runnable code lives in **separate repos** (e.g. `camunda8-examples`) and is linked from the
   site. This repo holds only the site and small embedded assets (e.g. `.bpmn` files to view).
-- The personal knowledge bases (EiT, Fizyka, Elektryka, FPGA) are **not** part of this site.
-  They are indexed by the separate `bazy-wiedzy` repo (served at `/bazy-wiedzy/`), a plain
-  static page deployed by its own Pages workflow.
+- The knowledge bases (EiT, Fizyka, Elektryka, FPGA) are a separate side project with no
+  connection to this site: never link to them from here.
 
 ## Stack
 
