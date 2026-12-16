@@ -1,0 +1,92 @@
+---
+title: "Bizagi"
+description: "Bizagi z perspektywy Camundy: darmowy Bizagi Modeler, na którym wielu analityków uczy się BPMN, platforma Studio i Automation wykonująca aplikacje procesowe oparte na BPMN, wydania z 2026 roku skupione na AI oraz to, co oznacza przeniesienie modeli z Bizagi do Camundy."
+sidebar:
+  order: 46
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../../../components/Rule.astro';
+
+Bizagi to firma zajmująca się automatyzacją procesów, założona w 1989 roku, z korzeniami w Kolumbii, dziś działająca głównie w Europie i obu Amerykach. Wiele osób zna ją, choć nigdy nie korzystało z jej platformy, bo Bizagi Modeler, darmowe desktopowe narzędzie do modelowania BPMN, od lat jest standardem na kursach analizy biznesowej i w projektach dokumentowania procesów. Dla zespołu Camundy Bizagi pojawia się na dwa sposoby: jako stos istniejących diagramów BPMN narysowanych w Modelerze, które ktoś chce teraz uruchomić, i jako platforma low-code BPM, która konkuruje o ten sam rodzaj aplikacji procesowych. Strona omawia oba przypadki według wydania Spring 2026.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platforma low-code do procesów biznesowych: Modeler (darmowe modelowanie BPMN), Studio (budowa aplikacji) i Automation (ich uruchamianie)' },
+  { term: 'Najnowsze wydanie', value: 'Spring 2026 (30 kwietnia 2026) z Bizagi Maker i Orchestration Manager; wydania dwa razy w roku' },
+  { term: 'Licencja', value: 'Modeler bezpłatny; platforma automatyzacji to komercyjna subskrypcja, głównie jako chmurowy PaaS' },
+  { term: 'Typowe miejsce', value: 'Bankowość, ubezpieczenia, energetyka i sektor publiczny w Ameryce Łacińskiej i Europie; dokumentacja procesów wszędzie' },
+]} />
+
+## Architektura
+
+Platforma Bizagi ma trzy warstwy. Bizagi Modeler to aplikacja desktopowa do rysowania i dokumentowania diagramów BPMN, z eksportem do dokumentów i innych formatów. Bizagi Studio bierze diagram procesu i za pomocą kreatora zamienia go w aplikację: model danych, formularze, reguły biznesowe, wykonawców, integracje. Gotowa aplikacja działa na Bizagi Automation, jako usługa chmurowa utrzymywana przez Bizagi albo na serwerach klienta. Wydania z 2025 i 2026 roku dokładają na wierzch AI: agentów i asystentów w procesach, obsługę MCP do dostarczania danych agentom, a w Spring 2026 Bizagi Maker, który generuje rozwiązanie z opisu problemu, oraz Orchestration Manager, który pozwala ludziom i AI dzielić się pracą w każdym etapie sprawy.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Bizagi | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Rdzeń produktu: Modeler rysuje BPMN, Studio wykonuje procesy zbudowane na diagramach BPMN | Diagramy można wyeksportować jako BPMN XML i otworzyć w Camunda Modeler jako punkt wyjścia, ale szczegóły wykonania trzeba dodać |
+| DMN | Reguły biznesowe buduje się w Studio jako tabele decyzyjne i wyrażenia Bizagi | Reguły przepisuje się na tabele DMN |
+| CMMN | Nieużywany; nowsze funkcje spraw oparte na etapach pokrywają podobne potrzeby | Sprawy modeluje się w Camundzie wzorcami BPMN |
+
+Bizagi jest bliżej BPMN niż większość pakietów low-code, co czyni go naturalnym źródłem diagramów. Haczyk polega na tym, że diagram z Modelera jest obrazem procesu, a nie modelem wykonywalnym: nie ma powiązań technicznych, często swobodnie używa elementów BPMN (na przykład zadań jako notatek albo bramek bez warunków) i może opierać się na rozszerzeniach Bizagi, które inne narzędzia pomijają.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Większość nowych klientów korzysta z usługi chmurowej, w której Bizagi utrzymuje środowiska deweloperskie, testowe i produkcyjne oraz przeprowadza aktualizacje. Klienci potrzebujący własnej infrastruktury mogą zainstalować serwer automatyzacji lokalnie, z relacyjną bazą danych. Aplikacje przenosi się między środowiskami narzędziami wdrożeniowymi Bizagi, a Work Portal daje użytkownikom skrzynkę zadań, wyszukiwanie spraw i raporty.
+
+## Praca programisty
+
+Budowanie w Studio opiera się na kreatorach i jest szybkie w procesach typu formularze i zatwierdzenia, a analitycy biznesowi mogą wykonać dużą część pracy sami. Programiści wchodzą do gry przy integracjach, złożonych regułach i własnych komponentach, pisanych głównie w języku wyrażeń Bizagi oraz jako usługi .NET albo REST. Jak w innych pakietach low-code, praca oparta na Gicie, testy automatyczne w języku ogólnego przeznaczenia i dokładna kontrola nad środowiskiem wykonawczym są ograniczone.
+
+<Rule>Diagram narysowany w Bizagi Modeler to dokumentacja; wykonywalnym procesem Camundy staje się dopiero wtedy, gdy ktoś doda warstwę techniczną i uporządkuje modelowanie.</Rule>
+
+## Licencja i ekosystem
+
+Z Bizagi Modeler można korzystać bez opłat, co tłumaczy jego szeroki zasięg. Platformę automatyzacji sprzedaje się w subskrypcji, a cena zależy od liczby użytkowników, środowisk i opcji. Ekosystem tworzą partnerzy w Ameryce Łacińskiej i Europie, forum społeczności, akademia online i liczna grupa analityków, którzy uczyli się BPMN na Modelerze.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Bizagi słabo pasuje" right="Kiedy Bizagi dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Orkiestracja wielu usług i systemów budowanych przez zespoły programistów, przetwarzanie bezobsługowe o dużym wolumenie albo organizacje, które chcą trzymać modele procesów i kod we własnych repozytoriach i potokach.</p>
+  </div>
+  <div slot="better">
+    <p>Dokumentowanie procesów w BPMN bez kosztów licencji oraz aplikacje procesowe z formularzami, zatwierdzeniami i prostymi integracjami, które w dużej mierze mają budować sami analitycy biznesowi. Organizacje, które już modelują w Bizagi i chcą wykonywać procesy w tej samej rodzinie narzędzi.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Bizagi | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Platforma low-code BPM z darmowym modelerem | Silnik orkiestracji procesów z dodatkami low-code |
+| Model | Diagramy BPMN z warstwami aplikacji Bizagi | BPMN, DMN i formularze jako standardowe pliki |
+| Kto buduje | Analitycy biznesowi w Studio, programiści przy integracjach | Programiści i analitycy razem, kod w job workerach |
+| Interfejs użytkownika | Work Portal, generowane formularze | Tasklist, formularze albo własny front-end |
+| Utrzymanie | Chmura Bizagi albo lokalnie | SaaS albo self-managed |
+| Licencja | Darmowy Modeler, platforma w subskrypcji | Darmowy Desktop Modeler, licencja Enterprise albo subskrypcja SaaS |
+
+Najczęstszym zadaniem w praktyce jest przeniesienie istniejącej biblioteki diagramów Bizagi do Camundy. Najlepiej działa w tej kolejności:
+
+<Steps>
+  <ol>
+    <li>Wyeksportuj diagramy z Bizagi Modeler jako BPMN 2.0 XML i otwórz je w Camunda Modeler, sprawdzając, co przetrwało: tory, zdarzenia, bramki i etykiety zwykle przechodzą, rozszerzenia Bizagi nie.</li>
+    <li>Przejrzyj każdy diagram pod kątem wykonywalności: dodaj warunki do bramek, zastąp notatki udające zadania, zdecyduj, które zadania są zadaniami użytkownika, a które serwisowymi, i podziel diagramy mieszające kilka procesów.</li>
+    <li>Dodaj warstwę techniczną: typy jobów albo konektory dla zadań serwisowych, formularze dla zadań użytkownika, komunikaty i timery oraz tabele DMN dla reguł zapisanych dotąd tekstem.</li>
+    <li>Przetestuj procesy w Camunda Process Test przed wdrożeniem, bo diagram, który na papierze wyglądał na kompletny, po uruchomieniu zwykle odsłania luki.</li>
+  </ol>
+</Steps>
+
+Między samymi platformami wybór biegnie zwykłą linią. Bizagi pasuje do aplikacji procesowych budowanych przez analityków, z umiarkowanymi potrzebami integracyjnymi; Camunda do procesów orkiestrujących wiele systemów, potrzebujących narzędzi programistycznych i skalowania, przy zachowaniu BPMN jako języka, którym analitycy ze świata Bizagi już się posługują.
+
+## Źródła
+
+- [Bizagi Spring 2026 release notes, Bizagi](https://releasenotes.bizagi.com/en/release-notes/releases/spring-2026)
+- [Bizagi's Fall 2025 release provides powerful new AI capabilities, Bizagi newsroom](https://www.bizagi.com/resources/newsroom/bizagi-s-fall-2025-release-provides-powerful-new-ai-capabilities)
+- [Bizagi support life cycle, Bizagi](https://www.bizagi.com/de/buy/bizagi-support-life-cycle)
+- [Bizagi, Wikipedia](https://en.wikipedia.org/wiki/Bizagi)
