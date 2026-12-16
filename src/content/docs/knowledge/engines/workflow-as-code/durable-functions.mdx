@@ -1,0 +1,138 @@
+---
+title: "Azure Durable Functions"
+description: "Azure Durable Functions as of December 2026: orchestrations written as ordinary functions in C#, JavaScript, Python, PowerShell or Java, replayed from a history kept by the Durable Task Scheduler or a storage provider, with the standard patterns, entities, and how it compares with Camunda."
+sidebar:
+  order: 23
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+import CourseLink from '../../../../../components/CourseLink.astro';
+
+Durable Functions is Microsoft's answer to the question that Step Functions answers on AWS, with one important difference: the workflow is code, not a JSON definition. It is an extension of Azure Functions, generally available since 2018, built on the Durable Task Framework that Samar Abbas wrote at Microsoft before he co-created Cadence and Temporal. That ancestry shows: an orchestrator function is replayed from its history exactly as a Temporal workflow is. This page describes the service as of December 2026, including the Durable Task Scheduler backend that became Microsoft's recommended option in 2025 and 2026.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'An Azure Functions extension for stateful orchestrations written as code and made durable by replay' },
+  { term: 'Languages', value: 'C# (.NET isolated worker), JavaScript and TypeScript, Python, PowerShell and Java' },
+  { term: 'State backend', value: 'Durable Task Scheduler (managed, recommended) or your own Azure Storage, MSSQL or Netherite' },
+  { term: 'Typical home', value: 'Azure-native back ends: fan-out jobs, long-running approvals, integration and back-office automation' },
+]} />
+
+The extension adds three kinds of functions to a normal function app. A client function starts and queries orchestrations, usually from an HTTP request or a queue message. An orchestrator function contains the workflow logic and calls activities, waits for timers and external events, and starts sub-orchestrations. Activity functions do the real work, such as calling an API or writing to a database. A fourth kind, entity functions, holds small pieces of durable state addressed by a key, like actors.
+
+<CourseLink course="temporal" name="Temporal" modules={22} lessons={125}>
+There is no Durable Functions course on this site, but the Temporal course explains the same replay model in depth: deterministic orchestration code, activities, durable timers, external events and versioning. The concepts transfer almost one to one.
+</CourseLink>
+
+## Architecture
+
+There is no server of its own to install. Orchestrators and activities run inside your function app on whatever Azure Functions plan you choose, and the extension keeps their state in a backend. The way state survives a crash is the same replay mechanism as in Temporal:
+
+<Steps>
+
+1. **The orchestrator runs until it has to wait.** Calling an activity, creating a timer or waiting for an event schedules work and returns an unfinished task; the function then stops.
+
+2. **The backend records what happened as history.** Each scheduled activity, completed result, fired timer and received event becomes an entry in the orchestration's history.
+
+3. **When something new arrives, the orchestrator runs again from the top.** The extension replays the function against the recorded history, so calls that already completed return their stored results immediately instead of running again.
+
+4. **Execution continues past the last recorded point.** The first call without a recorded result is new work; the cycle repeats until the function returns.
+
+</Steps>
+
+This is why orchestrator code must be deterministic: no direct calls to the clock, random numbers, network or databases, only through the context object and activities. Breaking that rule produces the same class of non-determinism errors that Temporal developers know.
+
+The backend decides throughput and operations. Azure Storage, the original default, keeps history in tables and queues in your storage account. Netherite, a high-throughput backend from Microsoft Research, is supported only until 31 March 2028. The MSSQL provider runs on SQL Server or Azure SQL and suits teams that want state in a database they control. The Durable Task Scheduler is a managed backend run by Microsoft with its own dashboard; its dedicated tier became generally available in 2025 and its consumption tier, billed per dispatched action, in March 2026. Data cannot be moved between backends, so the choice is made when the app is created.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Durable Functions | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Orchestrations are code |
+| DMN | None | Decisions are code, or a call to a rules service from an activity |
+| CMMN | None | |
+| Patterns | Documented as code idioms | Chaining, fan-out and fan-in, async HTTP APIs, monitors, human interaction, aggregators with entities |
+
+Microsoft documents a set of application patterns, each of which is a few lines of orchestrator code. They map closely to BPMN constructs: function chaining is a sequence of service tasks, fan-out and fan-in is a parallel multi-instance activity, the monitor pattern is a timer loop, and human interaction is a race between an external event and a timer, which in BPMN would be an event-based gateway or a user task with a boundary timer.
+
+## Running it: deployment and operations
+
+A Durable Functions app is deployed like any function app, with the Azure CLI, Bicep, Terraform or a pipeline, and scales with the Functions hosting plan. The Durable Task Scheduler dashboard shows orchestrations filtered by status, their history, Gantt and sequence charts, and lets an operator pause, resume, terminate or raise events, controlled by Azure role-based access. With the bring-your-own backends, monitoring relies on Application Insights and the extension's HTTP management API.
+
+Versioning deserves planning. Because running orchestrations are replayed against new code after every deployment, a change to the order of calls can break instances in flight. The usual strategies are side-by-side deployment of a new task hub or function name for breaking changes, and the orchestration versioning built into recent extension versions, which records the version an instance started with so that code can branch on it.
+
+The Durable Task SDKs extend the same model beyond Azure Functions: they let a .NET, Java, Python or JavaScript application anywhere, for example on Azure Container Apps or Kubernetes, run orchestrations against the Durable Task Scheduler.
+
+## Developer experience
+
+The orchestrator below follows Microsoft's human-interaction pattern in C# with the isolated worker: reserve stock, and for large orders wait up to three days for an approval event before charging the customer.
+
+```csharp
+[Function(nameof(OrderOrchestrator))]
+public static async Task<string> OrderOrchestrator(
+    [OrchestrationTrigger] TaskOrchestrationContext context)
+{
+    var order = context.GetInput<Order>()!;
+    await context.CallActivityAsync(nameof(ReserveStock), order);
+
+    if (order.Total > 1000)
+    {
+        using var cts = new CancellationTokenSource();
+        var timeout  = context.CreateTimer(context.CurrentUtcDateTime.AddDays(3), cts.Token);
+        var approval = context.WaitForExternalEvent<bool>("Approval");
+
+        var winner = await Task.WhenAny(approval, timeout);
+        if (winner == timeout || !approval.Result) return "Rejected";
+        cts.Cancel();                       // stop the durable timer
+    }
+
+    await context.CallActivityAsync(nameof(ChargeCustomer), order);
+    return "Completed";
+}
+```
+
+The appeal is clear: ordinary language features, including `if`, loops, `try` and `catch`, express the flow, and a local run with the Azure Functions Core Tools and an emulator for storage or the scheduler gives quick feedback. The costs are the ones shared by every replay engine, plus Azure-specific ones: determinism rules, careful versioning, and a hosting model tied to Azure Functions unless you move to the Durable Task SDKs.
+
+<Rule>Durable Functions is Temporal's idea as an Azure service: workflows as replayed code, with the cloud provider running the state store.</Rule>
+
+## Licensing and ecosystem
+
+The Durable Functions extension is open source under the MIT licence (version 3.21.0 in December 2026) and the Durable Task Framework under Apache 2.0; the hosting, the storage accounts and the Durable Task Scheduler are paid Azure services. The ecosystem is that of Azure Functions: templates, Visual Studio and VS Code tooling, Application Insights, and integration with Logic Apps, Event Grid and Service Bus.
+
+## When to choose it
+
+<Compare wrong="When Durable Functions is a poor fit" right="When Durable Functions fits well" kind="options">
+  <div slot="weaker">
+    <p>Organisations that must stay independent of one cloud provider. Processes that business users need to see, change or approve as diagrams. Human-centric work with task lists and forms, which Durable Functions leaves entirely to your own application.</p>
+  </div>
+  <div slot="better">
+    <p>Azure-based teams that want long-running, reliable workflows written in their usual language, without operating an engine. Fan-out jobs, approval waits and integration flows that already live in Azure Functions. Teams familiar with Temporal's model who want a managed equivalent inside Azure.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Azure Durable Functions | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process definition | C#, JS/TS, Python, PowerShell or Java code | BPMN model | BPMN model |
+| How state survives | History replayed in the orchestrator | Rows in relational tables | Replicated log and snapshots |
+| Where it runs | Azure Functions or the Durable Task SDKs | Anywhere, self-hosted | SaaS or self-managed, any cloud |
+| People | External events; UI is yours | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | Code | DMN with FEEL | DMN with FEEL |
+| Operations | Scheduler dashboard or Application Insights | Cockpit | Operate |
+| Licence | Open source extension, paid Azure services | Community Edition ended with 7.24 | Enterprise licence for production |
+
+For a Camunda consultant, the conversation about Durable Functions mirrors the one about Step Functions and Temporal. Inside an Azure estate, technical orchestrations written by developers are often simplest in Durable Functions. Business processes that need a shared model between business and IT, user tasks, decision tables and an operations view on a diagram are better in Camunda, which can run on Azure Kubernetes Service or as SaaS and call functions from its service tasks.
+
+## Sources
+
+- [Durable Functions overview, Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-overview)
+- [Durable Task storage providers, Microsoft Learn](https://learn.microsoft.com/en-us/azure/durable-task/common/durable-task-storage-providers)
+- [Durable Task Scheduler, Microsoft Learn](https://learn.microsoft.com/en-us/azure/durable-task/scheduler/durable-task-scheduler)
+- [The Durable Task Scheduler consumption SKU is now generally available, Microsoft Tech Community, March 2026](https://techcommunity.microsoft.com/t5/apps-on-azure-blog/the-durable-task-scheduler-consumption-sku-is-now-generally/ba-p/4506682)
+- [azure-functions-durable-extension on GitHub](https://github.com/Azure/azure-functions-durable-extension)
+- [durabletask on GitHub](https://github.com/Azure/durabletask)

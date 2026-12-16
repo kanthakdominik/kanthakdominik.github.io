@@ -1,0 +1,138 @@
+---
+title: "Azure Durable Functions"
+description: "Azure Durable Functions w grudniu 2026: orkiestracje pisane jako zwykłe funkcje w C#, JavaScripcie, Pythonie, PowerShellu lub Javie, odtwarzane z historii trzymanej przez Durable Task Scheduler albo dostawcę magazynu, ze standardowymi wzorcami, encjami i porównaniem z Camundą."
+sidebar:
+  order: 23
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import CourseLink from '../../../../../../components/CourseLink.astro';
+
+Durable Functions to odpowiedź Microsoftu na pytanie, na które w AWS odpowiada Step Functions, z jedną ważną różnicą: przepływ jest kodem, a nie definicją w JSON-ie. To rozszerzenie Azure Functions, dostępne produkcyjnie od 2018 roku, zbudowane na Durable Task Framework, który Samar Abbas napisał w Microsofcie, zanim współtworzył Cadence i Temporala. To pochodzenie widać: funkcja orkiestratora jest odtwarzana ze swojej historii dokładnie tak jak workflow w Temporalu. Ta strona opisuje usługę w stanie z grudnia 2026, łącznie z backendem Durable Task Scheduler, który w latach 2025 i 2026 stał się rekomendowaną opcją Microsoftu.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Rozszerzeniem Azure Functions do stanowych orkiestracji pisanych jako kod i utrwalanych przez odtwarzanie' },
+  { term: 'Języki', value: 'C# (izolowany worker .NET), JavaScript i TypeScript, Python, PowerShell i Java' },
+  { term: 'Backend stanu', value: 'Durable Task Scheduler (zarządzany, rekomendowany) albo własne Azure Storage, MSSQL lub Netherite' },
+  { term: 'Typowe miejsce', value: 'Backendy natywne dla Azure: zadania rozproszone, długie akceptacje, integracje i automatyzacja zaplecza' },
+]} />
+
+Rozszerzenie dodaje do zwykłej aplikacji funkcji trzy rodzaje funkcji. Funkcja klienta uruchamia orkiestracje i odpytuje o ich stan, zwykle na podstawie żądania HTTP albo wiadomości z kolejki. Funkcja orkiestratora zawiera logikę przepływu: wywołuje aktywności, czeka na timery i zdarzenia zewnętrzne, uruchamia podorkiestracje. Funkcje aktywności wykonują prawdziwą pracę, na przykład wywołują API albo zapisują do bazy. Czwarty rodzaj, funkcje encji, trzyma małe kawałki trwałego stanu adresowane kluczem, podobnie jak aktory.
+
+<CourseLink course="temporal" name="Temporal" modules={22} lessons={125}>
+Na tej stronie nie ma kursu Durable Functions, ale kurs Temporala dogłębnie tłumaczy ten sam model odtwarzania: deterministyczny kod orkiestracji, aktywności, trwałe timery, zdarzenia zewnętrzne i wersjonowanie. Pojęcia przenoszą się niemal jeden do jednego.
+</CourseLink>
+
+## Architektura
+
+Nie ma własnego serwera do zainstalowania. Orkiestratory i aktywności działają w twojej aplikacji funkcji, na dowolnym planie Azure Functions, a rozszerzenie trzyma ich stan w backendzie. Stan przetrwa awarię dzięki temu samemu mechanizmowi odtwarzania co w Temporalu:
+
+<Steps>
+
+1. **Orkiestrator działa, dopóki nie musi czekać.** Wywołanie aktywności, utworzenie timera albo czekanie na zdarzenie planuje pracę i zwraca niedokończone zadanie; funkcja się wtedy zatrzymuje.
+
+2. **Backend zapisuje to, co się stało, jako historię.** Każda zaplanowana aktywność, zakończony wynik, odpalony timer i odebrane zdarzenie staje się wpisem w historii orkiestracji.
+
+3. **Gdy przychodzi coś nowego, orkiestrator rusza od początku.** Rozszerzenie odtwarza funkcję na podstawie zapisanej historii, więc wywołania, które już się zakończyły, od razu zwracają zapisane wyniki, zamiast wykonywać się ponownie.
+
+4. **Wykonanie idzie dalej za ostatni zapisany punkt.** Pierwsze wywołanie bez zapisanego wyniku to nowa praca; cykl się powtarza, aż funkcja zwróci wynik.
+
+</Steps>
+
+Dlatego kod orkiestratora musi być deterministyczny: żadnych bezpośrednich odwołań do zegara, liczb losowych, sieci ani bazy, tylko przez obiekt kontekstu i aktywności. Złamanie tej zasady daje tę samą klasę błędów niedeterminizmu, którą znają programiści Temporala.
+
+Backend decyduje o przepustowości i utrzymaniu. Azure Storage, pierwotny domyślny wybór, trzyma historię w tabelach i kolejkach na twoim koncie magazynu. Netherite, wydajny backend z Microsoft Research, jest wspierany tylko do 31 marca 2028. Dostawca MSSQL działa na SQL Server albo Azure SQL i pasuje zespołom, które chcą trzymać stan w bazie pod własną kontrolą. Durable Task Scheduler to zarządzany backend prowadzony przez Microsoft, z własnym panelem; jego warstwa dedykowana stała się ogólnie dostępna w 2025 roku, a warstwa consumption, rozliczana za wysłane akcje, w marcu 2026. Danych nie da się przenosić między backendami, więc wybór zapada przy tworzeniu aplikacji.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Durable Functions | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Brak | Orkiestracje są kodem |
+| DMN | Brak | Decyzje są kodem albo wywołaniem usługi reguł z aktywności |
+| CMMN | Brak | |
+| Wzorce | Opisane jako idiomy kodu | Łańcuch, fan-out i fan-in, asynchroniczne API HTTP, monitory, interakcja z człowiekiem, agregatory z encjami |
+
+Microsoft opisuje zestaw wzorców aplikacyjnych, z których każdy to kilka linijek kodu orkiestratora. Dobrze odpowiadają konstrukcjom BPMN: łańcuch funkcji to sekwencja zadań serwisowych, fan-out i fan-in to równoległa aktywność wieloinstancyjna, wzorzec monitora to pętla z timerem, a interakcja z człowiekiem to wyścig między zdarzeniem zewnętrznym a timerem, który w BPMN byłby bramką opartą na zdarzeniach albo zadaniem użytkownika z timerem brzegowym.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Aplikację Durable Functions wdraża się jak każdą aplikację funkcji, przez Azure CLI, Bicep, Terraform albo potok CI/CD, i skaluje się ona zgodnie z planem hostingu Functions. Panel Durable Task Scheduler pokazuje orkiestracje filtrowane według statusu, ich historię, wykresy Gantta i sekwencji i pozwala operatorowi wstrzymać, wznowić, przerwać orkiestrację albo zgłosić do niej zdarzenie, z dostępem opartym na rolach Azure. Przy backendach własnych monitoring opiera się na Application Insights i API zarządzania HTTP rozszerzenia.
+
+Wersjonowanie wymaga planu. Ponieważ trwające orkiestracje są po każdym wdrożeniu odtwarzane na nowym kodzie, zmiana kolejności wywołań może zepsuć instancje w toku. Typowe strategie to wdrożenie obok siebie nowego task huba albo nowej nazwy funkcji przy zmianach łamiących oraz wersjonowanie orkiestracji wbudowane w nowsze wersje rozszerzenia, które zapisuje wersję, od której instancja wystartowała, żeby kod mógł od niej zależeć.
+
+Durable Task SDKs przenoszą ten sam model poza Azure Functions: pozwalają aplikacji w .NET, Javie, Pythonie albo JavaScripcie działającej gdziekolwiek, na przykład w Azure Container Apps albo Kubernetesie, wykonywać orkiestracje na Durable Task Scheduler.
+
+## Praca programisty
+
+Poniższy orkiestrator realizuje wzorzec interakcji z człowiekiem opisany przez Microsoft, w C# z izolowanym workerem: rezerwuje towar, a przy dużych zamówieniach czeka do trzech dni na zdarzenie akceptacji, zanim obciąży klienta.
+
+```csharp
+[Function(nameof(OrderOrchestrator))]
+public static async Task<string> OrderOrchestrator(
+    [OrchestrationTrigger] TaskOrchestrationContext context)
+{
+    var order = context.GetInput<Order>()!;
+    await context.CallActivityAsync(nameof(ReserveStock), order);
+
+    if (order.Total > 1000)
+    {
+        using var cts = new CancellationTokenSource();
+        var timeout  = context.CreateTimer(context.CurrentUtcDateTime.AddDays(3), cts.Token);
+        var approval = context.WaitForExternalEvent<bool>("Approval");
+
+        var winner = await Task.WhenAny(approval, timeout);
+        if (winner == timeout || !approval.Result) return "Rejected";
+        cts.Cancel();                       // zatrzymaj trwały timer
+    }
+
+    await context.CallActivityAsync(nameof(ChargeCustomer), order);
+    return "Completed";
+}
+```
+
+Zaleta jest oczywista: zwykłe konstrukcje języka, w tym `if`, pętle, `try` i `catch`, wyrażają przepływ, a lokalne uruchomienie z Azure Functions Core Tools i emulatorem magazynu albo schedulera daje szybką informację zwrotną. Koszty są wspólne dla wszystkich silników z odtwarzaniem, plus specyficzne dla Azure: zasady determinizmu, staranne wersjonowanie i model hostingu związany z Azure Functions, chyba że przejdziesz na Durable Task SDKs.
+
+<Rule>Durable Functions to pomysł Temporala jako usługa Azure: przepływy jako odtwarzany kod, a magazyn stanu prowadzi dostawca chmury.</Rule>
+
+## Licencja i ekosystem
+
+Rozszerzenie Durable Functions jest open source na licencji MIT (wersja 3.21.0 z grudnia 2026), a Durable Task Framework na Apache 2.0; hosting, konta magazynu i Durable Task Scheduler to płatne usługi Azure. Ekosystem to ekosystem Azure Functions: szablony, narzędzia w Visual Studio i VS Code, Application Insights oraz integracja z Logic Apps, Event Grid i Service Bus.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Durable Functions słabo pasuje" right="Kiedy Durable Functions pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Organizacje, które muszą pozostać niezależne od jednego dostawcy chmury. Procesy, które ludzie z biznesu muszą widzieć, zmieniać albo zatwierdzać jako diagramy. Praca skupiona na ludziach, z listami zadań i formularzami, którą Durable Functions zostawia w całości twojej aplikacji.</p>
+  </div>
+  <div slot="better">
+    <p>Zespoły pracujące w Azure, które chcą długotrwałych, niezawodnych przepływów pisanych w swoim zwykłym języku, bez utrzymywania silnika. Zadania rozproszone, oczekiwanie na akceptacje i przepływy integracyjne, które już żyją w Azure Functions. Zespoły znające model Temporala, które chcą zarządzanego odpowiednika w Azure.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Azure Durable Functions | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Definicja procesu | Kod w C#, JS/TS, Pythonie, PowerShellu lub Javie | Model BPMN | Model BPMN |
+| Jak przetrwa stan | Historia odtwarzana w orkiestratorze | Wiersze w tabelach relacyjnych | Replikowany log i migawki |
+| Gdzie działa | Azure Functions albo Durable Task SDKs | Wszędzie, samodzielnie hostowana | SaaS albo self-managed, dowolna chmura |
+| Ludzie | Zdarzenia zewnętrzne; UI po twojej stronie | Zadania użytkownika, Tasklist, formularze | Zadania użytkownika, Tasklist, formularze |
+| Decyzje | Kod | DMN z FEEL | DMN z FEEL |
+| Utrzymanie | Panel schedulera albo Application Insights | Cockpit | Operate |
+| Licencja | Otwarte rozszerzenie, płatne usługi Azure | Community Edition skończyła się na 7.24 | Licencja Enterprise na produkcję |
+
+Dla konsultanta Camundy rozmowa o Durable Functions wygląda jak ta o Step Functions i Temporalu. W środowisku Azure techniczne orkiestracje pisane przez programistów często najprościej zrobić w Durable Functions. Procesy biznesowe, które potrzebują wspólnego modelu dla biznesu i IT, zadań użytkownika, tabel decyzyjnych i widoku operacyjnego na diagramie, lepiej wychodzą w Camundzie, która może działać na Azure Kubernetes Service albo jako SaaS i wywoływać funkcje ze swoich zadań serwisowych.
+
+## Źródła
+
+- [Durable Functions overview, Microsoft Learn](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-overview)
+- [Durable Task storage providers, Microsoft Learn](https://learn.microsoft.com/en-us/azure/durable-task/common/durable-task-storage-providers)
+- [Durable Task Scheduler, Microsoft Learn](https://learn.microsoft.com/en-us/azure/durable-task/scheduler/durable-task-scheduler)
+- [The Durable Task Scheduler consumption SKU is now generally available, Microsoft Tech Community, marzec 2026](https://techcommunity.microsoft.com/t5/apps-on-azure-blog/the-durable-task-scheduler-consumption-sku-is-now-generally/ba-p/4506682)
+- [azure-functions-durable-extension na GitHubie](https://github.com/Azure/azure-functions-durable-extension)
+- [durabletask na GitHubie](https://github.com/Azure/durabletask)
