@@ -1,0 +1,148 @@
+---
+title: "Imixs-Workflow"
+description: "Imixs-Workflow as of version 6.2: a human-centric Jakarta EE workflow engine where BPMN tasks are states and BPMN events are transitions, with plugins, adapters, a document store in two tables, the Open-BPMN modeller, and how it compares with Camunda."
+sidebar:
+  order: 8
+---
+
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Imixs-Workflow is the quiet veteran of this section. It is developed by Imixs Software Solutions GmbH, a small German company whose copyright notices go back to 2001, and it has been on GitHub since 2014. It is open source, written for Jakarta EE application servers, and built for one kind of process: documents and cases that move between people, such as invoices, approvals, contracts and requests. It reads BPMN 2.0, but interprets it in its own way, as a state machine drawn in BPMN notation. This page describes Imixs-Workflow 6.2.10 (November 2026).
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A Jakarta EE workflow engine for human-centric processes, with business data and process state kept in one document' },
+  { term: 'Newest version', value: '6.2.10 (November 2026), Jakarta EE 10, Java 17; the 6.3 line moves to Java 21' },
+  { term: 'Licence', value: 'EPL 2.0 or GPL 2.0 or later; the Imixs-Office-Workflow suite on top is GPL 3.0' },
+  { term: 'Typical home', value: 'Document-centric back-office work: approvals, invoices, contracts and requests' },
+]} />
+
+The idea that sets Imixs apart is the workitem. A process instance is not a set of tokens and variables living in engine tables beside your business data. It is one document, an `ItemCollection` of named values, that holds the business data, the current task, the access rights and the history together. Processing a workitem means applying an event to it: the engine runs the plugins of the model, moves the document to the next task and saves it in one transaction.
+
+## Architecture
+
+The engine runs inside a Jakarta EE application server such as WildFly, Payara, Open Liberty or TomEE, as a set of EJB and CDI services. Your application talks to them directly or through the JAX-RS REST API, and the whole state lives in two database tables.
+
+<ArchDiagram
+  title="Imixs-Workflow 6.2 inside a Jakarta EE application server"
+  width={800}
+  height={420}
+  groups={[{ x: 240, y: 20, w: 540, h: 280, label: 'Jakarta EE server (WildFly, Payara, Open Liberty, TomEE)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 175, h: 70, title: 'Open-BPMN modeller', sub: 'Eclipse, VS Code or web' },
+    { x: 20, y: 140, w: 175, h: 70, title: 'Your application', sub: 'JSF pages or REST client' },
+    { x: 260, y: 45, w: 150, h: 70, title: 'ModelService', sub: 'model versions', kind: 'inner' },
+    { x: 430, y: 45, w: 150, h: 70, title: 'WorkflowKernel', sub: 'task → event → task', kind: 'inner' },
+    { x: 600, y: 45, w: 160, h: 70, title: 'Plugins, adapters', sub: 'rules, mail, ACL, history', kind: 'inner' },
+    { x: 260, y: 140, w: 150, h: 70, title: 'WorkflowService', sub: 'processWorkItem()', kind: 'inner' },
+    { x: 430, y: 140, w: 150, h: 70, title: 'DocumentService', sub: 'JPA, ACL, locking', kind: 'inner' },
+    { x: 600, y: 140, w: 160, h: 70, title: 'Lucene index', sub: 'search and worklists', kind: 'inner' },
+    { x: 260, y: 225, w: 150, h: 55, title: 'WorkflowScheduler', sub: 'scheduled events', kind: 'inner' },
+    { x: 380, y: 340, w: 250, h: 55, title: 'Database', sub: 'tables DOCUMENT and EVENTLOG', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M195,80 H258', label: '.bpmn', lx: 199, ly: 72 },
+    { d: 'M195,175 H258' },
+    { d: 'M335,138 V117' },
+    { d: 'M410,155 H420 V95 H428' },
+    { d: 'M580,80 H598' },
+    { d: 'M410,185 H428' },
+    { d: 'M580,175 H598' },
+    { d: 'M335,223 V212' },
+    { d: 'M505,212 V338' },
+  ]}
+  badges={[[1, 20, 45], [2, 260, 140], [3, 430, 45], [4, 600, 45], [5, 430, 140], [6, 260, 225]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Modeller', text: 'Models are drawn in Open-BPMN, Imixs\' own modeller built on Eclipse GLSP, which runs as an Eclipse or VS Code extension or in the browser, with an Imixs palette for workflow tasks and events.' },
+  { n: 2, title: 'WorkflowService', text: 'The central service. Your code sets the model version, the current task and the event on a workitem and calls processWorkItem(); the service checks access, runs the kernel and saves the result.' },
+  { n: 3, title: 'Kernel', text: 'The WorkflowKernel loads the event, follows conditional, follow-up and split events through the model and finally assigns the next task.' },
+  { n: 4, title: 'Plugins and adapters', text: 'Plugins listed in the model run for every event in a two-phase cycle; signal adapters are bound to a single event and run before them, generic adapters after them.' },
+  { n: 5, title: 'Document store', text: 'The DocumentService stores every workitem as a serialised document through JPA, enforces read and write access lists and uses optimistic locking; a Lucene index makes documents searchable.' },
+  { n: 6, title: 'Scheduler', text: 'A Jakarta EE timer runs scheduled events, such as reminders and escalations, against workitems whose due date has passed.' },
+]} />
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+Imixs uses BPMN 2.0 files and notation, but with a deliberately narrow meaning. A workflow task is a state in which a document waits, usually for a person. A workflow event, drawn as an intermediate catch event attached to a task, is a transition that someone or something triggers: "submit", "approve", "reject". Gateways after an event decide where the document goes next. This is event-driven modelling, closer to a state machine than to token flow, and it fits approval processes very naturally.
+
+| Standard or pattern | Support in Imixs-Workflow 6.2 | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | Tasks as states, intermediate events as transitions; exclusive, inclusive and event-based gateways after conditional events; parallel gateways as split events; link events | Elements outside this vocabulary are documentation only; there is no token semantics for parallel joins |
+| Parallel work | Split events create a new version of the workitem | The versions continue independently and are not joined by the engine |
+| Business rules | Scripts in the rule plugin, run by GraalVM | JavaScript by default; no DMN engine |
+| DMN | None | |
+| CMMN | None | |
+
+The consequence for anyone coming from Camunda is that an Imixs model is not portable in either direction. The diagram can be opened in any BPMN tool, but its meaning lives in Imixs extension attributes: numeric task and event ids, plugin lists, access rules, mail templates and timer settings. By convention public events have two-digit ids and background events three-digit ids, a habit from the engine's long history.
+
+## Running it: deployment and operations
+
+Imixs is a classic server-side Java application. You package the engine with your application as a WAR or use the ready-made Imixs Process Manager or Imixs-Office-Workflow images, deploy to an application server, point it at a JPA data source and upload the models through the REST API or at start-up. The database schema is two tables, `DOCUMENT` for all workitems and models and `EVENTLOG` for asynchronous events and messages, which makes backups and database moves simple but means that business data is stored as serialised documents rather than in queryable columns. Searching goes through the Lucene index, which must be rebuilt when it is lost.
+
+Scaling follows the application server: several nodes share one database, and optimistic locking on each document prevents two users from overwriting each other. There is no separate broker, executor cluster or operations console in the core; the Imixs-Admin tool lets you inspect and fix workitems remotely, and the engine exposes MicroProfile health checks and metrics.
+
+## Developer experience
+
+Working with Imixs means working with documents and events rather than with process instances and variables. The cycle of one user action looks like this:
+
+<Steps>
+
+1. **The application loads a workitem and shows it to the user.** The worklist comes from the WorkflowService, filtered by the user's read access, and the available events for the current task come from the model.
+
+2. **The user picks an event and the application sets it on the workitem.** In code that is `workitem.event(20)` on the `ItemCollection`, after the user's changes to the business data have been copied into the same document.
+
+3. **The application calls processWorkItem().** The kernel runs signal adapters, the plugins of the model and generic adapters in one transaction, then assigns the next task and new access lists.
+
+4. **The DocumentService saves the document.** If another user saved it in the meantime, optimistic locking rejects the save and the application has to reload it.
+
+</Steps>
+
+Starting a new workitem uses the same call with a model version, a start task and an event, for example `new ItemCollection().model("1.0.0").task(100).event(10)`. Custom logic goes into a class that implements `SignalAdapter` with a single `execute(document, event)` method and is referenced from a BPMN signal in the model, or into a plugin with `init`, `run` and `close`. CDI injection works in both. The style is pleasant for form-based business applications and unusual for anyone used to service orchestration, where a process calls systems and waits for their answers.
+
+<Rule>Imixs-Workflow is a document workflow engine that borrows BPMN notation: every step is a person or a rule acting on one document, not an orchestration of services.</Rule>
+
+## Licensing and ecosystem
+
+The engine is dual-licensed under the Eclipse Public License 2.0 or the GPL 2.0 or later, at your choice, and is published to Maven Central under `org.imixs.workflow`. Around it Imixs maintains a small family of projects: the Open-BPMN modeller (EPL, version 1.3.1 in November 2026), the Imixs Process Manager starter, the Imixs-Office-Workflow suite for companies (GPL 3.0), Imixs-Admin, and Imixs-AI, which adds steps that call language models through OpenAI-compatible servers such as Ollama or llama.cpp. Commercial support comes from Imixs itself. The community is small and the documentation is uneven, but the project has released steadily for more than a decade.
+
+## When to choose it
+
+<Compare wrong="When Imixs-Workflow is a poor fit" right="When Imixs-Workflow fits well" kind="options">
+  <div slot="weaker">
+    <p>Service orchestration, microservice sagas and high-volume straight-through processing, where the process calls systems rather than waiting for people. Teams that want standard BPMN token semantics, DMN decisions or portable models. Spring Boot shops that do not want an application server.</p>
+  </div>
+  <div slot="better">
+    <p>Document-centric approval and case work, where each process instance is a business document with its own access rights and history. Organisations already running Jakarta EE servers that want an open source engine without licence fees. Teams that like an event-driven, state-machine style of modelling that business users read easily.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Imixs-Workflow 6.2 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process model | Tasks as states, events as transitions | Full BPMN token semantics | Full BPMN token semantics |
+| Process data | One document with business data and state | Variables in engine tables | Variables in the broker, JSON |
+| Runtime | Jakarta EE application server | Embedded in Spring Boot or a server | Separate cluster |
+| Extension point | Plugins and adapters bound in the model | Java delegates, external tasks | Job workers, connectors |
+| Rules | GraalVM scripts | DMN with FEEL, scripts | DMN with FEEL |
+| Access control | Read and write lists on every document | Authorizations on resources | Identity and authorizations |
+| Tools | Open-BPMN, Imixs-Admin, Office-Workflow suite | Modeler, Cockpit, Tasklist | Modeler, Hub, Operate, Tasklist |
+
+For a Camunda consultant, Imixs appears mostly in existing Jakarta EE estates, where a document workflow built on it years ago now has to be extended or replaced. The useful thing to know is that a move to Camunda is a remodelling, not a migration: the states and transitions have to be turned into tasks with token flow, and the document has to be split into process variables and business data owned by the application.
+
+## Sources
+
+- [Imixs-Workflow on GitHub](https://github.com/imixs/imixs-workflow)
+- [Imixs-Workflow documentation](https://www.imixs.org)
+- [Open-BPMN on GitHub](https://github.com/imixs/open-bpmn)
+- [Imixs-Office-Workflow on GitHub](https://github.com/imixs/imixs-office-workflow)
+- [Imixs-AI on GitHub](https://github.com/imixs/imixs-ai)
+- [imixs-workflow-engine on Maven Central](https://central.sonatype.com/artifact/org.imixs.workflow/imixs-workflow-engine)
