@@ -1,0 +1,80 @@
+---
+title: "Pega"
+description: "Pega Infinity 26 z perspektywy Camundy: platforma low-code skupiona na sprawach, z własnym modelowaniem, decyzjami i AI, sprzedawana w subskrypcji, oraz kiedy ma więcej sensu niż silnik BPMN."
+sidebar:
+  order: 40
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Pegasystems, założony w 1983 roku w Cambridge w stanie Massachusetts, sprzedaje jedną z największych korporacyjnych platform do przepływów pracy i decyzji. Konsultant Camundy spotyka Pegę głównie w bankach, u ubezpieczycieli, w telekomunikacji i administracji publicznej, albo jako zastany system, który zespół chce opuścić, albo jako alternatywę, którą dział zakupów stawia obok Camundy. Ta strona jest pisana właśnie z tej perspektywy i opisuje Pega Infinity 26, wydaną w lipcu 2026.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platformą low-code do zarządzania sprawami, przepływów pracy, decyzji i obsługi klienta' },
+  { term: 'Najnowsza wersja', value: 'Pega Infinity 26 (lipiec 2026)' },
+  { term: 'Licencja', value: 'Subskrypcja komercyjna; od Infinity 26 użycie AI wliczone w opłatę za rozwiązaną sprawę' },
+  { term: 'Typowe miejsce', value: 'Duże regulowane przedsiębiorstwa: obsługa klienta, onboarding, szkody, reklamacje, marketing next-best-action' },
+]} />
+
+## Architektura
+
+Pega to kompletna platforma aplikacyjna, a nie silnik do osadzenia. Aplikacje buduje się z reguł (modeli danych, typów spraw, przepływów, tabel decyzyjnych, interfejsów użytkownika, integracji) przechowywanych we własnym repozytorium Pegi i wykonywanych przez jej środowisko uruchomieniowe, działające w Pega Cloud albo na infrastrukturze zarządzanej przez klienta. Interfejs użytkownika platforma generuje z projektu sprawy (obecny framework nazywa się Constellation), a raportowanie, bezpieczeństwo i konektory integracyjne przychodzą w pakiecie. Własny kod odgrywa dużo mniejszą rolę niż w rozwiązaniu na Camundzie, co jest sensem produktu i zarazem jego ograniczeniem.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Pega | Co to znaczy dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Diagramy przepływów używają kształtów podobnych do BPMN, ale modele są regułami Pegi, nie plikami BPMN | Brak przenoszenia modeli między Pegą a Camundą; procesy rysuje się od nowa |
+| DMN | Własne tabele decyzyjne, drzewa decyzyjne i strategie | Logikę decyzji trzeba odbudować; decyzje w Pedze są szersze niż DMN, zwłaszcza w analityce klienta |
+| CMMN | Nieużywany; Pega ma własny cykl życia sprawy z etapami, krokami i procesami | Model spraw Pegi jest źródłem wielu pomysłów z CMMN i jest dojrzalszy niż jakiekolwiek narzędzie CMMN |
+
+Sprawa to centralna idea Pegi: typ sprawy ma cykl życia złożony z etapów, każdy etap zawiera kroki i procesy, a sprawy mogą mieć sprawy podrzędne. Modelarz Camundy wyraziłby to samo procesem BPMN z call activity i być może podprocesami zdarzeniowymi albo kilkoma procesami koordynowanymi wiadomościami. Pega Blueprint, narzędzie projektowe z generatywną AI, proponuje projekt sprawy na podstawie opisu problemu biznesowego.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Większość nowych klientów działa w Pega Cloud, usłudze zarządzanej przez Pegę na dużych chmurach publicznych; instalacje zarządzane przez klienta na Kubernetesie nadal są możliwe. Aktualizacje idą za cyklem wydań Pegi, a platforma ma własny monitoring (Predictive Diagnostic Cloud), potoki wdrożeń (Deployment Manager) i zarządzanie środowiskami. Klient w dużej mierze kupuje utrzymanie od dostawcy, w przeciwieństwie do Camundy Self-Managed, gdzie silnik prowadzi zespół platformowy klienta.
+
+## Praca programisty
+
+Praca w Pedze to konfiguracja w studiu projektowym Pegi, dziś Pega Infinity Studio, które od wersji 26 może też współpracować z zewnętrznymi agentami programistycznymi przez Model Context Protocol. Programiści myślą pojęciami Pegi (klasy, reguły, rozwiązywanie reguł, data pages) i zwykle mają certyfikaty Pegi; ogólna znajomość Javy pomaga tylko na obrzeżach. Kontrola wersji, testy i przegląd zmian odbywają się w narzędziach samej platformy, a nie w Gicie i potoku CI, co często jest pierwszym punktem tarcia dla zespołów przyzwyczajonych do podejścia code-first w Camundzie.
+
+<Rule>Pega zastępuje całą aplikację wokół procesu, a nie tylko silnik: kupujesz platformę i sposób budowania, i budujesz w niej.</Rule>
+
+## Licencja i ekosystem
+
+Pega jest sprzedawana w subskrypcji, tradycyjnie wycenianej według liczby użytkowników albo spraw. W Infinity 26 Pega wprowadziła to, co nazywa przewidywalną AI: generatywna AI działa głównie na etapie projektowania, a użycie AI w czasie działania pokrywa stała opłata za rozwiązaną sprawę zamiast opłat za tokeny. Ekosystem jest duży i komercyjny: globalni integratorzy, szkolenia Pega Academy, certyfikaty i społeczność wyspecjalizowanych konsultantów.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Pega słabo pasuje" right="Kiedy Pega pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Zespoły, które chcą procesów jako kodu we własnych repozytoriach, wdrażanych własnymi potokami. Organizacje, które chcą standardowego modelu BPMN przenośnego między narzędziami albo małego, osadzalnego silnika. Budżety, które nie udźwigną korporacyjnych subskrypcji i wyspecjalizowanych programistów.</p>
+  </div>
+  <div slot="better">
+    <p>Duże programy zarządzania sprawami w obsłudze klienta, szkodach albo onboardingu, gdzie generowane interfejsy, decyzje i raportowanie znaczą więcej niż kontrola nad kodem. Organizacje, które chcą, by jeden dostawca dostarczył platformę, utrzymanie w chmurze i AI, i które już mają kompetencje w Pedze.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Pega Infinity 26 | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Platforma aplikacyjna low-code | Silnik orkiestracji procesów z dodatkami low-code |
+| Model | Typy spraw, etapy, przepływy jako reguły Pegi | BPMN, DMN i formularze jako standardowe pliki |
+| Interfejs użytkownika | Generowany przez platformę | Tasklist, formularze albo własny frontend |
+| Integracja | Konektory Pegi i data pages | Konektory i job workery w dowolnym języku |
+| Gdzie żyje kod | Wewnątrz platformy | W twoich repozytoriach |
+| Utrzymanie | Głównie Pega Cloud | SaaS albo self-managed |
+| Licencja | Subskrypcja, opłata za rozwiązaną sprawę dla AI | Licencja Enterprise albo subskrypcja SaaS |
+
+Porównanie zwykle sprowadza się do własności. Pega pasuje organizacjom, które chcą, żeby dostawca był właścicielem możliwie wszystkiego, od interfejsu po chmurę. Camunda pasuje organizacjom, które chcą być właścicielami swojej architektury i kodu, używać BPMN jako wspólnego języka i orkiestrować systemy, które same budują. Migracje z Pegi na Camundę to pełna przebudowa: procesy, decyzje, model danych i interfejs trzeba zaprojektować od nowa, więc uzasadnia je strategia i koszt, a nie techniczny skrót.
+
+## Źródła
+
+- [Pega Infinity 26 release, Destination CRM, lipiec 2026](https://www.destinationcrm.com/Articles/CRM-News/CRM-Across-the-Wire/Pega-Releases-Infinity-26-175738.aspx)
+- [Pega Infinity 26 now available, Business Wire, lipiec 2026](https://www.businesswire.com/news/home/20260714981812/en/Pega-Infinity-26-Now-Available-to-Deliver-Predictable-Outcomes-with-Predictable-AI-Costs)
+- [Pega Platform: what's new, Pega Community](https://community.pega.com/knowledgebase/products/platform/whats-new)
