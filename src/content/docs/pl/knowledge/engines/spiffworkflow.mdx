@@ -1,0 +1,169 @@
+---
+title: "SpiffWorkflow"
+description: "SpiffWorkflow w wersji 3.2 i SpiffArena 6.0: silnik BPMN i DMN w czystym Pythonie, skrypty i warunki pisane w Pythonie, migawka JSON zamiast bazy silnika, platforma SpiffArena wokół niego i porównanie z Camundą."
+sidebar:
+  order: 7
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Prawie każdy silnik w tej sekcji jest napisany w Javie. SpiffWorkflow jest wyjątkiem, który ma znaczenie: to silnik BPMN i DMN napisany w czystym Pythonie, bez żadnej zależności poza parserem XML `lxml`. Zaczynał jako ogólna biblioteka przepływów oparta na badaniach Workflow Patterns, a poważne wsparcie BPMN i DMN zyskał w latach 2020 i 2021, kiedy przejęła go Sartography, mała amerykańska firma, żeby budować w Pythonie aplikacje biznesowe typu low-code. Sartography rozwija też SpiffArenę, kompletną platformę na bazie biblioteki, z modelerem w przeglądarce, listami zadań i backendem. Ta strona opisuje SpiffWorkflow 3.2.0 (sierpień 2026) i SpiffArenę 6.0.0 (grudzień 2026).
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Biblioteką Pythona, która wczytuje pliki BPMN i DMN i wykonuje je wewnątrz twojej aplikacji' },
+  { term: 'Najnowsze wersje', value: 'SpiffWorkflow 3.2.0 (sierpień 2026, Python 3.10–3.14) i SpiffArena 6.0.0 (grudzień 2026)' },
+  { term: 'Licencja', value: 'LGPL 3.0 dla biblioteki, LGPL 2.1 dla SpiffAreny; wsparcie komercyjne od Sartography' },
+  { term: 'Typowe miejsce', value: 'Zespoły pythonowe: instytucje badawcze i publiczne, aplikacje danych i zaplecza biurowego' },
+]} />
+
+Biblioteka jest celowo mała. Nie ma własnego serwera, schematu bazy danych, wykonawcy zadań asynchronicznych ani interfejsu użytkownika. Wczytuje diagram, trzyma w pamięci drzewo zadań, wykonuje wszystko, co może iść automatycznie, i zatrzymuje się na zadaniach, które na coś czekają: na człowieka, na timer albo na wiadomość. Zapisanie przepływu oznacza zserializowanie tego drzewa do JSON-a i przechowanie go tam, gdzie chcesz. Wszystko, co robi z silnika procesów produkt, czyli trwałość, harmonogram, listy zadań i bezpieczeństwo, jest albo twoim kodem, albo SpiffAreną.
+
+## Architektura
+
+Spiffa można używać na dwa sposoby i różnią się one tak, jak silnik osadzony różni się od platformy. Jako biblioteka SpiffWorkflow żyje wewnątrz twojej aplikacji w Pythonie, a ty decydujesz, kiedy wykonać kroki silnika, gdzie trzymać stan i jak użytkownicy widzą swoje zadania. W SpiffArenie ta sama biblioteka działa w backendzie Flask z bazą danych, procesami roboczymi w tle i frontendem w React z modelerem BPMN.
+
+<ArchDiagram
+  title="SpiffArena 6.0: platforma wokół biblioteki SpiffWorkflow"
+  width={800}
+  height={400}
+  groups={[{ x: 250, y: 20, w: 300, h: 270, label: 'Backend SpiffAreny (Flask)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 200, h: 90, title: 'Frontend SpiffAreny', sub: 'React, bpmn-js i dmn-js:', sub2: 'modeler, listy zadań, formularze' },
+    { x: 20, y: 175, w: 200, h: 60, title: 'Dostawca tożsamości', sub: 'wbudowany OpenID lub Keycloak' },
+    { x: 270, y: 45, w: 260, h: 90, title: 'Biblioteka SpiffWorkflow', sub: 'wczytuje BPMN i DMN,', sub2: 'wykonuje skrypty i warunki w Pythonie', kind: 'inner' },
+    { x: 270, y: 160, w: 260, h: 60, title: 'Procesy robocze Celery', sub: 'kroki w tle, timery', kind: 'inner' },
+    { x: 580, y: 45, w: 200, h: 90, title: 'Connector proxy', sub: 'zadania serwisowe: HTTP, e-mail,', sub2: 'API chmurowe, własne' },
+    { x: 580, y: 175, w: 200, h: 60, title: 'Systemy zewnętrzne' },
+    { x: 290, y: 330, w: 220, h: 55, title: 'Baza danych', sub: 'MySQL, PostgreSQL lub SQLite', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M220,90 H268', label: 'REST', lx: 228, ly: 82 },
+    { d: 'M120,137 V173' },
+    { d: 'M530,90 H578' },
+    { d: 'M680,137 V173' },
+    { d: 'M400,292 V328' },
+  ]}
+  badges={[[1, 20, 45], [2, 270, 45], [3, 270, 160], [4, 580, 45], [5, 290, 330]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Frontend', text: 'Aplikacja React z osadzonymi bpmn-js i dmn-js do modelowania, która pokazuje użytkownikom listy zadań i formularze. Formularze opisuje się za pomocą JSON Schema.' },
+  { n: 2, title: 'Biblioteka w środku', text: 'Backend używa tej samej biblioteki SpiffWorkflow, którą możesz osadzić samodzielnie. Skrypty, warunki i wyrażenia są wykonywane jako Python.' },
+  { n: 3, title: 'Praca w tle', text: 'Procesy robocze Celery wykonują kroki, które nie powinny dziać się w żądaniu HTTP, i budzą procesy czekające na timery.' },
+  { n: 4, title: 'Connector proxy', text: 'Zadania serwisowe wywołują osobną usługę konektorów, więc kod integracji wdraża się niezależnie od backendu i można go napisać w dowolnym języku.' },
+  { n: 5, title: 'Jedna baza', text: 'SpiffArena przechowuje modele procesów, instancje, zadania i użytkowników w relacyjnej bazie danych; sama biblioteka tworzy tylko migawkę JSON.' },
+]} />
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w SpiffWorkflow 3.2 | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Szerokie: pule i tory, podprocesy i call activity, multi-instance i pętle, zdarzenia timera, wiadomości, sygnału, błędu i eskalacji, zdarzenia brzegowe, bramki oparte na zdarzeniach | Skrypty i warunki są w Pythonie, nie w JUEL ani FEEL |
+| DMN | Podstawowa implementacja tabel decyzyjnych | Wyrażenia w komórkach liczy silnik skryptów Pythona, więc to nie jest FEEL |
+| CMMN | Brak | |
+| Przepływy w kodzie | Nadal wspierane | Pierwotne API wzorców przepływów, niezależne od BPMN, zostało w bibliotece |
+
+Decydujący jest język wyrażeń. Warunek na przepływie sekwencji to wyrażenie Pythona, na przykład `total > 1000`, a zadanie skryptowe zawiera prawdziwy Python z dostępem do danych procesu. Zespół pythonowy nie musi więc uczyć się kolejnego języka, ale model, który kiedyś ma trafić do Camundy albo innego silnika, będzie wymagał przepisania każdego wyrażenia. Modeler SpiffAreny dodaje też własne rozszerzenia, na przykład dla obiektów danych, parametrów zadań serwisowych i instrukcji wyświetlanych użytkownikom, we własnej przestrzeni nazw Spiffa.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Używany jako biblioteka, SpiffWorkflow oddaje całe utrzymanie w twoje ręce. To twoja aplikacja decyduje, kiedy wywołać `do_engine_steps()`, zapisuje migawkę JSON po każdej zmianie, wywołuje według harmonogramu `refresh_waiting_tasks()`, żeby odpalić timery, i przekazuje wiadomości przez `send_event()`. Nie ma wbudowanego blokowania, ponowień ani klastrowania, więc równoczesny dostęp do tej samej instancji jest twoim problemem; zwykle rozwiązuje się go blokadą wiersza w bazie na czas wczytania, wykonania i zapisu.
+
+SpiffArena podejmuje te decyzje za ciebie. Działa jako kontenery Dockera: backend, frontend, procesy robocze Celery i connector proxy, z MySQL albo PostgreSQL, a logowanie odbywa się przez OpenID Connect. To rozsądna platforma dla organizacji, która chce Spiffa bez budowania własnej otoczki, ale jest to młody produkt małej firmy, w którym wersje główne potrafią zmieniać się kilka razy w roku, tak jak 4.0, 5.0 i 6.0 między wrześniem a grudniem 2026.
+
+## Praca programisty
+
+Poniższy kod uruchomiłem na SpiffWorkflow 3.2.0 z małym procesem zamówienia: zadanie skryptowe liczy w Pythonie sumę, bramka kieruje duże zamówienia do zadania użytkownika, a w połowie stan jest zapisywany do JSON-a i odtwarzany.
+
+<Tabs>
+<TabItem label="Python">
+
+```python
+from SpiffWorkflow.bpmn.parser import BpmnParser
+from SpiffWorkflow.bpmn import BpmnWorkflow
+from SpiffWorkflow.bpmn.serializer import BpmnWorkflowSerializer
+from SpiffWorkflow.util.task import TaskState
+
+parser = BpmnParser()
+parser.add_bpmn_file("order.bpmn")
+wf = BpmnWorkflow(parser.get_spec("order"))
+
+wf.get_tasks(state=TaskState.READY)[0].data["items"] = [{"price": 600, "qty": 2}]
+wf.do_engine_steps()                                   # tu wykonuje się skrypt i bramka
+
+task = wf.get_tasks(state=TaskState.READY, manual=True)[0]
+print(task.task_spec.bpmn_name, task.data["total"])   # Approve order 1200
+
+saved = BpmnWorkflowSerializer().serialize_json(wf)    # cały stan jako JSON (ok. 6,7 KB)
+wf = BpmnWorkflowSerializer().deserialize_json(saved)  # ...później, w innym procesie
+
+task = wf.get_tasks(state=TaskState.READY, manual=True)[0]
+task.data["approved"] = True
+task.run()
+wf.do_engine_steps()
+print(wf.is_completed())                               # True
+```
+
+</TabItem>
+<TabItem label="Fragment BPMN">
+
+```xml
+<bpmn:scriptTask id="price" name="Compute total" scriptFormat="python">
+  <bpmn:script>total = sum(i["price"] * i["qty"] for i in items)</bpmn:script>
+</bpmn:scriptTask>
+
+<bpmn:sequenceFlow id="big" sourceRef="gw" targetRef="approve">
+  <bpmn:conditionExpression>total &gt; 1000</bpmn:conditionExpression>
+</bpmn:sequenceFlow>
+```
+
+</TabItem>
+</Tabs>
+
+Wyróżniają się dwie cechy. Silnik łatwo zrozumieć, bo przepływ to widoczne drzewo zadań ze stanami, które można obejrzeć w debugerze, a cały stan to jeden dokument JSON, który da się przechować, wersjonować albo wysłać gdzie indziej. Skrypty dostają dane procesu jako zmienne lokalne, więc literówka w nazwie zmiennej kończy się w czasie wykonania pythonowym `NameError`, tak jak przy pierwszym uruchomieniu tego przykładu, kiedy dane wejściowe trafiły w złe miejsce.
+
+<Rule>SpiffWorkflow to silnik, z którego produkt składasz sam: znakomicie wykonuje BPMN, a trwałość, harmonogram i współbieżność zostawia tobie albo SpiffArenie.</Rule>
+
+## Licencja i ekosystem
+
+Biblioteka jest na licencji LGPL 3.0, która pozwala używać jej w aplikacjach zamkniętych, o ile zmiany w samej bibliotece są udostępniane; SpiffArena jest na LGPL 2.1. Wsparcie komercyjne i rozwój zapewnia Sartography, niewielki zespół, a społeczność spotyka się na Discordzie. Ekosystem jest drobny w porównaniu z każdym silnikiem Javy w tej sekcji, ale to jedyna poważna opcja natywnego wykonywania BPMN i DMN w Pythonie, co daje mu stabilną niszę.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy SpiffWorkflow słabo pasuje" right="Kiedy SpiffWorkflow pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Procesy o dużym wolumenie i krytyczne dla firmy, które od razu potrzebują klastrowania, gwarantowanych timerów i narzędzi operacyjnych. Zespoły, które oczekują FEEL w decyzjach albo planują później przenieść modele do Camundy. Organizacje, które potrzebują za silnikiem dużego dostawcy lub sieci partnerów.</p>
+  </div>
+  <div slot="better">
+    <p>Aplikacja w Pythonie, która potrzebuje czytelnych, wykonywalnych diagramów procesów bez wnoszenia stosu Javy. Przepływy zaplecza biurowego i badawcze, w których analitycy rysują proces, a programiści piszą skrypty w Pythonie. Zespoły, które chcą pełnej kontroli nad miejscem przechowywania stanu, albo kompletnej otwartej platformy w postaci SpiffAreny.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | SpiffWorkflow 3.2 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Język | Python | Java | Dowolny, przez job workery |
+| Gdzie działa silnik | Biblioteka w twoim procesie Pythona | Biblioteka w twoim procesie Javy albo serwer | Osobny klaster |
+| Stan | Migawka JSON, którą przechowujesz sam | Tabele relacyjne | Replikowany log, magazyn pomocniczy |
+| Skrypty i warunki | Python | JUEL, Groovy, JavaScript | FEEL |
+| DMN | Podstawowe, wyrażenia w Pythonie | DMN z FEEL | DMN z FEEL |
+| Timery i ponowienia | Twój harmonogram albo procesy robocze SpiffAreny | Job executor | Wbudowane w broker |
+| Narzędzia | SpiffArena (modeler, listy zadań, administracja) | Modeler, Cockpit, Tasklist | Modeler, Hub, Operate, Tasklist |
+
+Dla konsultanta Camundy SpiffWorkflow liczy się głównie w jednej rozmowie: klient, którego stos to Python, pyta, czy BPMN musi oznaczać Javę. Uczciwa odpowiedź brzmi „nie”, z zastrzeżeniem, że Spiff daje wykonanie BPMN, a nie platformę operacyjną wokół niego, chyba że przyjmiesz SpiffArenę.
+
+## Źródła
+
+- [SpiffWorkflow na GitHubie](https://github.com/sartography/SpiffWorkflow)
+- [SpiffArena na GitHubie](https://github.com/sartography/spiff-arena)
+- [Dokumentacja SpiffWorkflow](https://spiff.works/docs/spiffworkflow/)
+- [spiffworkflow w PyPI](https://pypi.org/project/SpiffWorkflow/)
+- [Sartography](https://sartography.com)

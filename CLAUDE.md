@@ -61,7 +61,7 @@ src/content/docs/
                                 camunda-7/ and camunda-8/ each = overview + one folder per chapter
                                 (C8 described as of 8.10, whats-new/ per version). Courses in public/courses/.
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
-    engines/                    bonita, flowable, jbpm, activiti, temporal, comparison
+    engines/                    bonita, flowable, jbpm, activiti, temporal, spiffworkflow, comparison
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
                                 token-simulation, token-quiz, spot-the-error, model-checker, timer-tester,
                                 modeler
