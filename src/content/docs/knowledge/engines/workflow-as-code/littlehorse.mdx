@@ -1,0 +1,146 @@
+---
+title: "LittleHorse"
+description: "LittleHorse as of version 1.4: an orchestration engine built on Kafka Streams where workflows are written with an SDK, compiled into a specification and executed by the server, with user tasks, external events, the AGPL licence, and how it compares with Camunda."
+sidebar:
+  order: 26
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+LittleHorse is the smallest engine in this group, and the one closest to a BPMN engine in what it can do. Colt McNealy founded LittleHorse Enterprises at the end of 2021 after working with Kafka Streams, built the server on top of it, and released version 1.0 in March 2026. Workflows are written in Java, Go, Python, .NET or JavaScript, but unlike Temporal they are not replayed: the SDK compiles the code into a workflow specification, registers it with the server, and the server executes it, much as a BPMN engine executes a model. The company calls this "business as code". This page describes LittleHorse 1.4 (December 2026).
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'An orchestration server on Kafka Streams that executes workflow specifications written with an SDK' },
+  { term: 'Newest version', value: '1.4.0 (December 2026); 1.0 in March 2026' },
+  { term: 'Licence', value: 'Server and dashboard AGPL 3.0 since April 2025 (SSPL before); SDKs and CLI Apache 2.0' },
+  { term: 'Typical home', value: 'Kafka-centred organisations orchestrating microservices, integrations, people and AI agents' },
+]} />
+
+The distinction between a specification and its runs is central. A `WfSpec` is a versioned definition, similar to a deployed BPMN process; a `WfRun` is one running instance with its variables; `TaskDef`s describe work done by task workers; `UserTaskDef`s describe forms for people; `ExternalEventDef`s describe callbacks the workflow can wait for. All of them are registered in the server and visible in its dashboard as a graph.
+
+## Architecture
+
+The server is a Java application that uses Kafka as its durable log and Kafka Streams with embedded RocksDB for its state. Clients and workers talk to it over gRPC.
+
+<ArchDiagram
+  title="LittleHorse 1.4: server on Kafka Streams"
+  width={800}
+  height={360}
+  groups={[{ x: 240, y: 20, w: 320, h: 230, label: 'LittleHorse server (Java)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 175, h: 80, title: 'Your application', sub: 'SDK: register WfSpec,', sub2: 'start runs, events' },
+    { x: 20, y: 160, w: 175, h: 70, title: 'Task workers', sub: 'Java, Go, Python, .NET, JS' },
+    { x: 260, y: 45, w: 280, h: 60, title: 'gRPC API', sub: 'specs, runs, tasks, user tasks, events', kind: 'inner' },
+    { x: 260, y: 125, w: 280, h: 60, title: 'Kafka Streams processors', sub: 'scheduler, timers, state in RocksDB', kind: 'inner' },
+    { x: 600, y: 45, w: 180, h: 80, title: 'Dashboard', sub: 'WfSpec graphs, runs,', sub2: 'user tasks' },
+    { x: 600, y: 160, w: 180, h: 70, title: 'Output topic', sub: 'run changes to Kafka' },
+    { x: 260, y: 290, w: 280, h: 55, title: 'Apache Kafka', sub: 'durable log and changelogs', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M195,68 H258' },
+    { d: 'M195,195 H225 V95 H258', label: 'poll', lx: 200, ly: 187 },
+    { d: 'M400,107 V123' },
+    { d: 'M598,85 H542' },
+    { d: 'M540,170 H570 V195 H598', dashed: true },
+    { d: 'M400,252 V288', both: true },
+  ]}
+  badges={[[1, 20, 45], [2, 20, 160], [3, 260, 125], [4, 600, 45], [5, 260, 290]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Your application', text: 'Uses the SDK to compile workflow code into a WfSpec and register it, to start runs, to post external events and to complete user tasks.' },
+  { n: 2, title: 'Task workers', text: 'Poll the server for tasks of their TaskDef, run them and report the result. Retries, timeouts and backpressure are handled by the server.' },
+  { n: 3, title: 'Processors', text: 'Kafka Streams topologies advance each WfRun node by node, fire timers and keep all state in RocksDB stores that are backed up by Kafka changelog topics.' },
+  { n: 4, title: 'Dashboard', text: 'Shows each WfSpec as a graph, each run with its variables and node history, and the user tasks waiting for people.' },
+  { n: 5, title: 'Kafka', text: 'Every command is written to Kafka first, so the server can be scaled and restored from the log. Workflow changes can also be published to an output topic for other systems.' },
+]} />
+
+The dependence on Kafka is both the strength and the cost. Teams that already operate Kafka get an engine that fits their streaming platform, with workflows that can be started by Kafka events and that emit their state changes back as events. Teams without Kafka take on a substantial distributed system just to run workflows, although LittleHorse offers a managed LittleHorse Cloud and a packaged LittleHorse for Kubernetes to soften that.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard or feature | Support in LittleHorse 1.4 | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Workflows are written with an SDK and compiled into a WfSpec |
+| DMN | None | Decisions are `doIf` and `doElse` branches or worker code |
+| CMMN | None | |
+| User tasks | Built in | Assignment to users or groups, release to group on deadline, reminders, reassignment, comments |
+| Other constructs | Parallel threads, external events with correlation, timers, error and exception handlers, child workflows, scheduled runs | Variables can be marked searchable or masked |
+
+Built-in user tasks set LittleHorse apart from every other engine in this group. A workflow can assign a form to a person or a group, release it to the whole group if nobody acts before a deadline, schedule reminder tasks and reassign it; the dashboard lists the tasks, and the API lets your own application complete them. Together with the graph view of each specification, this brings LittleHorse closer to the role of a BPMN engine, but the model is still code: there is no diagram a business analyst draws, and no exchange format other tools understand.
+
+## Running it: deployment and operations
+
+A standalone Docker image runs the server, a Kafka broker and the dashboard for local work. In production you run several server instances against a Kafka cluster; the instances share work through Kafka Streams partitions and recover their state from changelog topics after a failure. The company offers LittleHorse for Kubernetes and LittleHorse Cloud, and since 2026 a commercial product called Saddle Command Center with governance and controls for AI agents, together with a free serverless trial.
+
+Operating the open source server means operating Kafka Streams well: partition counts chosen up front, standby replicas for fast failover, monitoring of consumer lag and RocksDB, and careful upgrades. The pool of engineers who know that combination is far smaller than for relational databases, and the LittleHorse community is small, so support from the vendor matters more than with older engines.
+
+## Developer experience
+
+The workflow below uses the Java SDK of LittleHorse 1.4: reserve stock with retries, send large orders to a user task for the sales managers' group, fail the run if the order is rejected, and charge the customer.
+
+```java
+public void orderWf(WorkflowThread wf) {
+    WfRunVariable items = wf.declareJsonArr("items").required();
+    WfRunVariable total = wf.declareInt("total").required();
+    WfRunVariable approved = wf.declareBool("approved");
+
+    wf.execute("reserve-stock", items).withRetries(3);
+
+    wf.doIf(total.isGreaterThan(1000), big -> {
+        UserTaskOutput decision = big.assignUserTask("approve-order", null, "sales-managers");
+        approved.assign(decision.get("approved"));
+        big.doIf(approved.isEqualTo(false),
+                 rejected -> rejected.fail("order-rejected", "The order was not approved."));
+    });
+
+    wf.execute("charge-customer", total);
+}
+```
+
+The code looks like Temporal workflow code, but it runs only once, at registration, to build the specification; the server then executes that specification. Because of that, there is no determinism rule to learn and no replay, but ordinary Java `if` statements cannot be used for decisions that depend on workflow data: branches must use the SDK's `doIf`, loops its `doWhile`, and values are references to workflow variables rather than Java values. It is a small domain-specific language embedded in Java, which is easier to learn than replay semantics and less flexible than real code.
+
+<Rule>LittleHorse writes workflows in code but executes them like a BPMN engine executes a model: compiled once into a specification, run by the server, with user tasks built in.</Rule>
+
+## Licensing and ecosystem
+
+The server and dashboard were relicensed from the Server Side Public License to AGPL 3.0 in April 2025 to become OSI-approved open source, and in November 2025 the SDKs and CLI moved to Apache 2.0. The AGPL means that offering a modified server as a network service obliges you to publish your changes, which matters to some legal departments. LittleHorse Enterprises is a small private company led by its founder, and the ecosystem consists mainly of the company's own projects, such as Kafka Connect integrations, and a community Slack.
+
+## When to choose it
+
+<Compare wrong="When LittleHorse is a poor fit" right="When LittleHorse fits well" kind="options">
+  <div slot="weaker">
+    <p>Organisations without Kafka, or without the skills to run Kafka Streams in production. Processes that must be modelled in BPMN by business analysts, or decisions that belong in DMN tables. Companies whose policies exclude AGPL components or that need a large vendor and partner network.</p>
+  </div>
+  <div slot="better">
+    <p>Kafka-centred architectures that want workflows triggered by and emitting events. Processes that mix services, external callbacks and people, where built-in user tasks save building a task layer. Teams that like workflow definitions in code but prefer a server-executed specification over replay semantics.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | LittleHorse 1.4 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process definition | SDK code compiled into a WfSpec | BPMN model | BPMN model |
+| Execution | Server runs the specification | Engine runs the model | Broker runs the model |
+| State | Kafka log and RocksDB | Relational database | Replicated log and secondary store |
+| People | User tasks with groups, deadlines, reminders | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | `doIf` branches or worker code | DMN with FEEL | DMN with FEEL |
+| Operations | Dashboard with graph per run | Cockpit | Operate |
+| Licence | AGPL server, Apache SDKs | Community Edition ended with 7.24 | Enterprise licence for production |
+
+Of the workflow-as-code engines, LittleHorse overlaps most with Camunda 8 in scope: a server that executes versioned definitions, external task workers, user tasks, a graph view of every instance, and an event-sourced log underneath. The decisive difference is the modelling language. Camunda's BPMN and DMN models are shared by business and IT and supported by many tools; LittleHorse's specifications are written and read by developers. A team that wants that developer-centred style on a Kafka platform will find LittleHorse attractive; a team that needs a common language with the business will stay with Camunda.
+
+## Sources
+
+- [LittleHorse on GitHub](https://github.com/littlehorse-enterprises/littlehorse)
+- [LittleHorse documentation](https://littlehorse.io/docs)
+- [LittleHorse user tasks example on GitHub](https://github.com/littlehorse-enterprises/littlehorse/tree/master/examples/java/user-tasks)
+- [LittleHorse, InfoQ, April 2025](https://www.infoq.com/news/2025/04/littlehorse)
+- [LittleHorse adds agent controls and free serverless trial, SiliconANGLE, September 2026](https://siliconangle.com/2026/09/21/littlehorse-adds-agent-controls-and-free-serverless-trial-to-its-business-as-code-orchestration-platform/)
