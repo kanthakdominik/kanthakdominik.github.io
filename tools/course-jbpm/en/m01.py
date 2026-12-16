@@ -54,7 +54,7 @@ lessons=[
 </table>
 <p>The artifacts on Maven Central also show which line is alive. We checked the latest versions of a few key artifacts:</p>
 """ + code('text', C['ARTIFACTS']) + r"""
-<p>The new jBPM artifacts are at version 10.2.0, the same number as Kogito and Drools. The jBPM 7 core (<code>jbpm-flow</code>, <code>jbpm-bpmn2</code>) stopped at 7.74.1.Final. If you see 7.x dependencies in a project, that is classic jBPM, not the one this course teaches.</p>
+<p>The new jBPM artifacts are at version 10.2.0, the same number as Kogito and Drools. The engine core (<code>jbpm-flow</code>, <code>jbpm-bpmn2</code>) did not disappear, it changed group: under <code>org.jbpm</code> it stopped at 7.74.1.Final, and it carries on under <code>org.kie.kogito</code> at version 10.2.0. It is the same process-executing code, reworked for code generation. If you see <code>org.jbpm</code> dependencies at 7.x in a project, that is classic jBPM, not the one this course teaches.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Note</span><b>The project is still incubating</b></div><p>"Incubating" in the name means the project has not yet met all of the Apache Software Foundation's requirements for governance and dependency licensing. The code is mature and used in production, but the release pace is slower than Camunda's or Flowable's: nine months passed between 10.1.0 and 10.2.0.</p></aside>
 """),
 ("jBPM 7 versus today's jBPM", r"""

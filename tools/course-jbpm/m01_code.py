@@ -78,4 +78,6 @@ org.kie.kogito:kogito-bom             10.2.0
 org.drools:drools-core                10.2.0
 org.jbpm:jbpm-flow                    7.74.1.Final (July 2023, the last jBPM 7)
 org.jbpm:jbpm-bpmn2                   7.74.1.Final
+org.kie.kogito:jbpm-flow              10.2.0       (the same core, new group)
+org.kie.kogito:jbpm-bpmn2             10.2.0
 """

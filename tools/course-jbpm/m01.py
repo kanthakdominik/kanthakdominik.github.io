@@ -54,7 +54,7 @@ lessons=[
 </table>
 <p>Artefakty w Maven Central pokazują przy okazji, która linia żyje. Sprawdziliśmy najnowsze wersje kilku kluczowych artefaktów:</p>
 """ + code('text', C['ARTIFACTS']) + r"""
-<p>Artefakty nowego jBPM mają wersję 10.2.0, ten sam numer co Kogito i Drools. Rdzeń jBPM 7 (<code>jbpm-flow</code>, <code>jbpm-bpmn2</code>) zatrzymał się na 7.74.1.Final. Jeśli w projekcie widzisz zależności w wersji 7.x, to jest to klasyczny jBPM, a nie ten, którego uczy ten kurs.</p>
+<p>Artefakty nowego jBPM mają wersję 10.2.0, ten sam numer co Kogito i Drools. Rdzeń silnika (<code>jbpm-flow</code>, <code>jbpm-bpmn2</code>) nie zniknął, tylko zmienił grupę: pod <code>org.jbpm</code> zatrzymał się na 7.74.1.Final, a dalej rozwija się pod <code>org.kie.kogito</code> w wersji 10.2.0. To ten sam kod wykonujący procesy, przebudowany pod generowanie kodu. Jeśli w projekcie widzisz zależności <code>org.jbpm</code> w wersji 7.x, to jest to klasyczny jBPM, a nie ten, którego uczy ten kurs.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Uwaga</span><b>Projekt wciąż w inkubatorze</b></div><p>„Incubating” w nazwie oznacza, że projekt jeszcze nie spełnił wszystkich wymagań Apache Software Foundation dotyczących zarządzania i licencji zależności. Kod jest dojrzały i używany produkcyjnie, ale tempo wydań jest wolniejsze niż w Camundzie czy Flowable: między 10.1.0 a 10.2.0 minęło dziewięć miesięcy.</p></aside>
 """),
 ("jBPM 7 a dzisiejszy jBPM", r"""
