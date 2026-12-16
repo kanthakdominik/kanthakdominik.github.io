@@ -1,0 +1,79 @@
+---
+title: "Azure Logic Apps"
+description: "Azure Logic Apps z perspektywy Camundy: usługa przepływów integracyjnych Microsoftu w modelach Consumption, Standard i hybrydowym, definicje przepływów w JSON-ie, limity czasu przebiegu oraz to, kiedy lepiej sprawdza się w integracji niż w procesach biznesowych."
+sidebar:
+  order: 44
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Azure Logic Apps to usługa przepływów integracyjnych Microsoftu, skierowana do programistów i zespołów integracyjnych, a nie do użytkowników biznesowych. Dzieli środowisko wykonawcze z Power Automate, ale żyje w Azure, z rozliczeniami, zarządzaniem zasobami i bezpieczeństwem Azure. Microsoft przedstawia ją jako chmurowego następcę BizTalk Server i właśnie tam konsultant Camundy spotyka ją najczęściej: w krajobrazach integracyjnych firm działających na Azure, jako platformę, która już łączy SAP, Dynamics, Service Bus i wiele systemów SaaS. Ta strona porównuje ją z Camundą z tej perspektywy.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Zarządzana usługa przepływów i integracji w Azure, z setkami konektorów i obsługą B2B (EDI)' },
+  { term: 'Modele hostingu', value: 'Consumption (wielodostępny, płatność za akcję), Standard (jednodostępny, przepływy stanowe lub bezstanowe) oraz Standard na infrastrukturze hybrydowej' },
+  { term: 'Licencja', value: 'Ceny zużycia Azure; Standard rozliczany według planu hostingu, Consumption za każdą wykonaną akcję' },
+  { term: 'Typowe miejsce', value: 'Integracja korporacyjna na Azure: przepływy między systemami, EDI, migracja z BizTalk Server' },
+]} />
+
+## Architektura
+
+Aplikacja logiki (logic app) zawiera przepływy (workflows), a każdy z nich to wyzwalacz i następujące po nim akcje, zapisane jako dokument JSON w języku Workflow Definition Language. Akcje wywołują konektory, Azure Functions, inne przepływy albo punkty HTTP, a wejścia i wyjścia każdego kroku są zachowywane w historii przebiegów. Model Consumption działa we współdzielonym środowisku Microsoftu i nalicza opłatę za każdą akcję. Model Standard działa w jednodostępnym środowisku zbudowanym na hoście Azure Functions, pozwala zmieścić kilka przepływów w jednej aplikacji i oferuje przepływy stanowe z pełną historią oraz bezstanowe do szybkiego, krótkiego przetwarzania. Wdrożenie hybrydowe uruchamia środowisko Standard na infrastrukturze klienta jako rozszerzenie Azure Container Apps, a zarządzanie pozostaje w Azure.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Logic Apps | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Brak; wizualny projektant edytuje definicję przepływu w JSON-ie | Nie ma wspólnego diagramu dla biznesu i IT; dokumentacja procesu żyje gdzie indziej |
+| DMN | Brak; reguły to warunki, wyrażenia albo wywołania silnika reguł | Tabele decyzyjne trzeba zbudować gdzie indziej, na przykład jako DMN w Camundzie |
+| CMMN | Brak | To nie jest narzędzie do obsługi spraw |
+
+Logic Apps jest narzędziem integracyjnym w każdym calu: świetnie mapuje komunikaty, wywołuje API, obsługuje ponowienia i łączy się z systemami lokalnymi przez bramę danych (data gateway). O zadaniach użytkowników nie wie nic poza prostymi e-mailami z zatwierdzeniem i nie zna pojęcia modelu procesu biznesowego poza samym przepływem.
+
+<Rule>Logic Apps to właściwe narzędzie do przenoszenia i przekształcania danych między systemami; przestaje nim być, gdy przepływ zaczyna być procesem biznesowym, który ludzie muszą widzieć, omawiać i zmieniać.</Rule>
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Aplikacje w modelu Consumption nie wymagają żadnej infrastruktury. Aplikacje Standard wdraża się jak aplikacje funkcji, ze slotami wdrożeniowymi, integracją z siecią wirtualną i infrastrukturą jako kodem w Bicepie albo Terraformie, a rozwijać je można lokalnie w Visual Studio Code. Czas przebiegu jest ograniczony: domyślnie 90 dni w Consumption i w stanowych przepływach Standard oraz domyślnie pięć minut w bezstanowych. Monitorowanie odbywa się przez Azure Monitor i Application Insights, a historia przebiegów pokazuje wejścia i wyjścia każdej akcji, co ułatwia diagnozowanie problemów bardziej niż w wielu silnikach.
+
+## Praca programisty
+
+Programiści korzystają z projektanta w portalu Azure albo w Visual Studio Code, który edytuje ten sam JSON. Przepływy Standard mogą wywoływać kod osadzony i własny kod .NET, a model Standard obsługuje lokalne debugowanie i frameworki testów jednostkowych dla przepływów. Kontrola wersji i CI/CD działają przez wyeksportowane definicje oraz szablony ARM, Bicep albo Terraform. Microsoft dodał też funkcje AI, w tym przepływy agentowe, w których model językowy wybiera, które akcje wywołać. W porównaniu z pisaniem job workerów dla Camundy jest tu mniej kodu, a więcej konfiguracji.
+
+## Licencja i ekosystem
+
+Za Logic Apps płaci się w ramach subskrypcji Azure. Consumption nalicza opłatę za każdy wyzwalacz i każdą wykonaną akcję, z różnymi stawkami dla konektorów wbudowanych, standardowych i enterprise; Standard rozlicza się według planu hostingu (vCPU i pamięć), z dodatkowymi kosztami za konektory zarządzane; model hybrydowy ma własny cennik. Ekosystem to świat integracji Microsoftu: rodzina Integration Services z API Management, Service Bus i Event Grid, konta integracyjne dla B2B i EDI oraz wielu partnerów wywodzących się z BizTalka.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Logic Apps słabo pasuje" right="Kiedy Logic Apps dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Procesy biznesowe z zadaniami ludzi, długie oczekiwanie przekraczające limity przebiegu, wersjonowane modele procesów, które mają czytać ludzie biznesu, albo wymóg działania poza Azure bez chmurowej warstwy zarządzania.</p>
+  </div>
+  <div slot="better">
+    <p>Integracja systemów w firmie opartej na Azure: łączenie systemów SaaS i lokalnych, przekształcanie komunikatów, EDI i B2B, obsługa zdarzeń z Service Bus i Event Grid oraz zastępowanie orkiestracji BizTalk Server.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Azure Logic Apps | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Przepływy integracyjne i konektory | Orkiestracja procesów od początku do końca |
+| Model | Definicje przepływów w JSON-ie w wizualnym projektancie | BPMN, DMN i formularze jako standardowe pliki |
+| Długotrwałe procesy | Domyślnie 90 dni (Consumption, stanowy Standard) | Instancje mogą czekać miesiącami lub latami |
+| Zadania ludzi | Tylko e-maile z zatwierdzeniem | Tasklist, formularze albo własny front-end |
+| Integracje | Setki zarządzanych konektorów, EDI | Konektory, job workery w wielu językach |
+| Utrzymanie | Azure albo hybryda z warstwą zarządzania w Azure | SaaS albo self-managed na dowolnym Kubernetesie |
+| Licencja | Zużycie Azure albo plan hostingu | Licencja Enterprise albo subskrypcja SaaS |
+
+Camunda i Logic Apps dobrze współpracują, gdy każde robi swoje. Camunda trzyma proces biznesowy w BPMN, z zadaniami użytkowników, timerami i eskalacjami, a zadanie serwisowe przekazuje krok integracyjny do przepływu Logic Apps przez HTTP albo Service Bus, gdzie Logic Apps zajmuje się konektorami i mapowaniem komunikatów. Kłopoty zaczynają się, gdy cały proces biznesowy składa się z połączonych przepływów Logic Apps: nie ma modelu, który przeczyta ktoś spoza IT, nie ma obsługi zadań ludzi, a limity przebiegu wymuszają sztuczne dzielenie procesów.
+
+## Źródła
+
+- [Limits and configuration reference for Azure Logic Apps, Microsoft Learn](https://learn.microsoft.com/azure/logic-apps/logic-apps-limits-and-config)
+- [What is Azure Logic Apps? (przegląd), Microsoft Learn](https://learn.microsoft.com/azure/logic-apps/logic-apps-overview-preview)

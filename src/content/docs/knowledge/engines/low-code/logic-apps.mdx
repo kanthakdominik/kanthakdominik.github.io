@@ -1,0 +1,79 @@
+---
+title: "Azure Logic Apps"
+description: "Azure Logic Apps from a Camunda point of view: Microsoft's integration workflow service in Consumption, Standard and hybrid form, its JSON workflow definitions, limits on run duration, and when it is the better choice for integration rather than business processes."
+sidebar:
+  order: 44
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Azure Logic Apps is Microsoft's workflow service for integration, aimed at developers and integration teams rather than business users. It shares its runtime with Power Automate but lives in Azure, with Azure billing, Azure resource management and Azure security. Microsoft presents it as the cloud successor of BizTalk Server, and that is where a Camunda consultant meets it most often: in integration landscapes of companies that run on Azure, as the platform that already connects SAP, Dynamics, Service Bus and many SaaS systems. This page compares it with Camunda from that angle.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A managed workflow and integration service in Azure, with hundreds of connectors and B2B (EDI) support' },
+  { term: 'Hosting options', value: 'Consumption (multitenant, pay per action), Standard (single-tenant, stateful or stateless workflows) and Standard on hybrid infrastructure' },
+  { term: 'Licence', value: 'Azure consumption pricing; Standard billed by hosting plan, Consumption per executed action' },
+  { term: 'Typical home', value: 'Enterprise integration on Azure: system-to-system flows, EDI, migration from BizTalk Server' },
+]} />
+
+## Architecture
+
+A logic app contains workflows, each of which is a trigger followed by actions, stored as a JSON document in the Workflow Definition Language. Actions call connectors, Azure Functions, other workflows or HTTP endpoints, and every step's inputs and outputs are kept in the run history. The Consumption model runs in Microsoft's shared environment and bills each action. The Standard model runs on a single-tenant runtime built on the Azure Functions host, lets one logic app hold several workflows, and offers stateful workflows with full history and stateless ones for fast, short processing. The hybrid deployment runs the Standard runtime on the customer's own infrastructure as an extension of Azure Container Apps, while management stays in Azure.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Logic Apps | What it means for a Camunda team |
+| --- | --- | --- |
+| BPMN 2.0 | None; the visual designer edits the JSON workflow definition | There is no shared diagram for business and IT; documentation of the process lives elsewhere |
+| DMN | None; rules are conditions, expressions or calls to a rules engine | Decision tables have to be built elsewhere, for example as DMN in Camunda |
+| CMMN | None | Not a case management tool |
+
+Logic Apps is an integration tool through and through: it excels at mapping messages, calling APIs, handling retries and connecting to on-premises systems through the data gateway. It knows nothing about user tasks beyond simple approval emails, and it has no concept of a business process model beyond the workflow itself.
+
+<Rule>Logic Apps is the right tool for moving and transforming data between systems; it becomes the wrong one when the workflow starts to be the business process that people need to see, discuss and change.</Rule>
+
+## Running it: deployment and operations
+
+Consumption logic apps need no infrastructure at all. Standard logic apps are deployed like function apps, with deployment slots, VNET integration and infrastructure as code in Bicep or Terraform, and can be developed locally in Visual Studio Code. Run duration is limited: 90 days by default for Consumption and for stateful Standard workflows, and five minutes by default for stateless ones. Monitoring goes through Azure Monitor and Application Insights, and the run history shows inputs and outputs of every action, which makes troubleshooting easier than in many engines.
+
+## Developer experience
+
+Developers use the designer in the Azure portal or in Visual Studio Code, which edits the same JSON. Standard workflows can call inline code and custom .NET code, and the Standard model supports local debugging and unit testing frameworks for workflows. Source control and CI/CD work through the exported definitions and ARM, Bicep or Terraform templates. Microsoft has also added AI features, including agent workflows in which a language model chooses which actions to call. Compared with writing job workers for Camunda, there is less code and more configuration.
+
+## Licensing and ecosystem
+
+Logic Apps is paid through the Azure subscription. Consumption bills each triggered and executed action, with different rates for built-in, standard and enterprise connectors; Standard bills by hosting plan (vCPU and memory), with connector costs on top for managed connectors; hybrid has its own pricing. The ecosystem is Microsoft's integration world: the Integration Services family with API Management, Service Bus and Event Grid, integration accounts for B2B and EDI, and many partners with BizTalk backgrounds.
+
+## When to choose it
+
+<Compare wrong="When Logic Apps is a poor fit" right="When Logic Apps fits well" kind="options">
+  <div slot="weaker">
+    <p>Business processes with human tasks, long waits beyond the run limits, versioned process models that business people should read, or a requirement to run outside Azure without a cloud control plane.</p>
+  </div>
+  <div slot="better">
+    <p>System integration in an Azure-centred company: connecting SaaS and on-premises systems, message transformation, EDI and B2B, event handling with Service Bus and Event Grid, and replacing BizTalk Server orchestrations.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Azure Logic Apps | Camunda 8 |
+| --- | --- | --- |
+| Approach | Integration workflows and connectors | End-to-end process orchestration |
+| Model | JSON workflow definitions in a visual designer | BPMN, DMN and forms as standard files |
+| Long-running processes | 90 days by default (Consumption, stateful Standard) | Instances can wait for months or years |
+| Human tasks | Approval emails only | Tasklist, forms or your own front end |
+| Integrations | Hundreds of managed connectors, EDI | Connectors, job workers in many languages |
+| Operations | Azure, or hybrid with Azure control plane | SaaS or self-managed on any Kubernetes |
+| Licence | Azure consumption or hosting plan | Enterprise licence or SaaS subscription |
+
+Camunda and Logic Apps work well together when each does its own job. Camunda holds the business process in BPMN, with its user tasks, timers and escalations, while a service task hands an integration step to a Logic Apps workflow through HTTP or Service Bus, and Logic Apps deals with the connectors and message mapping. Trouble starts when a whole business process is assembled from chained Logic Apps workflows: there is no model anyone outside IT can read, no human task handling, and the run limits force processes to be split artificially.
+
+## Sources
+
+- [Limits and configuration reference for Azure Logic Apps, Microsoft Learn](https://learn.microsoft.com/azure/logic-apps/logic-apps-limits-and-config)
+- [What is Azure Logic Apps? (overview), Microsoft Learn](https://learn.microsoft.com/azure/logic-apps/logic-apps-overview-preview)
