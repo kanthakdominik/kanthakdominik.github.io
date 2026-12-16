@@ -43,12 +43,13 @@ lessons=[
 <tr><td>2015</td><td>Cadence at Uber, open source from the start</td></tr>
 <tr><td>2019</td><td>Fateev and Abbas found Temporal Technologies and fork Cadence</td></tr>
 <tr><td>September 2020</td><td>Temporal server 1.0</td></tr>
-<tr><td>February 2026</td><td>Series D funding round, a 5 billion dollar valuation according to the company</td></tr>
+<tr><td>February 2026</td><td>Series D funding round</td></tr>
+<tr><td>September 2026</td><td>Series E: 550 million dollars at a 12.55 billion dollar valuation according to the company</td></tr>
 <tr><td>September 2026</td><td>Server 1.32; in December the 1.32.3 patch release</td></tr>
 <tr><td>December 2026</td><td>Java SDK 1.42.0, which this course is based on</td></tr>
 </tbody>
 </table>
-<p>The server repository on GitHub starts with Cadence code from October 2016, so many of Temporal's design decisions have almost a decade of production behind them. According to the company, Temporal is used by, among others, Netflix, Snap, OpenAI, NVIDIA, Salesforce and Booking.com, and it has about 2,900 customers.</p>
+<p>The server repository on GitHub starts with Cadence code from October 2016, so many of Temporal's design decisions have almost a decade of production behind them. According to the company, Temporal is used by, among others, Netflix, Snap, OpenAI, NVIDIA, Salesforce and Booking.com, and it has more than 4,300 paying customers.</p>
 <aside class="call c7"><div class="call-h"><span class="tag">In BPMN</span><b>A different lineage</b></div><p>Camunda and Flowable grew out of Activiti and have executed BPMN 2.0 models from the start. Temporal grew out of distributed systems in public clouds and never had a graphical model. These different roots explain most of the differences you will see in the course.</p></aside>
 """),
 ("Open source and Temporal Cloud", r"""
