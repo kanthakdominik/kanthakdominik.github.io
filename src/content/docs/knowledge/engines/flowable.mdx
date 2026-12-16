@@ -1,0 +1,235 @@
+---
+title: "Flowable"
+description: "Flowable as of open source 8.0 and platform 2026.1: a family of BPMN, CMMN, DMN and event engines in one Java application, how it runs in production, what the commercial platform adds, when to choose it and how it differs from Camunda 7 and 8."
+sidebar:
+  order: 2
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+import CourseLink from '../../../../components/CourseLink.astro';
+
+Flowable is the closest relative of Camunda 7. Both grew out of Activiti, both are Java libraries that run inside your application and keep their state in a relational database, and both expose the same kind of API built around `RuntimeService` and `TaskService`. The paths split in 2016, when the core Activiti developers left Alfresco and forked the engine, and since then Flowable has gone further than Camunda 7 in one direction in particular: it treats BPMN as only one of several model types, next to CMMN cases, DMN decisions and event definitions, all executed by engines that share one database and one transaction. This page describes Flowable as of open source version 8.0.0 (February 2026) and the commercial platform 2026.1.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A family of Java engines (BPMN, CMMN, DMN, Event Registry, App, IDM) embedded in your application' },
+  { term: 'Newest open source version', value: '8.0.0, February 2026: Spring Boot 4, Spring 7, Jackson 3, Java 17 or newer' },
+  { term: 'Licence', value: 'Apache 2.0 for the engines; a commercial platform with user interfaces and AI agents on top' },
+  { term: 'Typical home', value: 'Spring Boot applications in banks, insurers and the public sector, often with case management' },
+]} />
+
+The open source edition is a set of engines and nothing else: there is no modeler, no task list and no admin console since version 7. The company behind it, also called Flowable, sells a platform that adds exactly those things, plus AI agents that act inside cases. Keeping the two apart is the first step to understanding the product, because the official documentation describes mostly the commercial platform.
+
+<CourseLink course="flowable" name="Flowable" modules={21} lessons={121}>
+This page is a reference for choosing and comparing. The course goes through Flowable open source 8.0 hands-on, from the first process in Docker to CMMN, the Event Registry, testing, migration and production, with every example run on a working engine.
+</CourseLink>
+
+## Architecture
+
+When people say "the Flowable engine" they usually mean the BPMN engine, but Flowable is a family of engines, each responsible for one kind of model. They are not separate servers: they all run in the same Java process, use the same data source and the same transaction manager, and one of them acts as the lead engine that the others attach to on start-up. That is why a BPMN process can start a CMMN case, call a DMN decision and send an event in a single database transaction, and why a failure in any of those steps rolls back all of them together.
+
+<ArchDiagram
+  title="Flowable open source 8.0: engines in one application"
+  width={800}
+  height={440}
+  groups={[{ x: 20, y: 20, w: 560, h: 310, label: 'Your Spring Boot application (one JVM)' }]}
+  boxes={[
+    { x: 40, y: 45, w: 520, h: 55, title: 'App engine (lead engine)', sub: 'app definitions that bundle models of different kinds', kind: 'inner' },
+    { x: 40, y: 120, w: 120, h: 70, title: 'BPMN', sub: 'ProcessEngine', kind: 'inner' },
+    { x: 170, y: 120, w: 120, h: 70, title: 'CMMN', sub: 'CmmnEngine', kind: 'inner' },
+    { x: 300, y: 120, w: 120, h: 70, title: 'DMN', sub: 'DmnEngine', kind: 'inner' },
+    { x: 430, y: 120, w: 130, h: 70, title: 'Event Registry', sub: 'channels, events', kind: 'inner' },
+    { x: 40, y: 210, w: 355, h: 70, title: 'Shared services', sub: 'tasks, variables, jobs, identity links,', sub2: 'event subscriptions, batches', kind: 'inner' },
+    { x: 405, y: 210, w: 155, h: 70, title: 'Async executor', sub: 'jobs, timers, retries', kind: 'inner' },
+    { x: 150, y: 370, w: 300, h: 55, title: 'Relational database', sub: 'ACT_* and FLW_* tables', kind: 'store' },
+    { x: 610, y: 30, w: 175, h: 60, title: 'Message brokers', sub: 'Kafka, JMS, RabbitMQ' },
+    { x: 610, y: 120, w: 175, h: 70, title: 'External workers', sub: 'any language,', sub2: 'over HTTP' },
+    { x: 610, y: 215, w: 175, h: 60, title: 'REST API', sub: 'flowable-rest or your own' },
+  ]}
+  arrows={[
+    { d: 'M610,60 H592 V155 H564', both: true },
+    { d: 'M697,190 V213' },
+    { d: 'M610,245 H584' },
+    { d: 'M380,282 V368', label: 'one transaction', lx: 388, ly: 352 },
+  ]}
+  badges={[[1, 40, 45], [2, 40, 120], [3, 40, 210], [4, 150, 370], [5, 610, 120], [6, 610, 30]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'The app engine leads', text: 'When the app engine is on the classpath it becomes the lead engine, and the others are attached to it by configurators that reuse its data source. An app definition bundles BPMN, CMMN and DMN models into one deployable unit.' },
+  { n: 2, title: 'One engine per standard', text: 'Each model type has its own engine, its own services (<code>RuntimeService</code>, <code>CmmnRuntimeService</code>, <code>DmnDecisionService</code>) and its own tables. You can use the DMN engine alone, without BPMN.' },
+  { n: 3, title: 'Shared services', text: 'Tasks, variables, jobs and identity links are written once and used by both the process and the case engine. A task from a case has <code>SCOPE_TYPE_ = cmmn</code> instead of a process instance id, so one query can list tasks from both.' },
+  { n: 4, title: 'State in your database', text: 'Everything lives in relational tables: PostgreSQL, MySQL, Oracle, SQL Server, DB2, CockroachDB, or H2 for tests. The engine writes in the same transaction as your own data, if you let it.' },
+  { n: 5, title: 'External workers', text: 'A service task of type <code>external-worker</code> creates a job that a program outside the application fetches and completes over HTTP. The worker needs no engine and no database, and can be written in any language.' },
+  { n: 6, title: 'Events from brokers', text: 'The Event Registry describes events and channels in model files, so a Kafka, JMS or RabbitMQ message can start a process or case, or be correlated with a waiting one, without hand-written listener code.' },
+]} />
+
+There are two ways to run this architecture, and they lead to different systems. In the embedded setup the engines are a dependency of your Spring Boot application and your Java code is called directly by the engine. In the server setup you run the ready `flowable-rest` application (also available as a Docker image) and talk to it only over HTTP, with external workers doing the work. Both use the same engines and the same tables, so the choice is about how you want to deploy and who owns the code, not about features.
+
+<Compare wrong="Embedded in your application" right="A separate REST server" kind="options">
+  <div slot="weaker">
+    <p>The engine is a library in your Spring Boot service. Delegates are Spring beans, calls cost nothing, and your business data and the process state can be committed together. The engine scales and fails together with the application, and every service that uses it needs its own engine configuration.</p>
+  </div>
+  <div slot="better">
+    <p>One <code>flowable-rest</code> deployment serves several applications over HTTP. Work is done by external workers in any language, so teams do not share a JVM. You lose the shared transaction with business data and gain a network hop on every call, much like Camunda 8, but with a relational database underneath.</p>
+  </div>
+</Compare>
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+Flowable executes all three OMG standards and, unlike Camunda 7, keeps developing its CMMN engine; on top of them it adds a fourth model type of its own for events. Support is not uniform, though, and two details matter for anyone coming from Camunda: decision table cells are not FEEL, and the open source edition has no modeler.
+
+| Model type | Standard | Support in open source 8.0 | Notes |
+| --- | --- | --- | --- |
+| Processes | BPMN 2.0 | Full for the executable subset: tasks, events, gateways, sub-processes, compensation, multi-instance | Files end in <code>.bpmn20.xml</code> or <code>.bpmn</code>; extensions in the <code>flowable:</code> namespace |
+| Cases | CMMN 1.1 | Full engine with stages, sentries, milestones, repetition and manual activation | Flowable adds its own extensions such as case reactivation and event listeners |
+| Decisions | DMN 1.3 | Decision tables, requirement graphs, decision services, all hit policies | Cells are turned into JUEL expressions, not evaluated as FEEL |
+| Events and channels | Flowable's own JSON format | Event and channel definitions for Kafka, JMS and RabbitMQ | Used from BPMN and CMMN; correlation is described in the model |
+| Forms | None | Removed in version 7 | The commercial platform has its own form engine |
+
+The DMN detail deserves a sentence of its own. The specification describes table cells in FEEL, and Camunda evaluates them that way. Flowable instead builds a JUEL expression from each cell by putting the input name and an operator in front of it, so `< 5` becomes `#{weight < 5}`. Simple comparisons behave the same in both engines, but ranges, lists and `not(...)` do not, and a negation can fail silently: the rule just never matches. A decision table moved from Camunda has to be tested cell by cell.
+
+The CMMN engine is the real difference from Camunda. Many processes in insurance claims, onboarding or complaints have no fixed order: some steps are optional, some can be repeated, and a person decides what happens next. Modelled in BPMN, such work turns into a web of gateways and loops. In CMMN it is a case with a plan of items that become available when their conditions are met.
+
+<Compare wrong="Flexible work forced into BPMN" right="A CMMN case with BPMN for the fixed parts">
+  <div slot="weaker">
+    <p>A claim process with an event sub-process for every "the adjuster may also…", loops back to earlier steps and gateways that ask "is anything else needed?". The model grows with every new exception and nobody can read it after a year.</p>
+  </div>
+  <div slot="better">
+    <p>A case holds the context and lists what may happen: request documents, order an inspection, escalate. Sentries decide when each item becomes available and the adjuster starts what is needed. The parts with a fixed order, such as payment, stay small BPMN processes started from the case plan.</p>
+  </div>
+</Compare>
+
+Modelling tools are the weak spot of the open source edition. The Oryx-based Modeler, Task, Admin and IDM web applications were removed in version 7.0 (September 2023), and nothing replaced them in open source. Teams use Flowable Design, the browser modeler of the commercial platform, which is available as a free cloud service for open source users, or draw BPMN in any standard modeler and add the `flowable:` attributes by hand. Surprisingly, the Flowable parser also reads many `camunda:` attributes, so a model saved in Camunda Modeler often deploys unchanged, although that compatibility is not a documented feature.
+
+## Running it: deployment and operations
+
+Running Flowable in production is running a Spring Boot application with a relational database, with a few engine-specific settings on top. There is no separate cluster to operate, which is the biggest operational difference from Camunda 8.
+
+<Steps>
+
+1. **Pick the deployment shape.** Embed the engines with `flowable-spring-boot-starter` (or a narrower starter such as `-process`), or deploy the `flowable/flowable-rest` image and work over REST. Both can be scaled out by running more nodes against the same database.
+
+2. **Own the database schema.** The Spring Boot default `flowable.database-schema-update=true` lets the first node of a new version upgrade the schema while it starts. In production most teams set it to `false` and run the upgrade scripts shipped in the Flowable artifacts as a deliberate step, for example through Flyway or Liquibase.
+
+3. **Size the async executor.** Asynchronous continuations, timers, retries, batch migrations and history cleanup all run on the async executor's thread pool, and every running job holds a database connection. Nodes can be split so that some answer users and REST calls while others only run jobs.
+
+4. **Decide history and cleanup.** Choose a history level per process and switch cleanup on from the first day; otherwise the `ACT_HI_*` tables grow faster than your business data.
+
+5. **Build your own monitoring.** Open source Flowable does not publish Micrometer metrics on its own. Count dead-letter jobs and overdue timers with `ManagementService` queries, expose them as metrics and alert on them. The Actuator endpoint `/actuator/flowable` gives engine information but is no dashboard.
+
+6. **Harden the REST server.** The Docker image creates the user `rest-admin` with the password `test` and exposes Actuator endpoints. Change both, and restrict the REST privilege to technical accounts, before the server is reachable from a network.
+
+</Steps>
+
+Upgrades follow the same pattern as any Spring library. Version 8.0 needs Spring Boot 4 and Jackson 3, with a switch (`flowable.variable-json-mapper=jackson2`) for JSON variables written by older versions. There are no 8.0.x patch releases on Maven Central; the next public release, 8.1, was announced for Spring Boot 4.1. Commercial customers get engine fixes earlier through the platform's service packs.
+
+## Developer experience
+
+Developers who know Camunda 7 feel at home within an hour. The services have the same names, queries are built in the same fluent style, and a service task can call a Spring bean through an expression. The details differ just enough to cause trouble, so the familiar look is both the main strength and the main trap. The tabs show the same delegate in both engines.
+
+<Tabs syncKey="engine">
+<TabItem label="Flowable 8">
+
+```java
+import org.flowable.engine.delegate.DelegateExecution;
+import org.flowable.engine.delegate.JavaDelegate;
+
+@Component("reserveStock")
+public class ReserveStock implements JavaDelegate {
+
+    @Override
+    public void execute(DelegateExecution execution) {   // no checked exceptions
+        String orderId = (String) execution.getVariable("orderId");
+        execution.setVariable("reserved", warehouse.reserve(orderId));
+    }
+}
+```
+
+In the model: `flowable:delegateExpression="${reserveStock}"`. The interface does not declare `throws Exception`, so checked exceptions must be wrapped.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```java
+import org.camunda.bpm.engine.delegate.DelegateExecution;
+import org.camunda.bpm.engine.delegate.JavaDelegate;
+
+@Component("reserveStock")
+public class ReserveStock implements JavaDelegate {
+
+    @Override
+    public void execute(DelegateExecution execution) throws Exception {
+        String orderId = (String) execution.getVariable("orderId");
+        execution.setVariable("reserved", warehouse.reserve(orderId));
+    }
+}
+```
+
+In the model: `camunda:delegateExpression="${reserveStock}"`. Same idea, a different package and a different exception contract.
+
+</TabItem>
+</Tabs>
+
+Beyond delegates, the everyday toolset looks like this. Tests use JUnit 5 with `@FlowableTest` and `@Deployment`, or a Spring Boot test with the engines started in H2; JUnit 3 and 4 support was removed in 8.0. Expressions are JUEL, and since 8.0 they can call lambdas and read Java records. External workers have their own client artifacts (`org.flowable.client`, version 2.0 with 8.0), and the worker API is plain HTTP and JSON, so a worker in Python or Go needs nothing but an HTTP client. Running instances can be migrated to a new definition version with a JSON migration document, for cases as well as processes. What is missing is any user interface: task lists, forms and admin screens have to be written by you on top of the REST API, unless you buy the platform.
+
+<Rule>Flowable looks like Camunda 7 on the surface and behaves differently in the details, so a model or a delegate that deploys is not yet a model that works: test every path.</Rule>
+
+## Licensing and ecosystem
+
+The engines are Apache 2.0, published on Maven Central under `org.flowable`, with no restriction on production use. The commercial platform is a separate product line numbered by year (2025.1, 2025.2, 2026.1), built on the same engines and sold with a licence whose prices are not public. Flowable states that features needed by the platform go into the open source engines first, and the models and engine tables are the same in both, so work done on open source is not lost when moving up.
+
+| Part of the platform 2026.1 | What it adds | Open source counterpart |
+| --- | --- | --- |
+| Flowable Work | Ready user interface: task lists, cases, forms, documents, pages | None; your own UI on the REST API |
+| Flowable Design | Browser modeling of processes, cases, decisions, forms, agents and whole apps | None since 7.0; Design in the cloud is free for open source users |
+| Flowable Hub | Administration: instances, jobs, deployments, agent dashboard; replaces Flowable Control | The management REST API and your own metrics |
+| Forms | A rich form engine and rendering library | Removed in 7.0 |
+| Agentic Case Platform | AI agents (orchestrator, utility, knowledge, document, guardrail and others) inside cases and processes, MCP servers | None |
+
+The ecosystem is smaller than Camunda's. There are fewer community answers, fewer books and fewer consultancies, and the official documentation mixes open source and commercial chapters, so you have to check that a feature exists in the `org.flowable` artifacts before planning around it. On the other hand, Flowable is a single company with a clear product, and the open source project has released steadily for ten years.
+
+## When to choose it
+
+<Compare wrong="When Flowable is a poor fit" right="When Flowable fits well" kind="options">
+  <div slot="weaker">
+    <p>You need ready screens for business users and will not buy the platform or build them. Your decision tables rely heavily on FEEL. You expect very high throughput on one process and want horizontal scaling without a shared database. Or your team wants the large community, training and partner network that Camunda has.</p>
+  </div>
+  <div slot="better">
+    <p>Your work is case-shaped and CMMN will model it honestly. You want an embedded engine in a Spring Boot application, with one transaction for process state and business data, under a real open source licence. You are leaving Camunda 7 Community Edition and want an actively developed engine with the same programming model and more than continuity.</p>
+  </div>
+</Compare>
+
+For teams leaving Camunda 7, the honest comparison is with the [Camunda 7 forks](/knowledge/engines/camunda-7-forks/). A fork keeps the same tables and APIs, so it is usually the cheaper path when continuity is the only goal. Flowable costs more to move to, because the database cannot be reused and the code needs real changes, and it pays off when you also want CMMN, the Event Registry or the commercial platform.
+
+## Compared with Camunda
+
+Flowable and Camunda 7 share an ancestor, so the comparison with Camunda 7 is about details. Camunda 8 is a different architecture, so the comparison with it is about how the system is built. The Camunda section compares [Camunda 7 and Camunda 8](/knowledge/camunda/comparison/) with each other.
+
+| Topic | Flowable 8 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Where the engine runs | In your application, or as a REST server | In your application, or as a REST server | A separate cluster reached over REST or gRPC |
+| State | Relational database, shared transaction possible | Relational database, shared transaction possible | Replicated log on the brokers, secondary store for queries |
+| Task code | Delegates or external workers | Delegates or external tasks | Job workers only |
+| Standards | BPMN, CMMN, DMN, plus events | BPMN, DMN; CMMN no longer developed | BPMN, DMN; ad-hoc sub-process instead of CMMN |
+| Decision cells | JUEL | FEEL | FEEL |
+| User interface in the free edition | None | Cockpit, Tasklist, Admin in basic form | Operate and Tasklist need a licence in production Self-Managed |
+| Licence for production | Apache 2.0 | Community ended with 7.24; Enterprise to April 2030 | Self-Managed production needs a licence |
+| Development | Active | Maintenance only | Active, two minor versions a year |
+
+Two behaviours are worth knowing before moving models in either direction. An unhandled BPMN error in Flowable and Camunda 7 is an exception that rolls the transaction back to the caller, while in Camunda 8 it becomes an incident that stops the instance in place. And a Camunda 7 model with `camunda:inputOutput` deploys in Flowable without complaint but silently skips the mapping, so the missing variable shows up only when the process runs.
+
+## Sources
+
+- [Flowable on GitHub](https://github.com/flowable/flowable-engine)
+- [Flowable engine artifacts on Maven Central](https://repo1.maven.org/maven2/org/flowable/flowable-engine/)
+- [Flowable open source documentation](https://www.flowable.com/open-source/docs/)
+- [Flowable platform documentation](https://documentation.flowable.com/latest/)
+- [Flowable and Activiti: what the fork, Flowable blog (October 2016)](https://flowable.com/blog/flowable-and-activiti-what-the-fork)
+- [flowable/flowable-rest on Docker Hub](https://hub.docker.com/r/flowable/flowable-rest)

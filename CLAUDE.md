@@ -105,6 +105,13 @@ page can be built from them:
 7. When to choose it / Kiedy go wybrać
 8. Compared with Camunda / Porównanie z Camundą
 
+Where a course exists for the engine (or its family), the page links it with `CourseLink`
+(Dominik 2026-12-16): Flowable, Temporal, Camunda 7 on the forks page, jBPM once its course is out.
+Architecture figures use `ArchDiagram` with boxes passed from the page. Low-code suites get shorter
+pages written from the angle of someone comparing them with Camunda. Plan: Claude Doc
+"Plan sekcji „Inne silniki”"; workflow-as-code pages go in `engines/workflow-as-code/`, suites in
+`engines/low-code/`.
+
 ### Blog
 
 Posts go in `src/content/docs/blog/YYYY-MM-DD-slug.md` (and the PL counterpart under `pl/blog/`),
@@ -288,7 +295,7 @@ a reusable component under `src/components/` once a form is used on more than on
 
 `BpmnSymbol` (inline notation symbols: gateways, events with triggers, tasks, sub-processes,
 data, flows; see the list at the top of the file), `AtAGlance`, `DiagramLegend`, `Compare`,
-`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `ZeebeFlow` (animated step-by-step scenarios of records moving through gateway, partition leader, followers, exporter and storage; scenarios passed from the page), `InterviewQuestions` (collapsible question cards with level filter), `MigrationAssessment` (interactive self-assessment: questions with scored answers and hotspots, texts passed from the page), `BpmnViewer` (with `markers`),
+`Rule`, `ElementCards`, `Timeline` (dated milestones on tracks general / c7 / c8), `ArchDiagram` (generic architecture SVG: groups, boxes, arrows and numbered badges passed from the page), `CourseLink` (card pointing from a reference page to a course in /courses/), `C8Architecture` (own SVG of the 8.10 Self-Managed architecture with numbered badges), `ZeebeFlow` (animated step-by-step scenarios of records moving through gateway, partition leader, followers, exporter and storage; scenarios passed from the page), `InterviewQuestions` (collapsible question cards with level filter), `MigrationAssessment` (interactive self-assessment: questions with scored answers and hotspots, texts passed from the page), `BpmnViewer` (with `markers`),
 `NotationFigure`, plus Starlight's
 `Steps`, `Tabs`/`TabItem`, `Aside`, `Card`/`CardGrid`. A page that uses components is `.mdx`.
 Symbols can be used inside Markdown tables in `.mdx` files.

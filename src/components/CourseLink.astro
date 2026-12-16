@@ -1,0 +1,81 @@
+---
+/**
+ * A calm card that points from a reference page to the matching course in /courses/.
+ * The language prefix is added automatically on Polish pages.
+ *
+ *   <CourseLink course="flowable" name="Flowable" modules={21} lessons={121}>
+ *     One sentence on what the course teaches that this page does not.
+ *   </CourseLink>
+ */
+interface Props {
+	course: string;
+	name: string;
+	modules?: number;
+	lessons?: number;
+}
+const { course, name, modules, lessons } = Astro.props;
+const lang = Astro.locals.starlightRoute?.lang === 'pl' ? 'pl' : 'en';
+const href = `${lang === 'pl' ? '/pl' : ''}/courses/${course}/`;
+const t =
+	lang === 'pl'
+		? { kicker: 'Kurs', go: 'Przejdź do kursu', m: 'modułów', l: 'lekcji' }
+		: { kicker: 'Course', go: 'Open the course', m: 'modules', l: 'lessons' };
+const meta = [modules && `${modules} ${t.m}`, lessons && `${lessons} ${t.l}`].filter(Boolean).join(' · ');
+---
+
+<aside class="course-link not-content">
+	<div class="cl-body">
+		<p class="cl-kicker">{t.kicker} · {name}{meta && <span class="cl-meta"> · {meta}</span>}</p>
+		<p class="cl-text"><slot /></p>
+	</div>
+	<a class="cl-go" href={href}>{t.go} →</a>
+</aside>
+
+<style>
+	.course-link {
+		display: flex;
+		align-items: center;
+		gap: 1.25rem;
+		margin: 1.75rem 0;
+		padding: 1rem 1.25rem;
+		background: var(--fj-a-low);
+		border: 1px solid var(--fj-a);
+		border-left-width: 4px;
+		border-radius: 10px;
+	}
+	.cl-body {
+		flex: 1;
+	}
+	.cl-kicker {
+		margin: 0 0 0.25rem;
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+		color: var(--fj-a-text);
+	}
+	.cl-meta {
+		font-weight: 400;
+	}
+	.cl-text {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.55;
+		color: var(--sl-color-gray-2);
+	}
+	.cl-go {
+		flex-shrink: 0;
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+		color: var(--fj-a-text);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.cl-go:hover {
+		text-decoration: underline;
+	}
+	@media (max-width: 40rem) {
+		.course-link {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
+</style>

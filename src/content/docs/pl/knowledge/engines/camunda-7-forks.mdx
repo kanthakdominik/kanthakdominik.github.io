@@ -9,6 +9,7 @@ sidebar:
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 import AtAGlance from '../../../../../components/AtAGlance.astro';
 import Rule from '../../../../../components/Rule.astro';
+import CourseLink from '../../../../../components/CourseLink.astro';
 import Timeline from '../../../../../components/Timeline.astro';
 
 Kiedy Camunda zakończyła edycję Community Camundy 7 wersją 7.24 w październiku 2025, kod nie zniknął. Był udostępniony na licencji Apache 2.0, a ta licencja pozwala każdemu go wziąć, zmienić nazwę i rozwijać dalej. Pod koniec 2026 roku robi to pięć grup, a każda wydała nową wersję w ostatnich tygodniach. Ta strona zestawia je obok siebie. [Mapa silników](/pl/knowledge/engines/) pokazuje, gdzie leżą na drzewie genealogicznym, a rozdział [Po końcu wsparcia](/pl/knowledge/camunda/camunda-7/after-eol/) w sekcji Camunda wyjaśnia, kiedy przejście na fork w ogóle ma sens.
@@ -101,6 +102,10 @@ Wszystkie pięć forków wychodzi z tego samego kodu i na swoich stronach wyglą
 <Rule>
 Fork wybiera się po kondycji projektu, a nie po liście funkcji: pierwszego dnia kod był ten sam, różnicę robią ludzie i rytm wydań.
 </Rule>
+
+<CourseLink course="camunda-7" name="Camunda 7" modules={20} lessons={110}>
+Wszystkie pięć forków zachowuje API Java, REST API i tabele bazy Camundy 7, więc kurs Camundy 7 stosuje się do nich prawie bez zmian: architektura silnika, delegaty, transakcje, job executor i utrzymanie.
+</CourseLink>
 
 ## Źródła
 

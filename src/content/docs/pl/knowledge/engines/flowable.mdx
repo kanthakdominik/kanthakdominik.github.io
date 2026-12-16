@@ -1,0 +1,235 @@
+---
+title: "Flowable"
+description: "Flowable według stanu na open source 8.0 i platformę 2026.1: rodzina silników BPMN, CMMN, DMN i zdarzeń w jednej aplikacji Java, utrzymanie w produkcji, co dodaje platforma komercyjna, kiedy go wybrać i czym różni się od Camundy 7 i 8."
+sidebar:
+  order: 2
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+import CourseLink from '../../../../../components/CourseLink.astro';
+
+Flowable jest najbliższym krewnym Camundy 7. Oba silniki wyrosły z Activiti, oba są bibliotekami Java działającymi wewnątrz Twojej aplikacji i trzymającymi stan w relacyjnej bazie danych, i oba udostępniają ten sam rodzaj API, zbudowany wokół `RuntimeService` i `TaskService`. Drogi rozeszły się w 2016 roku, gdy główni programiści Activiti odeszli z Alfresco i zrobili fork, i od tego czasu Flowable poszedł dalej niż Camunda 7 zwłaszcza w jednym kierunku: traktuje BPMN jako tylko jeden z kilku rodzajów modeli, obok spraw CMMN, decyzji DMN i definicji zdarzeń, a wszystkie wykonują silniki dzielące jedną bazę i jedną transakcję. Ta strona opisuje Flowable według stanu na wersję open source 8.0.0 (luty 2026) i platformę komercyjną 2026.1.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Rodziną silników Java (BPMN, CMMN, DMN, Event Registry, App, IDM) osadzanych w Twojej aplikacji' },
+  { term: 'Najnowsza wersja open source', value: '8.0.0, luty 2026: Spring Boot 4, Spring 7, Jackson 3, Java 17 lub nowsza' },
+  { term: 'Licencja', value: 'Apache 2.0 dla silników; nad nimi komercyjna platforma z interfejsami użytkownika i agentami AI' },
+  { term: 'Typowe miejsce', value: 'Aplikacje Spring Boot w bankach, ubezpieczeniach i administracji, często z obsługą spraw (case management)' },
+]} />
+
+Wydanie open source to zestaw silników i nic więcej: od wersji 7 nie ma w nim modelera, listy zadań ani konsoli administracyjnej. Firma, która za nim stoi, również nazywa się Flowable i sprzedaje platformę, która dodaje właśnie te rzeczy, a do tego agentów AI działających wewnątrz spraw. Rozdzielenie tych dwóch światów to pierwszy krok do zrozumienia produktu, bo oficjalna dokumentacja opisuje głównie platformę komercyjną.
+
+<CourseLink course="flowable" name="Flowable" modules={21} lessons={121}>
+Ta strona służy do wyboru i porównania. Kurs przechodzi przez Flowable open source 8.0 w praktyce, od pierwszego procesu w Dockerze po CMMN, Event Registry, testy, migrację i produkcję, a każdy przykład był uruchomiony na działającym silniku.
+</CourseLink>
+
+## Architektura
+
+Gdy ktoś mówi „silnik Flowable”, zwykle ma na myśli silnik BPMN, ale Flowable to rodzina silników, z których każdy odpowiada za jeden rodzaj modelu. Nie są to osobne serwery: wszystkie działają w tym samym procesie Java, korzystają z tego samego źródła danych i tego samego menedżera transakcji, a jeden z nich jest silnikiem wiodącym, do którego pozostałe dołączają przy starcie. Dlatego proces BPMN może uruchomić sprawę CMMN, wywołać decyzję DMN i wysłać zdarzenie w jednej transakcji bazodanowej, a błąd w którymkolwiek z tych kroków wycofuje je wszystkie razem.
+
+<ArchDiagram
+  title="Flowable open source 8.0: silniki w jednej aplikacji"
+  width={800}
+  height={440}
+  groups={[{ x: 20, y: 20, w: 560, h: 310, label: 'Twoja aplikacja Spring Boot (jedna JVM)' }]}
+  boxes={[
+    { x: 40, y: 45, w: 520, h: 55, title: 'Silnik aplikacji (wiodący)', sub: 'definicje aplikacji łączące modele różnych rodzajów', kind: 'inner' },
+    { x: 40, y: 120, w: 120, h: 70, title: 'BPMN', sub: 'ProcessEngine', kind: 'inner' },
+    { x: 170, y: 120, w: 120, h: 70, title: 'CMMN', sub: 'CmmnEngine', kind: 'inner' },
+    { x: 300, y: 120, w: 120, h: 70, title: 'DMN', sub: 'DmnEngine', kind: 'inner' },
+    { x: 430, y: 120, w: 130, h: 70, title: 'Event Registry', sub: 'kanały, zdarzenia', kind: 'inner' },
+    { x: 40, y: 210, w: 355, h: 70, title: 'Usługi wspólne', sub: 'zadania, zmienne, joby, powiązania tożsamości,', sub2: 'subskrypcje zdarzeń, operacje wsadowe', kind: 'inner' },
+    { x: 405, y: 210, w: 155, h: 70, title: 'Async executor', sub: 'joby, timery, ponowienia', kind: 'inner' },
+    { x: 150, y: 370, w: 300, h: 55, title: 'Relacyjna baza danych', sub: 'tabele ACT_* i FLW_*', kind: 'store' },
+    { x: 610, y: 30, w: 175, h: 60, title: 'Brokery komunikatów', sub: 'Kafka, JMS, RabbitMQ' },
+    { x: 610, y: 120, w: 175, h: 70, title: 'Zewnętrzni workerzy', sub: 'dowolny język,', sub2: 'przez HTTP' },
+    { x: 610, y: 215, w: 175, h: 60, title: 'REST API', sub: 'flowable-rest albo własne' },
+  ]}
+  arrows={[
+    { d: 'M610,60 H592 V155 H564', both: true },
+    { d: 'M697,190 V213' },
+    { d: 'M610,245 H584' },
+    { d: 'M380,282 V368', label: 'jedna transakcja', lx: 388, ly: 352 },
+  ]}
+  badges={[[1, 40, 45], [2, 40, 120], [3, 40, 210], [4, 150, 370], [5, 610, 120], [6, 610, 30]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Prowadzi silnik aplikacji', text: 'Gdy silnik aplikacji jest na classpath, staje się silnikiem wiodącym, a pozostałe dołączają do niego przez konfiguratory, które używają jego źródła danych. Definicja aplikacji łączy modele BPMN, CMMN i DMN w jedną jednostkę wdrożenia.' },
+  { n: 2, title: 'Jeden silnik na standard', text: 'Każdy rodzaj modelu ma własny silnik, własne usługi (<code>RuntimeService</code>, <code>CmmnRuntimeService</code>, <code>DmnDecisionService</code>) i własne tabele. Silnika DMN można używać samodzielnie, bez BPMN.' },
+  { n: 3, title: 'Usługi wspólne', text: 'Zadania, zmienne, joby i powiązania tożsamości są napisane raz i używane przez silnik procesów i silnik spraw. Zadanie ze sprawy ma <code>SCOPE_TYPE_ = cmmn</code> zamiast identyfikatora instancji procesu, więc jedno zapytanie zwraca zadania z obu.' },
+  { n: 4, title: 'Stan w Twojej bazie', text: 'Wszystko leży w tabelach relacyjnych: PostgreSQL, MySQL, Oracle, SQL Server, DB2, CockroachDB albo H2 w testach. Silnik zapisuje w tej samej transakcji co Twoje dane, jeśli mu na to pozwolisz.' },
+  { n: 5, title: 'Zewnętrzni workerzy', text: 'Zadanie serwisowe typu <code>external-worker</code> tworzy job, który program spoza aplikacji pobiera i kończy przez HTTP. Worker nie potrzebuje silnika ani bazy i może być napisany w dowolnym języku.' },
+  { n: 6, title: 'Zdarzenia z brokerów', text: 'Event Registry opisuje zdarzenia i kanały w plikach modeli, więc komunikat z Kafki, JMS albo RabbitMQ może uruchomić proces lub sprawę albo zostać skorelowany z czekającą instancją bez ręcznie pisanego kodu nasłuchującego.' },
+]} />
+
+Tę architekturę można uruchomić na dwa sposoby, a każdy prowadzi do innego systemu. W wariancie osadzonym silniki są zależnością Twojej aplikacji Spring Boot, a Twój kod Java jest wywoływany bezpośrednio przez silnik. W wariancie serwerowym uruchamiasz gotową aplikację `flowable-rest` (dostępną także jako obraz Docker) i rozmawiasz z nią wyłącznie przez HTTP, a pracę wykonują zewnętrzni workerzy. Oba korzystają z tych samych silników i tych samych tabel, więc wybór dotyczy sposobu wdrożenia i tego, kto jest właścicielem kodu, a nie funkcji.
+
+<Compare wrong="Osadzony w aplikacji" right="Osobny serwer REST" kind="options">
+  <div slot="weaker">
+    <p>Silnik jest biblioteką w Twojej usłudze Spring Boot. Delegaty są beanami Springa, wywołania nic nie kosztują, a dane biznesowe i stan procesu mogą zostać zatwierdzone razem. Silnik skaluje się i pada razem z aplikacją, a każda usługa, która go używa, potrzebuje własnej konfiguracji silnika.</p>
+  </div>
+  <div slot="better">
+    <p>Jedno wdrożenie <code>flowable-rest</code> obsługuje kilka aplikacji przez HTTP. Pracę wykonują zewnętrzni workerzy w dowolnym języku, więc zespoły nie dzielą jednej JVM. Tracisz wspólną transakcję z danymi biznesowymi i zyskujesz przeskok sieciowy przy każdym wywołaniu, podobnie jak w Camundzie 8, ale z relacyjną bazą pod spodem.</p>
+  </div>
+</Compare>
+
+## Modelowanie i wsparcie standardów
+
+Flowable wykonuje wszystkie trzy standardy OMG i w odróżnieniu od Camundy 7 wciąż rozwija silnik CMMN; ponad nie dodaje własny, czwarty rodzaj modelu dla zdarzeń. Wsparcie nie jest jednak jednolite, a dla osób przychodzących z Camundy liczą się dwa szczegóły: komórki tabel decyzyjnych nie są w FEEL, a wydanie open source nie ma modelera.
+
+| Rodzaj modelu | Standard | Wsparcie w open source 8.0 | Uwagi |
+| --- | --- | --- | --- |
+| Procesy | BPMN 2.0 | Pełne dla części wykonywalnej: zadania, zdarzenia, bramki, podprocesy, kompensacja, wiele instancji | Pliki kończą się na <code>.bpmn20.xml</code> albo <code>.bpmn</code>; rozszerzenia w przestrzeni nazw <code>flowable:</code> |
+| Sprawy | CMMN 1.1 | Pełny silnik z etapami, sentry, kamieniami milowymi, powtarzaniem i ręczną aktywacją | Flowable dodaje własne rozszerzenia, np. reaktywację sprawy i nasłuchiwanie zdarzeń |
+| Decyzje | DMN 1.3 | Tabele decyzyjne, grafy wymagań, usługi decyzyjne, wszystkie polityki trafień | Komórki są zamieniane na wyrażenia JUEL, nie wyliczane jako FEEL |
+| Zdarzenia i kanały | Własny format JSON Flowable | Definicje zdarzeń i kanałów dla Kafki, JMS i RabbitMQ | Używane z BPMN i CMMN; korelacja opisana w modelu |
+| Formularze | Brak | Usunięte w wersji 7 | Platforma komercyjna ma własny silnik formularzy |
+
+Szczegół z DMN zasługuje na osobne zdanie. Specyfikacja opisuje komórki tabeli w FEEL i tak wylicza je Camunda. Flowable buduje z każdej komórki wyrażenie JUEL, dopisując przed nią nazwę wejścia i operator, więc `< 5` staje się `#{weight < 5}`. Proste porównania działają w obu silnikach tak samo, ale zakresy, listy i `not(...)` już nie, a negacja potrafi zawieść po cichu: reguła po prostu nigdy nie pasuje. Tabelę decyzyjną przeniesioną z Camundy trzeba przetestować komórka po komórce.
+
+Prawdziwą różnicą względem Camundy jest silnik CMMN. Wiele procesów w likwidacji szkód, onboardingu klientów czy reklamacjach nie ma stałej kolejności: część kroków jest opcjonalna, część można powtarzać, a o tym, co dalej, decyduje człowiek. Zamodelowana w BPMN taka praca zamienia się w sieć bramek i pętli. W CMMN jest to sprawa z planem elementów, które stają się dostępne, gdy spełnione są ich warunki.
+
+<Compare wrong="Elastyczna praca wciśnięta w BPMN" right="Sprawa CMMN, a BPMN dla stałych części">
+  <div slot="weaker">
+    <p>Proces szkody z podprocesem zdarzeniowym na każde „likwidator może jeszcze…”, pętlami wracającymi do wcześniejszych kroków i bramkami pytającymi „czy potrzeba czegoś więcej?”. Model rośnie z każdym nowym wyjątkiem i po roku nikt go nie umie przeczytać.</p>
+  </div>
+  <div slot="better">
+    <p>Sprawa trzyma kontekst i wymienia, co może się wydarzyć: prośba o dokumenty, oględziny, eskalacja. Sentry decydują, kiedy dany element staje się dostępny, a likwidator uruchamia to, co potrzebne. Części o stałej kolejności, na przykład wypłata, zostają małymi procesami BPMN uruchamianymi z planu sprawy.</p>
+  </div>
+</Compare>
+
+Słabym punktem wydania open source są narzędzia do modelowania. Aplikacje webowe Modeler (oparty na Oryx), Task, Admin i IDM zostały usunięte w wersji 7.0 (wrzesień 2023) i w open source nic ich nie zastąpiło. Zespoły korzystają z Flowable Design, przeglądarkowego modelera platformy komercyjnej, który jest dostępny jako darmowa usługa w chmurze dla użytkowników open source, albo rysują BPMN w dowolnym standardowym modelerze i dopisują atrybuty `flowable:` ręcznie. Co ciekawe, parser Flowable czyta też wiele atrybutów `camunda:`, więc model zapisany w Camunda Modeler często wdraża się bez zmian, choć ta zgodność nie jest opisana jako funkcja.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Uruchomienie Flowable w produkcji to uruchomienie aplikacji Spring Boot z relacyjną bazą danych, z kilkoma ustawieniami specyficznymi dla silnika. Nie ma osobnego klastra do utrzymania, i to jest największa różnica operacyjna względem Camundy 8.
+
+<Steps>
+
+1. **Wybierz kształt wdrożenia.** Osadź silniki przez `flowable-spring-boot-starter` (albo węższy starter, np. `-process`) lub wdróż obraz `flowable/flowable-rest` i pracuj przez REST. Oba warianty skaluje się, uruchamiając więcej węzłów na tej samej bazie.
+
+2. **Przejmij kontrolę nad schematem bazy.** Domyślne w Spring Boot `flowable.database-schema-update=true` pozwala pierwszemu węzłowi nowej wersji zaktualizować schemat podczas startu. W produkcji większość zespołów ustawia `false` i uruchamia skrypty aktualizacji dostarczane w artefaktach Flowable jako świadomy krok, na przykład przez Flyway albo Liquibase.
+
+3. **Dobierz rozmiar async executora.** Asynchroniczne kontynuacje, timery, ponowienia, migracje wsadowe i czyszczenie historii działają w puli wątków async executora, a każdy wykonywany job trzyma połączenie z bazą. Węzły można rozdzielić tak, by jedne obsługiwały użytkowników i wywołania REST, a inne tylko wykonywały joby.
+
+4. **Zdecyduj o historii i jej czyszczeniu.** Wybierz poziom historii dla każdego procesu i włącz czyszczenie od pierwszego dnia; inaczej tabele `ACT_HI_*` rosną szybciej niż Twoje dane biznesowe.
+
+5. **Zbuduj własny monitoring.** Flowable open source sam nie publikuje metryk Micrometer. Policz martwe joby (dead letter) i przeterminowane timery zapytaniami `ManagementService`, wystaw je jako metryki i ustaw na nie alerty. Endpoint Actuatora `/actuator/flowable` podaje informacje o silniku, ale nie jest panelem monitoringu.
+
+6. **Zabezpiecz serwer REST.** Obraz Docker tworzy użytkownika `rest-admin` z hasłem `test` i wystawia endpointy Actuatora. Zmień jedno i drugie oraz ogranicz uprawnienie do REST do kont technicznych, zanim serwer będzie osiągalny z sieci.
+
+</Steps>
+
+Aktualizacje wyglądają tak jak w każdej bibliotece Springa. Wersja 8.0 wymaga Spring Boot 4 i Jacksona 3, z przełącznikiem (`flowable.variable-json-mapper=jackson2`) dla zmiennych JSON zapisanych przez starsze wersje. Na Maven Central nie ma poprawek 8.0.x; kolejne publiczne wydanie, 8.1, zapowiedziano na Spring Boot 4.1. Klienci komercyjni dostają poprawki silnika wcześniej, w pakietach serwisowych platformy.
+
+## Praca programisty
+
+Programista znający Camundę 7 czuje się w Flowable jak w domu po godzinie. Usługi mają te same nazwy, zapytania buduje się w tym samym płynnym stylu, a zadanie serwisowe może wywołać bean Springa przez wyrażenie. Szczegóły różnią się jednak na tyle, żeby sprawiać kłopoty, więc znajomy wygląd jest jednocześnie największą zaletą i największą pułapką. Zakładki pokazują ten sam delegat w obu silnikach.
+
+<Tabs syncKey="engine">
+<TabItem label="Flowable 8">
+
+```java
+import org.flowable.engine.delegate.DelegateExecution;
+import org.flowable.engine.delegate.JavaDelegate;
+
+@Component("reserveStock")
+public class ReserveStock implements JavaDelegate {
+
+    @Override
+    public void execute(DelegateExecution execution) {   // bez wyjątków kontrolowanych
+        String orderId = (String) execution.getVariable("orderId");
+        execution.setVariable("reserved", warehouse.reserve(orderId));
+    }
+}
+```
+
+W modelu: `flowable:delegateExpression="${reserveStock}"`. Interfejs nie deklaruje `throws Exception`, więc wyjątki kontrolowane trzeba opakować.
+
+</TabItem>
+<TabItem label="Camunda 7">
+
+```java
+import org.camunda.bpm.engine.delegate.DelegateExecution;
+import org.camunda.bpm.engine.delegate.JavaDelegate;
+
+@Component("reserveStock")
+public class ReserveStock implements JavaDelegate {
+
+    @Override
+    public void execute(DelegateExecution execution) throws Exception {
+        String orderId = (String) execution.getVariable("orderId");
+        execution.setVariable("reserved", warehouse.reserve(orderId));
+    }
+}
+```
+
+W modelu: `camunda:delegateExpression="${reserveStock}"`. Ta sama idea, inny pakiet i inny kontrakt wyjątków.
+
+</TabItem>
+</Tabs>
+
+Poza delegatami codzienny zestaw narzędzi wygląda tak. Testy pisze się w JUnit 5 z `@FlowableTest` i `@Deployment` albo jako test Spring Boot z silnikami na H2; wsparcie JUnit 3 i 4 usunięto w 8.0. Wyrażenia są w JUEL, a od 8.0 mogą wywoływać lambdy i czytać rekordy Javy. Zewnętrzni workerzy mają własne artefakty klienta (`org.flowable.client`, wersja 2.0 razem z 8.0), a API workerów to zwykłe HTTP i JSON, więc worker w Pythonie czy Go potrzebuje tylko klienta HTTP. Działające instancje można przenieść na nową wersję definicji dokumentem migracji w JSON, zarówno dla procesów, jak i spraw. Brakuje natomiast jakiegokolwiek interfejsu użytkownika: listy zadań, formularze i ekrany administracyjne piszesz sam na REST API, chyba że kupisz platformę.
+
+<Rule>Flowable z wierzchu wygląda jak Camunda 7, a w szczegółach zachowuje się inaczej, więc model lub delegat, który się wdraża, nie jest jeszcze modelem, który działa: testuj każdą ścieżkę.</Rule>
+
+## Licencja i ekosystem
+
+Silniki są na licencji Apache 2.0, publikowane w Maven Central pod `org.flowable`, bez ograniczeń dla użycia produkcyjnego. Platforma komercyjna to osobna linia produktów numerowana rokiem (2025.1, 2025.2, 2026.1), zbudowana na tych samych silnikach i sprzedawana z licencją, której ceny nie są publiczne. Flowable deklaruje, że funkcje potrzebne platformie trafiają najpierw do silników open source, a modele i tabele silników są w obu wydaniach te same, więc praca wykonana na open source nie przepada przy przejściu wyżej.
+
+| Część platformy 2026.1 | Co dodaje | Odpowiednik w open source |
+| --- | --- | --- |
+| Flowable Work | Gotowy interfejs użytkownika: listy zadań, sprawy, formularze, dokumenty, strony | Brak; własny interfejs na REST API |
+| Flowable Design | Modelowanie w przeglądarce procesów, spraw, decyzji, formularzy, agentów i całych aplikacji | Brak od 7.0; Design w chmurze jest darmowy dla użytkowników open source |
+| Flowable Hub | Administracja: instancje, joby, wdrożenia, panel agentów; zastępuje Flowable Control | REST API do zarządzania i własne metryki |
+| Formularze | Rozbudowany silnik formularzy i biblioteka do ich wyświetlania | Usunięte w 7.0 |
+| Agentic Case Platform | Agenci AI (orkiestrator, użytkowy, wiedzy, dokumentów, guardrail i inne) wewnątrz spraw i procesów, serwery MCP | Brak |
+
+Ekosystem jest mniejszy niż Camundy. Jest mniej odpowiedzi społeczności, mniej książek i mniej firm doradczych, a oficjalna dokumentacja miesza rozdziały open source i komercyjne, więc przed zaplanowaniem projektu wokół jakiejś funkcji trzeba sprawdzić, czy istnieje ona w artefaktach `org.flowable`. Z drugiej strony Flowable to jedna firma z czytelnym produktem, a projekt open source wydaje regularnie od dziesięciu lat.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Flowable słabo pasuje" right="Kiedy Flowable pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Potrzebujesz gotowych ekranów dla użytkowników biznesowych, a nie kupisz platformy ani ich nie zbudujesz. Twoje tabele decyzyjne mocno opierają się na FEEL. Oczekujesz bardzo dużej przepustowości jednego procesu i chcesz skalować poziomo bez wspólnej bazy. Albo zespół chce dużej społeczności, szkoleń i sieci partnerów, jakie ma Camunda.</p>
+  </div>
+  <div slot="better">
+    <p>Twoja praca ma kształt spraw i CMMN uczciwie ją opisze. Chcesz silnika osadzonego w aplikacji Spring Boot, z jedną transakcją dla stanu procesu i danych biznesowych, na prawdziwej licencji open source. Odchodzisz od Camundy 7 Community Edition i chcesz aktywnie rozwijanego silnika z tym samym modelem programowania i czymś więcej niż tylko ciągłością.</p>
+  </div>
+</Compare>
+
+Dla zespołów odchodzących od Camundy 7 uczciwym punktem odniesienia są [forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/). Fork zachowuje te same tabele i API, więc gdy jedynym celem jest ciągłość, zwykle jest tańszą drogą. Przejście na Flowable kosztuje więcej, bo bazy nie da się użyć ponownie, a kod wymaga prawdziwych zmian, i opłaca się wtedy, gdy chcesz też CMMN, Event Registry albo platformy komercyjnej.
+
+## Porównanie z Camundą
+
+Flowable i Camunda 7 mają wspólnego przodka, więc porównanie z Camundą 7 dotyczy szczegółów. Camunda 8 ma inną architekturę, więc porównanie z nią dotyczy tego, jak zbudowany jest system. Sekcja Camunda porównuje [Camundę 7 i Camundę 8](/pl/knowledge/camunda/comparison/) między sobą.
+
+| Temat | Flowable 8 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Gdzie działa silnik | W Twojej aplikacji albo jako serwer REST | W Twojej aplikacji albo jako serwer REST | Osobny klaster, dostępny przez REST lub gRPC |
+| Stan | Relacyjna baza, możliwa wspólna transakcja | Relacyjna baza, możliwa wspólna transakcja | Replikowany log na brokerach, drugi magazyn do zapytań |
+| Kod zadań | Delegaty albo zewnętrzni workerzy | Delegaty albo external tasks | Tylko job workery |
+| Standardy | BPMN, CMMN, DMN oraz zdarzenia | BPMN, DMN; CMMN nierozwijany | BPMN, DMN; podproces ad-hoc zamiast CMMN |
+| Komórki decyzji | JUEL | FEEL | FEEL |
+| Interfejs w darmowym wydaniu | Brak | Cockpit, Tasklist, Admin w podstawowej wersji | Operate i Tasklist wymagają licencji w produkcji Self-Managed |
+| Licencja na produkcję | Apache 2.0 | Community zakończona na 7.24; Enterprise do kwietnia 2030 | Produkcja Self-Managed wymaga licencji |
+| Rozwój | Aktywny | Tylko utrzymanie | Aktywny, dwie wersje minor rocznie |
+
+Przed przenoszeniem modeli w którąkolwiek stronę warto znać dwa zachowania. Nieobsłużony błąd BPMN we Flowable i Camundzie 7 jest wyjątkiem, który wycofuje transakcję aż do wywołującego, a w Camundzie 8 staje się incydentem, który zatrzymuje instancję w miejscu. Z kolei model Camundy 7 z `camunda:inputOutput` wdraża się we Flowable bez protestu, ale po cichu pomija mapowanie, więc brakująca zmienna wychodzi dopiero podczas działania procesu.
+
+## Źródła
+
+- [Flowable na GitHubie](https://github.com/flowable/flowable-engine)
+- [Artefakty silnika Flowable w Maven Central](https://repo1.maven.org/maven2/org/flowable/flowable-engine/)
+- [Dokumentacja Flowable open source](https://www.flowable.com/open-source/docs/)
+- [Dokumentacja platformy Flowable](https://documentation.flowable.com/latest/)
+- [Flowable and Activiti: what the fork, blog Flowable (październik 2016)](https://flowable.com/blog/flowable-and-activiti-what-the-fork)
+- [flowable/flowable-rest w Docker Hub](https://hub.docker.com/r/flowable/flowable-rest)
