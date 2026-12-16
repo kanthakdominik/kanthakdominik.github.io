@@ -1,0 +1,95 @@
+---
+title: "IBM Business Automation Workflow"
+description: "IBM Business Automation Workflow (BAW) 26.0 z perspektywy Camundy: spadkobierca Lombardi i IBM BPM, aplikacje procesowe, zarządzanie sprawami na FileNet, środowisko tradycyjne i kontenerowe oraz to, co oznacza przejście na Camundę."
+sidebar:
+  order: 42
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../../../components/Rule.astro';
+
+IBM Business Automation Workflow, w skrócie BAW, to produkt, w którym IBM połączył swoje linie BPM i zarządzania sprawami. Część procesowa wywodzi się z Lombardi Teamworks, kupionego przez IBM w 2010 roku i przemianowanego na IBM Business Process Manager, a część do obsługi spraw z IBM Case Manager działającego na FileNet. W 2018 roku obie połączono pod nazwą BAW. Dla konsultanta Camundy BAW jest przede wszystkim platformą źródłową: wiele banków i ubezpieczycieli używa IBM BPM od ponad dekady, a pytanie na stole brzmi zwykle, czy zostać, unowocześnić instalację na kontenerach, czy przejść na inny silnik. Strona opisuje wersję 26.0.0.0, wydaną w lipcu 2026 roku.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Komercyjna platforma BPM i zarządzania sprawami firmy IBM, także część Cloud Pak for Business Automation' },
+  { term: 'Najnowsza wersja', value: '26.0.0.0 (lipiec 2026), po linii 25.0.x' },
+  { term: 'Środowiska', value: 'Tradycyjne na WebSphere Application Server albo kontenery na WebSphere Liberty w Kubernetesie i OpenShifcie' },
+  { term: 'Typowe miejsce', value: 'Banki, ubezpieczyciele i instytucje publiczne z wieloletnimi instalacjami IBM BPM' },
+]} />
+
+## Architektura
+
+Sercem BAW jest Workflow Server, który wykonuje aplikacje procesowe. Programiści budują je w Workflow Center, wspólnym repozytorium i webowym środowisku tworzenia, gdzie aplikacje są wersjonowane jako migawki (snapshoty) i stamtąd wdrażane na serwery wykonawcze. Aplikacja procesowa zawiera definicje procesów biznesowych (tak IBM nazywa diagramy procesów), usługi, coache (interfejsy użytkownika), obiekty biznesowe i integracje. Rozwiązania do obsługi spraw powstają w Case Builder, a ich dokumenty i dane spraw trafiają do FileNet Content Manager. Process Portal i Workplace dają użytkownikom listy zadań, a Process Federation Server potrafi połączyć zadania z kilku serwerów w jedną listę.
+
+Środowiska wykonawcze są dwa. Tradycyjne działa na WebSphere Application Server, często w klastrach network deployment utrzymywanych od lat. Kontenerowe uruchamia Workflow Server na WebSphere Liberty w Kubernetesie, samodzielnie albo jako część Cloud Pak for Business Automation, i to tam najpierw trafiają nowe funkcje IBM. Wersja 26.0 wymienia jako obsługiwane platformy Red Hat OpenShift, Amazon EKS, Azure AKS, Google GKE, Rancher i VMware Tanzu.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w BAW | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Diagramy używają notacji BPMN, ale są zapisywane jako artefakty IBM w eksportach aplikacji procesowych (.twx) | Diagramy są czytelne dla modelującego w Camundzie, ale każdy proces trzeba zbudować od nowa, a nie zaimportować |
+| DMN | Decyzje pochodzą z usług decyzyjnych w BAW albo z osobnych produktów decyzyjnych IBM | Reguły trzeba wydobyć i przepisać na tabele DMN |
+| CMMN | Nieużywany; zarządzanie sprawami powstaje w Case Builder na FileNet | Rozwiązania do obsługi spraw wymagają nowego projektu, zwykle w BPMN z podprocesami zdarzeniowymi albo kilkoma mniejszymi procesami |
+
+Największą częścią typowej aplikacji IBM BPM nie jest diagram, lecz to, co jest do niego podpięte: JavaScript w usługach, coache zbudowane w zestawie interfejsów IBM i integracje z systemami zaplecza. Te elementy nie mają odpowiednika w silniku BPMN i zwykle stanowią główny koszt każdej migracji.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Instalacje tradycyjne utrzymuje się jak każde środowisko WebSphere: komórka, menedżer wdrożeń, klastry, relacyjna baza danych dla serwera procesów i często osobna dla Workflow Center. Ten model jest niezawodny, ale ciężki, a aktualizacje między głównymi wersjami wymagają zaplanowanej migracji środowiska. Środowisko kontenerowe zmniejsza ten ciężar, a wersja 26.0 dodała przyrostową migrację trwających instancji procesów z serwerów tradycyjnych do kontenerów oraz funkcje dla utrzymania w Kubernetesie, takie jak Pod Disruption Budget i usługa pomiaru zużycia.
+
+## Praca programisty
+
+Programiści pracują w Process Designer, który działa w przeglądarce na Workflow Center, oraz w IBM Integration Designer przy zaawansowanych modułach integracyjnych. Logikę pisze się głównie w JavaScripcie wykonywanym na serwerze, a interfejsy jako coache albo przy użyciu nowszych opcji po stronie klienta. Wspólne repozytorium ułatwia współpracę, ale nie opiera się na Gicie, więc przegląd kodu i automatyczne potoki wymagają dodatkowych narzędzi. Nowsze wersje dodają funkcje AI: Workplace Assistant dla użytkowników, zadania generatywnej AI wewnątrz procesów, asystenta tworzenia rozwiązań i serwery MCP, przez które agenci AI mogą uruchamiać procesy, sprawy i zadania oraz nimi zarządzać.
+
+<Rule>W aplikacji IBM BPM diagram to najmniejsza część pracy; o tym, jak trudne będzie przejście na inny silnik, decydują usługi, coache i integracje wokół niego.</Rule>
+
+## Licencja i ekosystem
+
+BAW jest komercyjnym produktem IBM licencjonowanym według metryk IBM opartych na mocy procesorów i wchodzi w skład uprawnień Cloud Pak for Business Automation razem z produktami do treści, przechwytywania dokumentów, decyzji i RPA. Ekosystem to ekosystem IBM: duzi integratorzy, IBM Expert Labs, forum społeczności i długa lista doświadczonych specjalistów, z których wielu pracuje z produktem od czasów Lombardi.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy BAW słabo pasuje" right="Kiedy BAW dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Nowe projekty prowadzone przez zespoły programistów, które chcą logiki procesów jako kodu we własnych repozytoriach, wdrożeń cloud-native od pierwszego dnia i swobodnego wyboru języków. Organizacje bez krajobrazu IBM, którym trudno uzasadnić licencję i model utrzymania.</p>
+  </div>
+  <div slot="better">
+    <p>Organizacje, które już używają IBM BPM albo FileNet i chcą zachować swoje aplikacje procesowe i rozwiązania do obsługi spraw, przenieść je na kontenery i dodać funkcje AI bez przepisywania. Sytuacje, w których dokumenty, obsługa spraw i procesy mają żyć w jednym wspieranym stosie IBM.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | IBM BAW 26.0 | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Pakiet BPM i obsługi spraw z własnym repozytorium i frameworkiem UI | Silnik orkiestracji procesów dla systemów budowanych samodzielnie |
+| Model | Aplikacje procesowe IBM (.twx) w notacji BPMN | BPMN, DMN i formularze jako standardowe pliki w Gicie |
+| Obsługa spraw | Case Builder na FileNet | Wzorce BPMN; brak CMMN w Camundzie 8 |
+| Logika | JavaScript na serwerze, coache, moduły integracyjne | Job workery w Javie, Node.js, Pythonie, C# i innych |
+| Środowisko | WebSphere tradycyjny albo kontenery Liberty | Klaster Zeebe, SaaS albo self-managed na Kubernetesie |
+| Licencja | Licencja IBM według mocy procesorów, uprawnienia Cloud Pak | Licencja Enterprise albo subskrypcja SaaS |
+
+Gdy zespół decyduje się przejść z BAW na Camundę, praca przebiega zwykle w tej kolejności:
+
+<Steps>
+  <ol>
+    <li>Zinwentaryzuj aplikacje procesowe i uporządkuj je według wartości biznesowej i ciężaru technicznego, licząc usługi, coache, integracje i trwające instancje, a nie diagramy.</li>
+    <li>Odtwórz diagramy procesów w BPMN dla Camundy, traktując diagramy IBM jako punkt odniesienia, i zastąp usługi w JavaScripcie job workerami we własnym języku zespołu.</li>
+    <li>Zdecyduj, jak obsłużyć zadania użytkowników: Tasklist i formularze Camundy dla prostych ekranów albo własny front-end tam, gdzie coache zawierały złożoną logikę.</li>
+    <li>Zaplanuj okres współistnienia: pozwól trwającym instancjom dokończyć się w BAW, a nowe uruchamiaj w Camundzie, bo migracja instancji między tymi platformami nie istnieje.</li>
+  </ol>
+</Steps>
+
+Decyzja rzadko zależy od samych silników. BAW ma sens, gdy organizacja jest związana z IBM i zależy jej na ciągłości; Camunda ma sens, gdy organizacja chce standardowego BPMN we własnych repozytoriach, pracy skupionej na programistach i środowiska, które skaluje się poziomo bez WebSphere.
+
+## Źródła
+
+- [What's new in IBM Business Automation Workflow 25.0.1.0, dokumentacja IBM](https://www.ibm.com/docs/en/SS8JB4_25.x/com.ibm.wbpm.workflow.main.doc/topics/cbpm_whatsnew-25.0.1.0.html)
+- [Runtime environments, dokumentacja IBM Business Automation Workflow 25.x](https://www.ibm.com/docs/SS8JB4_25.x/com.ibm.wbpm.workflow.main.doc/topics/runtime_env.html)
+- [Product release: IBM Business Automation Workflow 26.0.0.0, IBM Community, lipiec 2026](https://community.ibm.com/community/user/blogs/aliannah-muzaffar/2026/07/29/product-release-ibm-business-automation-workflow)
+- [Product update: IBM Business Automation Workflow 25.0.1.0, IBM Community, kwiecień 2026](https://community.ibm.com/community/user/blogs/aliannah-muzaffar/2026/04/29/product-update-ibm-business-automation-workflow)
+- [IBM Business Automation Workflow v18.0 combines IBM BPM and Case Manager, IBM Community, marzec 2018](https://community.ibm.com/community/user/blogs/andrew-ritchie/2018/03/27/ibm-business-automation-workflow-v180-combines-ibm)
