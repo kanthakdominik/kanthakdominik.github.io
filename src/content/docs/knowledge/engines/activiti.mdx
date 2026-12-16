@@ -1,0 +1,161 @@
+---
+title: "Activiti"
+description: "Activiti as of versions 8.8 and 9.0: the original Alfresco engine that Camunda and Flowable forked, its Spring-centred Core and Kubernetes-oriented Cloud editions, who maintains it under Hyland, and why it is rarely chosen for new projects."
+sidebar:
+  order: 4
+---
+
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Activiti is the common ancestor of Camunda 7 and Flowable. Alfresco started it in 2010 with Tom Baeyens and Joram Barrez, who had built jBPM before, and it was the first widely used open source engine written for BPMN 2.0 from the start. Camunda forked it in 2013 and the core Activiti developers forked it again in 2016 to create Flowable, and in both cases most of the community went with the fork. Activiti itself did not stop. It stayed with Alfresco, which Hyland bought in 2020, was rebuilt around a new API and a Kubernetes edition, and still releases several times a year. This page describes it as of December 2026, when the newest releases are 8.8.2 and 9.0.0.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A Java BPMN engine with a Spring Boot API (Activiti Core) and a set of microservices for Kubernetes (Activiti Cloud)' },
+  { term: 'Newest versions', value: '8.8.2 (November 2026, Java 21) and 9.0.0 (March 2026, Java 25), both on Spring Boot 3.5' },
+  { term: 'Licence', value: 'Apache 2.0; maintained by Hyland, which uses it in its Alfresco products' },
+  { term: 'Status', value: 'Maintained and released regularly, but with a small community and few adopters outside Hyland' },
+]} />
+
+The honest summary is that Activiti is alive but quiet. The repositories show commits every week, most of them from Hyland developers and automated dependency updates, and releases arrive on a steady rhythm. What is missing is the ecosystem around it: current documentation, community answers, books and consultancies. That gap, more than any technical limit, is why teams choosing an engine today rarely end up here.
+
+## Architecture
+
+Activiti changed shape with version 7, and the version numbers tell the story better than any diagram.
+
+| Line | Released | What it is | Status in 2026 |
+| --- | --- | --- | --- |
+| Activiti 5 | December 2010 onwards | The original engine: BPMN 2.0, embedded in Java applications, tables prefixed with <code>ACT_</code> | Historical; the base both forks started from |
+| Activiti 6 | May 2017 | A reworked engine with ad-hoc sub-processes, DMN and form engines | No longer developed |
+| Activiti 7 | February 2019 (7.0.0) | The engine of version 6 behind a new API (<code>ProcessRuntime</code>, <code>TaskRuntime</code>) secured by Spring Security, plus Activiti Cloud | Superseded by 8 |
+| Activiti 8 | September 2023 (8.0.0) | Java 17 and Spring Boot 3; the 8.x line reached 8.8.2 in November 2026 | Current maintained line, Java 21 |
+| Activiti 9 | March 2026 | Java 25 baseline; the development branch is already on Spring Boot 4 | Newest major version |
+
+Under the hood, Activiti Core is still the classic embedded engine. It runs in your Spring Boot application, stores its state in relational tables with the familiar <code>ACT_RE_</code>, <code>ACT_RU_</code> and <code>ACT_HI_</code> prefixes and executes service tasks in the caller's thread and transaction. Activiti Cloud splits the same engine into separate services that communicate through messages, so that each part can be deployed and scaled on Kubernetes on its own.
+
+<ArchDiagram
+  title="Activiti Cloud: the engine split into services"
+  width={800}
+  height={330}
+  groups={[{ x: 20, y: 20, w: 760, h: 200, label: 'Kubernetes cluster (Helm charts)' }]}
+  boxes={[
+    { x: 40, y: 45, w: 170, h: 70, title: 'Runtime bundle', sub: 'the engine with', sub2: 'your process models' },
+    { x: 240, y: 45, w: 150, h: 70, title: 'Message broker', sub: 'events from the', sub2: 'runtime bundle' },
+    { x: 420, y: 45, w: 160, h: 70, title: 'Query service', sub: 'read model for', sub2: 'lists and searches' },
+    { x: 600, y: 45, w: 160, h: 70, title: 'Audit service', sub: 'what happened,', sub2: 'event by event' },
+    { x: 420, y: 135, w: 160, h: 55, title: 'Notifications', sub: 'GraphQL subscriptions' },
+    { x: 40, y: 135, w: 170, h: 55, title: 'Connectors', sub: 'integration code' },
+    { x: 40, y: 260, w: 170, h: 55, title: 'Runtime database', kind: 'store' },
+    { x: 420, y: 260, w: 340, h: 55, title: 'Query and audit databases', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M210,80 H238' },
+    { d: 'M390,80 H418' },
+    { d: 'M315,115 V205 H680 V117' },
+    { d: 'M315,162 H418' },
+    { d: 'M125,117 V133', both: true },
+    { d: 'M125,222 V258' },
+    { d: 'M500,222 V258' },
+  ]}
+  badges={[[1, 40, 45], [2, 240, 45], [3, 420, 45], [4, 600, 45]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Runtime bundle', text: 'A Spring Boot service that contains the engine and a set of process definitions. Each team can own its own runtime bundle with its own database.' },
+  { n: 2, title: 'Events, not shared tables', text: 'The runtime bundle publishes every change as an event. The other services never read the engine tables directly.' },
+  { n: 3, title: 'Query service', text: 'Builds a read model from the events, so task lists and searches across runtime bundles do not load the engine.' },
+  { n: 4, title: 'Audit service', text: 'Stores the full stream of events for traceability, separate from the runtime and the query model.' },
+]} />
+
+<Compare wrong="Activiti Core" right="Activiti Cloud" kind="options">
+  <div slot="weaker">
+    <p>The engine as a library in a Spring Boot application, with the <code>ProcessRuntime</code> and <code>TaskRuntime</code> API and Spring Security deciding who may start processes and complete tasks. Simple to run: one application, one database.</p>
+  </div>
+  <div slot="better">
+    <p>The engine split into runtime bundles, query, audit and notification services that talk through a message broker, deployed with Helm charts. It scales parts independently, but it is a distributed system with several databases and a broker to operate.</p>
+  </div>
+</Compare>
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Activiti 8 and 9 | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | The executable subset for processes: tasks, gateways, events, sub-processes, call activities | Extensions in the <code>activiti:</code> namespace; a separate extension JSON file per process holds variable and mapping definitions in Activiti 7 style projects |
+| DMN | Not in Activiti Core 8 and 9 | Activiti 6 had a DMN engine; the current core modules do not include one |
+| CMMN | None | |
+| Modeller | None in open source today | Hyland's own products include modelling; older Activiti web apps are no longer developed |
+
+Because Activiti, Camunda 7 and Flowable share their roots, a simple BPMN model often moves between them with nothing more than a change of extension prefix. Anything beyond the standard, such as listeners, connectors or variable mappings, has drifted apart over the years and must be rewritten.
+
+## Running it: deployment and operations
+
+Activiti Core runs like any Spring Boot application with a relational database: add the starter, point it at PostgreSQL, MySQL or another supported database, and the engine creates its tables on start-up. Releases are published to Hyland's public Cloudsmith repository rather than to Maven Central, so a project needs an extra repository entry in its build. Activiti Cloud is deployed on Kubernetes with Helm charts, and needs a message broker and separate databases for the runtime, query and audit services.
+
+The main operational risk is not the software but the knowledge around it. The developer guide on GitBook still describes version 7 in many places, and questions on the community forum often go unanswered. A team that runs Activiti in production should expect to read the source code and the example projects to answer its own questions.
+
+## Developer experience
+
+The Activiti 7 API is the most distinctive part for a developer. Instead of the old service classes it offers two Spring beans, `ProcessRuntime` and `TaskRuntime`, that always act on behalf of the user logged in through Spring Security, and it publishes engine events as Spring application events. Service tasks are implemented as connectors: beans whose name matches the task's implementation.
+
+```java
+@Bean
+public CommandLineRunner run(ProcessRuntime processRuntime, TaskRuntime taskRuntime) {
+    return args -> {
+        securityUtil.logInAs("reviewer");             // calls are made as a Spring Security user
+
+        ProcessInstance pi = processRuntime.start(ProcessPayloadBuilder.start()
+                .withProcessDefinitionKey("categorizeProcess")
+                .withVariable("content", content)
+                .build());
+
+        taskRuntime.tasks(Pageable.of(0, 20)).getContent()
+                .forEach(task -> taskRuntime.complete(TaskPayloadBuilder.complete()
+                        .withTaskId(task.getId()).withVariable("rating", 5).build()));
+    };
+}
+```
+
+The API is tidy and secure by default, but it is also a third dialect next to Camunda 7 and Flowable, which kept the older `RuntimeService` and `TaskService` style. Knowledge from either of them helps with the engine internals and the tables, not with the code you write against Activiti today.
+
+## Licensing and ecosystem
+
+Activiti is under the Apache 2.0 licence, with no commercial edition of the engine itself. Hyland uses it inside its Alfresco products: Alfresco Process Services, the commercial successor of Activiti Enterprise released under that name in 2017, and the process automation features of its newer Alfresco cloud offering. For Hyland, Activiti is a component of a content management platform, which explains both why it is maintained steadily and why it is not marketed as a standalone engine.
+
+## When to choose it
+
+<Compare wrong="When Activiti is a poor fit" right="When Activiti can make sense" kind="options">
+  <div slot="weaker">
+    <p>A new project that needs an embedded Java BPMN engine with a healthy community, current documentation, DMN or CMMN. For that profile Flowable, Camunda 7 Enterprise, one of the Camunda 7 forks, or Camunda 8 are safer choices.</p>
+  </div>
+  <div slot="better">
+    <p>You already run Alfresco and Alfresco Process Services, and staying inside the Hyland stack matters more than the engine itself. Or you maintain an existing Activiti application and the upgrade path within Activiti is cheaper than a migration.</p>
+  </div>
+</Compare>
+
+<Rule>Activiti is not abandoned; it is a component of Hyland's content platform. Choose it when you are in that platform, not as a standalone engine.</Rule>
+
+## Compared with Camunda
+
+| Topic | Activiti 8 and 9 | Flowable 8 | Camunda 7 |
+| --- | --- | --- | --- |
+| Shared origin | The original, from 2010 | Forked from Activiti in 2016 | Forked from Activiti in 2013 |
+| Application API | <code>ProcessRuntime</code>, <code>TaskRuntime</code> with Spring Security | <code>RuntimeService</code>, <code>TaskService</code> | <code>RuntimeService</code>, <code>TaskService</code> |
+| Standards | BPMN | BPMN, CMMN, DMN, events | BPMN, DMN |
+| Distributed edition | Activiti Cloud on Kubernetes | REST server, external workers | REST server, external tasks |
+| Where artifacts are published | Hyland's Cloudsmith repository | Maven Central | Maven Central (Community up to 7.24) |
+| Community | Small, mostly Hyland | Medium | Large, now split between Camunda 7 Enterprise, the forks and Camunda 8 |
+
+Against Camunda 8 the comparison is the same as for every embedded engine: Activiti Core keeps state in a relational database and can share a transaction with your code, while Camunda 8 runs a separate cluster with job workers. Activiti Cloud sits in between, a distributed system built from an embedded engine, which is an interesting design but not one with a large user base.
+
+## Sources
+
+- [Activiti on GitHub](https://github.com/Activiti/Activiti)
+- [Activiti Cloud on GitHub](https://github.com/Activiti/activiti-cloud)
+- [Activiti developer guide, release notes 8.0.0](https://activiti.gitbook.io/activiti-7-developers-guide/releases/8.0.0)
+- [Activiti announcement, InfoQ (May 2010)](https://www.infoq.com/news/2010/05/tom_baeyens_and_alfresco_activit)
+- [Hyland completes acquisition of Alfresco (October 2020)](https://hyland.com/en/company/newsroom/hyland-completes-acquisition-of-alfresco)
