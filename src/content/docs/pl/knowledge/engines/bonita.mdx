@@ -1,0 +1,142 @@
+---
+title: "Bonita"
+description: "Bonita według stanu na wersję 2026.2: platforma BPMN ze Studio opartym na Eclipse, środowiskiem uruchomieniowym z gotowymi aplikacjami dla użytkowników i modelem danych biznesowych, jej wydania open source i subskrypcyjne, zmiana nazwy firmy na Ofelia oraz porównanie z Camundą."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Bonita to europejska odpowiedź na pytanie, na które Camunda celowo nie odpowiada: co, jeśli silnik procesów przychodzi razem ze wszystkim, co potrzebne, żeby zamienić proces w aplikację dla użytkowników końcowych? Zaczęła się w 2001 roku jako projekt badawczy w INRIA we Francji, przeszła do Groupe Bull, a od 2009 roku rozwija ją Bonitasoft, firma założona przez jej pierwotnego autora, Miguela Valdésa Faurę, i Charles'a Souillarda. W czerwcu 2026 Bonitasoft zmienił nazwę na Ofelia i postawił obok Bonity produkt z agentami AI, a samą Bonitę dalej sprzedaje i rozwija jako Bonita BPM. Ta strona opisuje Bonitę 2026.2, której najnowsza aktualizacja, 2026.2-u5, wyszła w listopadzie 2026 na silniku w wersji 11.1.5.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platformą BPMN: Studio do modelowania, silnik, gotowe aplikacje dla użytkowników i administratorów oraz narzędzia do budowy formularzy i stron' },
+  { term: 'Najnowsza wersja', value: 'Bonita 2026.2 (silnik 11.1.5, listopad 2026); wersje nazywane rokiem, dwie lub trzy rocznie' },
+  { term: 'Licencja', value: 'Silnik na LGPL 2.1, Studio na GPL 2 w wydaniu Community; wydania subskrypcyjne dodają funkcje i wsparcie' },
+  { term: 'Firma', value: 'Ofelia (dawniej Bonitasoft), Francja, około 80 pracowników, głównym rynkiem są średnie organizacje' },
+]} />
+
+W przypadku Bonity kluczowe słowo to platforma. Camunda daje programistom silnik i oczekuje, że interfejs użytkownika zbudują sami; Bonita daje zespołowi Studio, w którym proces, jego dane, formularze i integracje projektuje się razem, oraz środowisko uruchomieniowe, które podaje je użytkownikom końcowym jako aplikację. Dzięki temu Bonita jest szybsza przy aplikacjach działowych z wieloma zadaniami ludzi, a mniej naturalna dla zespołów, które chcą silnika jako biblioteki we własnych usługach.
+
+## Architektura
+
+Projekt Bonity żyje w dwóch miejscach. Programiści i analitycy pracują w Bonita Studio, aplikacji desktopowej zbudowanej na Eclipse. To, co zbudują, jest pakowane jako archiwum biznesowe (plik <code>.bar</code>) i wdrażane do Bonita Runtime, paczki z Tomcatem, która zawiera silnik, REST API i aplikacje dla użytkowników.
+
+<ArchDiagram
+  title="Bonita 2026.2: Studio, Runtime i ich dane"
+  width={800}
+  height={420}
+  groups={[{ x: 280, y: 20, w: 500, h: 280, label: 'Bonita Runtime (paczka z Tomcatem)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 220, h: 100, title: 'Bonita Studio', sub: 'BPMN, model danych biznesowych,', sub2: 'kontrakty, konektory, formularze' },
+    { x: 20, y: 185, w: 220, h: 60, title: 'UI Designer / UI Builder', sub: 'formularze, strony, aplikacje' },
+    { x: 300, y: 45, w: 220, h: 100, title: 'Silnik procesów', sub: 'wykonanie BPMN, konektory,', sub2: 'skrypty Groovy' },
+    { x: 540, y: 45, w: 220, h: 100, title: 'REST API', sub: 'używane przez aplikacje', sub2: 'i Twoich klientów' },
+    { x: 300, y: 165, w: 460, h: 75, title: 'Aplikacje użytkownika i administratora', sub: 'listy zadań i procesów, przeglądy spraw, administracja' },
+    { x: 300, y: 345, w: 220, h: 55, title: 'Baza silnika', sub: 'stan i historia', kind: 'store' },
+    { x: 540, y: 345, w: 220, h: 55, title: 'Baza danych biznesowych', sub: 'Twoje obiekty biznesowe (BDM)', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M240,95 H298', label: '.bar', lx: 252, ly: 87 },
+    { d: 'M240,215 H298' },
+    { d: 'M520,95 H538' },
+    { d: 'M410,302 V343' },
+    { d: 'M650,302 V343' },
+  ]}
+  badges={[[1, 20, 45], [2, 20, 185], [3, 300, 45], [4, 300, 165], [5, 540, 345]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Studio', text: 'Narzędzie desktopowe oparte na Eclipse, w którym razem projektuje się i testuje diagram BPMN, model danych biznesowych, kontrakty określające, jakich danych oczekuje zadanie albo start, konektory i skrypty.' },
+  { n: 2, title: 'Interfejsy', text: 'Formularze i strony buduje się w UI Designer albo, w wydaniach subskrypcyjnych, w UI Builder, kreatorze aplikacji wywodzącym się z Appsmith, który zastępuje starsze „living applications”.' },
+  { n: 3, title: 'Silnik', text: 'Silnik w Javie, który wykonuje wdrożone procesy, wywołuje konektory i wylicza skrypty Groovy oraz wyrażenia. Można go też osadzić samodzielnie, ze starterem Spring Boot.' },
+  { n: 4, title: 'Gotowe aplikacje', text: 'Środowisko uruchomieniowe udostępnia aplikację użytkownika z listami zadań i procesów oraz aplikację administratora, więc proces ma działający interfejs od pierwszego wdrożenia.' },
+  { n: 5, title: 'Model danych biznesowych', text: 'Obiekty biznesowe zdefiniowane w Studio dostają własne tabele w osobnej bazie, więc dane biznesowe nie żyją w zmiennych procesu i aplikacje mogą je odpytywać.' },
+]} />
+
+Skalowanie i wysoka dostępność to funkcje subskrypcyjne: środowisko uruchomieniowe może działać jako klaster węzłów, które koordynują się przez Hazelcast. W wydaniu Community środowisko to jeden węzeł, co wystarcza wielu aplikacjom działowym, ale wyznacza wyraźny sufit.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Bonicie 2026.2 | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Część wykonywalna, której potrzebuje większość procesów: zadania, bramki, zdarzenia, podprocesy, call activity, wiele instancji | Modelowane tylko w Studio; Bonita dodaje wokół BPMN własne pojęcia, takie jak kontrakty, aktorzy i konektory |
+| DMN | Brak | Decyzje wyraża się w warunkach, skryptach albo tabelach decyzyjnych na przepływach, które są własnym rozwiązaniem Bonity |
+| CMMN | Brak | Elastyczną pracę modeluje się podprocesami zdarzeniowymi i stronami przeglądu spraw |
+| Interfejsy | Własne rozwiązanie Bonity | Formularze, strony i aplikacje w UI Designer albo UI Builder; dostępne są konektory AI dla kilku dostawców modeli |
+
+Siłą Bonity nie jest szerokość standardów, tylko to, jak proces jest związany ze swoimi danymi i użytkownikami. Zadanie ma kontrakt, który mówi dokładnie, jakie dane przyjmuje; formularz jest generowany z tego kontraktu albo budowany pod niego; model danych biznesowych daje każdemu procesowi tę samą definicję klienta czy zamówienia. W Camundzie są to decyzje, które każdy zespół podejmuje we własnym kodzie.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+<Steps>
+
+1. **Modeluj i testuj w Studio.** Proces, model danych biznesowych, kontrakty, formularze i konektory buduje się w Studio, które ma wbudowane lokalne środowisko do testów.
+
+2. **Zbuduj archiwum biznesowe.** Studio pakuje proces z formularzami, skryptami, konektorami i konfiguracją do pliku <code>.bar</code>; model danych i aplikacje pakuje się obok.
+
+3. **Wdróż do środowiska uruchomieniowego.** Archiwum instaluje się przez aplikację administratora albo REST API w środowisku działającym jako paczka z Tomcatem albo obraz Docker, z bazą PostgreSQL albo inną obsługiwaną.
+
+4. **Skonfiguruj każde środowisko.** Parametry, mapowanie aktorów na prawdziwych użytkowników i grupy oraz ustawienia konektorów ustawia się dla każdego środowiska, więc to samo archiwum przechodzi z testów na produkcję.
+
+5. **Utrzymuj przez aplikację administratora.** Nieudane konektory, zablokowane zadania i działające sprawy obsługuje się w aplikacji administratora; monitoring i klastrowanie zależą od wydania.
+
+</Steps>
+
+Aktualizacje idą za nazwami wersji: każdy rok przynosi jedną lub więcej numerowanych wersji (2026.1, 2026.2) z aktualizacjami (2026.2-u5), a informacje o wydaniu wymieniają zmiany łamiące zgodność, na przykład ostrzejsze domyślne ustawienia bezpieczeństwa w 2026.2. Przejście z Community na wydanie subskrypcyjne jest wspieraną ścieżką, więc zespół może zacząć za darmo i zapłacić później bez przebudowy aplikacji.
+
+## Praca programisty
+
+Programiści spędzają czas w Studio, a nie w wybranym przez siebie IDE. Skrypty pisze się w Groovy, konektory w Javie, a dla logiki, której platforma nie pokrywa, można dodać własne rozszerzenia REST API. Dla zespołu Java przyzwyczajonego do Spring Boot, Gita i code review desktopowe narzędzie modelujące, którego projekty są pełne generowanych plików, może być ograniczające; dla zespołu, który chce szybko dostarczać wiele małych aplikacji procesowych, usuwa mnóstwo hydrauliki.
+
+Silnika można też użyć bez platformy. Projekt <code>bonita-engine</code> publikuje w Maven Central samodzielny silnik i starter Spring Boot, ale większość wartości Bonity leży w Studio i aplikacjach środowiska uruchomieniowego, a samodzielny silnik rzadko jest powodem wyboru Bonity.
+
+<Rule>Bonita skraca drogę od procesu do aplikacji dla użytkowników końcowych, w zamian za pracę wewnątrz jej Studio i jej środowiska uruchomieniowego, a nie we własnym stosie technologicznym.</Rule>
+
+## Licencja i ekosystem
+
+Wydanie Community jest open source: silnik na LGPL 2.1, a Studio na GPL 2. Wydania subskrypcyjne dodają klastrowanie, delegowanie zadań, UI Builder, rozbudowany monitoring, wsparcie i inne funkcje; ceny nie są publiczne. W czerwcu 2026 firma zmieniła nazwę z Bonitasoft na Ofelia, a jej nowym głównym produktem jest Ofelia Agentic, produkt AI, który orkiestruje pracę w Slacku i Microsoft Teams. Bonita BPM pozostaje w ofercie, a wydania wychodzą w zwykłym rytmie, ale kupujący powinni zauważyć, w którą stronę przesuwa się uwaga firmy.
+
+Ekosystem jest najsilniejszy we Francji i na rynkach francuskojęzycznych, z partnerami i forum społeczności, i mniejszy niż Camundy w pozostałej części Europy i w USA.
+
+## Kiedy go wybrać
+
+<Compare wrong="Bonita" right="Camunda z własnym frontendem" kind="options">
+  <div slot="weaker">
+    <p>Dział potrzebuje kilkunastu aplikacji procesowych z formularzami, listami zadań i wspólnym modelem danych, a ma więcej analityków biznesowych niż programistów Javy. Bonita szybko dostarcza działające aplikacje, a wydanie Community pozwala zacząć bez licencji.</p>
+  </div>
+  <div slot="better">
+    <p>Zespół produktowy wbudowuje procesy we własne usługi i ekrany, ze Spring Boot, Gitem, CI i dużą przepustowością. Silnik, który trzyma się z dala od interfejsu użytkownika, taki jak Camunda, Flowable czy Temporal, lepiej pasuje do takiego sposobu pracy niż platforma, która przynosi własny.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Bonita 2026.2 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Co dostajesz | Platformę: Studio, silnik, aplikacje użytkownika i administratora, kreatory formularzy | Silnik, Cockpit i Tasklist | Klaster silnika, Operate, Tasklist, Hub, konektory |
+| Narzędzie do modelowania | Bonita Studio (desktop, Eclipse) | Camunda Modeler | Camunda Modeler i Hub |
+| Dane biznesowe | Wbudowany model danych biznesowych we własnej bazie | Twoje własne tabele | Twoje własne systemy |
+| Interfejs użytkownika | Generowany i budowany w platformie | Tasklist z formularzami albo własny | Tasklist z formularzami albo własny |
+| DMN | Brak | DMN z FEEL | DMN z FEEL |
+| Klastrowanie | Wydania subskrypcyjne | Każde wydanie, wspólna baza | Wbudowane |
+| Licencja | Silnik LGPL 2.1, Studio GPL 2; subskrypcje | Community zakończona na 7.24 | Produkcja Self-Managed wymaga licencji |
+
+Bonita konkuruje z Camundą głównie w projektach, w których biznes chce aplikacji, a nie w projektach, w których programiści chcą silnika. Gdy obie są na stole, warto zapytać, kto zbuduje i będzie właścicielem interfejsu użytkownika: jeśli odpowiedź brzmi „platforma”, Bonita zasługuje na poważne rozważenie.
+
+## Źródła
+
+- [Informacje o wydaniu Bonita 2026.2](https://documentation.ofelia.com/bonita/latest/release-notes)
+- [Dokumentacja Bonita UI Builder](https://documentation.bonitasoft.com/bonita/next/applications/bonita-ui-builder)
+- [Silnik Bonita na GitHubie](https://github.com/bonitasoft/bonita-engine)
+- [Bonita Studio na GitHubie](https://github.com/bonitasoft/bonita-studio)
+- [Bonitasoft staje się Ofelią, ACCESS Newswire (czerwiec 2026)](https://www.accessnewswire.com/newsroom/fr/business-and-professional-services/bonitasoft-becomes-ofelia-the-french-agentic-ai-set-to-transform-1174410)
+- [Ofelia, o firmie](https://www.ofelia.com/about)
+- [Bonita BPM, Wikipedia](https://en.wikipedia.org/wiki/Bonita_BPM)
