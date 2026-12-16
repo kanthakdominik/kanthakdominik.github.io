@@ -1,0 +1,164 @@
+---
+title: "Conductor OSS"
+description: "Conductor OSS as of version 3.34: the orchestration engine created at Netflix and now maintained by Orkes, with workflows defined as JSON, polyglot workers, system tasks including LLM and MCP calls, and how it compares with Camunda."
+sidebar:
+  order: 21
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Conductor sits between the two worlds of this section. Like Temporal and Cadence it was built by a streaming-scale company for microservice orchestration, and like a BPMN engine it describes a process as a definition separate from the code: a JSON document listing tasks, branches, loops and waits. Netflix created it, open-sourced it in 2016, and announced on 13 December 2023 that it would stop maintaining it. The engineers who had built Conductor at Netflix had already founded Orkes, and they continued the project as Conductor OSS under the `conductor-oss` organisation on GitHub. This page describes the 3.34 line (3.34.12, December 2026); version 4.0 was in release candidates at the time of writing.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'An orchestration server that runs workflows defined as JSON and hands work to workers written in any language' },
+  { term: 'Newest version', value: '3.34.12 (December 2026) on Java 25 and Spring Boot 4.1; 4.0 in release candidates' },
+  { term: 'Licence', value: 'Apache 2.0; Orkes sells a compatible managed and enterprise edition' },
+  { term: 'Typical home', value: 'Microservice and media pipelines, API orchestration, and lately AI agent workflows' },
+]} />
+
+The decisive difference from Temporal is where the process lives. In Temporal the workflow is a function in your worker and the server only records its history. In Conductor the server owns the workflow definition and decides, step by step, which task should run next; workers only execute individual tasks and know nothing about the flow around them. That makes Conductor closer to a BPMN engine in spirit, without BPMN.
+
+## Architecture
+
+The server is a single Spring Boot application that can be scaled out, backed by a store for state and queues and, optionally, a search index.
+
+<ArchDiagram
+  title="Conductor OSS 3.34: server, storage and workers"
+  width={800}
+  height={400}
+  groups={[{ x: 240, y: 20, w: 320, h: 262, label: 'Conductor server (Spring Boot)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 175, h: 80, title: 'Your workers', sub: 'Java, Python, Go, JS,', sub2: 'C#, Ruby or Rust' },
+    { x: 20, y: 170, w: 175, h: 60, title: 'UI, CLI, clients', sub: 'start, inspect, retry' },
+    { x: 260, y: 45, w: 280, h: 60, title: 'REST and gRPC API', sub: 'definitions, executions, task polling', kind: 'inner' },
+    { x: 260, y: 125, w: 120, h: 70, title: 'Decider', sub: 'next tasks', kind: 'inner' },
+    { x: 390, y: 125, w: 150, h: 70, title: 'System tasks', sub: 'HTTP, INLINE, LLM', kind: 'inner' },
+    { x: 260, y: 205, w: 280, h: 45, title: 'Task queues and sweeper', kind: 'inner' },
+    { x: 590, y: 45, w: 190, h: 80, title: 'Event queues', sub: 'Kafka, AMQP, NATS', sub2: 'or Amazon SQS' },
+    { x: 590, y: 170, w: 190, h: 60, title: 'Search index', sub: 'Elasticsearch, OpenSearch' },
+    { x: 260, y: 320, w: 280, h: 60, title: 'State store', sub: 'Redis, Postgres, MySQL, Cassandra', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M195,80 H258', label: 'poll', lx: 203, ly: 72, both: true },
+    { d: 'M195,200 H225 V90 H258' },
+    { d: 'M560,85 H588', both: true },
+    { d: 'M560,200 H588' },
+    { d: 'M400,284 V318' },
+  ]}
+  badges={[[1, 20, 45], [2, 260, 125], [3, 390, 125], [4, 260, 205], [5, 590, 45]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Workers', text: 'Your processes poll the server for tasks of the types they handle, run them and report the output. They can be written in any of the SDK languages and scaled independently.' },
+  { n: 2, title: 'Decider', text: 'After every task completion the server evaluates the workflow definition and schedules the next tasks. The flow is computed on the server, not in the workers.' },
+  { n: 3, title: 'System tasks', text: 'Some tasks run inside the server without a worker: HTTP calls, JavaScript or Python snippets, JQ transformations, Kafka publishing, waits, and since 2026 LLM, MCP and agent tasks.' },
+  { n: 4, title: 'Queues and sweeper', text: 'Scheduled tasks sit in queues in the state store; a background sweeper re-evaluates running workflows so that timeouts and retries fire even when nothing else happens.' },
+  { n: 5, title: 'Events', text: 'Event handlers connect workflows to message brokers: a message can start a workflow or complete a waiting task, and EVENT tasks publish messages out.' },
+]} />
+
+Redis with Elasticsearch is the default combination; Postgres alone is a common simpler choice, because Conductor can keep state, queues and search in one relational database. SQLite works for local development.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Conductor OSS | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Workflows are JSON definitions; the UI draws them as a graph, but there is no BPMN import or export |
+| DMN | None | Decisions are SWITCH tasks with JavaScript expressions or worker code |
+| CMMN | None | |
+| Own definition language | JSON with about 35 task types | SIMPLE (worker), SWITCH, FORK_JOIN and JOIN, DO_WHILE, SUB_WORKFLOW, WAIT, HUMAN, HTTP, INLINE, EVENT, TERMINATE, LLM and MCP tasks |
+
+The JSON language covers most of what a BPMN process would express for service orchestration: sequences, exclusive branches, parallel branches with joins, loops, sub-processes, waits for time or signals, compensation through failure workflows. What it does not have is a notation that business people recognise, user tasks with forms and assignment, or event sub-processes and boundary events as first-class ideas. A `HUMAN` task in Conductor OSS is a gate that waits until something completes it through the API; the task list, if you need one, is yours to build.
+
+## Running it: deployment and operations
+
+A local server starts with `docker run -p 8080:8080 conductoross/conductor:latest` or the `conductor` CLI from npm, and includes the web UI. In production the server runs as several stateless instances behind a load balancer, all pointing at the same store and index. The UI shows every execution as a graph with the input, output, timing and retries of each task, and lets an operator pause, resume, retry, rerun or terminate runs, which is the closest thing in this group to Camunda's Operate.
+
+Definitions are versioned: a new version of a workflow applies to new runs, and runs in flight finish on the version they started with. Orkes offers the same engine as a managed service in its own cloud or in the customer's AWS, Azure or Google Cloud account, adding single sign-on, role-based access, audit logs and support; it states that workflows move between the two unchanged.
+
+## Developer experience
+
+A process in Conductor is a definition and a set of workers. The tabs show a small order process: a worker reserves stock, a switch sends large orders to a human approval gate, and a second worker charges the customer.
+
+<Tabs>
+<TabItem label="Workflow definition">
+
+```json
+{
+  "name": "order_process",
+  "version": 1,
+  "tasks": [
+    { "name": "reserve_stock", "taskReferenceName": "reserve", "type": "SIMPLE",
+      "inputParameters": { "items": "${workflow.input.items}" } },
+    { "name": "check_amount", "taskReferenceName": "check", "type": "SWITCH",
+      "evaluatorType": "graaljs",
+      "inputParameters": { "total": "${workflow.input.total}" },
+      "expression": "$.total > 1000 ? 'large' : 'small'",
+      "decisionCases": {
+        "large": [ { "name": "approve_order", "taskReferenceName": "approve", "type": "HUMAN" } ]
+      },
+      "defaultCase": [] },
+    { "name": "charge_customer", "taskReferenceName": "charge", "type": "SIMPLE",
+      "inputParameters": { "total": "${workflow.input.total}" } }
+  ]
+}
+```
+
+</TabItem>
+<TabItem label="What the worker sees">
+
+```text
+poll   GET  /api/tasks/poll/reserve_stock      → one task with its input
+work   your code reserves the items
+report POST /api/tasks                          → status COMPLETED and the output
+```
+
+</TabItem>
+</Tabs>
+
+Because the flow lives in JSON, changing the order of steps or adding a branch does not require a deployment of the workers, and the same workers can serve many workflows. The price is the usual one for configuration languages: expressions are strings, references like `${reserve.output.id}` are checked only at run time, and large definitions are hard to review in a pull request. The SDKs help by letting you build definitions in code and register them. The newer Conductor Agents feature goes further and compiles agent code written in Python, Java, TypeScript or C# into workflows, so every model call and tool call becomes a recorded, retryable task.
+
+<Rule>Conductor keeps the process on the server as data and the work in the workers as code: closer to a BPMN engine than to Temporal, but without BPMN.</Rule>
+
+## Licensing and ecosystem
+
+Conductor OSS is Apache 2.0, with SDKs for Java, Python, JavaScript and TypeScript, C#, Go, Ruby and Rust. Orkes leads development and community channels, so in practice the project depends on one company, as Temporal does, even though the licence is permissive and the code base has many earlier contributors from the Netflix years. The project turned strongly towards AI orchestration in 2026, with native tasks for language models, vector stores, MCP tools and agent-to-agent calls, while keeping the classic microservice features.
+
+## When to choose it
+
+<Compare wrong="When Conductor is a poor fit" right="When Conductor fits well" kind="options">
+  <div slot="weaker">
+    <p>Processes that business analysts must model, read and sign off in BPMN. Work centred on people, with task lists, forms and assignment rules. Teams that want the flow expressed in a general programming language with full type checking, which is Temporal's strength.</p>
+  </div>
+  <div slot="better">
+    <p>Orchestration of many services and APIs written in different languages, where the flow should change without redeploying workers. Teams that want a definition visible as a graph and an operator UI for every run, without adopting BPMN. AI agent pipelines that need durable, inspectable steps next to ordinary service calls.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Conductor OSS 3.34 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process definition | JSON with Conductor task types | BPMN 2.0 | BPMN 2.0 |
+| Who decides the next step | The server, from the definition | The engine, from the model | The broker, from the model |
+| Workers | Polling workers in seven languages | Java delegates or external task workers | Job workers in several languages |
+| People | HUMAN gate, no task list | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | SWITCH with JavaScript, or code | DMN with FEEL | DMN with FEEL |
+| Operations | UI with graph per run, retry and rerun | Cockpit | Operate |
+| Licence | Apache 2.0; Orkes for enterprise | Community Edition ended with 7.24 | Enterprise licence for production |
+
+Of the engines in this group, Conductor is the easiest to explain to a Camunda team: a server holds the process definition, external workers fetch tasks, and an operator UI shows each instance on a graph. The gap is the standard. A Conductor definition is readable to developers, but it is not a BPMN model that a business analyst, an auditor and three different tools all understand, and it has no user-task layer. Where those things matter, Camunda wins; where the process is a pure service flow and polyglot workers matter more, Conductor is a serious alternative.
+
+## Sources
+
+- [Conductor OSS on GitHub](https://github.com/conductor-oss/conductor)
+- [Conductor OSS documentation](https://docs.conductor-oss.org)
+- [Orkes forks Conductor as Netflix abandons the open source project, TechCrunch, December 2023](https://techcrunch.com/2023/12/13/orkes-forks-conductor-as-netflix-abandons-the-open-source-project/)
+- [Orkes to maintain Conductor project as Netflix steps back, The New Stack](https://thenewstack.io/orkes-to-maintain-conductor-project-as-netflix-steps-back/)
+- [Announcing the Conductor community repository, Orkes blog](https://orkes.io/blog/announcing-conductor-community-repository)
