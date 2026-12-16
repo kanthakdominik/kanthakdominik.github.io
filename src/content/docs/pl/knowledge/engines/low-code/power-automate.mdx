@@ -1,0 +1,82 @@
+---
+title: "Microsoft Power Automate"
+description: "Microsoft Power Automate z perspektywy Camundy: przepływy w chmurze, przepływy desktopowe (RPA) i eksploracja procesów w Microsoft 365 i Power Platform, limit 30 dni na przebieg, licencje oraz to, gdzie uzupełnia silnik BPMN, a gdzie z nim konkuruje."
+sidebar:
+  order: 43
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Power Automate to usługa automatyzacji Microsoftu dla użytkowników biznesowych i działów IT, część Power Platform obok Power Apps, Power BI i Copilot Studio. Zaczęła w 2016 roku jako Microsoft Flow, a dziś jest obecna niemal w każdej firmie korzystającej z Microsoft 365, często bez niczyjej świadomej decyzji o jej wprowadzeniu. Dla zespołu Camundy ma znaczenie na dwa sposoby: jako narzędzie, w którym działy już zautomatyzowały wiele drobnych procesów, i jako alternatywa, którą wymienia kierownictwo, pytając, po co w ogóle osobny silnik procesów. Ta strona porównuje oba narzędzia właśnie z tej perspektywy.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Usługa automatyzacji w chmurze: przepływy w chmurze wyzwalane zdarzeniami, przepływy desktopowe (RPA), zatwierdzenia i eksploracja procesów' },
+  { term: 'Wersje', value: 'Stale aktualizowana usługa SaaS; nowe funkcje przychodzą w falach wydań Power Platform dwa razy w roku' },
+  { term: 'Licencja', value: 'Częściowo w Microsoft 365; Premium 15 USD za użytkownika miesięcznie, Process 150 USD za bota miesięcznie (ceny katalogowe, jesień 2026)' },
+  { term: 'Typowe miejsce', value: 'Automatyzacje działowe wokół Outlooka, Teams, SharePointa, Excela i Dataverse; RPA dla starszych aplikacji desktopowych' },
+]} />
+
+## Architektura
+
+Power Automate składa się z trzech głównych części. Przepływy w chmurze (cloud flows) to ciągi złożone z wyzwalacza i akcji, które działają w chmurze Microsoftu i wywołują usługi przez konektory, a tych jest ponad tysiąc. Przepływy desktopowe (desktop flows) to skrypty RPA tworzone w Power Automate for desktop, które klikają w aplikacjach Windows i webowych, z udziałem użytkownika (attended) albo na maszynie bez niego (unattended). Eksploracja procesów (process mining) analizuje dzienniki zdarzeń z innych systemów i z pulpitu użytkownika, pokazując, jak procesy przebiegają naprawdę. Dane są w Dataverse albo w podłączonych systemach, a całość jest zarządzana przez środowiska Power Platform i zasady ochrony przed utratą danych (DLP).
+
+Technicznie przepływy w chmurze działają na tym samym środowisku wykonawczym co Azure Logic Apps, dlatego oba produkty tak bardzo się przypominają; różnią się odbiorcą, licencją i otoczeniem.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Power Automate | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Brak; przepływy buduje się w projektancie jako pionową listę kroków z warunkami, pętlami i gałęziami równoległymi | Nie ma diagramu do wymiany; logikę przenosi się ręcznie w obie strony |
+| DMN | Brak; decyzje to warunki w przepływie albo reguły biznesowe w Dataverse | Logika decyzyjna jest rozproszona po przepływach i trzeba ją najpierw zebrać |
+| CMMN | Brak | Pracę w stylu obsługi spraw buduje się zwykle w Power Apps i Dataverse |
+
+Przepływ w chmurze dobrze radzi sobie z zasadą „gdy to się stanie, zrób tamto”: przychodzi nowy e-mail, w SharePoincie pojawia się plik, w Teams trzeba coś zatwierdzić. Nie jest natomiast modelem całego procesu biznesowego od początku do końca. Większe procesy zamieniają się więc w sieć przepływów wywołujących się nawzajem, bez jednego obrazu całości.
+
+<Rule>Standardowy przebieg przepływu w chmurze trwa najwyżej 30 dni; proces, który czeka dłużej, na przykład na podpis umowy albo termin regulacyjny, wymaga innego projektu albo innego silnika.</Rule>
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Przepływów w chmurze nie trzeba instalować; uruchamia je Microsoft, a administratorzy zarządzają środowiskami, konektorami, zasadami i pojemnością w centrum administracyjnym Power Platform. Przepływy desktopowe potrzebują maszyn z Windows, własnych albo udostępnianych przez Microsoft w planie Hosted Process. Monitorowanie odbywa się per przepływ, przez historię przebiegów i analitykę, a rozwiązania przenosi się między środowiskami deweloperskim, testowym i produkcyjnym przez potoki Power Platform albo narzędzia Azure DevOps i GitHub. Przepustowość ograniczają limity żądań przypisane do licencji, co ma znaczenie przy integracjach o dużym wolumenie.
+
+## Praca programisty
+
+Power Automate jest projektowany przede wszystkim dla programistów obywatelskich (citizen developers): projektant w przeglądarce, szablony i Copilot, który tworzy i zmienia przepływy na podstawie opisu w języku naturalnym. Zawodowi programiści korzystają z rozwiązań (solutions), zmiennych środowiskowych, własnych konektorów i kontroli wersji wyeksportowanych plików rozwiązań, ale kodu piszą niewiele; wyrażenia zapisuje się w języku Workflow Definition Language, tym samym co w Logic Apps. Testy są głównie ręczne, a przegląd zmian w wyeksportowanym JSON-ie jest niewygodny.
+
+## Licencja i ekosystem
+
+Licencje Microsoft 365 obejmują przepływy w chmurze ze standardowymi konektorami do danych Microsoft 365. Konektory premium, RPA z udziałem użytkownika, eksploracja procesów i zadań oraz Dataverse wymagają Power Automate Premium; RPA bez udziału użytkownika wymaga licencji Process albo Hosted Process na każdego bota; pełna pojemność Process Mining to dodatek na poziomie dzierżawy. Funkcje AI coraz częściej korzystają z kredytów Copilot Studio. Ekosystem jest ogromny: partnerzy Microsoftu, duża społeczność i szablony do niemal każdego scenariusza w Microsoft 365.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Power Automate słabo pasuje" right="Kiedy Power Automate dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Kluczowe procesy biznesowe, które obejmują wiele systemów i zespołów, potrzebują wspólnego modelu BPMN, trwają tygodniami lub miesiącami albo muszą obsługiwać duże wolumeny pod ścisłym monitoringiem. Orkiestracja mikrousług budowanych przez zespoły programistów.</p>
+  </div>
+  <div slot="better">
+    <p>Automatyzacja osobista i działowa w Microsoft 365: zatwierdzenia, powiadomienia, obsługa dokumentów, zadania w Excelu i SharePoincie. RPA dla aplikacji bez API i szybka eksploracja procesów w firmie opartej na Microsofcie.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Power Automate | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Automatyzacja wyzwalana zdarzeniami i RPA dla użytkowników biznesowych | Silnik orkiestracji procesów od początku do końca |
+| Model | Lista kroków w projektancie, zapisana jako JSON | BPMN, DMN i formularze jako standardowe pliki |
+| Długotrwałe procesy | Standardowe przebiegi ograniczone do 30 dni | Instancje mogą czekać miesiącami lub latami |
+| RPA | Wbudowane (przepływy desktopowe) | Camunda RPA worker albo zewnętrzne narzędzia RPA |
+| Użytkownicy | Zatwierdzenia w Outlooku i Teams | Tasklist, formularze albo własny front-end |
+| Utrzymanie | Wyłącznie SaaS Microsoftu | SaaS albo self-managed |
+| Licencja | Microsoft 365, per użytkownik i per bot | Licencja Enterprise albo subskrypcja SaaS |
+
+Oba narzędzia rzadziej są prawdziwymi konkurentami, niż się na początku wydaje. Częstym i rozsądnym wzorcem jest pozostawienie Camundzie orkiestracji całego procesu i użycie Power Automate na jego brzegach: przepływ wysyła zatwierdzenie do Teams, uruchamia przepływ desktopowy dla starej aplikacji albo reaguje na plik w SharePoincie, a wynik zgłasza procesowi przez REST API Camundy albo konektor. Problemy zaczynają się, gdy krytyczny proces zbudowano w całości z połączonych przepływów; wtedy nie ma jednego modelu ani historii całej sprawy, a limit 30 dni prędzej czy później staje się ograniczeniem projektowym.
+
+## Źródła
+
+- [Power Automate pricing, Microsoft](https://www.microsoft.com/en-us/power-platform/products/power-automate/pricing/)
+- [Understand limits, wytyczne Power Automate, Microsoft Learn](https://learn.microsoft.com/en-us/power-automate/guidance/coding-guidelines/understand-limits)
+- [Pytanie o limit czasu życia przepływu, Microsoft Q&A, czerwiec 2026](https://learn.microsoft.com/en-us/answers/questions/5920605/power-automate-workflow-lifetime-limit-increasing)

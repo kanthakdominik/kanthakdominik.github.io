@@ -1,0 +1,82 @@
+---
+title: "Microsoft Power Automate"
+description: "Microsoft Power Automate from a Camunda point of view: cloud flows, desktop flows for RPA and process mining inside Microsoft 365 and the Power Platform, its 30-day run limit, licensing, and where it complements or competes with a BPMN engine."
+sidebar:
+  order: 43
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Power Automate is Microsoft's automation service for business users and IT, part of the Power Platform together with Power Apps, Power BI and Copilot Studio. It started in 2016 as Microsoft Flow and is now present in almost every company that uses Microsoft 365, often without anyone deciding to introduce it. For a Camunda team it matters in two ways: as the tool in which departments have already automated many small processes, and as the alternative that management mentions when it asks why a separate process engine is needed at all. This page compares the two on that basis.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A cloud automation service: event-driven cloud flows, desktop flows (RPA), approvals and process mining' },
+  { term: 'Versions', value: 'A continuously updated SaaS service; features arrive in Power Platform release waves twice a year' },
+  { term: 'Licence', value: 'Included in part in Microsoft 365; Premium $15 per user per month, Process $150 per bot per month (list prices, autumn 2026)' },
+  { term: 'Typical home', value: 'Department automations around Outlook, Teams, SharePoint, Excel and Dataverse; RPA for legacy desktop applications' },
+]} />
+
+## Architecture
+
+Power Automate has three main parts. Cloud flows are sequences of a trigger and actions that run in Microsoft's cloud and call services through connectors, of which there are more than a thousand. Desktop flows are RPA scripts built in Power Automate for desktop that click through Windows and web applications, either with a user present (attended) or on a machine without one (unattended). Process mining analyses event logs from other systems and from the user's desktop to show how processes really run. Data lives in Dataverse or in the connected systems, and everything is governed through Power Platform environments and data loss prevention policies.
+
+Technically, cloud flows run on the same workflow runtime as Azure Logic Apps, which is why the two look so similar; the difference lies in the audience, the licence and the surroundings.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Power Automate | What it means for a Camunda team |
+| --- | --- | --- |
+| BPMN 2.0 | None; flows are built in the flow designer as a vertical list of steps with conditions, loops and parallel branches | There is no diagram to exchange; logic is rebuilt by hand in either direction |
+| DMN | None; decisions are conditions in a flow or business rules in Dataverse | Decision logic is scattered across flows and has to be collected first |
+| CMMN | None | Case-like work is usually built with Power Apps and Dataverse |
+
+A cloud flow is good at "when this happens, do that": a new email arrives, a file lands in SharePoint, an approval is requested in Teams. It is not a model of an end-to-end business process. Larger processes therefore tend to become a web of flows that trigger each other, with no single picture of the whole.
+
+<Rule>A standard cloud flow run lasts at most 30 days; any process that waits longer, for example for a contract signature or a regulatory deadline, needs a different design or a different engine.</Rule>
+
+## Running it: deployment and operations
+
+There is nothing to install for cloud flows; Microsoft runs them, and administrators manage environments, connectors, policies and capacity in the Power Platform admin centre. Desktop flows need Windows machines, either the customer's own or Microsoft-hosted ones in the Hosted Process plan. Monitoring is per flow, with run history and analytics, and solutions move between development, test and production environments through Power Platform pipelines or Azure DevOps and GitHub tooling. Throughput is limited by request quotas per licence, which matters for high-volume integration.
+
+## Developer experience
+
+Power Automate is designed for citizen developers first: a browser designer, templates and Copilot, which can create and change flows from a description in natural language. Professional developers use solutions, environment variables, custom connectors and source control of exported solution files, but they write little code; expressions are written in the Workflow Definition Language that Logic Apps also uses. Testing is mostly manual, and reviewing changes in exported JSON is awkward.
+
+## Licensing and ecosystem
+
+Microsoft 365 licences include cloud flows with standard connectors for Microsoft 365 data. Premium connectors, attended RPA, process and task mining and Dataverse need Power Automate Premium; unattended RPA needs Process or Hosted Process licences per bot; the full Process Mining capacity is a tenant add-on. AI features increasingly draw on Copilot Studio credits. The ecosystem is huge: Microsoft partners, a large community and templates for almost every Microsoft 365 scenario.
+
+## When to choose it
+
+<Compare wrong="When Power Automate is a poor fit" right="When Power Automate fits well" kind="options">
+  <div slot="weaker">
+    <p>Core business processes that span many systems and teams, need a shared BPMN model, run for weeks or months, or must handle high volumes with strict monitoring. Orchestration of microservices built by engineering teams.</p>
+  </div>
+  <div slot="better">
+    <p>Personal and departmental automation inside Microsoft 365: approvals, notifications, document handling, Excel and SharePoint tasks. RPA for applications without an API, and quick process mining in a Microsoft-centred company.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Power Automate | Camunda 8 |
+| --- | --- | --- |
+| Approach | Event-driven automation and RPA for business users | Process orchestration engine for end-to-end processes |
+| Model | Step list in the flow designer, stored as JSON | BPMN, DMN and forms as standard files |
+| Long-running processes | Standard runs limited to 30 days | Instances can wait for months or years |
+| RPA | Built in (desktop flows) | Camunda RPA worker or external RPA tools |
+| Users | Approvals in Outlook and Teams | Tasklist, forms or your own front end |
+| Operations | Microsoft SaaS only | SaaS or self-managed |
+| Licence | Microsoft 365, per user and per bot | Enterprise licence or SaaS subscription |
+
+The two tools are less often real competitors than they first appear. A common and sensible pattern is to let Camunda orchestrate the end-to-end process and to use Power Automate at the edges: a flow sends an approval to Teams, starts a desktop flow for an old application, or reacts to a file in SharePoint, and reports back to the process through Camunda's REST API or a connector. Problems appear when a critical process is built entirely from chained flows; then there is no single model, no history across the whole case, and the 30-day limit eventually becomes a design constraint.
+
+## Sources
+
+- [Power Automate pricing, Microsoft](https://www.microsoft.com/en-us/power-platform/products/power-automate/pricing/)
+- [Understand limits, Power Automate coding guidelines, Microsoft Learn](https://learn.microsoft.com/en-us/power-automate/guidance/coding-guidelines/understand-limits)
+- [Power Automate workflow lifetime limit question, Microsoft Q&A, June 2026](https://learn.microsoft.com/en-us/answers/questions/5920605/power-automate-workflow-lifetime-limit-increasing)
