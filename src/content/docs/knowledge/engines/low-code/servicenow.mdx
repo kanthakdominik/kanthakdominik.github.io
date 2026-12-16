@@ -1,0 +1,79 @@
+---
+title: "ServiceNow"
+description: "ServiceNow from a Camunda point of view: workflows on the ServiceNow AI Platform with Workflow Studio, playbooks, Integration Hub and AI agents, release Brazil (November 2026), and how it divides work with a BPMN engine in large enterprises."
+sidebar:
+  order: 45
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+ServiceNow began as an IT service management product and grew into a platform on which large companies run IT, HR, customer service, security and many other internal workflows. It now calls itself the ServiceNow AI Platform. It is not a process engine in the BPMN sense, but in many enterprises it is where requests, approvals and tickets live, so a Camunda team often has to decide which processes belong in ServiceNow and which in Camunda, and how the two talk to each other. This page describes the platform as of the Brazil release, generally available since 5 November 2026.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A SaaS platform for enterprise workflows: IT, HR, customer service, security, with its own low-code tools and AI agents' },
+  { term: 'Newest release', value: 'Brazil, general availability 5 November 2026, after Australia; two family releases a year, named alphabetically after places' },
+  { term: 'Licence', value: 'Commercial subscription per product and user role, with additional packs for integration and AI' },
+  { term: 'Typical home', value: 'Large enterprises that use ServiceNow for ITSM and extend it to employee and customer workflows' },
+]} />
+
+## Architecture
+
+Everything in ServiceNow runs on one platform with one data model: tables for incidents, requests, cases, configuration items, users and anything a customer adds. Each customer gets instances operated by ServiceNow. Workflows are built on top of these tables. Workflow Studio, formerly Flow Designer, is where flows, subflows and actions are created; playbooks, the successor of Process Automation Designer, guide agents and users through multi-step work such as onboarding; Integration Hub adds spokes, the ready-made connectors to external systems. Business rules and client scripts in JavaScript remain available for lower-level logic, and AI Agent Studio adds agents that can act on records and call flows.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in ServiceNow | What it means for a Camunda team |
+| --- | --- | --- |
+| BPMN 2.0 | None; flows are built in Workflow Studio as trigger and actions, playbooks as lanes of stages and activities | Processes are rebuilt by hand; a BPMN model can serve as the specification |
+| DMN | Decision tables in Decision Builder, ServiceNow's own format | Rules can be moved conceptually but not exchanged as files |
+| CMMN | None, although playbooks and the case tables cover similar ground | Case-like work is natural in ServiceNow because records and tasks are its core |
+
+The platform is strongest where work is centred on a record: a ticket, a request or a case that moves through states, collects tasks and approvals, and stays visible to its owners. It is weaker at orchestrating many external systems in a long, technical sequence, which is where an orchestration engine like Camunda is stronger.
+
+## Running it: deployment and operations
+
+ServiceNow runs its instances as SaaS in its own data centres and on public clouds; customers do not operate infrastructure. They do operate upgrades: two family releases a year, and customers are expected to stay on a supported release, so every year some regression testing of customisations is needed. Changes move between instances as update sets or application repositories, and ATF, the Automated Test Framework, tests flows and forms. The release cycle rewards configuration and punishes heavy customisation.
+
+## Developer experience
+
+Most workflow work is low-code in Workflow Studio, App Engine Studio and the playbook designer, with JavaScript for scripts and custom actions. ServiceNow also offers a source-control integration for scoped applications and an SDK for building apps outside the browser. Recent releases put AI front and centre: Now Assist and the Build Agent generate flows, scripts and apps; the Brazil release adds MCP servers for several products, MCP-enabled playbooks and a redesigned AI Agent Studio.
+
+<Rule>In ServiceNow, every workflow starts and ends with a record; if the process cannot be expressed as a record moving through states, it probably belongs in another tool.</Rule>
+
+## Licensing and ecosystem
+
+ServiceNow is sold as subscriptions per product line (ITSM, HRSD, CSM and others) and per user role, with platform licences for custom apps and extra packs for Integration Hub transactions and AI. It is among the more expensive platforms in the market, and the cost of extra roles often drives architectural decisions. The ecosystem is large and enterprise-focused: big system integrators, a store of certified apps, a broad partner network and a well-developed certification programme.
+
+## When to choose it
+
+<Compare wrong="When ServiceNow is a poor fit" right="When ServiceNow fits well" kind="options">
+  <div slot="weaker">
+    <p>Core business processes outside IT and HR that integrate many back-end systems at high volume, such as order handling, claims processing or loan origination. Processes that must be modelled in BPMN, versioned in Git or run outside a SaaS platform.</p>
+  </div>
+  <div slot="better">
+    <p>Internal service workflows on records: IT and HR requests, approvals, onboarding, incident and change processes, employee and customer service. Organisations that already run ServiceNow and want one place for requests and tasks.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | ServiceNow (Brazil) | Camunda 8 |
+| --- | --- | --- |
+| Approach | Record-centred enterprise workflow platform | Process orchestration engine across systems |
+| Model | Flows, playbooks and decision tables in ServiceNow format | BPMN, DMN and forms as standard files |
+| Users | Portals, agent workspaces, mobile app | Tasklist, forms or your own front end |
+| Integrations | Integration Hub spokes, REST, MCP servers | Connectors, job workers in many languages |
+| Operations | SaaS only, two upgrades a year | SaaS or self-managed |
+| Licence | Subscription per product and role | Enterprise licence or SaaS subscription |
+
+In companies that use both, a clear split works best. ServiceNow owns the request, the ticket and the approval that people see; Camunda owns the technical orchestration behind it, such as provisioning an account in five systems with retries, compensation and timeouts. Integration usually goes in both directions: a ServiceNow flow starts a Camunda process through the REST API, and Camunda updates the ServiceNow record through its REST API or a connector when the process advances. Problems appear when one tool is forced into the other's role, for example when long technical orchestrations are built from ServiceNow scripts, or when Camunda is used to recreate a ticketing system.
+
+## Sources
+
+- [Kickstart your ServiceNow Brazil release guide, ServiceNow Community, 2026](https://www.servicenow.com/community/upgrades-and-patching-blogs/blog-1-kickstart-your-servicenow-brazil-release-guide/ba-p/3617254)
+- [Workflow Studio release notes, ServiceNow documentation](https://www.servicenow.com/docs/r/pt-BR/release-notes/flow-designer-rn.html)
+- [Highlights for all Australia features and products, ServiceNow documentation](https://www.servicenow.com/docs/r/8_SIK58xmFJIEc2bL5YTYg/KvIpCJDZU4NlD7mbrnwMPQ)

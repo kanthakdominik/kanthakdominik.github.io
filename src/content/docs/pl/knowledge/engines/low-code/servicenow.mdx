@@ -1,0 +1,79 @@
+---
+title: "ServiceNow"
+description: "ServiceNow z perspektywy Camundy: przepływy na ServiceNow AI Platform z Workflow Studio, playbookami, Integration Hub i agentami AI, wydanie Brazil (listopad 2026) oraz podział pracy z silnikiem BPMN w dużych firmach."
+sidebar:
+  order: 45
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+ServiceNow zaczynał jako produkt do zarządzania usługami IT i wyrósł na platformę, na której duże firmy prowadzą przepływy pracy w IT, HR, obsłudze klienta, bezpieczeństwie i wielu innych obszarach wewnętrznych. Dziś nazywa się ServiceNow AI Platform. Nie jest silnikiem procesów w rozumieniu BPMN, ale w wielu przedsiębiorstwach to właśnie w nim żyją wnioski, zatwierdzenia i zgłoszenia, więc zespół Camundy często musi zdecydować, które procesy należą do ServiceNow, a które do Camundy, i jak oba systemy mają się ze sobą komunikować. Strona opisuje platformę w wydaniu Brazil, ogólnie dostępnym od 5 listopada 2026 roku.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platforma SaaS dla przepływów pracy w przedsiębiorstwie: IT, HR, obsługa klienta, bezpieczeństwo, z własnymi narzędziami low-code i agentami AI' },
+  { term: 'Najnowsze wydanie', value: 'Brazil, ogólna dostępność 5 listopada 2026, po Australia; dwa wydania rodzinne rocznie, nazwane alfabetycznie od miejsc' },
+  { term: 'Licencja', value: 'Komercyjna subskrypcja per produkt i rola użytkownika, z dodatkowymi pakietami na integracje i AI' },
+  { term: 'Typowe miejsce', value: 'Duże firmy, które używają ServiceNow do ITSM i rozszerzają go na przepływy pracowników i klientów' },
+]} />
+
+## Architektura
+
+Wszystko w ServiceNow działa na jednej platformie z jednym modelem danych: tabelami incydentów, wniosków, spraw, elementów konfiguracji, użytkowników i wszystkiego, co doda klient. Każdy klient dostaje instancje utrzymywane przez ServiceNow. Przepływy buduje się na tych tabelach. Workflow Studio, wcześniej Flow Designer, służy do tworzenia przepływów, podprzepływów i akcji; playbooki, następca Process Automation Designer, prowadzą agentów i użytkowników przez wieloetapową pracę, taką jak wdrożenie nowego pracownika; Integration Hub dodaje spoke'i, czyli gotowe konektory do systemów zewnętrznych. Reguły biznesowe i skrypty klienckie w JavaScripcie wciąż służą do logiki niższego poziomu, a AI Agent Studio dodaje agentów, którzy mogą działać na rekordach i wywoływać przepływy.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w ServiceNow | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Brak; przepływy buduje się w Workflow Studio jako wyzwalacz i akcje, playbooki jako tory etapów i czynności | Procesy przenosi się ręcznie; model BPMN może służyć jako specyfikacja |
+| DMN | Tabele decyzyjne w Decision Builder, we własnym formacie ServiceNow | Reguły można przenieść koncepcyjnie, ale nie wymienić jako plików |
+| CMMN | Brak, choć playbooki i tabele spraw obejmują podobny obszar | Praca w stylu obsługi spraw jest w ServiceNow naturalna, bo rekordy i zadania są jego rdzeniem |
+
+Platforma jest najmocniejsza tam, gdzie praca skupia się na rekordzie: zgłoszeniu, wniosku albo sprawie, które przechodzą przez stany, zbierają zadania i zatwierdzenia i pozostają widoczne dla swoich właścicieli. Słabiej radzi sobie z orkiestracją wielu systemów zewnętrznych w długiej, technicznej sekwencji, gdzie mocniejszy jest silnik orkiestracji taki jak Camunda.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+ServiceNow uruchamia swoje instancje jako SaaS we własnych centrach danych i w chmurach publicznych; klienci nie utrzymują infrastruktury. Utrzymują natomiast aktualizacje: dwa wydania rodzinne rocznie, a od klientów oczekuje się pozostawania na wspieranym wydaniu, więc co roku trzeba przeprowadzić testy regresji własnych dostosowań. Zmiany przenosi się między instancjami jako update sety albo przez repozytorium aplikacji, a ATF (Automated Test Framework) testuje przepływy i formularze. Cykl wydań nagradza konfigurację i karze ciężkie dostosowania.
+
+## Praca programisty
+
+Większość pracy nad przepływami to low-code w Workflow Studio, App Engine Studio i projektancie playbooków, z JavaScriptem w skryptach i własnych akcjach. ServiceNow oferuje też integrację z kontrolą wersji dla aplikacji w zakresach (scoped apps) i SDK do budowania aplikacji poza przeglądarką. Najnowsze wydania stawiają AI na pierwszym planie: Now Assist i Build Agent generują przepływy, skrypty i aplikacje, a wydanie Brazil dodaje serwery MCP dla kilku produktów, playbooki obsługujące MCP i przebudowane AI Agent Studio.
+
+<Rule>W ServiceNow każdy przepływ zaczyna się i kończy na rekordzie; jeśli procesu nie da się wyrazić jako rekordu przechodzącego przez stany, prawdopodobnie należy do innego narzędzia.</Rule>
+
+## Licencja i ekosystem
+
+ServiceNow sprzedaje subskrypcje per linia produktów (ITSM, HRSD, CSM i inne) i per rola użytkownika, z licencjami platformowymi na własne aplikacje i dodatkowymi pakietami na transakcje Integration Hub i AI. Należy do droższych platform na rynku, a koszt dodatkowych ról często wpływa na decyzje architektoniczne. Ekosystem jest duży i nastawiony na przedsiębiorstwa: wielcy integratorzy, sklep z certyfikowanymi aplikacjami, szeroka sieć partnerów i rozbudowany program certyfikacji.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy ServiceNow słabo pasuje" right="Kiedy ServiceNow dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Kluczowe procesy biznesowe poza IT i HR, które integrują wiele systemów zaplecza przy dużym wolumenie, jak obsługa zamówień, likwidacja szkód czy udzielanie kredytów. Procesy, które muszą być modelowane w BPMN, wersjonowane w Gicie albo działać poza platformą SaaS.</p>
+  </div>
+  <div slot="better">
+    <p>Wewnętrzne przepływy usługowe na rekordach: wnioski IT i HR, zatwierdzenia, wdrażanie pracowników, procesy incydentów i zmian, obsługa pracowników i klientów. Organizacje, które już używają ServiceNow i chcą mieć jedno miejsce na wnioski i zadania.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | ServiceNow (Brazil) | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Platforma przepływów pracy skupiona na rekordach | Silnik orkiestracji procesów między systemami |
+| Model | Przepływy, playbooki i tabele decyzyjne w formacie ServiceNow | BPMN, DMN i formularze jako standardowe pliki |
+| Użytkownicy | Portale, przestrzenie robocze agentów, aplikacja mobilna | Tasklist, formularze albo własny front-end |
+| Integracje | Spoke'i Integration Hub, REST, serwery MCP | Konektory, job workery w wielu językach |
+| Utrzymanie | Wyłącznie SaaS, dwie aktualizacje rocznie | SaaS albo self-managed |
+| Licencja | Subskrypcja per produkt i rola | Licencja Enterprise albo subskrypcja SaaS |
+
+W firmach, które używają obu narzędzi, najlepiej sprawdza się wyraźny podział. ServiceNow odpowiada za wniosek, zgłoszenie i zatwierdzenie, które widzą ludzie; Camunda za techniczną orkiestrację za nimi, na przykład założenie konta w pięciu systemach z ponowieniami, kompensacją i limitami czasu. Integracja zwykle działa w obie strony: przepływ ServiceNow uruchamia proces Camundy przez REST API, a Camunda aktualizuje rekord w ServiceNow przez jego REST API albo konektor, gdy proces posuwa się naprzód. Problemy pojawiają się, gdy jedno narzędzie wciska się w rolę drugiego, na przykład gdy długie orkiestracje techniczne buduje się ze skryptów ServiceNow albo gdy Camundą odtwarza się system zgłoszeń.
+
+## Źródła
+
+- [Kickstart your ServiceNow Brazil release guide, ServiceNow Community, 2026](https://www.servicenow.com/community/upgrades-and-patching-blogs/blog-1-kickstart-your-servicenow-brazil-release-guide/ba-p/3617254)
+- [Workflow Studio release notes, dokumentacja ServiceNow](https://www.servicenow.com/docs/r/pt-BR/release-notes/flow-designer-rn.html)
+- [Highlights for all Australia features and products, dokumentacja ServiceNow](https://www.servicenow.com/docs/r/8_SIK58xmFJIEc2bL5YTYg/KvIpCJDZU4NlD7mbrnwMPQ)
