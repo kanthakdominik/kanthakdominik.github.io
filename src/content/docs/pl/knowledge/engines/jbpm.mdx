@@ -1,0 +1,203 @@
+---
+title: "jBPM i Apache KIE"
+description: "jBPM według stanu na Apache KIE 10.2: droga od jBPM z JBossa i środowiska jBPM 7 do Kogito, procesy kompilowane do usług Quarkus lub Spring Boot, Drools i DMN obok procesów, status inkubatora i produkty IBM oraz porównanie z Camundą."
+sidebar:
+  order: 3
+  label: "jBPM / Apache KIE"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+import Timeline from '../../../../../components/Timeline.astro';
+
+jBPM to najstarszy wciąż rozwijany silnik procesów open source w świecie Javy, a jego nazwa obejmuje dziś dwa całkiem różne produkty. Pierwszy to jBPM 7, klasyczny układ z centralnym serwerem wykonawczym i webowym środowiskiem pracy, który zakończył się wersją 7.74.1.Final w lipcu 2023 i nadal działa w wielu firmach. Drugi to jBPM jako część Kogito, przebudowany pod usługi cloud-native: każdy proces jest kompilowany do aplikacji Quarkus albo Spring Boot w czasie budowania i dostaje własne REST API. Od stycznia 2023 cała rodzina, czyli jBPM razem z silnikiem reguł Drools i Kogito, jest rozwijana w Apache Software Foundation jako Apache KIE, wciąż w inkubatorze. Ta strona opisuje Apache KIE 10.2.0 (kwiecień 2026) i wyjaśnia, gdzie mieści się jBPM 7.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Silnikiem BPMN (jBPM) i silnikiem reguł i decyzji (Drools), dostarczanymi jako usługi Kogito na Quarkusie albo Spring Boot' },
+  { term: 'Najnowsza wersja', value: 'Apache KIE 10.2.0, kwiecień 2026: Quarkus 3.27, Spring Boot 3.5, Java 17 albo 21' },
+  { term: 'Licencja', value: 'Apache 2.0; wsparcie komercyjne od IBM jako Business Automation Manager Open Editions' },
+  { term: 'Status', value: 'W inkubatorze Apache Software Foundation od stycznia 2023, w przygotowaniu do wyjścia z niego' },
+]} />
+
+Dwie rzeczy odróżniają jBPM od każdego innego silnika w tej sekcji. Stoi obok Droolsa, jednego z najbardziej rozbudowanych dostępnych silników reguł, i obok silnika DMN z Droolsa, który bardzo kompletnie implementuje DMN i FEEL. A pokolenie Kogito odwraca zwykły model: nie ma serwera silnika, na który wdraża się procesy, bo proces staje się częścią usługi, która go wykonuje.
+
+## Architektura
+
+Historia tłumaczy architekturę, bo każde pokolenie odpowiadało na inne pytanie. Oś czasu pokazuje najważniejsze zwroty.
+
+<Timeline items={[
+  { date: 'lata 2000', track: 'general', title: 'jBPM 3 i 4 w JBossie', text: 'Tom Baeyens buduje jBPM z własnym językiem procesów jPDL; JBoss zostaje kupiony przez Red Hat w 2006 roku.' },
+  { date: '2010–2011', track: 'general', title: 'jBPM 5 na rdzeniu Droolsa', text: 'Red Hat przebudowuje jBPM na tym samym rdzeniu co Drools i przechodzi na BPMN 2.0. Baeyens i Joram Barrez odchodzą i zakładają Activiti.' },
+  { date: '2017', track: 'general', title: 'jBPM 7', text: 'KIE Server wykonuje procesy i reguły, Business Central daje modeler w przeglądarce, a Red Hat sprzedaje całość jako Process Automation Manager.' },
+  { date: '2019', track: 'general', title: 'Zapowiedź Kogito', text: 'Nowe pokolenie dla usług cloud-native: procesy i reguły kompilowane w czasie budowania do aplikacji Quarkus.' },
+  { date: 'styczeń 2023', track: 'general', title: 'Inkubator Apache KIE', text: 'Drools, jBPM i Kogito przechodzą do Apache Software Foundation. jBPM 7 kończy się na 7.74.1.Final w lipcu 2023.' },
+  { date: '2022–2023', track: 'general', title: 'Red Hat się wycofuje', text: 'IBM wprowadza w 2022 roku swoje Open Editions produktów jBPM i Drools, a Red Hat ogłasza przekazanie Process Automation Manager i Decision Manager do IBM.' },
+  { date: 'kwiecień 2026', track: 'general', title: 'Apache KIE 10.2.0', text: 'Quarkus 3.27, Spring Boot 3.5, nowy edytor BPMN w miejsce starych narzędzi GWT, DMN 1.6 w silniku i edytorze.' },
+]} />
+
+W jBPM 7 silnik był serwerem. Budowało się KJAR (artefakt Maven z procesami, regułami i klasami Java), wdrażało go na KIE Server, a aplikacje wywoływały REST API KIE Servera, podczas gdy Business Central służył jako modeler, lista zadań i administracja. W Kogito silnik jest biblioteką w Twojej usłudze, a krok budowania w Mavenie albo Gradle czyta pliki BPMN i generuje dla nich kod Java, łącznie z endpointami REST. W czasie działania potrzeba kilku usług pomocniczych do rzeczy, których pojedyncza usługa nie zrobi sama.
+
+<ArchDiagram
+  title="Apache KIE 10.2: usługa procesowa Kogito i usługi pomocnicze"
+  width={800}
+  height={430}
+  groups={[{ x: 20, y: 20, w: 380, h: 290, label: 'Twoja usługa Kogito (Quarkus albo Spring Boot)' }]}
+  boxes={[
+    { x: 40, y: 45, w: 340, h: 55, title: 'Wygenerowane REST API', sub: '/orders, /orders/{id}, /orders/{id}/tasks', kind: 'inner' },
+    { x: 40, y: 120, w: 165, h: 70, title: 'Silnik jBPM', sub: 'BPMN kompilowany', sub2: 'przy budowaniu', kind: 'inner' },
+    { x: 215, y: 120, w: 165, h: 70, title: 'Drools i DMN', sub: 'reguły, decyzje,', sub2: 'FEEL', kind: 'inner' },
+    { x: 40, y: 210, w: 340, h: 55, title: 'Twoje beany CDI albo Springa', sub: 'kod wywoływany przez zadania serwisowe', kind: 'inner' },
+    { x: 450, y: 45, w: 165, h: 55, title: 'Kafka', sub: 'zdarzenia procesów i zadań' },
+    { x: 630, y: 45, w: 150, h: 55, title: 'Management Console', sub: 'i Task Console' },
+    { x: 620, y: 140, w: 160, h: 70, title: 'Data Index', sub: 'GraphQL po', sub2: 'wszystkich instancjach' },
+    { x: 440, y: 140, w: 160, h: 70, title: 'Jobs Service', sub: 'timery przeżywające', sub2: 'pojedynczy pod' },
+    { x: 110, y: 355, w: 220, h: 55, title: 'Baza stanu', sub: 'dodatek persistence, np. PostgreSQL', kind: 'store' },
+    { x: 625, y: 355, w: 150, h: 55, title: 'Baza Data Index', sub: 'PostgreSQL', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M400,72 H448', label: 'zdarzenia', lx: 404, ly: 92 },
+    { d: 'M570,100 V120 H700 V138' },
+    { d: 'M700,212 V353' },
+    { d: 'M440,175 H402', both: true },
+    { d: 'M220,312 V353' },
+  ]}
+  badges={[[1, 40, 45], [2, 40, 120], [3, 215, 120], [4, 450, 45], [5, 620, 140], [6, 440, 140]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Wygenerowane REST API', text: 'Dla procesu o identyfikatorze <code>orders</code> budowanie generuje endpointy do uruchamiania instancji, ich odczytu i pracy z ich zadaniami użytkownika. Nie piszesz kodu kontrolerów.' },
+  { n: 2, title: 'Silnik wkompilowany', text: 'Pliki BPMN są czytane przy budowaniu i zamieniane na klasy Java. Błąd w modelu zatrzymuje build zamiast wdrożenia, a nowa wersja procesu oznacza nowy build usługi.' },
+  { n: 3, title: 'Reguły i decyzje obok procesów', text: 'Zadania reguł biznesowych wywołują reguły Droolsa albo decyzje DMN w tej samej usłudze. Silnik DMN z Droolsa obsługuje pełny FEEL, a od 10.2 także DMN 1.6.' },
+  { n: 4, title: 'Zdarzenia na zewnątrz', text: 'Z odpowiednimi dodatkami usługa publikuje każdą zmianę instancji procesu albo zadania jako zdarzenie, zwykle do Kafki. Inne usługi konsumują te zdarzenia zamiast odpytywać silnik.' },
+  { n: 5, title: 'Data Index', text: 'Osobna usługa buduje z tych zdarzeń widok wszystkich instancji, który można odpytywać, i udostępnia go przez GraphQL. Konsole i Twoje własne ekrany czytają z niej, a nie z usług procesowych.' },
+  { n: 6, title: 'Jobs Service', text: 'Timery są przekazywane do Jobs Service, który wywołuje usługę procesową z powrotem, gdy nadejdzie ich czas, więc timer przeżywa restart albo skalowanie poda, który go utworzył.' },
+]} />
+
+<Compare wrong="jBPM 7: centralny serwer silnika" right="Kogito: proces wewnątrz usługi" kind="options">
+  <div slot="weaker">
+    <p>Jeden KIE Server wykonuje wiele KJAR-ów wielu zespołów, a Business Central pozwala analitykom modelować i wdrażać w przeglądarce. Procesy można dodawać i wersjonować w trakcie działania. Serwer jest wspólnym komponentem, który trzeba aktualizować i skalować dla wszystkich naraz, a cały stos jest związany ze starszymi wersjami Javy i serwerów aplikacyjnych.</p>
+  </div>
+  <div slot="better">
+    <p>Każdy proces żyje we własnej usłudze z własnym REST API, buildem, testami i obrazem kontenera, a na Quarkusie startuje w ułamku sekundy. Dobrze pasuje do mikrousług i Kubernetesa. Ceną jest to, że zmiana modelu jest zmianą kodu z nowym buildem, a przegląd wszystkich procesów wymaga Data Index i konsol.</p>
+  </div>
+</Compare>
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Apache KIE 10.2 | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Część wykonywalna: zadania, bramki, zdarzenia, podprocesy, kompensacja, wiele instancji | Pliki kończą się na <code>.bpmn</code> albo <code>.bpmn2</code>; rozszerzenia w przestrzeni nazw <code>drools:</code> |
+| DMN | Bardzo kompletne: DMN do 1.6, pełny FEEL, usługi decyzyjne, wyrażenia pudełkowe | Silnik DMN z Droolsa to jedna z najbardziej zgodnych ze specyfikacją implementacji |
+| CMMN | Brak | jBPM 7 oferował obsługę spraw zbudowaną na podprocesach ad-hoc BPMN i plikach sprawy, a nie na CMMN |
+| Reguły poza DMN | Reguły DRL wykonywane przez Droolsa, tabele decyzyjne w arkuszach | Używane z zadań reguł biznesowych |
+| Serverless Workflow | Obsługiwany przez SonataFlow, siostrzany projekt Kogito dla specyfikacji CNCF Serverless Workflow | Osobny rodzaj modelu, nie BPMN |
+
+Narzędzia mocno zmieniły się w 10.2. Stare edytory BPMN i DMN oparte na GWT zostały usunięte i zastąpione nowym edytorem BPMN, a edytory są dostępne jako rozszerzenie Visual Studio Code i w przeglądarce. Business Central, środowisko pracy jBPM 7, nie ma odpowiednika w Kogito: modeluje się w IDE, obok kodu, a modele leżą w repozytorium Git usługi.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Usługa Kogito działa jak każda inna usługa Quarkus albo Spring Boot: jako JAR, jako obraz kontenera albo jako natywny plik wykonywalny na Quarkusie. Utrzymanie różni się od Camundy 7 czy Flowable zestawem usług pomocniczych wokół niej, które dodaje się dopiero wtedy, gdy są potrzebne.
+
+| Komponent | Do czego służy | Kiedy jest potrzebny |
+| --- | --- | --- |
+| Dodatek persistence | Zapisuje stan działających instancji, na przykład w PostgreSQL | Zawsze w produkcji; bez niego stan jest w pamięci |
+| Dodatki zdarzeń i Kafka | Publikują zdarzenia procesów i zadań | Gdy używasz Data Index, konsol albo własnych konsumentów |
+| Data Index | Widok wszystkich instancji przez GraphQL, budowany ze zdarzeń | Gdy potrzebujesz wyszukiwania i przeglądu między usługami |
+| Jobs Service | Trwałe timery poza usługą | Gdy procesy mają timery, a usługa działa w więcej niż jednym podzie |
+| Management Console, Task Console | Administracja instancjami i prosta lista zadań | Gdy operatorzy i użytkownicy potrzebują ekranów; obrazy istnieją dla obu, Task Console tylko do wersji 10.0.0 |
+
+Na Kubernetesie usługi pomocnicze zwykle wdraża się raz na środowisko i dzielą je wszystkie usługi procesowe. Obrazy Data Index i Jobs Service są publikowane w wariantach dla PostgreSQL, a Apache KIE 10.2 dodało tryb tylko do odczytu dla Management Console. Aktualizacja silnika to aktualizacja zależności i przebudowanie każdej usługi, która go używa, co jest prostsze dla jednej usługi i bardziej pracochłonne przy wielu.
+
+Działające instancje wymagają planu, gdy proces się zmienia. Ponieważ definicja procesu jest kodem w usłudze, nowa wersja to nowy build, a instancje uruchomione na starej wersji muszą albo dokończyć się w usłudze, która wciąż ją zawiera, albo zostać przeniesione migracją instancji procesu, którą 10.2 wydzieliło jako osobny dodatek.
+
+## Praca programisty
+
+Programiści rysują BPMN w edytorze, piszą beany Java dla zadań serwisowych i opcjonalnie reguły DRL albo decyzje DMN, wszystko w jednym projekcie Maven. Resztę generuje build. Zadanie serwisowe wywołuje bean CDI na Quarkusie albo bean Springa na Spring Boot po nazwie interfejsu i metody, więc kod zadania to zwykła Java bez interfejsów silnika.
+
+<Tabs>
+<TabItem label="Quarkus">
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>org.kie.kogito</groupId>
+      <artifactId>kogito-bom</artifactId>
+      <version>10.2.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<dependency>
+  <groupId>org.jbpm</groupId>
+  <artifactId>jbpm-with-drools-quarkus</artifactId>
+</dependency>
+```
+
+</TabItem>
+<TabItem label="Uruchomienie procesu">
+
+```bash
+# build wygenerował ten endpoint z orders.bpmn2 (identyfikator procesu "orders")
+curl -X POST http://localhost:8080/orders \
+     -H 'Content-Type: application/json' \
+     -d '{"approver": "john", "order": {"orderNumber": "12345", "shipped": false}}'
+```
+
+</TabItem>
+</Tabs>
+
+Praca na Quarkusie jest wygodna: tryb deweloperski przeładowuje zmienione modele i kod bez restartu, a testy uruchamiają usługę z wygenerowanymi endpointami. Słabe strony to dokumentacja i wielkość społeczności. Wiele materiałów w sieci wciąż opisuje jBPM 7 i Business Central, dokumentacja Kogito przechodziła między stronami Red Hata, KIE i Apache, a część przykładów nie nadąża za bieżącą wersją. Warto zaplanować czas na czytanie repozytoriów z przykładami, które są najpewniejszym źródłem dla każdego wydania.
+
+<Rule>W Kogito proces jest częścią kodu usługi: buduje się go, testuje, wersjonuje i wdraża razem z usługą, nigdy nie wgrywa się go do działającego silnika.</Rule>
+
+## Licencja i ekosystem
+
+Całe Apache KIE jest na licencji Apache 2.0. Status inkubatora ma znaczenie z innego powodu: mówi, że projekt wciąż spełnia wymagania fundacji dotyczące zarządzania i licencji zależności. W raporcie z września 2026 projekt określił się jako bliski wyjścia z inkubatora, a wydanie 10.3.0 zaplanowano jako to, które usuwa ostatnie zależności o niezgodnych licencjach.
+
+Wsparcie komercyjne przeszło od Red Hata do IBM. Red Hat ogłosił w 2023 roku przekazanie Process Automation Manager i Decision Manager do IBM, a IBM sprzedaje je jako Business Automation Manager Open Editions (BAMOE): wersja 8 kontynuuje linię jBPM 7 z Process Automation Manager 7.13, a wersja 9 jest zbudowana na Kogito. Dla zespołu na starych subskrypcjach Red Hata to droga, żeby zachować wsparcie; dla zespołu, który wybiera silnik dziś, oznacza to, że komercyjnym opiekunem jest IBM.
+
+Ekosystem wokół jBPM jest mniejszy niż wokół Camundy czy Flowable, jeśli chodzi o BPMN, ale bardzo mocny wokół Droolsa i DMN. Wiele organizacji używa Droolsa bez jBPM, a silnik DMN z Droolsa działa także wewnątrz innych produktów. Znajomość jBPM 7 jest wciąż powszechna w firmach, które kupiły pakiet BPM Red Hata, dlatego projekty migracji z jBPM 7 to realny rynek.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy jBPM słabo pasuje" right="Kiedy jBPM pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Chcesz jednego centralnego silnika z modelerem w przeglądarce dla analityków i gotową listą zadań. Potrzebujesz CMMN. Zespół chce dużej społeczności z aktualnymi poradnikami albo produktu, którego plan rozwoju nie zależy od projektu w inkubatorze. Planujesz wdrażać i zmieniać procesy w trakcie działania bez przebudowy usług.</p>
+  </div>
+  <div slot="better">
+    <p>Reguły i decyzje są sercem pracy, a Drools albo DMN z pełnym FEEL to realna przewaga. Budujesz mikrousługi na Quarkusie albo Spring Boot i chcesz, żeby każdy proces był małą, szybką usługą z własnym API. Albo już masz jBPM 7 lub Red Hat Process Automation Manager i potrzebujesz wspieranej drogi naprzód.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | jBPM / Kogito | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Gdzie działa silnik | Wkompilowany w każdą usługę | W Twojej aplikacji albo jako serwer REST | Osobny klaster |
+| Wdrożenie nowej wersji procesu | Przebudowa i ponowne wdrożenie usługi | Wdrożenie modelu na działający silnik | Wdrożenie modelu do klastra |
+| Przegląd wszystkich procesów | Data Index i konsole zasilane zdarzeniami | Jedna baza, Cockpit | Operate zasilany przez eksporter |
+| DMN | Drools DMN, pełny FEEL, DMN 1.6 | DMN z FEEL (Scala FEEL) | DMN z FEEL |
+| Reguły poza DMN | Drools DRL | Brak wbudowanych | Brak wbudowanych |
+| CMMN | Brak | Nierozwijany | Brak |
+| Licencja na produkcję | Apache 2.0 | Community zakończona na 7.24 | Produkcja Self-Managed wymaga licencji |
+| Komercyjny opiekun | IBM (BAMOE) | Camunda | Camunda |
+
+jBPM 7 przypomina duchem Camundę 7, czyli silnik Java z relacyjną bazą i konsolą webową, a Kogito nie przypomina żadnej z nich: jego najbliższą ideą jest „proces jako część usługi”, której Camunda nigdy nie przyjęła. Dla zespołów odchodzących od Camundy 7 Kogito oznacza przepisanie, a nie migrację, i ma sens głównie wtedy, gdy powodem przejścia są Drools i DMN, a nie tylko koniec Camundy 7 Community Edition.
+
+## Źródła
+
+- [Informacje o wydaniu Apache KIE 10.2.0](https://kie.incubator.apache.org/blog/kie_10_2_0_release)
+- [Historia Apache KIE](https://kie.apache.org/about/history)
+- [Raporty Apache KIE dla zarządu ASF](https://www.apache.org/foundation/board/minutes/KIE.html)
+- [kogito-bom w Maven Central](https://repo1.maven.org/maven2/org/kie/kogito/kogito-bom/)
+- [IBM Process Automation Manager Open Edition](https://www.ibm.com/products/business-automation-manager-open-editions/process-automation-manager)
+- [Mapping between RHPAM 7.13 and IBM BAMOE 8, Red Hat](https://access.redhat.com/node/7017327)
