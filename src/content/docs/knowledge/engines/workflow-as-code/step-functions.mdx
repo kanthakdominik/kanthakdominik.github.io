@@ -1,0 +1,156 @@
+---
+title: "AWS Step Functions"
+description: "AWS Step Functions as of December 2026: a fully managed state machine service defined in Amazon States Language, with Standard and Express workflows, direct integrations with AWS services, callbacks for human steps, pricing per transition, and how it compares with Camunda."
+sidebar:
+  order: 22
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+AWS Step Functions is the orchestration service of Amazon Web Services, launched at re:Invent in December 2016. It is not software you install or a library you embed: you describe a state machine in JSON, AWS runs it, and you pay per step. It belongs in this group because it solves the same problem as Temporal or Conductor, reliable multi-step work across services, but it is a definition language rather than code, and it lives only inside AWS. This page describes the service as of December 2026.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A serverless state machine service: workflows written in Amazon States Language, run and scaled by AWS' },
+  { term: 'Workflow types', value: 'Standard (up to one year, exactly once) and Express (up to five minutes, at least once or at most once)' },
+  { term: 'Pricing', value: 'Standard per state transition (0.025 USD per 1,000 in us-east-1); Express per request and GB-second' },
+  { term: 'Typical home', value: 'AWS-native back ends: Lambda chains, data and machine learning pipelines, event processing' },
+]} />
+
+A state machine is a graph of states. Some states do work, most often by calling an AWS service directly, others decide, wait, run branches in parallel or loop over items. Step Functions keeps the state of every execution, applies retries and catches errors as configured, and shows each run as a graph in the console. There are no servers, brokers or databases to operate, and none to choose either.
+
+## Architecture
+
+There is no architecture to draw in the usual sense, because AWS runs the whole engine. What matters to a designer are the choices the service exposes, and the first one cannot be changed later: the type of the state machine.
+
+| | Standard | Express |
+| --- | --- | --- |
+| Maximum duration | One year | Five minutes |
+| Execution guarantee | Exactly once; state persisted between transitions | Asynchronous: at least once; synchronous: at most once |
+| Execution history | Kept by the service for 90 days, visible in the console | Not kept; only in CloudWatch Logs if logging is on |
+| Waiting for callbacks and jobs (`.waitForTaskToken`, `.sync`) | Supported | Not supported |
+| Distributed Map over large data sets | Supported | Not supported |
+| Billing | Per state transition | Per request, duration and memory |
+
+Standard is the type that resembles a process engine: long waits, human approvals, an audit trail. Express is a high-throughput event processor for short, idempotent work, where millions of executions a day would be expensive at a price per transition. A common design nests them: a Standard workflow orchestrates the business steps and calls Express workflows for the heavy, short parts.
+
+Work is done in three ways. Optimised integrations call services such as Lambda, ECS, Glue, SageMaker, DynamoDB, SQS, SNS and EventBridge with a short resource name; SDK integrations call almost any AWS API action; and activities let a worker anywhere poll Step Functions for tasks, which is the only way to run your own code outside AWS compute. HTTP tasks call external APIs through EventBridge connections.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Step Functions | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Amazon States Language is AWS's own JSON format |
+| DMN | None | Decisions are Choice states or a call to a rules service |
+| CMMN | None | |
+| Own language | Amazon States Language | States: Task, Choice, Parallel, Map, Wait, Pass, Succeed, Fail; JSONata or JSONPath for data |
+
+Workflow Studio, the visual editor in the console and in the AWS Toolkit for VS Code, lets you draw a state machine and generates the JSON, so the graph is a first-class view even though the model is not BPMN. Since November 2024 a state machine can declare JSONata as its query language and use variables, which removed most of the awkward `InputPath`, `ResultPath` and `OutputPath` plumbing that older definitions are full of.
+
+## Running it: deployment and operations
+
+A state machine is an AWS resource, deployed like any other with CloudFormation, the CDK, SAM or Terraform, and secured with IAM roles that state which services it may call. Monitoring is CloudWatch metrics and logs plus the console's execution view, where each run of a Standard workflow is shown as a graph with the input and output of every state. Redrive restarts a failed execution from the state that failed, instead of from the beginning.
+
+The operational simplicity has limits that are easy to meet. An execution has a quota on the size of its payload and the length of its history, so large data must go through S3 and very long loops must be broken into child executions. Costs grow with every transition, which means that a chatty design with many small states can cost far more than the work it does. And everything is regional and AWS-specific: there is no way to run the same state machine on another cloud or on premises.
+
+## Developer experience
+
+The definition below is a small order process in Amazon States Language with JSONata: a Lambda function reserves stock with retries, a Choice state sends large orders to an approval step, and a second Lambda charges the customer.
+
+```json
+{
+  "QueryLanguage": "JSONata",
+  "StartAt": "ReserveStock",
+  "States": {
+    "ReserveStock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": { "FunctionName": "reserve-stock", "Payload": "{% $states.input %}" },
+      "Output": "{% $states.input %}",
+      "Retry": [{ "ErrorEquals": ["States.TaskFailed"], "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "CheckAmount"
+    },
+    "CheckAmount": {
+      "Type": "Choice",
+      "Choices": [{ "Condition": "{% $states.input.total > 1000 %}", "Next": "WaitForApproval" }],
+      "Default": "Charge"
+    },
+    "WaitForApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sqs:sendMessage.waitForTaskToken",
+      "Arguments": {
+        "QueueUrl": "https://sqs.eu-central-1.amazonaws.com/123456789012/approvals",
+        "MessageBody": { "order": "{% $states.input %}", "token": "{% $states.context.Task.Token %}" }
+      },
+      "Output": "{% $states.input %}",
+      "Next": "Charge"
+    },
+    "Charge": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": { "FunctionName": "charge-customer", "Payload": "{% $states.input %}" },
+      "End": true
+    }
+  }
+}
+```
+
+The approval step shows how Step Functions handles anything it does not run itself, including people. It has no user tasks; it has the callback pattern:
+
+<Steps>
+
+1. **The workflow sends a message with a task token and pauses.** The `.waitForTaskToken` suffix makes the state wait; the token identifies this exact step of this exact execution.
+
+2. **Your own application shows the order to an approver.** It reads the message from the queue, stores the token and builds whatever screen or e-mail the approval needs.
+
+3. **The application reports the decision with the token.** It calls `SendTaskSuccess` or `SendTaskFailure`, and the paused state continues with that result.
+
+4. **If nobody answers, a timeout or heartbeat ends the wait.** Without one, a Standard workflow can wait up to its one-year limit.
+
+</Steps>
+
+Testing has improved: the TestState API runs one state in isolation against real services, and the definition can be validated before deployment. Still, most teams test Step Functions by deploying to a development account, because the behaviour of integrations and IAM permissions can only be seen there.
+
+<Rule>Step Functions is the right orchestrator when everything the process touches is already in AWS; the further a process reaches outside AWS or towards people, the more you build around it.</Rule>
+
+## Licensing and ecosystem
+
+Step Functions is a proprietary AWS service with no self-hosted edition; the price list is the licence. Amazon States Language is published as a specification, and open source projects exist that interpret parts of it, but none is a practical way to move production workflows off AWS. The ecosystem is the AWS ecosystem: CDK constructs, SAM templates, the Serverless Framework, Terraform modules and many examples from AWS itself.
+
+## When to choose it
+
+<Compare wrong="When Step Functions is a poor fit" right="When Step Functions fits well" kind="options">
+  <div slot="weaker">
+    <p>Processes that must run on several clouds or on premises, or that might leave AWS later. Human-centric work with task lists, forms and escalations, which has to be built entirely around the callback pattern. Business processes that analysts must model in BPMN, and very chatty high-volume flows on Standard, where cost per transition adds up.</p>
+  </div>
+  <div slot="better">
+    <p>Orchestration of Lambda functions and AWS services without any servers to run. Data, machine learning and batch pipelines that fan out over large data sets with Distributed Map. Teams already committed to AWS that want retries, error handling and an execution graph for free, and pay only for what runs.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | AWS Step Functions | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Model | Amazon States Language (JSON) | BPMN 2.0 | BPMN 2.0 |
+| Where it runs | AWS only, fully managed | Anywhere, self-hosted | SaaS or self-managed, any cloud |
+| Long waits | Up to one year (Standard) | Unlimited | Unlimited |
+| People | Callback with task token; UI is yours | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | Choice states | DMN with FEEL | DMN with FEEL |
+| Own code | Lambda, containers, or activity workers | Java delegates, external tasks | Job workers in any language |
+| Cost model | Per transition or per request and duration | Licence | Licence or SaaS subscription |
+
+A Camunda consultant meets Step Functions in AWS-centred organisations that ask whether they need a process engine at all. The useful answer separates the two kinds of process. Technical pipelines inside AWS are often better in Step Functions, because there is nothing to run and the integrations are excellent. Business processes with people, long and changing lifecycles, audit requirements and stakeholders who read diagrams are better in Camunda 8, which can run in the same AWS account and call Step Functions or Lambda from its service tasks where that helps.
+
+## Sources
+
+- [AWS Step Functions Developer Guide](https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html)
+- [Choosing workflow type in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html)
+- [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/limits.html)
+- [AWS Step Functions pricing](https://aws.amazon.com/step-functions/pricing/)
+- [Step Functions simplifies developer experience with Variables and JSONata transformations, November 2024](https://aws.amazon.com/about-aws/whats-new/2024/11/aws-step-functions-variables-jsonata-transformations)
+- [Amazon States Language specification](https://states-language.net/spec.html)
