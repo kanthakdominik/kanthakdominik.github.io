@@ -1,13 +1,15 @@
 ---
 title: "Mapa silników i drzewo genealogiczne"
-description: "Ogólna mapa silników BPMN i workflow: kto od kogo się oddzielił, które prowadzą na rynku, a które są niszowe, starsze lub wycofane."
+description: "Ogólna mapa silników BPMN i workflow: trzy rodzaje silników, kto od kogo się oddzielił, które prowadzą na rynku, a które są niszowe, starsze lub wycofane, z odnośnikami do strony każdego silnika."
 sidebar:
   order: 0
   label: "Przegląd"
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import EngineFamilyTree from '../../../../../components/EngineFamilyTree.astro';
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
 
 Zanim wejdziemy w szczegóły jednego silnika, warto zobaczyć całą mapę. Większość silników BPMN
 open source, które spotyka się w projektach w Javie, to krewni: mają wspólnych przodków, tych
@@ -15,28 +17,71 @@ samych ludzi, a czasem całe fragmenty kodu. Inne powstały celowo od zera. Wied
 jest który, wiele tłumaczy: od tego, dlaczego dwa silniki mają te same tabele w bazie, po to,
 dlaczego migracja między nimi jest prosta albo bolesna.
 
-Ta strona jest właśnie taką mapą. Każdy silnik dostaje tu jedno lub dwa zdania, a strony
-szczegółowe mają wspólny szablon, żeby można je było później porównać.
+Ta strona jest właśnie taką mapą. Każdy silnik dostaje tu jedno lub dwa zdania oraz własną
+stronę w tej sekcji, napisaną według wspólnego szablonu, tak żeby [porównanie](/pl/knowledge/engines/comparison/)
+mogło zestawić je obok siebie, a strona o [przejściu między silnikami](/pl/knowledge/engines/switching/)
+wyjaśnić, z czym wiąże się zmiana.
 
 ## Trzy rodzaje „silników workflow”
 
 To pojęcie obejmuje bardzo różne produkty. Dzielę je na trzy grupy, bo w każdej zadaje się
-inne pytania:
+inne pytania.
 
-- **Silniki BPMN.** Proces to model BPMN 2.0 (często z DMN do decyzji), który silnik wykonuje
-  wprost. Diagram *jest* programem. Tu mieszczą się Camunda, Flowable, jBPM, Bonita i forki
-  Camundy 7.
-- **Workflow-as-code.** Proces to zwykły kod (Java, Go, TypeScript…), a silnik sprawia, że jest
-  trwały: pamięta, gdzie kod się zatrzymał, ponawia kroki i przeżywa awarie. Nie ma diagramu,
-  który można pokazać biznesowi. Typowe nazwy to Temporal, Cadence, Conductor i AWS Step
-  Functions.
-- **Platformy low-code / suity BPM.** Komercyjne platformy, w których silnik to tylko część
-  większego pakietu: formularze, case management, RPA, dane, analityka, często własny hosting.
-  Przykłady to Pega, Appian, IBM, Microsoft Power Automate i ServiceNow. Niektóre używają BPMN,
-  inne tylko pożyczają jego kształty.
+<ElementCards items={[
+  { symbol: 'task-service', title: 'Silniki BPMN', text: 'Proces to model BPMN 2.0, często z DMN do decyzji, który silnik wykonuje wprost: diagram jest programem. Tu mieszczą się Camunda, Flowable, jBPM, Activiti, Bonita i forki Camundy 7.' },
+  { symbol: 'task-script', title: 'Workflow jako kod', text: 'Proces to zwykły kod w Javie, Go, TypeScripcie albo innym języku, a silnik sprawia, że jest trwały: pamięta, gdzie kod się zatrzymał, ponawia kroki i przeżywa awarie. Nie ma diagramu, który można pokazać biznesowi. Typowe nazwy to Temporal, Cadence, Conductor i AWS Step Functions.' },
+  { symbol: 'task-user', title: 'Pakiety low-code i BPM', text: 'Komercyjne platformy, w których silnik to tylko część większego pakietu z formularzami, obsługą spraw, RPA, danymi, analityką i często własnym hostingiem. Przykłady to Pega, Appian, IBM, Microsoft i ServiceNow. Niektóre używają BPMN, inne tylko pożyczają jego kształty.' },
+]} />
 
 Apache Airflow i podobne narzędzia orkiestrują potoki danych, a nie procesy biznesowe, więc je
 pomijam.
+
+## Strony silników
+
+Każdy silnik wymieniony na tej stronie ma własną stronę z tymi samymi ośmioma nagłówkami: w
+skrócie, architektura, standardy, utrzymanie, praca programisty, licencja, kiedy go wybrać i
+porównanie z Camundą. Pakiety low-code mają krótsze strony, pisane z perspektywy kogoś, kto
+porównuje je z Camundą, a nie wdraża.
+
+<Tabs>
+<TabItem label="Silniki BPMN">
+<ElementCards items={[
+  { href: '/pl/knowledge/engines/camunda-7-forks/', title: 'Forki Camundy 7', text: 'Operaton, CIB seven, Fluxnova, EximeeBPMS i OrqueIO po końcu Camunda 7 Community Edition.' },
+  { href: '/pl/knowledge/engines/flowable/', title: 'Flowable', text: 'Silniki BPMN, CMMN, DMN i zdarzeń w jednej aplikacji Javy; najbliższy krewny Camundy 7.' },
+  { href: '/pl/knowledge/engines/jbpm/', title: 'jBPM / Apache KIE', text: 'Od JBoss do Kogito: procesy kompilowane do usług Quarkus i Spring Boot, obok nich Drools.' },
+  { href: '/pl/knowledge/engines/activiti/', title: 'Activiti', text: 'Pierwotny silnik z Alfresco, dziś utrzymywany przez Hyland na potrzeby jego produktów.' },
+  { href: '/pl/knowledge/engines/bonita/', title: 'Bonita', text: 'Platforma BPMN ze Studio i narzędziami UI, dostarczająca całe aplikacje procesowe.' },
+  { href: '/pl/knowledge/engines/spiffworkflow/', title: 'SpiffWorkflow', text: 'BPMN i DMN w czystym Pythonie, ze SpiffArena jako gotową aplikacją.' },
+  { href: '/pl/knowledge/engines/imixs-workflow/', title: 'Imixs-Workflow', text: 'Silnik Jakarta EE, który czyta BPMN jako maszynę stanów skupioną na ludziach.' },
+]} />
+</TabItem>
+<TabItem label="Workflow jako kod">
+<ElementCards items={[
+  { href: '/pl/knowledge/engines/temporal/', title: 'Temporal', text: 'Trwałe wykonanie kodu w siedmiu językach, odtwarzanego z historii zdarzeń.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/cadence/', title: '../../../../../components/adence', text: 'Poprzednik Temporala z Ubera, od 2025 roku na Apache 2.0 i w CNCF Sandbox.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/conductor/', title: '../../../../../components/onductor OSS', text: 'Definicje w JSON-ie i workery w dowolnym języku, z Netfliksa, dziś prowadzony przez Orkes.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/step-functions/', title: 'AWS Step Functions', text: 'Bezserwerowe maszyny stanów w Amazon States Language.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/durable-functions/', title: 'Azure Durable Functions', text: 'Orkiestracje jako kod na Azure Functions, trwałe dzięki odtwarzaniu.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/restate/', title: 'Restate', text: 'Trwałe handlery oparte na dzienniku, w serwerze z jednego pliku binarnego.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/dapr-workflow/', title: 'Dapr Workflow', text: 'Workflow w sidecarze Dapra, obok jego pozostałych bloków.' },
+  { href: '/pl/knowledge/engines/workflow-as-code/littlehorse/', title: 'LittleHorse', text: 'Kod workflow kompilowany do specyfikacji i wykonywany na Kafka Streams.' },
+]} />
+</TabItem>
+<TabItem label="Pakiety low-code">
+<ElementCards items={[
+  { href: '/pl/knowledge/engines/low-code/pega/', title: 'Pega', text: 'Obsługa spraw i decyzje dla banków, ubezpieczycieli i administracji.' },
+  { href: '/pl/knowledge/engines/low-code/appian/', title: 'Appian', text: 'Platforma low-code do procesów i danych, silna w sektorze publicznym.' },
+  { href: '/pl/knowledge/engines/low-code/ibm-baw/', title: 'IBM Business Automation Workflow', text: 'Spadkobierca Lombardi i IBM BPM, z obsługą spraw na FileNet.' },
+  { href: '/pl/knowledge/engines/low-code/power-automate/', title: 'Microsoft Power Automate', text: 'Przepływy w chmurze, RPA i eksploracja procesów w Microsoft 365.' },
+  { href: '/pl/knowledge/engines/low-code/logic-apps/', title: 'Azure Logic Apps', text: 'Przepływy integracyjne i konektory w Azure.' },
+  { href: '/pl/knowledge/engines/low-code/servicenow/', title: 'ServiceNow', text: 'Przepływy skupione na rekordach dla IT, HR i obsługi klienta.' },
+  { href: '/pl/knowledge/engines/low-code/bizagi/', title: 'Bizagi', text: 'Darmowy Bizagi Modeler i platforma wykonująca aplikacje oparte na BPMN.' },
+  { href: '/pl/knowledge/engines/low-code/processmaker/', title: 'ProcessMaker', text: 'Platforma BPM w PHP i Laravelu z otwartym rdzeniem.' },
+]} />
+</TabItem>
+</Tabs>
+
+Sama Camunda ma własną, znacznie większą sekcję: zob. [Camunda](/pl/knowledge/camunda/).
 
 ## Drzewo genealogiczne
 
@@ -46,25 +91,21 @@ pomijam.
 
 jBPM stworzył Tom Baeyens, a projekt rozwijał się w JBoss, który później kupił Red Hat. Wersje
 3 i 4 używały własnego języka procesów (jPDL), bo BPMN 2.0 nie istniał jeszcze w używalnej
-formie. Około 2010 roku wydarzyły się dwie rzeczy naraz:
-
-- Red Hat przebudował jBPM od wersji 5 na tym samym rdzeniu co silnik reguł Drools. Z tej linii
-  wyrosło później **Kogito** (ogłoszone w 2019, nastawione na cloud-native i Quarkusa), a w
-  styczniu 2023 cała rodzina KIE (Drools, jBPM, Kogito) trafiła do **Apache Incubator** jako
-  Apache KIE.
-- Tom Baeyens i Joram Barrez odeszli z Red Hata, dołączyli do Alfresco i zaczęli **Activiti**
-  (ogłoszone w maju 2010). To przerywana linia na drzewie: ci sami ludzie, ale nowy silnik
-  BPMN 2.0 na licencji Apache, a nie kopia kodu jBPM.
+formie. Około 2010 roku wydarzyły się dwie rzeczy naraz. Red Hat przebudował jBPM od wersji 5
+na tym samym rdzeniu co silnik reguł Drools; z tej linii wyrosło później **Kogito**, ogłoszone
+w 2019 roku i nastawione na usługi cloud-native i Quarkusa, a w styczniu 2023 cała rodzina KIE
+(Drools, jBPM, Kogito) trafiła do **Apache Incubator** jako Apache KIE. W tym samym czasie Tom
+Baeyens i Joram Barrez odeszli z Red Hata, dołączyli do Alfresco i zaczęli **Activiti**,
+ogłoszone w maju 2010. To przerywana linia na drzewie: ci sami ludzie, ale nowy silnik BPMN 2.0
+na licencji Apache, a nie kopia kodu jBPM.
 
 ### Activiti i jego dwa duże forki
 
-Activiti stało się bazą dla dwóch silników, które dziś zna większość zespołów javowych:
-
-- **Camunda** była wcześniej firmą konsultingową i współtwórcą Activiti. W marcu 2013 zrobiła
-  fork kodu Activiti i wypuściła własną platformę, z której wyrosła Camunda 7.
-- **Flowable** powstało w październiku 2016. Założyli je główni programiści Activiti (m.in.
-  Joram Barrez i Tijs Rademakers), którzy odeszli z Alfresco i ponownie zrobili fork silnika.
-
+Activiti stało się bazą dla dwóch silników, które dziś zna większość zespołów javowych.
+**Camunda** była wcześniej firmą konsultingową i współtwórcą Activiti; w marcu 2013 zrobiła
+fork kodu Activiti i wypuściła własną platformę, z której wyrosła Camunda 7. **Flowable**
+powstało w październiku 2016 roku, założone przez głównych programistów Activiti, między innymi
+Jorama Barreza i Tijsa Rademakersa, którzy odeszli z Alfresco i ponownie zrobili fork silnika.
 Samo Activiti rozwijało się dalej w Alfresco, które w 2020 roku kupił Hyland. Nowsze wersje
 skupiają się na uruchamianiu w Kubernetesie, ale społeczność jest dziś dużo mniejsza niż wokół
 Flowable czy Camundy.
@@ -73,54 +114,43 @@ Flowable czy Camundy.
 
 Ostatnie wydanie Community Edition, 7.24, Camunda opublikowała 14 października 2025. Nie ma już
 darmowych poprawek, także bezpieczeństwa; wersja Enterprise ma wsparcie do kwietnia 2030, a
-potem płatne wsparcie rozszerzone. To dało początek nowemu pokoleniu forków Camundy 7:
-
-- **Operaton** (start w październiku 2024): prowadzony przez społeczność, bez jednej firmy za
-  plecami, Apache 2.0.
-- **CIB seven** (2024): utrzymywany przez niemiecką firmę CIB software, która sprzedaje też
-  wsparcie.
-- **Fluxnova** (ogłoszona w październiku 2025): projekt FINOS / Linux Foundation, wspierany przez
-  banki, m.in. Fidelity, NatWest, Deutsche Bank i Capital One, Apache 2.0.
-- **EximeeBPMS** (start w marcu 2025): fork Camundy 7.23 od poznańskiej firmy Consdata,
-  nastawiony na systemy regulowane i krytyczne, Apache 2.0.
-- **OrqueIO** (start w sierpniu 2025): fork zespołu z Paryża, celujący w najnowsze wersje Javy
-  i Spring Boot, z długoterminowym wsparciem obiecanym do 2032 roku, Apache 2.0.
-
-Wszystkie pięć chce uruchamiać istniejące modele i kod z Camundy 7 przy niewielkich zmianach.
-Szczegółowo porównuje je strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/).
+potem płatne wsparcie rozszerzone. To dało początek nowemu pokoleniu forków Camundy 7.
+**Operaton** (październik 2024) prowadzi społeczność bez jednej firmy za plecami; **CIB seven**
+(2024) utrzymuje niemiecka firma CIB software; **Fluxnova** (październik 2025) to projekt FINOS
+w Linux Foundation wspierany przez banki, między innymi Fidelity, NatWest, Deutsche Bank i
+Capital One; **EximeeBPMS** (marzec 2025) to fork Camundy 7.23 od poznańskiej firmy Consdata,
+nastawiony na systemy regulowane i krytyczne; a **OrqueIO** (sierpień 2025) pochodzi od zespołu
+z Paryża, który celuje w najnowsze wersje Javy i Spring Boot i obiecuje wsparcie do 2032 roku.
+Wszystkie pięć jest na Apache 2.0 i chce uruchamiać istniejące modele i kod z Camundy 7 przy
+niewielkich zmianach. Szczegółowo porównuje je strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/).
 
 ### Napisane od zera
 
-Nie wszystko jest forkiem:
+Nie wszystko jest forkiem. **Camunda 8** jest zbudowana wokół **Zeebe**, rozproszonego silnika,
+który Camunda napisała od zera; stan trzyma we własnym magazynie opartym na logu, a nie w
+relacyjnej bazie, a z workerami rozmawia przez REST i gRPC. Camunda Platform 8 wystartowała w
+kwietniu 2022. Mówi tym samym BPMN, ale to inny silnik o innej architekturze, dlatego przejście
+z 7 na 8 to migracja, a nie aktualizacja. W przeciwieństwie do Camundy 7, Zeebe nie ma szeroko
+używanego forka społecznościowego, nawet po tym, jak Camunda 8.6 objęła produkcyjne użycie
+Self-Managed licencją komercyjną.
 
-- **Camunda 8** jest zbudowana wokół **Zeebe**, rozproszonego silnika, który Camunda napisała od
-  zera. Stan trzyma we własnym magazynie opartym na logu, a nie w relacyjnej bazie, a z
-  workerami rozmawia przez gRPC/REST. Camunda Platform 8 wystartowała w kwietniu 2022. Mówi tym
-  samym BPMN, ale to inny silnik o innej architekturze, dlatego przejście z 7 na 8 to migracja,
-  a nie aktualizacja. W przeciwieństwie do Camundy 7, Zeebe nie ma szeroko używanego forka
-  społecznościowego, nawet po tym, jak Camunda 8.6 objęła produkcyjne użycie Self-Managed
-  licencją komercyjną.
-- **Temporal** to fork **Cadence**, silnika, który jego założyciele (Maxim Fateev i Samar Abbas)
-  zbudowali w Uberze. Wcześniej Samar Abbas pracował w Microsofcie nad Durable Task Framework,
-  więc pomysł wędrował razem z ludźmi, a nie z kodem.
-- **Conductor** pochodzi z Netfliksa (open source od 2016). W grudniu 2023 Netflix przestał go
-  utrzymywać, a Orkes, firma założona przez jego pierwotnych twórców, rozwija go dalej jako
-  Conductor OSS.
+**Temporal** to fork **Cadence**, silnika, który jego założyciele Maxim Fateev i Samar Abbas
+zbudowali w Uberze; wcześniej Samar Abbas pracował w Microsofcie nad Durable Task Framework, więc
+pomysł wędrował razem z ludźmi, a nie z kodem. **Conductor** pochodzi z Netfliksa, który
+udostępnił go jako open source w 2016 roku i przestał go utrzymywać w grudniu 2023; Orkes, firma
+założona przez jego pierwotnych twórców, rozwija go dalej jako Conductor OSS.
 
 ## Dlaczego Activiti, Camunda 7 i Flowable są do siebie podobne
 
-Kto używał jednego z nich, w pozostałych dwóch szybko się odnajdzie, bo mają wspólne korzenie:
+Kto używał jednego z nich, w pozostałych dwóch szybko się odnajdzie, bo mają wspólne korzenie.
+Tabele w bazie wciąż mają prefiks z Activiti, `ACT_`: `ACT_RE_*` dla wdrożonych definicji,
+`ACT_RU_*` dla stanu w trakcie wykonania, `ACT_HI_*` dla historii i `ACT_GE_*` dla danych
+ogólnych. API w Javie ma ten sam kształt: `ProcessEngine` budowany z obiektu konfiguracji oraz
+serwisy takie jak `RepositoryService`, `RuntimeService` i `TaskService`. Silnik działa też
+wewnątrz aplikacji, w tej samej transakcji co Twój kod bazodanowy, a w środku używa wzorca
+Command.
 
-- Tabele w bazie wciąż mają prefiks z Activiti, `ACT_`: `ACT_RE_*` dla wdrożonych definicji,
-  `ACT_RU_*` dla stanu w trakcie wykonania, `ACT_HI_*` dla historii, `ACT_GE_*` dla danych ogólnych.
-- API w Javie ma ten sam kształt: `ProcessEngine` budowany z obiektu konfiguracji oraz serwisy
-  takie jak `RepositoryService`, `RuntimeService` i `TaskService`.
-- Silnik działa wewnątrz aplikacji, w tej samej transakcji co Twój kod bazodanowy, a w środku
-  używa wzorca Command.
-
-Camunda 8 zrywa z tym wszystkim. Nie ma wspólnej bazy ani silnika w procesie aplikacji; Twój kod
-to job worker, który pobiera zadania z klastra. To najważniejsza rzecz do zrozumienia przed
-wyborem między Camundą 7 (lub jej forkami) a Camundą 8.
+<Rule>Camunda 8 zrywa z tym wszystkim: nie ma wspólnej bazy ani silnika w procesie aplikacji, a Twój kod to job worker, który pobiera zadania z klastra. To najważniejsza rzecz do zrozumienia przed wyborem między Camundą 7, jej forkami a Camundą 8.</Rule>
 
 ## Mapa według kategorii
 
@@ -132,26 +162,27 @@ Statusy: **aktywny** (rozwijany i rośnie), **utrzymywany** (łatany, mało nowy
 
 | Silnik | Czym jest | Licencja | Status |
 | --- | --- | --- | --- |
-| Camunda 8 | Rozproszony silnik BPMN/DMN (Zeebe) z Operate, Tasklist i konektorami | Source-available, produkcyjnie komercyjna | aktywny |
-| Camunda 7 | Wbudowywany silnik BPMN/DMN w Javie | Od X 2025 tylko Enterprise | utrzymywany do 2030 |
-| Flowable | Silnik BPMN, CMMN i DMN w Javie, rdzeń open source plus platforma komercyjna | Apache 2.0 + komercyjna | aktywny |
-| Pega Platform | Platforma low-code z case management i decyzjami, silna w bankach i ubezpieczeniach | Komercyjna | aktywny |
-| Appian | Platforma low-code do procesów i danych | Komercyjna | aktywny |
-| IBM Business Automation Workflow | Suita BPM IBM, wyrosła z przejęcia Lombardi (2010) | Komercyjna | aktywny |
-| Microsoft Power Automate | Automatyzacja low-code i RPA w ekosystemie Microsoftu | Komercyjna | aktywny |
-| ServiceNow | Workflow wbudowany w platformę ITSM | Komercyjna | aktywny |
+| [Camunda 8](/pl/knowledge/camunda/camunda-8/) | Rozproszony silnik BPMN/DMN (Zeebe) z Operate, Tasklist i konektorami | Source-available, produkcyjnie komercyjna | aktywny |
+| [Camunda 7](/pl/knowledge/camunda/camunda-7/) | Wbudowywany silnik BPMN/DMN w Javie | Od X 2025 tylko Enterprise | utrzymywany do 2030 |
+| [Flowable](/pl/knowledge/engines/flowable/) | Silnik BPMN, CMMN i DMN w Javie, rdzeń open source plus platforma komercyjna | Apache 2.0 + komercyjna | aktywny |
+| [Pega Platform](/pl/knowledge/engines/low-code/pega/) | Platforma low-code z obsługą spraw i decyzjami, silna w bankach i ubezpieczeniach | Komercyjna | aktywny |
+| [Appian](/pl/knowledge/engines/low-code/appian/) | Platforma low-code do procesów i danych | Komercyjna | aktywny |
+| [IBM Business Automation Workflow](/pl/knowledge/engines/low-code/ibm-baw/) | Pakiet BPM IBM, wyrosły z przejęcia Lombardi (2010) | Komercyjna | aktywny |
+| [Microsoft Power Automate](/pl/knowledge/engines/low-code/power-automate/) | Automatyzacja low-code i RPA w ekosystemie Microsoftu | Komercyjna | aktywny |
+| [Azure Logic Apps](/pl/knowledge/engines/low-code/logic-apps/) | Przepływy integracyjne i konektory w Azure | Usługa chmurowa | aktywny |
+| [ServiceNow](/pl/knowledge/engines/low-code/servicenow/) | Workflow wbudowany w platformę ITSM | Komercyjna | aktywny |
 
 ### Mniejsze, ale żywe
 
 | Silnik | Czym jest | Licencja | Status |
 | --- | --- | --- | --- |
-| Bonita | Platforma BPMN ze studiem i kreatorem UI, popularna w Europie | GPL (community) + komercyjna | aktywny |
-| jBPM / Apache KIE | Linia Red Hata, dziś oparta na Kogito i w inkubatorze Apache | Apache 2.0 | aktywny, w okresie przejściowym |
-| Activiti | Pierwotny silnik z Alfresco, dziś w Hyland | Apache 2.0 | utrzymywany |
-| Bizagi | Suita BPM low-code; jej darmowy modeler BPMN jest bardzo popularny | Komercyjna | aktywny |
-| ProcessMaker | Platforma low-code oparta na BPMN | Komercyjna | aktywny |
-| Imixs-Workflow | Mały silnik open source w Javie oparty na BPMN 2.0 | Open source | aktywny, niszowy |
-| SpiffWorkflow | Silnik BPMN i DMN w czystym Pythonie od Sartography; główny wybór poza Javą | LGPL 3.0 | aktywny |
+| [Bonita](/pl/knowledge/engines/bonita/) | Platforma BPMN ze studiem i kreatorem UI, popularna w Europie | Silnik LGPL, Studio GPL + subskrypcje | aktywny |
+| [jBPM / Apache KIE](/pl/knowledge/engines/jbpm/) | Linia Red Hata, dziś oparta na Kogito i w inkubatorze Apache | Apache 2.0 | aktywny, w okresie przejściowym |
+| [Activiti](/pl/knowledge/engines/activiti/) | Pierwotny silnik z Alfresco, dziś w Hyland | Apache 2.0 | utrzymywany |
+| [Bizagi](/pl/knowledge/engines/low-code/bizagi/) | Pakiet BPM low-code; jego darmowy modeler BPMN jest bardzo popularny | Darmowy Modeler + komercyjna | aktywny |
+| [ProcessMaker](/pl/knowledge/engines/low-code/processmaker/) | Platforma low-code oparta na BPMN, w PHP | Rdzeń AGPL + komercyjna | aktywny |
+| [Imixs-Workflow](/pl/knowledge/engines/imixs-workflow/) | Mały silnik open source w Javie oparty na BPMN 2.0 | EPL 2.0 albo GPL 2.0+ | aktywny, niszowy |
+| [SpiffWorkflow](/pl/knowledge/engines/spiffworkflow/) | Silnik BPMN i DMN w czystym Pythonie od Sartography; główny wybór poza Javą | LGPL 3.0 | aktywny |
 
 ### Nowe forki Camundy 7
 
@@ -163,17 +194,20 @@ Statusy: **aktywny** (rozwijany i rośnie), **utrzymywany** (łatany, mało nowy
 | EximeeBPMS | Fork Camundy 7.23 od polskiej firmy Consdata | Apache 2.0 + płatne wsparcie | aktywny, młody |
 | OrqueIO | Fork Camundy 7 zespołu z Paryża | Apache 2.0 + płatne wsparcie | aktywny, młody |
 
-### Workflow-as-code
+Wszystkie pięć opisuje strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/).
+
+### Workflow jako kod
 
 | Silnik | Czym jest | Licencja | Status |
 | --- | --- | --- | --- |
-| Temporal | Trwałe wykonanie kodu w Go, Javie, TypeScripcie, Pythonie i innych | MIT (serwer) | aktywny |
-| Cadence | Poprzednik Temporala z Ubera | MIT | utrzymywany |
-| Conductor OSS | Workflow definiowane w JSON, z Netfliksa, dziś prowadzony przez Orkes | Apache 2.0 | aktywny |
-| AWS Step Functions | Maszyny stanów jako zarządzana usługa AWS | Usługa chmurowa | aktywny |
-| Azure Logic Apps / Durable Functions | Zarządzane opcje workflow Microsoftu | Usługa chmurowa | aktywny |
-| Dapr Workflow, Restate | Nowsze środowiska trwałego wykonania | Open source | aktywny, młody |
-| LittleHorse | Orkiestracja „business-as-code” zbudowana na Kafka Streams, z SDK dla Javy, Go, Pythona, .NET i JavaScriptu | AGPL 3.0 (serwer) | aktywny, młody |
+| [Temporal](/pl/knowledge/engines/temporal/) | Trwałe wykonanie kodu w Go, Javie, TypeScripcie, Pythonie i innych | MIT (serwer) | aktywny |
+| [Cadence](/pl/knowledge/engines/workflow-as-code/cadence/) | Poprzednik Temporala z Ubera, od 2025 w CNCF Sandbox | Apache 2.0 | utrzymywany |
+| [Conductor OSS](/pl/knowledge/engines/workflow-as-code/conductor/) | Workflow definiowane w JSON-ie, z Netfliksa, dziś prowadzony przez Orkes | Apache 2.0 | aktywny |
+| [AWS Step Functions](/pl/knowledge/engines/workflow-as-code/step-functions/) | Maszyny stanów jako zarządzana usługa AWS | Usługa chmurowa | aktywny |
+| [Azure Durable Functions](/pl/knowledge/engines/workflow-as-code/durable-functions/) | Orkiestracje jako kod na Azure Functions | Rozszerzenie MIT, usługa chmurowa | aktywny |
+| [Restate](/pl/knowledge/engines/workflow-as-code/restate/) | Trwałe handlery na dzienniku, w jednym serwerze | BSL 1.1 (serwer) | aktywny, młody |
+| [Dapr Workflow](/pl/knowledge/engines/workflow-as-code/dapr-workflow/) | Blok workflow w środowisku Dapr | Apache 2.0 | aktywny |
+| [LittleHorse](/pl/knowledge/engines/workflow-as-code/littlehorse/) | Orkiestracja „business-as-code” zbudowana na Kafka Streams, z SDK dla Javy, Go, Pythona, .NET i JavaScriptu | AGPL 3.0 (serwer) | aktywny, młody |
 
 ### Dziś rzadko wybierane
 
@@ -202,24 +236,22 @@ decyzją sprawdź aktualne warunki u dostawcy.
 
 ## Od czego zacząłbym wybór
 
-Drzewo to historia, a wybór zależy od Twojej sytuacji. Te pytania zadaję na początku:
+Drzewo to historia, a wybór zależy od Twojej sytuacji. Te pytania zadaję na początku, w tej
+kolejności.
 
-1. **Czy ludzie z biznesu muszą czytać proces?** Jeśli tak, potrzebujesz silnika BPMN albo
-   suity. Jeśli interesuje to tylko programistów, workflow-as-code bywa prostsze.
-2. **Czy jest już system na Camundzie 7?** Wtedy realne opcje to Camunda 7 Enterprise, przejście
-   na Camundę 8 albo jeden z [forków](/pl/knowledge/engines/camunda-7-forks/) (Operaton, CIB seven,
-   Fluxnova, EximeeBPMS, OrqueIO). Każda ma zupełnie inny
-   profil kosztów i ryzyka.
-3. **Jakiej skali i dostępności potrzebujesz?** Tysiące instancji dziennie to nic trudnego dla
-   wbudowanego silnika. Bardzo duża przepustowość albo wysokie wymagania dostępności wskazują
-   na Camundę 8 lub Temporala.
-4. **Kto będzie to utrzymywał?** Usługa zarządzana, własny Kubernetes albo pojedyncza aplikacja
-   Spring Boot to trzy zupełnie różne historie operacyjne.
-5. **Na co pozwala licencja?** Source-available to nie to samo co open source, a różnica wychodzi
-   przy użyciu produkcyjnym.
+<Steps>
+  <ol>
+    <li>Czy ludzie z biznesu muszą czytać proces? Jeśli tak, potrzebujesz silnika BPMN albo pakietu, który mówi BPMN; jeśli interesuje to tylko programistów, workflow jako kod bywa prostszy.</li>
+    <li>Czy jest już system na Camundzie 7? Wtedy realne opcje to Camunda 7 Enterprise, przejście na Camundę 8 albo jeden z forków, a każda z nich ma zupełnie inny profil kosztów i ryzyka.</li>
+    <li>Jakiej skali i dostępności potrzebujesz? Tysiące instancji dziennie to nic trudnego dla wbudowanego silnika, a bardzo duża przepustowość albo wysokie wymagania dostępności wskazują na Camundę 8 lub Temporala.</li>
+    <li>Kto będzie to utrzymywał? Usługa zarządzana, własny Kubernetes i pojedyncza aplikacja Spring Boot to trzy zupełnie różne historie operacyjne.</li>
+    <li>Na co pozwala licencja? Source-available to nie to samo co open source, a różnica wychodzi przy użyciu produkcyjnym.</li>
+  </ol>
+</Steps>
 
-Każdy silnik dostanie w tej sekcji własną stronę z tymi samymi nagłówkami, żeby można je było
-zestawić na stronie [porównania](/pl/knowledge/engines/comparison/).
+[Porównanie](/pl/knowledge/engines/comparison/) zamienia te pytania w tabele i dłuższy przewodnik
+wyboru, a [Przejście między silnikami](/pl/knowledge/engines/switching/) opisuje sytuację, w
+której jakiś silnik już działa.
 
 ## Źródła
 
