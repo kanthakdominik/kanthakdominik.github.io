@@ -1,0 +1,79 @@
+---
+title: "Appian"
+description: "Appian w wersji 26.10 z perspektywy Camundy: platforma procesowa low-code z modelerem w stylu BPMN, data fabric, zarządzaniem sprawami i agentami AI, oferowana głównie jako subskrypcja w chmurze, oraz kiedy ma więcej sensu niż silnik BPMN."
+sidebar:
+  order: 41
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Appian, założony w 1999 roku w Wirginii, to jedna z ugruntowanych platform procesowych low-code. Jej klientami są często agencje rządowe, usługi finansowe i firmy z branży life sciences, i właśnie tam konsultant Camundy zwykle ją spotyka: jako istniejącą platformę dla aplikacji do spraw i przepływów pracy albo jako konkurenta na krótkiej liście. Ta strona patrzy na Appiana z tej perspektywy i opisuje linię wydań 26.x w stanie z wersji 26.10 (jesień 2026).
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platformą low-code do automatyzacji procesów, zarządzania sprawami, integracji danych i agentów AI' },
+  { term: 'Najnowsza wersja', value: '26.10 (jesień 2026); wersje numerowane rokiem i wydaniem' },
+  { term: 'Licencja', value: 'Subskrypcja komercyjna, głównie w Appian Cloud, w tym Defense Cloud dla amerykańskich zadań rządowych' },
+  { term: 'Typowe miejsce', value: 'Sektor publiczny, bankowość, ubezpieczenia i life sciences: obsługa spraw, procesy regulacyjne, onboarding' },
+]} />
+
+## Architektura
+
+Aplikacja Appian to zestaw obiektów projektowych budowanych w Appian Designer: typy rekordów dla danych, modele procesów dla przepływów, interfejsy dla ekranów, reguły wyrażeń, decyzje, integracje, a od niedawna także agenci i umiejętności AI. Platforma uruchamia je we własnym środowisku, zwykle w Appian Cloud. Jej data fabric pozwala oprzeć typy rekordów na zewnętrznych bazach i systemach SaaS, dzięki czemu aplikacje czytają i łączą dane bez kopiowania, co jest jednym z głównych argumentów Appiana przeciw składaniu rozwiązania z silnika i osobnych narzędzi.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Appian | Co to znaczy dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Modeler procesów używa notacji w stylu BPMN, ale modele procesów są obiektami Appiana | Diagramy wyglądają znajomo, ale modele nie przechodzą między Appianem a Camundą; buduje się je od nowa |
+| DMN | Własne obiekty decyzji (tabele decyzyjne) i reguły wyrażeń | Tabele decyzyjne trzeba odtworzyć; wyrażenia FEEL stają się wyrażeniami Appiana |
+| CMMN | Nieużywany; zarządzanie sprawami daje Case Management Studio i projektowanie wokół rekordów | Sprawy modeluje się wokół rekordów i powiązanych akcji, a nie diagramu sprawy |
+
+Modele procesów w Appianie są zwykle mniejsze niż w projekcie na Camundzie i ściśle związane z rekordami i interfejsami: akcja użytkownika na rekordzie uruchamia proces, który przydziela zadania, wywołuje integracje i aktualizuje dane. Process HQ dodaje process mining na danych samej platformy, z kartami wyników i wskaźnikami, więc analiza i wykonanie żyją w jednym produkcie.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Większość klientów korzysta z Appian Cloud, który Appian prowadzi, aktualizuje i zabezpiecza; klienci rządowi mogą używać dedykowanych wariantów z wyższymi poziomami certyfikacji. Instalacje zarządzane samodzielnie istnieją, ale są w mniejszości. Aplikacje przechodzą między środowiskami jako paczki przez narzędzia wdrożeniowe Appiana, a monitoring procesów odbywa się w widokach samej platformy. Jak w każdej platformie low-code w modelu SaaS ciężar utrzymania jest mały, a kontrola nad środowiskiem ograniczona.
+
+## Praca programisty
+
+Programiści pracują w Appian Designer i piszą logikę w języku wyrażeń Appiana (SAIL dla interfejsów), z wizualnym modelerem dla przepływów. Mały zespół może szybko dostarczyć działającą aplikację do obsługi spraw, co jest główną obietnicą Appiana. Zespoły, które oczekują pracy skupionej na Gicie, testów jednostkowych we własnym języku i swobody w wyborze bibliotek, uznają ten model za ograniczający; Appian oferuje własne narzędzia do testów i DevOps, a funkcje generatywnej AI, takie jak Composer, pomagają generować aplikacje z opisów.
+
+<Rule>Appian jest najszybszy, gdy aplikacja pasuje do jego klocków, czyli rekordów, procesów i interfejsów; im dalej rozwiązanie od nich odchodzi, tym bardziej platforma stawia opór.</Rule>
+
+## Licencja i ekosystem
+
+Appian jest sprzedawany w subskrypcji, z ceną zależną od użytkowników, aplikacji i opcji platformy; funkcje AI są częścią platformy z możliwością użycia prywatnych modeli. Ekosystem tworzą integratorzy, Appian Community, certyfikaty i sklep z aplikacjami. W dużych przedsiębiorstwach jest mniejszy niż ekosystem Pegi, za to mocny w sektorze publicznym.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Appian słabo pasuje" right="Kiedy Appian pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Orkiestracja wielu mikroserwisów należących do zespołów inżynierskich, masowe przetwarzanie bez udziału ludzi albo procesy, które muszą być przenośnym BPMN. Organizacje, które chcą trzymać logikę procesów jako kod we własnych repozytoriach i potokach.</p>
+  </div>
+  <div slot="better">
+    <p>Aplikacje do spraw i przepływów z formularzami, rekordami i akceptacjami, które mały zespół musi szybko dostarczyć. Sektor publiczny i organizacje regulowane, które cenią certyfikowaną chmurę, wbudowany process mining i integrację danych bez budowania platformy samodzielnie.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Appian 26.x | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Platforma aplikacyjna low-code | Silnik orkiestracji procesów z dodatkami low-code |
+| Model | Modele procesów, rekordy, interfejsy Appiana | BPMN, DMN i formularze jako standardowe pliki |
+| Interfejs użytkownika | Budowany w Appianie (SAIL) | Tasklist, formularze albo własny frontend |
+| Dane | Data fabric nad zewnętrznymi źródłami | Zmienne procesu; dane zostają w twoich systemach |
+| Process mining | Wbudowany Process HQ | Narzędzia zewnętrzne albo Optimize |
+| Utrzymanie | Głównie Appian Cloud | SaaS albo self-managed |
+| Licencja | Subskrypcja | Licencja Enterprise albo subskrypcja SaaS |
+
+Prawdziwe pytanie między Appianem a Camundą brzmi: czy organizacja chce platformy do budowania całych aplikacji, czy silnika do orkiestracji systemów, które buduje sama. Appian wygrywa, gdy aplikacje do spraw z interfejsem dla użytkownika musi szybko zbudować mały zespół; Camunda wygrywa, gdy procesy obejmują wiele usług i zespołów, gdy BPMN ma być wspólnym językiem albo gdy organizacja chce uniknąć zamknięcia logiki procesów w zamkniętej platformie.
+
+## Źródła
+
+- [Appian 26.10 release notes, dokumentacja Appian](https://docs.appian.com/suite/help/26.10/Appian_Release_Notes.html)
+- [Appian launches new AI capabilities, komunikat Appian, listopad 2025](https://appian.com/about/explore/press-releases/2025/appian-launches-new-ai-capabilities-to-automate-complex-work)

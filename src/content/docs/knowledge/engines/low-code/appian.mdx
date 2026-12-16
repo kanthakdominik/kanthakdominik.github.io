@@ -1,0 +1,79 @@
+---
+title: "Appian"
+description: "Appian as of version 26.10 from a Camunda point of view: a low-code process platform with a BPMN-style process modeller, data fabric, case management and AI agents, offered mostly as a cloud subscription, and when it makes more sense than a BPMN engine."
+sidebar:
+  order: 41
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Appian, founded in 1999 in Virginia, is one of the established low-code process platforms. Its customers are often government agencies, financial services and life sciences companies, which is where a Camunda consultant tends to meet it: as an existing platform for case and workflow applications, or as the competitor on a shortlist. This page looks at Appian from that angle and describes the 26.x release line as of version 26.10 (autumn 2026).
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A low-code platform for process automation, case management, data integration and AI agents' },
+  { term: 'Newest version', value: '26.10 (autumn 2026); versions numbered by year and release' },
+  { term: 'Licence', value: 'Commercial subscription, mostly on Appian Cloud, including a Defense Cloud for US government workloads' },
+  { term: 'Typical home', value: 'Public sector, banking, insurance and life sciences: case work, regulatory processes, onboarding' },
+]} />
+
+## Architecture
+
+An Appian application is a set of design objects built in Appian Designer: record types for data, process models for workflow, interfaces for screens, expression rules, decisions, integrations and, more recently, AI agents and skills. The platform runs them on its own runtime, usually in Appian Cloud. Its data fabric lets record types sit on top of external databases and SaaS systems, so that applications can read and combine data without copying it, which is one of Appian's main arguments against assembling a solution from an engine and separate tools.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Appian | What it means for a Camunda team |
+| --- | --- | --- |
+| BPMN 2.0 | The process modeller uses BPMN-style notation, but process models are Appian objects | Diagrams look familiar, but models do not move between Appian and Camunda; they are rebuilt |
+| DMN | Own decision objects (decision tables) and expression rules | Decision tables must be recreated; FEEL expressions become Appian expressions |
+| CMMN | Not used; case management comes from Case Management Studio and record-centred design | Cases are modelled around records and related actions rather than a case diagram |
+
+Process models in Appian are typically smaller than in a Camunda project and closely tied to records and interfaces: a user action on a record starts a process, which assigns tasks, calls integrations and updates data. Process HQ adds process mining over the platform's own data, with scorecards and KPIs, so analysis and execution live in one product.
+
+## Running it: deployment and operations
+
+Most customers use Appian Cloud, which Appian operates, upgrades and secures; government customers can use dedicated variants with higher certification levels. Self-managed installations exist but are the minority. Applications move between environments as packages through Appian's deployment tools, and monitoring of processes happens in the platform's own monitor views. As with any SaaS low-code platform, the operational burden is small and control over the runtime is limited.
+
+## Developer experience
+
+Developers work in Appian Designer and write logic in Appian's expression language (SAIL for interfaces), with a visual process modeller for flows. A small team can deliver a working case application quickly, which is Appian's core promise. Teams that expect Git-centred workflows, unit tests in their own language and freedom over libraries find the model restrictive; Appian offers its own testing and DevOps tools, and generative AI features such as Composer help to generate applications from descriptions.
+
+<Rule>Appian is fastest when the application fits its building blocks of records, processes and interfaces; the further a solution moves away from them, the more the platform resists.</Rule>
+
+## Licensing and ecosystem
+
+Appian is sold as a subscription, with pricing depending on users, applications and platform options; AI capabilities are included in the platform with the possibility of private models. The ecosystem consists of system integrators, Appian Community, certifications and an app market. It is smaller than Pega's in large enterprises and strong in the public sector.
+
+## When to choose it
+
+<Compare wrong="When Appian is a poor fit" right="When Appian fits well" kind="options">
+  <div slot="weaker">
+    <p>Orchestration of many microservices owned by engineering teams, high-volume straight-through processing, or processes that must be portable BPMN. Organisations that want their process logic as code in their own repositories and pipelines.</p>
+  </div>
+  <div slot="better">
+    <p>Case and workflow applications with forms, records and approvals that a small team must deliver quickly. Public sector and regulated organisations that value a certified cloud, built-in process mining and data integration without building a platform themselves.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Appian 26.x | Camunda 8 |
+| --- | --- | --- |
+| Approach | Low-code application platform | Process orchestration engine with low-code additions |
+| Model | Appian process models, records, interfaces | BPMN, DMN and forms as standard files |
+| User interface | Built in Appian (SAIL) | Tasklist, forms, or your own front end |
+| Data | Data fabric over external sources | Process variables; data stays in your systems |
+| Process mining | Process HQ built in | External tools or Optimize |
+| Operations | Mostly Appian Cloud | SaaS or self-managed |
+| Licence | Subscription | Enterprise licence or SaaS subscription |
+
+The real question between Appian and Camunda is whether the organisation wants a platform for building whole applications or an engine for orchestrating systems it builds itself. Appian wins when user-facing case applications must be built fast by a small team; Camunda wins when processes span many services and teams, when BPMN must be the shared language, or when the organisation wants to avoid locking its process logic into a proprietary platform.
+
+## Sources
+
+- [Appian 26.10 release notes, Appian documentation](https://docs.appian.com/suite/help/26.10/Appian_Release_Notes.html)
+- [Appian launches new AI capabilities, Appian press release, November 2025](https://appian.com/about/explore/press-releases/2025/appian-launches-new-ai-capabilities-to-automate-complex-work)
