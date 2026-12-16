@@ -61,7 +61,7 @@ src/content/docs/
                                 camunda-7/ and camunda-8/ each = overview + one folder per chapter
                                 (C8 described as of 8.10, whats-new/ per version). Courses in public/courses/.
                                 Plan: Claude Doc "Sekcja Camunda: plan szkieletu".
-    engines/                    bonita, flowable, jbpm, activiti, temporal, spiffworkflow, imixs-workflow, comparison;
+    engines/                    bonita, flowable, jbpm, activiti, temporal, spiffworkflow, imixs-workflow, switching, comparison;
                                 workflow-as-code/ (cadence, conductor, step-functions, durable-functions, restate, dapr-workflow, littlehorse), low-code/ (pega, appian, ibm-baw, power-automate, logic-apps, servicenow, bizagi, processmaker; sub-group labels and their
                                 PL translations come from groupLabels in src/routeData.ts)
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,

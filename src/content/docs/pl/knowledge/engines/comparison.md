@@ -2,7 +2,7 @@
 title: "Porównanie"
 description: "Zestawienie Camundy z innymi silnikami."
 sidebar:
-  order: 9
+  order: 61
 ---
 
 :::note[W przygotowaniu]

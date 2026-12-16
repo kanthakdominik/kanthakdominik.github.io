@@ -1,0 +1,127 @@
+---
+title: "Przejście między silnikami"
+description: "Praktyczny przewodnik po zmianie silnika procesów: które warstwy rozwiązania przenoszą się łatwo, a które trzeba zbudować od nowa, jak przenośny jest naprawdę BPMN między rodzinami silników, trzy strategie dla trwających instancji i plan przejścia krok po kroku."
+sidebar:
+  order: 60
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Prędzej czy później większość organizacji automatyzujących procesy zadaje sobie pytanie, czy zmienić silnik. Powody bywają różne: produkt dochodzi do końca życia, jak Camunda 7 Community Edition w październiku 2025 roku; zmienia się licencja; platforma przestaje się skalować; firma po fuzji ujednolica narzędzia; albo zespół chce przejść z pakietu low-code na silnik, nad którym kontrolę mają jego programiści. Bez względu na powód przejście rzadko dotyczy samego silnika. Ta strona opisuje, co naprawdę trzeba przenieść, jak przenośne są poszczególne elementy między rodzinami silników i jak zaplanować zmianę, żeby bieżąca działalność nie stanęła. Przejście z Camundy 7 na Camundę 8 ma własną, szczegółową stronę w [przewodniku migracji Camundy](/pl/knowledge/camunda/migration/); tutaj chodzi o przypadek ogólny.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Najłatwiej przenieść', value: 'Diagramy BPMN między silnikami BPMN i tabele DMN między silnikami obsługującymi DMN' },
+  { term: 'Najtrudniej przenieść', value: 'Kod wokół modelu (delegaty, skrypty, workery), interfejsy użytkownika i instancje procesów, które wciąż trwają' },
+  { term: 'Typowa strategia', value: 'Stare instancje kończą się w starym silniku, a nowe startują w nowym' },
+  { term: 'Główny czynnik kosztu', value: 'Ilość kodu i rozszerzeń specyficznych dla silnika, a nie liczba diagramów' },
+]} />
+
+## Sześć warstw rozwiązania procesowego
+
+Rozwiązanie procesowe to coś więcej niż zbiór diagramów. Szacując zmianę silnika, warto podzielić je na warstwy i ocenić każdą osobno, bo ich przenośność bardzo się różni.
+
+<ArchDiagram
+  title="Co się przenosi przy zmianie silnika"
+  width={800}
+  height={350}
+  groups={[{ x: 20, y: 20, w: 760, h: 222, label: 'Twoje rozwiązanie procesowe' }]}
+  boxes={[
+    { x: 40, y: 50, w: 220, h: 70, title: 'Modele procesów', sub: 'BPMN albo kod', sub2: 'w silnikach workflow jako kod', kind: 'inner' },
+    { x: 290, y: 50, w: 220, h: 70, title: 'Decyzje', sub: 'tabele DMN albo reguły', sub2: 'specyficzne dla silnika', kind: 'inner' },
+    { x: 540, y: 50, w: 220, h: 70, title: 'Kod wokół modelu', sub: 'delegaty, listenery,', sub2: 'workery, skrypty', kind: 'inner' },
+    { x: 40, y: 135, w: 220, h: 70, title: 'Interfejs użytkownika', sub: 'listy zadań, formularze,', sub2: 'portale', kind: 'inner' },
+    { x: 290, y: 135, w: 220, h: 70, title: 'Trwające instancje', sub: 'stan, zmienne, timery', sub2: 'i historia', kind: 'inner' },
+    { x: 540, y: 135, w: 220, h: 70, title: 'Utrzymanie', sub: 'wdrożenia, monitoring,', sub2: 'umiejętności, procedury', kind: 'inner' },
+    { x: 240, y: 277, w: 320, h: 60, title: 'Systemy biznesowe', sub: 'zostają; zmieniają się tylko wywołania', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M400,244 V275', both: true },
+  ]}
+  badges={[[1, 40, 50], [2, 290, 50], [3, 540, 50], [4, 40, 135], [5, 290, 135], [6, 540, 135]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Modele procesów', text: 'Między silnikami BPMN sam diagram zwykle przetrwa, ale atrybuty rozszerzeń specyficzne dla silnika (typy zadań, wyrażenia, listenery) trzeba przetłumaczyć. Między BPMN a workflow jako kod nie przechodzi nic poza logiką, którą pisze się od nowa.' },
+  { n: 2, title: 'Decyzje', text: 'Tabele DMN to najbardziej przenośny artefakt w tej dziedzinie. Reguły zapisane we własnym formacie, w Droolsie albo w kodzie trzeba przepisać, co często jest dobrą okazją, by zebrać je w DMN.' },
+  { n: 3, title: 'Kod wokół modelu', text: 'Delegaty Javy, listenery, skrypty i workery zależą od API silnika. Ta warstwa zwykle pochłania większość pracy migracyjnej, chyba że logika biznesowa już wcześniej siedziała w usługach, które silnik tylko wywołuje.' },
+  { n: 4, title: 'Interfejs użytkownika', text: 'Wbudowane listy zadań i formularze należą do silnika. Własne front-endy korzystające z API silnika wymagają nowej integracji, ale zachowują swoje ekrany.' },
+  { n: 5, title: 'Trwające instancje', text: 'Stan, timery i historia są zapisane w formatach specyficznych dla silnika. Migrację instancji oferuje tylko kilka par silników; zwykle instancje się wygasza albo odtwarza.' },
+  { n: 6, title: 'Utrzymanie', text: 'Wdrożenia, monitoring, kopie zapasowe, alerty i umiejętności ludzi utrzymujących system zmieniają się całkowicie, gdy zmienia się architektura środowiska wykonawczego.' },
+]} />
+
+## Jak przenośny jest naprawdę BPMN
+
+BPMN 2.0 definiuje standardowy format XML, więc diagram narysowany dla jednego silnika da się otworzyć w modelerze innego. Wykonanie to inna sprawa. Każdy silnik dodaje własną przestrzeń nazw dla tego, co standard pozostawia otwarte: jak zadanie serwisowe wywołuje kod, jak przydziela się zadanie użytkownika, jakiego języka wyrażeń się używa, jak mapuje się zmienne. Tabela pokazuje, czego się spodziewać między głównymi rodzinami opisanymi w tej sekcji.
+
+| Skąd → dokąd | Co przechodzi | Co trzeba zrobić od nowa |
+| --- | --- | --- |
+| Camunda 7 → Operaton albo CIB seven | Praktycznie wszystko: modele, schemat bazy, API Javy, najwyżej po zmianie nazw pakietów i przestrzeni nazw | Zależności, konfiguracja, testy; zob. [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/) |
+| Camunda 7 → Camunda 8 | Diagramy i tabele DMN, z konwerterem dla rozszerzeń | Delegaty stają się job workerami, JUEL zamienia się na FEEL, zmienia się API i utrzymanie; zob. [przewodnik migracji](/pl/knowledge/camunda/migration/) |
+| Activiti albo Flowable ↔ Camunda 7 | Diagramy i wiele pojęć dzięki wspólnemu przodkowi, Activiti | Przestrzenie nazw rozszerzeń, API Javy, baza i historia; zob. [Flowable](/pl/knowledge/engines/flowable/) i [Activiti](/pl/knowledge/engines/activiti/) |
+| jBPM / Kogito ↔ inne silniki BPMN | Diagramy ze standardowymi elementami | Rozszerzenia jBPM, reguły Drools, model generowania kodu w Kogito; zob. [jBPM](/pl/knowledge/engines/jbpm/) |
+| Silnik BPMN ↔ workflow jako kod | Logika procesu jako specyfikacja | Cała warstwa techniczna: workflow przepisuje się na kod albo na diagram; zob. [Temporal](/pl/knowledge/engines/temporal/) |
+| Pakiet low-code → silnik BPMN | W najlepszym razie diagramy (Bizagi, ProcessMaker), zwykle tylko wiedza o procesie | Formularze, model danych, reguły, integracje; zob. strony grupy low-code, na przykład [Pega](/pl/knowledge/engines/low-code/pega/) |
+
+<Rule>Diagram to najtańsza część zmiany silnika. Szacuj przejście, licząc kod, rozszerzenia, ekrany i trwające instancje, a nie liczbę plików BPMN.</Rule>
+
+## Trwające instancje: trzy strategie
+
+Pytanie, które najbardziej niepokoi właścicieli biznesowych, brzmi: co stanie się z pracą, która już trwa? Otwarte wnioski kredytowe, szkody czekające na dokumenty, zamówienia z timerem dostawy. Są trzy podstawowe odpowiedzi.
+
+<Tabs>
+<TabItem label="Wygaszanie">
+
+Stary silnik działa, dopóki nie zakończy się każda instancja, która w nim wystartowała, a wszystkie nowe instancje startują w nowym silniku. Warstwa routingu, często zwykła flaga funkcji w usłudze uruchamiającej procesy, decyduje, dokąd trafia każda nowa instancja. To najbezpieczniejsza i najczęstsza strategia, bo nie wymaga konwersji stanu. Jej kosztem jest okres współistnienia: dwa silniki, dwa zestawy workerów i dwa systemy monitoringu przez tyle czasu, ile trwa najdłuższy proces, co w niektórych przypadkach oznacza miesiące.
+
+</TabItem>
+<TabItem label="Migracja">
+
+Instancje przenosi się wraz ze stanem do nowego silnika. Jest to praktyczne tylko wtedy, gdy istnieje narzędzie dla konkretnej pary silników, jak Data Migrator Camundy przy przejściu z Camundy 7 na Camundę 8, albo gdy nowy silnik czyta bezpośrednio starą bazę, jak forki Camundy 7. Każdy model wymaga mapowania punktów oczekiwania, a przeniesienie trzeba przećwiczyć na kopii danych produkcyjnych.
+
+</TabItem>
+<TabItem label="Odtworzenie">
+
+Otwarte instancje anuluje się w starym silniku i uruchamia ponownie w nowym we właściwym miejscu, z danymi biznesowymi, korzystając z funkcji startu od wskazanej czynności albo modyfikacji instancji, które oferuje większość silników. Przydaje się, gdy otwartych instancji jest niewiele albo procesy są krótkie. Historia zostaje w starym systemie albo w archiwum, które musi pozostać dostępne na potrzeby audytów.
+
+</TabItem>
+</Tabs>
+
+<Compare kind="options" wrong="Wielki wybuch w jeden weekend" right="Stopniowe przejście z routingiem">
+  <div slot="weaker">
+    <p>Wszystkie procesy przechodzą naraz, instancje są konwertowane albo anulowane, a w poniedziałek stary silnik zostaje wyłączony. Wygląda taniej, ale jeden błąd w konwersji dotyka całej bieżącej działalności i nie ma odwrotu.</p>
+  </div>
+  <div slot="better">
+    <p>Procesy przechodzą po kolei, zaczynając od prostego. Router wysyła nowe instancje do nowego silnika, a stary się wygasza, więc każdy krok można sprawdzić na produkcji i cofnąć, przełączając trasę.</p>
+  </div>
+</Compare>
+
+## Plan przejścia
+
+<Steps>
+  <ol>
+    <li>Zinwentaryzuj każdy proces: liczbę wersji, trwające instancje i ich typowy czas trwania, ilość kodu i rozszerzeń, powiązane interfejsy użytkownika i wywoływane systemy. Ta lista decyduje o kolejności i budżecie.</li>
+    <li>Wybierz silnik docelowy na podstawie inwentaryzacji i [porównania](/pl/knowledge/engines/comparison/) i zbuduj pilota z jednym reprezentatywnym procesem, razem z workerami, zadaniami użytkowników i monitoringiem, zanim zobowiążesz się do całego przejścia.</li>
+    <li>Oddziel logikę biznesową od kodu silnika tam, gdzie jest splątana: przenieś reguły do DMN, a wywołania usług do jasno zdefiniowanych workerów albo usług, żeby część do przepisania była jak najcieńsza.</li>
+    <li>Przekonwertuj albo odbuduj modele, przetłumacz rozszerzenia, napisz testy na nowym silniku i porównaj zachowanie starej i nowej wersji na tych samych danych wejściowych.</li>
+    <li>Wprowadź routing dla nowych instancji, wybierz strategię dla trwających instancji osobno dla każdego procesu i przełączaj procesy pojedynczo, zaczynając od tych o niskim ryzyku.</li>
+    <li>Zaplanuj zakończenie: jak zarchiwizować historię, kiedy powinna się zakończyć ostatnia instancja w starym silniku i kiedy można wyłączyć starą platformę, jej licencje i serwery.</li>
+  </ol>
+</Steps>
+
+## Typowe pułapki
+
+Najczęstszym błędem jest niedoszacowanie okresu współistnienia. Proces z timerem przypomnienia po dziewięćdziesięciu dniach utrzymuje stary silnik przy życiu co najmniej dziewięćdziesiąt dni po starcie ostatniej instancji, a procesy z corocznymi odnowieniami znacznie dłużej. Drugim jest zapominanie o ludziach: operatorzy, którzy wiedzą, jak naprawić zablokowaną instancję w starym silniku, potrzebują szkolenia i nowych procedur przed przejściem, a nie po pierwszym incydencie. Trzecim jest przenoszenie złych modeli bez zmian. Zmiana silnika to najtańszy moment na uporządkowanie diagramów, usunięcie martwych gałęzi i zebranie rozproszonych reguł, a zespoły, które go pomijają, przenoszą stare problemy na nową platformę.
+
+## Źródła
+
+- [Business Process Model and Notation (BPMN) 2.0.2, Object Management Group](https://www.omg.org/spec/BPMN/2.0.2)
+- [Decision Model and Notation (DMN), Object Management Group](https://www.omg.org/dmn/)
+- [Migracja z Camundy 7 na Camundę 8, ta strona](/pl/knowledge/camunda/migration/)
+- [Forki Camundy 7, ta strona](/pl/knowledge/engines/camunda-7-forks/)

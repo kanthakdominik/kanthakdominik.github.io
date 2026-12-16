@@ -2,7 +2,7 @@
 title: "Comparison"
 description: "Side-by-side comparison of Camunda and other engines."
 sidebar:
-  order: 9
+  order: 61
 ---
 
 :::note[Work in progress]

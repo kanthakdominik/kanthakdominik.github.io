@@ -1,0 +1,127 @@
+---
+title: "Moving between engines"
+description: "A practical guide to switching process engines: which layers of a process solution move easily and which must be rebuilt, how portable BPMN really is between engine families, the three strategies for running instances, and a step-by-step plan for the move."
+sidebar:
+  order: 60
+---
+
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Sooner or later most organisations that automate processes ask whether they should change their engine. The reasons vary: a product reaches the end of its life, as Camunda 7 Community Edition did in October 2025; a licence changes; a platform no longer scales; a company standardises on one tool after a merger; or a team wants to move from a low-code suite to an engine its developers control. Whatever the reason, the move is rarely about the engine alone. This page describes what actually has to move, how portable the pieces are between engine families, and how to plan the switch so that running business does not stop. The move from Camunda 7 to Camunda 8 has its own detailed page in the [Camunda migration guide](/knowledge/camunda/migration/); this page covers the general case.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'Easiest to move', value: 'BPMN diagrams between BPMN engines, and DMN tables between engines that support DMN' },
+  { term: 'Hardest to move', value: 'Code around the model (delegates, scripts, workers), user interfaces, and process instances that are still running' },
+  { term: 'Usual strategy', value: 'Let old instances finish on the old engine while new ones start on the new engine' },
+  { term: 'Main cost driver', value: 'The amount of engine-specific code and extensions, not the number of diagrams' },
+]} />
+
+## Six layers of a process solution
+
+A process solution is more than a set of diagrams. When a team estimates a switch, it helps to split the solution into layers and to judge each layer separately, because their portability differs a great deal.
+
+<ArchDiagram
+  title="What moves when you switch engines"
+  width={800}
+  height={350}
+  groups={[{ x: 20, y: 20, w: 760, h: 222, label: 'Your process solution' }]}
+  boxes={[
+    { x: 40, y: 50, w: 220, h: 70, title: 'Process models', sub: 'BPMN, or code in', sub2: 'workflow-as-code engines', kind: 'inner' },
+    { x: 290, y: 50, w: 220, h: 70, title: 'Decisions', sub: 'DMN tables or', sub2: 'engine-specific rules', kind: 'inner' },
+    { x: 540, y: 50, w: 220, h: 70, title: 'Code around the model', sub: 'delegates, listeners,', sub2: 'workers, scripts', kind: 'inner' },
+    { x: 40, y: 135, w: 220, h: 70, title: 'User interface', sub: 'task lists, forms,', sub2: 'portals', kind: 'inner' },
+    { x: 290, y: 135, w: 220, h: 70, title: 'Running instances', sub: 'state, variables, timers,', sub2: 'and history', kind: 'inner' },
+    { x: 540, y: 135, w: 220, h: 70, title: 'Operations', sub: 'deployment, monitoring,', sub2: 'skills, runbooks', kind: 'inner' },
+    { x: 240, y: 277, w: 320, h: 60, title: 'Business systems', sub: 'stay where they are; only the calls change', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M400,244 V275', both: true },
+  ]}
+  badges={[[1, 40, 50], [2, 290, 50], [3, 540, 50], [4, 40, 135], [5, 290, 135], [6, 540, 135]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Process models', text: 'Between BPMN engines the diagram itself usually survives, but engine-specific extension attributes (task types, expressions, listeners) must be translated. Between BPMN and workflow-as-code nothing carries over except the logic, which is rewritten.' },
+  { n: 2, title: 'Decisions', text: 'DMN tables are the most portable artefact in the field. Rules written in a proprietary format, in Drools or as code, have to be rewritten, which is often a good moment to collect them in DMN.' },
+  { n: 3, title: 'Code around the model', text: 'Java delegates, listeners, scripts and workers depend on the engine API. This layer usually holds most of the migration effort, unless the business logic was already kept in services that the engine only calls.' },
+  { n: 4, title: 'User interface', text: 'Built-in task lists and forms belong to the engine. Custom front ends that use the engine API need a new integration but keep their screens.' },
+  { n: 5, title: 'Running instances', text: 'State, timers and history are stored in engine-specific formats. Only a few pairs of engines offer instance migration; usually instances are drained or recreated.' },
+  { n: 6, title: 'Operations', text: 'Deployment, monitoring, backups, alerts and the skills of the people who run the system change completely when the runtime architecture changes.' },
+]} />
+
+## How portable BPMN really is
+
+BPMN 2.0 defines a standard XML format, so a diagram drawn for one engine can be opened in the modeller of another. Execution is a different matter. Every engine adds its own namespace for what the standard leaves open: how a service task calls code, how a user task is assigned, which expression language is used, how variables are mapped. The table shows what to expect between the main families covered in this section.
+
+| From → to | What carries over | What must be redone |
+| --- | --- | --- |
+| Camunda 7 → Operaton or CIB seven | Practically everything: models, database schema, Java API, with at most a rename of packages and namespaces | Dependencies, configuration, testing; see [Camunda 7 forks](/knowledge/engines/camunda-7-forks/) |
+| Camunda 7 → Camunda 8 | Diagrams and DMN tables, with converter support for extensions | Delegates become job workers, JUEL becomes FEEL, the API and operations change; see the [migration guide](/knowledge/camunda/migration/) |
+| Activiti or Flowable ↔ Camunda 7 | Diagrams, and many concepts thanks to the shared Activiti ancestry | Extension namespaces, Java APIs, database and history; see [Flowable](/knowledge/engines/flowable/) and [Activiti](/knowledge/engines/activiti/) |
+| jBPM / Kogito ↔ other BPMN engines | Diagrams with standard elements | jBPM extensions, Drools rules, Kogito's code generation model; see [jBPM](/knowledge/engines/jbpm/) |
+| BPMN engine ↔ workflow-as-code | The process logic as a specification | Everything technical: the workflow is rewritten as code or as a diagram; see [Temporal](/knowledge/engines/temporal/) |
+| Low-code suite → BPMN engine | At best diagrams (Bizagi, ProcessMaker), usually only the knowledge of the process | Forms, data model, rules, integrations; see the pages in the low-code group, for example [Pega](/knowledge/engines/low-code/pega/) |
+
+<Rule>The diagram is the cheapest part of a switch. Estimate the move by counting the code, the extensions, the screens and the running instances, not the number of BPMN files.</Rule>
+
+## Running instances: three strategies
+
+The question that worries business owners most is what happens to work already in progress: open loan applications, insurance claims that wait for documents, orders with a delivery timer. There are three basic answers.
+
+<Tabs>
+<TabItem label="Drain">
+
+The old engine keeps running until every instance that was started on it has finished, while all new instances start on the new engine. A routing layer, often only a feature flag in the service that starts processes, decides where each new instance goes. This is the safest strategy and the most common one, because it needs no conversion of state. Its cost is the coexistence period: two engines, two sets of workers and two monitoring setups for as long as the longest process takes, which for some processes means months.
+
+</TabItem>
+<TabItem label="Migrate">
+
+Instances are moved with their state into the new engine. This is only practical when a tool exists for the specific pair of engines, such as Camunda's Data Migrator for moving from Camunda 7 to Camunda 8, or when the new engine reads the old database directly, as the Camunda 7 forks do. Every model needs a mapping of its waiting points, and the move must be rehearsed on a copy of production data.
+
+</TabItem>
+<TabItem label="Recreate">
+
+Open instances are cancelled in the old engine and started again in the new one at the right point, with their business data, using the start-at-activity or modification features most engines offer. It is useful when the number of open instances is small or when processes are short. History stays in the old system or in an archive, which must be kept accessible for audits.
+
+</TabItem>
+</Tabs>
+
+<Compare kind="options" wrong="Big bang over a weekend" right="Gradual switch with routing">
+  <div slot="weaker">
+    <p>All processes move at once, instances are converted or cancelled, and the old engine is switched off on Monday. It looks cheaper, but one mistake in the conversion affects all running business, and there is no way back.</p>
+  </div>
+  <div slot="better">
+    <p>Processes move one by one, starting with a simple one. A router sends new instances to the new engine while the old engine drains, so each step can be checked in production and reversed by flipping the route.</p>
+  </div>
+</Compare>
+
+## A plan for the switch
+
+<Steps>
+  <ol>
+    <li>Make an inventory of every process: number of versions, running instances and their typical duration, the amount of code and extensions, the user interfaces involved and the systems called. This list decides the order and the budget.</li>
+    <li>Choose the target engine on the basis of the inventory and the [comparison](/knowledge/engines/comparison/), and build a pilot with one representative process, including its workers, user tasks and monitoring, before committing to the whole move.</li>
+    <li>Separate business logic from engine code where it is tangled: move rules into DMN and service calls into clearly defined workers or services, so that the part that has to be rewritten becomes as thin as possible.</li>
+    <li>Convert or rebuild the models, translate the extensions, write tests on the new engine, and compare the behaviour of old and new versions with the same input data.</li>
+    <li>Introduce routing for new instances, choose a strategy for running instances per process, and switch processes one at a time, starting with low-risk ones.</li>
+    <li>Plan the end: how history will be archived, when the last instance on the old engine is expected to finish, and when the old platform, its licences and its servers can be retired.</li>
+  </ol>
+</Steps>
+
+## Typical pitfalls
+
+The most frequent mistake is underestimating the coexistence period. A process with a ninety-day reminder timer keeps the old engine alive for at least ninety days after the last instance started there, and processes with yearly renewals keep it alive much longer. The second is forgetting the people: operators who know how to repair a stuck instance in the old engine need training and new runbooks before the switch, not after the first incident. The third is moving bad models unchanged. A switch is the cheapest moment to clean up diagrams, remove dead branches and collect scattered rules, and teams that skip it carry the old problems into the new platform.
+
+## Sources
+
+- [Business Process Model and Notation (BPMN) 2.0.2, Object Management Group](https://www.omg.org/spec/BPMN/2.0.2)
+- [Decision Model and Notation (DMN), Object Management Group](https://www.omg.org/dmn/)
+- [Migration from Camunda 7 to Camunda 8, this site](/knowledge/camunda/migration/)
+- [Camunda 7 forks, this site](/knowledge/engines/camunda-7-forks/)
