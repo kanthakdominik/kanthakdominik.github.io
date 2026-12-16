@@ -1,0 +1,142 @@
+---
+title: "Cadence"
+description: "Cadence w wersji serwera 1.4: platforma trwałego wykonania z Ubera, z której kodu powstał Temporal, dziś projekt CNCF Sandbox na licencji Apache 2.0, z architekturą, SDK, różnicami względem Temporala i porównaniem z Camundą."
+sidebar:
+  order: 20
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+import CourseLink from '../../../../../../components/CourseLink.astro';
+
+Cadence to silnik, dzięki któremu workflow jako kod stał się poważnym pomysłem. Zbudowali go w Uberze od 2015 roku Maxim Fateev i Samar Abbas, w 2017 został udostępniony jako open source i nadal obsługuje w Uberze tysiące zastosowań. W 2019 roku obaj twórcy odeszli, założyli Temporal Technologies i zrobili fork kodu, więc Cadence i [Temporal](/pl/knowledge/engines/temporal/) mają wspólnych przodków, wspólne pojęcia i dużą część architektury. Cadence został w Uberze, w maju 2025 zmienił licencję z MIT na Apache 2.0, a 22 maja 2025 został przyjęty do Cloud Native Computing Foundation jako projekt Sandbox. Ta strona opisuje serwer 1.4.5 (październik 2026).
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platformą trwałego wykonania: workflow to zwykły kod w Go lub Javie, którego postęp serwer zapisuje i odtwarza' },
+  { term: 'Najnowsze wersje', value: 'Serwer 1.4.5 (październik 2026), klient Go 1.4.0, klient Java 4.0.0' },
+  { term: 'Licencja', value: 'Apache 2.0; CNCF Sandbox od maja 2025; hosting zarządzany od firm trzecich, na przykład Instaclustr' },
+  { term: 'Typowe miejsce', value: 'Duże backendy w Go i Javie: sam Uber i firmy, które przyjęły Cadence, zanim powstał Temporal' },
+]} />
+
+Model programowania jest taki, jak na stronie o Temporalu. Workflow to funkcja deterministyczna; każde wywołanie aktywności, każdy timer i każdy sygnał staje się zdarzeniem w historii zapisanej przez serwer, a gdy worker startuje od nowa, SDK odtwarza tę historię, odbudowuje stan funkcji i kontynuuje od miejsca, w którym się zatrzymała. Nie ma diagramu ani definicji procesu do wdrożenia. Procesem jest kod w twoim workerze.
+
+<CourseLink course="temporal" name="Temporal" modules={22} lessons={125}>
+Na tej stronie nie ma kursu Cadence, ale kurs Temporala uczy tego samego modelu: workflow i aktywności, determinizmu i odtwarzania, sygnałów, timerów, wersjonowania i workerów. Większość materiału stosuje się do Cadence, z innymi nazwami kilku pojęć.
+</CourseLink>
+
+## Architektura
+
+Klaster Cadence to zestaw usług w Go przed bazą danych. Twoje workery nie działają w jego wnętrzu: odpytują go o pracę przez gRPC, wykonują twój kod i odsyłają wyniki.
+
+<ArchDiagram
+  title="Cadence 1.4: usługi, magazyn i twoje workery"
+  width={800}
+  height={400}
+  groups={[{ x: 240, y: 20, w: 320, h: 250, label: 'Klaster Cadence (usługi w Go)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 175, h: 80, title: 'Twoje workery', sub: 'klient Go lub Java,', sub2: 'kod workflow i aktywności' },
+    { x: 20, y: 170, w: 175, h: 60, title: 'Web UI i CLI', sub: 'historie, domeny, admin' },
+    { x: 260, y: 45, w: 130, h: 70, title: 'Frontend', sub: 'API gRPC', kind: 'inner' },
+    { x: 410, y: 45, w: 130, h: 70, title: 'Matching', sub: 'task listy', kind: 'inner' },
+    { x: 260, y: 140, w: 130, h: 70, title: 'History', sub: 'shardy, timery', kind: 'inner' },
+    { x: 410, y: 140, w: 130, h: 70, title: 'Worker service', sub: 'archiwum, replikacja', kind: 'inner' },
+    { x: 590, y: 45, w: 190, h: 80, title: 'Widoczność', sub: 'opcjonalnie rozszerzona:', sub2: 'Kafka, Elasticsearch lub Pinot' },
+    { x: 260, y: 315, w: 280, h: 60, title: 'Baza danych', sub: 'Cassandra, MySQL lub PostgreSQL', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M195,80 H258', label: 'poll', lx: 203, ly: 72, both: true },
+    { d: 'M195,200 H225 V100 H258' },
+    { d: 'M390,80 H408' },
+    { d: 'M325,117 V138' },
+    { d: 'M475,117 V138' },
+    { d: 'M560,85 H588', dashed: true },
+    { d: 'M400,272 V313' },
+  ]}
+  badges={[[1, 20, 45], [2, 260, 45], [3, 410, 45], [4, 260, 140], [5, 590, 45]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Workery', text: 'Twoje procesy zbudowane z klientem Go lub Java. Odpytują task listy o zadania decyzyjne (kroki workflow) i zadania aktywności, wykonują kod i odsyłają wyniki.' },
+  { n: 2, title: 'Frontend', text: 'Bezstanowy punkt wejścia dla workerów, CLI i web UI. Uwierzytelnia wywołania, nakłada limity i kieruje je do pozostałych usług.' },
+  { n: 3, title: 'Matching', text: 'Prowadzi task listy i przekazuje zadania odpytującym workerom. Obciążone task listy dzieli się na partycje, które nowsze wersje potrafią skalować automatycznie.' },
+  { n: 4, title: 'History', text: 'Jest właścicielem historii zdarzeń i stanu każdego workflow, podzielonych na shardy, i odpala timery. Tu mieszka trwałość.' },
+  { n: 5, title: 'Widoczność', text: 'Podstawowe listowanie działa z głównej bazy. Wyszukiwanie po własnych atrybutach wymaga rozszerzonej widoczności: zdarzenia płyną przez Kafkę do Elasticsearch albo Apache Pinot.' },
+]} />
+
+Układ jest taki sam jak w Temporalu, co nie dziwi, bo Temporal zaczął jako ten kod. Różnice tkwią w szczegółach, które rozeszły się po 2019 roku. Cadence nadal traktuje Cassandrę jako pełnoprawny magazyn i obsługuje Apache Pinot dla widoczności, co pasuje do skali Ubera; Temporal dodał SQLite do pracy lokalnej, porzucił część starszych ścieżek i zbudował własne funkcje, takie jak Nexus i wersjonowanie workerów. Uber uruchamia Cadence z replikacją „globalnych domen” między regionami, a ta funkcja jest częścią otwartego serwera.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Cadence | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Brak | Procesy są kodem; nie ma modelu do importu ani eksportu |
+| DMN | Brak | Decyzje są kodem albo wywołaniem usługi reguł z aktywności |
+| CMMN | Brak | |
+| DSL na wierzchu | iWF od Indeed | Framework społeczności, który dodaje API w stylu maszyny stanów nad Cadence albo Temporalem |
+
+To główny powód, dla którego konsultant Camundy w ogóle spotyka Cadence: zespół, który już go używa, pyta, czy dołożyć silnik BPMN dla procesów widocznych dla biznesu, albo zespół, który chce diagramów, pyta, czy Cadence potrafi je pokazać. Nie potrafi. Web UI pokazuje historię zdarzeń każdego uruchomienia workflow, co bardzo pomaga programistom i nic nie mówi analitykowi biznesowemu.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Cadence domyślnie hostuje się samemu. Projekt dostarcza obrazy Dockera (`ubercadence/server`, `ubercadence/web`, `ubercadence/cli`), plik Docker Compose do pracy lokalnej i chart Helm dla Kubernetesa. Klaster produkcyjny potrzebuje czterech usług, bazy dobranej do wolumenu historii, a do wyszukiwania także potoku Kafka i Elasticsearch lub Pinot, do tego Prometheusa i Grafany dla metryk, które usługi wystawiają. Liczbę shardów historii ustala się przy tworzeniu klastra, tak jak w Temporalu, więc trzeba ją zaplanować pod największe spodziewane obciążenie.
+
+Nie ma chmury dostawcy w takim sensie, w jakim Temporal Cloud istnieje dla Temporala. Zarządzany Cadence oferowały firmy trzecie, najwyraźniej Instaclustr, a Uber zapowiedział publikację planu rozwoju i zaprasza kolejne firmy do utrzymania projektu, odkąd jest on w CNCF. Wersje serwera wychodzą kilka razy w roku: 1.4.0 w lutym 2026, potem 1.4.1 do 1.4.5 do października.
+
+## Praca programisty
+
+Pojęcia są te same co w Temporalu, a kilka z nich ma starsze nazwy. Dla kogoś, kto czyta kod Cadence po nauce Temporala albo planuje przejście między nimi, ta tabela słownictwa obejmuje większość różnic.
+
+| Cadence | Temporal | Co to jest |
+| --- | --- | --- |
+| Domain | Namespace | Jednostka izolacji workflow, retencji i replikacji |
+| Task list | Task queue | Miejsce, które workery odpytują o pracę |
+| Decision task | Workflow task | Jeden krok kodu workflow między dwoma oczekiwaniami |
+| Workflow, activity, signal, query | Te same nazwy | Podstawowe klocki modelu programowania |
+| Klienci Go i Java (oficjalni) | Siedem oficjalnych SDK | Cadence ma tylko społecznościowych klientów dla Pythona i Ruby |
+
+Węższy wybór SDK to praktyczna różnica, którą większość zespołów odczuwa najpierw. Cadence oficjalnie wspiera Go i Javę; Temporal dokłada TypeScript, Pythona, .NET, PHP i Ruby. Klient Java rozmawia z serwerem przez gRPC i w październiku 2025 doszedł do wersji 4.0.0. Testy działają tak jak w Temporalu: środowisko testowe ze sterowanym zegarem uruchamia workflow w pamięci, a replayer sprawdza, czy zmieniony kod wciąż pasuje do zapisanych historii.
+
+<Rule>Cadence i Temporal to rodzeństwo: jeśli rozumiesz jedno, rozumiesz drugie, a wybór między nimi dotyczy ekosystemu, SDK i hostingu, nie idei.</Rule>
+
+## Licencja i ekosystem
+
+Serwer i klienci są na Apache 2.0 od maja 2025, po latach na MIT. Zarządzanie przeszło w 2025 roku z samego Ubera do CNCF, a projekt prosi społeczność o pomoc w osiągnięciu poziomu inkubacji. Uber podaje, że Cadence używa ponad 150 firm. Ekosystem jest znacznie mniejszy niż Temporala: mniej SDK, mniej wystąpień konferencyjnych i wpisów na blogach i żadnej firmy, której jedynym biznesem byłby Cadence.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Cadence słabo pasuje" right="Kiedy Cadence pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Nowy projekt, który potrzebuje workerów w TypeScripcie, Pythonie albo .NET, lub usługi zarządzanej od dostawcy. Zespoły, które chcą, żeby ludzie z biznesu widzieli i zmieniali procesy jako diagramy. Organizacje, które oczekują dużego ekosystemu komercyjnego i stałego strumienia nowych funkcji platformy.</p>
+  </div>
+  <div slot="better">
+    <p>Organizacja pracująca w Go lub Javie, która już dobrze utrzymuje Cadence i nie ma powodu migrować. Zespoły, które chcą neutralnego wobec dostawców silnika trwałego wykonania pod opieką fundacji, na Apache 2.0, z Cassandrą jako magazynem. Bardzo duże instalacje we własnym zakresie, które korzystają z doświadczenia Ubera w dużej skali.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Cadence 1.4 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Definicja procesu | Kod w Go lub Javie | Model BPMN | Model BPMN |
+| Jak przetrwa stan | Historia zdarzeń odtwarzana w workerze | Wiersze w tabelach relacyjnych | Replikowany log i migawki |
+| Gdzie działa kod | Twoje workery odpytujące task listy | W silniku albo w workerach external task | Job workery, odpytywanie lub streaming |
+| Widok biznesowy | Historia zdarzeń uruchomienia | Cockpit na diagramie BPMN | Operate na diagramie BPMN |
+| Decyzje | Kod | DMN z FEEL | DMN z FEEL |
+| Magazyn | Cassandra, MySQL, PostgreSQL | Relacyjna baza danych | Wbudowany w brokery |
+| Licencja | Apache 2.0, CNCF | Community Edition skończyła się na 7.24 | Licencja Enterprise na produkcję |
+
+Porównanie z Camundą wygląda tak samo jak w przypadku Temporala. Cadence jest lepszym narzędziem, gdy proces to techniczny przepływ należący do programistów, a głównym problemem jest niezawodność w dużej skali; Camunda jest lepsza, gdy proces to zasób biznesowy, który analitycy, operatorzy i audytorzy muszą zobaczyć na diagramie. Niektóre organizacje używają obu: Camundy do procesów widocznych dla biznesu, a Cadence lub Temporala do długotrwałych przepływów technicznych za nimi.
+
+## Źródła
+
+- [Cadence na GitHubie](https://github.com/cadence-workflow/cadence)
+- [Dokumentacja Cadence](https://cadenceworkflow.io/docs/)
+- [Cadence Workflow joins the Cloud Native Computing Foundation, blog Ubera](https://www.uber.com/blog/cadence-workflow-joins-the-cloud-native-computing-foundation/)
+- [Cadence Workflow, strona projektu w CNCF](https://www.cncf.io/projects/cadence-workflow/)
+- [Help Cadence reach CNCF incubation, blog Cadence](https://cadenceworkflow.io/blog/2025/11/12/help-cadence-reach-cncf-incubation)
+- [iWF na GitHubie](https://github.com/indeedeng/iwf)
