@@ -1,0 +1,233 @@
+---
+title: "Temporal"
+description: "Temporal as of server 1.32 and Java SDK 1.42: durable execution of ordinary code, how the server and workers fit together, what determinism demands, self-hosting versus Temporal Cloud, when to choose it and how it differs from Camunda."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+import CourseLink from '../../../../components/CourseLink.astro';
+
+Temporal is not a BPMN engine, and it is on this site precisely because it is the strongest alternative to one. It solves the same problem as Camunda or Flowable, a business process that runs for days, calls unreliable systems and must survive restarts and deployments, but it starts from the opposite end. There is no diagram. The process is ordinary code in Java, Go, TypeScript, Python or another language, and Temporal makes that code durable: it records every step on a server, and if the machine running the code dies, another one picks up exactly where the first stopped. Temporal calls this durable execution. This page describes the open source server 1.32 and the Java SDK 1.42 as of December 2026.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A platform for durable execution: workflows written as code, with state kept by a server as an event history' },
+  { term: 'Newest versions', value: 'Server 1.32.3 and Java SDK 1.42.0, December 2026; SDKs for Java, Go, Python, TypeScript, .NET, Ruby and PHP' },
+  { term: 'Licence', value: 'Server under MIT, SDKs under MIT or Apache 2.0; Temporal Cloud as a paid service' },
+  { term: 'Typical home', value: 'Backend teams in technology companies: payments, provisioning, order pipelines, AI agents' },
+]} />
+
+Temporal comes from people who had built the same idea three times before. Maxim Fateev led Simple Workflow Service at Amazon, Samar Abbas wrote the Durable Task Framework at Microsoft, and together they created Cadence at Uber in 2015. In 2019 they founded Temporal Technologies and forked Cadence; server 1.0 followed in September 2020. The company raised a Series D round in February 2026 at a valuation it gives as five billion dollars and reports about 2,900 customers.
+
+<CourseLink course="temporal" name="Temporal" modules={22} lessons={125}>
+This page explains what Temporal is and where it fits. The course teaches it hands-on with the Java SDK, from the first workflow through determinism, signals and updates, versioning and testing to self-hosting, Temporal Cloud and a module that rebuilds a BPMN process in code.
+</CourseLink>
+
+## Architecture
+
+Every Temporal system has two halves. The server stores histories, task queues and timers but never runs any of your code. Workers are processes of your own application that connect to the server, fetch tasks, run workflow and activity code and report the results. All connections go one way, from your side to the server, so workers can sit in any network behind a firewall, and scaling them means starting another copy of the application.
+
+<ArchDiagram
+  title="Temporal: server and workers (server 1.32)"
+  width={800}
+  height={430}
+  groups={[
+    { x: 20, y: 20, w: 260, h: 300, label: 'Your application', accent: true },
+    { x: 330, y: 20, w: 450, h: 300, label: 'Temporal server or Temporal Cloud' },
+  ]}
+  boxes={[
+    { x: 40, y: 45, w: 220, h: 65, title: 'Client', sub: 'starts workflows, sends', sub2: 'signals and updates' },
+    { x: 40, y: 135, w: 220, h: 80, title: 'Workers', sub: 'run workflow code', sub2: 'and activity code' },
+    { x: 350, y: 45, w: 120, h: 235, title: 'Frontend', sub: 'gRPC on 7233', sub2: 'limits, auth', kind: 'inner' },
+    { x: 490, y: 45, w: 135, h: 105, title: 'History', sub: 'state, events,', sub2: 'timers, shards', kind: 'inner' },
+    { x: 490, y: 170, w: 135, h: 110, title: 'Matching', sub: 'task queues', kind: 'inner' },
+    { x: 640, y: 45, w: 125, h: 105, title: 'Internal worker', sub: 'schedules,', sub2: 'batch jobs', kind: 'inner' },
+    { x: 640, y: 170, w: 125, h: 110, title: 'Web UI', sub: 'and CLI', kind: 'inner' },
+    { x: 40, y: 360, w: 220, h: 55, title: 'Your services', sub: 'payments, warehouse, e-mail' },
+    { x: 380, y: 360, w: 180, h: 55, title: 'Persistence store', sub: 'PostgreSQL, MySQL, Cassandra', kind: 'store' },
+    { x: 585, y: 360, w: 190, h: 55, title: 'Visibility store', sub: 'SQL, Elasticsearch, OpenSearch', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M260,78 H348', label: 'gRPC', lx: 285, ly: 70 },
+    { d: 'M260,175 H348', label: 'long poll', lx: 278, ly: 167 },
+    { d: 'M470,100 H488' },
+    { d: 'M470,225 H488' },
+    { d: 'M150,217 V358', label: 'activities', lx: 158, ly: 300 },
+    { d: 'M470,322 V358' },
+    { d: 'M680,322 V358' },
+  ]}
+  badges={[[1, 40, 45], [2, 40, 135], [3, 350, 45], [4, 490, 45], [5, 490, 170], [6, 380, 360]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Client', text: 'Any code that starts a workflow, sends it a signal or an update, or waits for its result. It talks only to the server and needs no worker.' },
+  { n: 2, title: 'Workers run your code', text: 'A worker asks for work with a long poll on a named task queue. When no worker runs, nothing is lost: tasks wait in the queue and timers keep counting.' },
+  { n: 3, title: 'Frontend', text: 'The API gateway of the server. It accepts every call from clients and workers, checks namespace limits and permissions and routes the call on.' },
+  { n: 4, title: 'History', text: 'The owner of state. Executions are split into shards, each with one owner at a time; the number of shards is fixed when the cluster is created and cannot be changed later.' },
+  { n: 5, title: 'Matching', text: 'Task queues. It hands workflow tasks and activity tasks to the workers that ask for them, with priorities and partitions.' },
+  { n: 6, title: 'Two stores', text: 'The persistence store holds histories, state and timers and decides durability. The visibility store holds a simplified copy for lists and queries. Both can be PostgreSQL.' },
+]} />
+
+The key idea sits in the worker, not the server. A workflow is code that only decides the order of steps; each step that touches the outside world is an activity. When the workflow calls an activity or starts a timer, the worker does not execute it on the spot but sends a command to the server, which records an event in the workflow's history. If the worker later crashes, another worker rebuilds the workflow's state by running its code again from the beginning and taking the results of finished steps from the history instead of calling them again.
+
+<Steps>
+
+1. **The workflow starts.** The client asks the server to start `order-1001`. The server records `WorkflowExecutionStarted` and puts a workflow task on the queue.
+
+2. **A worker runs the code up to the first wait.** It calls `charge`, which turns into a command; the server records `ActivityTaskScheduled` and later, after some worker has run the activity, `ActivityTaskCompleted` with its result.
+
+3. **The code reaches a three-day timer.** The server records `TimerStarted`. No thread waits for three days; the worker is free, and the workflow exists only as a history on the server.
+
+4. **The worker machine is replaced.** Two days later the application is redeployed on new machines. Nothing happens to the workflow, because its state is the history, not anything in memory.
+
+5. **The timer fires and a new worker replays.** A worker that has never seen this workflow runs its code from the start. When the code calls `charge` again, the SDK finds the completed event in the history and returns the recorded result without calling the payment service.
+
+6. **Execution continues past the end of the history.** Once the replay reaches the last recorded event, the code carries on for real and schedules `askForReview`, the step that has not happened yet.
+
+</Steps>
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+Temporal supports none of the three OMG standards, and this is a design choice, not a gap waiting to be filled. There is no model file, no modeler and no notation for business people to read. The process is a class or function in your programming language, versioned with the rest of your code and tested with the same tools.
+
+| Standard | Support | What takes its place |
+| --- | --- | --- |
+| BPMN 2.0 | None | Workflow code: conditions, loops, method calls, child workflows |
+| DMN | None | Ordinary code or a rules library called from an activity |
+| CMMN | None | A long-running workflow that waits for signals and updates |
+| Graphical view | Only of a running execution | The Web UI shows the event history and a timeline of each execution, not a process model |
+
+Almost every BPMN construct still has a counterpart, usually an ordinary language feature. The mapping helps people coming from Camunda or Flowable, but a good workflow should not imitate a diagram element by element: code makes some things easy that are awkward in BPMN, such as a dynamic number of parallel branches, and makes other things hard that BPMN gives for free, such as a task list.
+
+| BPMN element | Temporal counterpart |
+| --- | --- |
+| Process definition and version | Workflow type (a class in the worker); versions through `Workflow.getVersion` or Worker Versioning |
+| Process instance and business key | Workflow execution and workflow ID |
+| Service task, job worker, external task | Activity, with a retry policy and timeouts set on the call |
+| Exclusive gateway | `if` or `switch` |
+| Parallel gateway | `Async.function` and `Promise.allOf` |
+| Timer event, boundary timer | `Workflow.sleep`, `Workflow.await` with a timeout |
+| Message event | Signal or update |
+| User task | A wait for an update, with a validator; the task list built from search attributes |
+| Error boundary event, compensation | `try`/`catch` on activity failures; the saga pattern |
+| Incident | A failing workflow task that is retried until the code is fixed |
+| Instance migration | No migration of running executions; reset to an earlier event, or versioned code |
+| Cockpit, Operate | Web UI and the `temporal` CLI |
+
+<Compare wrong="The process as a BPMN model" right="The same process as a workflow" kind="options">
+  <div slot="weaker">
+    <p>About twelve elements on a diagram: reservation, a gateway on the amount, approval with a boundary timer and escalation, shipping and invoicing in parallel, compensation on rejection. An analyst reads it without knowing Java, and Operate or Flowable's tools show where every instance stands. The task code lives in separate classes.</p>
+  </div>
+  <div slot="better">
+    <p>About thirty lines of Java in one method, with the timer as <code>Workflow.await</code> with a timeout and compensation as a saga. It can be unit-tested with time skipping in milliseconds and refactored with an IDE. The analyst has to read code or an event history to see what the process does.</p>
+  </div>
+</Compare>
+
+## Running it: deployment and operations
+
+There are two ways to run the server, and your workers run on your side in both: the platform never executes your code.
+
+| Topic | Your own server | Temporal Cloud |
+| --- | --- | --- |
+| What you run | Four services (frontend, history, matching, worker), a database, optionally Elasticsearch | Only your workers; the cloud runs the server |
+| Databases | PostgreSQL, MySQL or Cassandra for persistence; SQL, Elasticsearch or OpenSearch for visibility | Operated by Temporal |
+| Upgrades and shards | Your job: schema first, then services, one minor version at a time; shard count fixed at creation | Operated by Temporal |
+| Security | Off by default: TLS between services and to the frontend, plus an authorizer, must be configured | mTLS or API keys per namespace |
+| Cost | Infrastructure and people | Billed per Action and per stored data; Business plan from USD 500 a month (price list of December 2026) |
+
+Locally, the whole server runs as one process: `temporal server start-dev` starts it with SQLite and a Web UI on port 8233. In production the services run separately, usually on Kubernetes with the official Helm chart, and find each other through a membership table and a gossip protocol. The dev server keeps data in memory by default, so it is a learning tool, not a small production server.
+
+Day-to-day operations revolve around a few concepts. A namespace isolates executions and sets the retention period after which the history of a finished workflow is deleted. Rate limits per namespace protect the cluster; when they are exceeded, the SDK retries with backoff, so the symptom in an application is latency rather than errors. Batch operations terminate, cancel, signal or reset every execution matching a query, and they cannot be undone, so it pays to count the matching executions first.
+
+<Rule>The server never runs your code and your workers never accept a connection: all the operational questions about your logic are questions about your own application.</Rule>
+
+## Developer experience
+
+The programming model is the reason teams love Temporal and the reason some struggle with it. A workflow reads like the naive version of the process, with sleeps of three days and calls that never fail, and the platform makes that naive code correct. The price is determinism: because the workflow code is replayed from history, it must make the same decisions every time it runs.
+
+```java
+public class OrderWorkflowImpl implements OrderWorkflow {
+
+    private final OrderActivities activities = Workflow.newActivityStub(OrderActivities.class,
+            ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30)).build());
+
+    @Override
+    public String process(String orderId) {
+        activities.charge(orderId);          // payment service, retried on failure
+        activities.ship(orderId);            // warehouse
+        Workflow.sleep(Duration.ofDays(3));  // survives restarts and deployments
+        activities.askForReview(orderId);    // e-mail
+        return "done";
+    }
+}
+```
+
+| In workflow code, do not use | Use instead | Why |
+| --- | --- | --- |
+| `Thread.sleep` | `Workflow.sleep` | A durable timer recorded on the server, not a blocked thread |
+| `System.currentTimeMillis`, `LocalDateTime.now` | `Workflow.currentTimeMillis` | Replay must see the same time as the original run |
+| `UUID.randomUUID`, `new Random` | `Workflow.randomUUID`, `Workflow.newRandom` | Random values must repeat on replay |
+| HTTP calls, database access, files | An activity | Side effects happen once and their results are recorded |
+| Your own threads, `CompletableFuture` | `Async.function`, `Promise` | The SDK controls scheduling so replay is repeatable |
+
+Changing workflow code that has running executions is the hardest part. If a deployed change makes the code issue different commands than the history recorded, the worker reports a non-determinism error and the workflow task is retried until the code is fixed. Temporal offers two tools: `Workflow.getVersion` branches inside the code, and Worker Versioning (generally available since 2026) routes executions to the worker build they started on. Running executions are never migrated to a new definition, as they can be in Camunda or Flowable.
+
+Testing is a strength. The Java test framework runs workflows against an in-memory server with time skipping, so a workflow with a three-day timer finishes in milliseconds, and a replayer checks a new version of the code against recorded histories before deployment. Spring Boot is supported through `temporal-spring-boot-starter`, which works with Spring Boot 4. Recent releases added Nexus for calling operations across namespaces and teams, standalone activities that run without a workflow, task queue priority and fairness, and an integration with the OpenAI Agents SDK, which has made Temporal a popular base for AI agents.
+
+## Licensing and ecosystem
+
+The server is MIT-licensed, the Java SDK is Apache 2.0, and there is no feature held back for a commercial edition of the server: Temporal Technologies earns money from Temporal Cloud. Self-hosting is therefore free of licence costs, but not of operating costs, and the company's own messaging steers larger customers towards the cloud.
+
+| Part | Licence | Notes |
+| --- | --- | --- |
+| Temporal server | MIT | Grew out of Cadence code from 2016 |
+| SDKs | MIT or Apache 2.0 | Java, Go, Python, TypeScript, .NET, Ruby, PHP; Rust in public preview |
+| Web UI and CLI | MIT | The CLI also contains the dev server |
+| Temporal Cloud | Commercial service | Developer, Business, Enterprise and Mission Critical plans |
+
+The ecosystem is large and lively among backend developers, with an active community forum, meetups and a yearly conference, and it is much smaller among business analysts, who rarely see Temporal at all. Consulting partners exist but are fewer than for Camunda, and job offers mention Temporal mostly in technology companies rather than banks or insurers. A workflow in one language can call activities written in another, because only the task queue name connects them, which makes Temporal practical in polyglot organisations.
+
+## When to choose it
+
+<Compare wrong="When Temporal is a poor fit" right="When Temporal fits well" kind="options">
+  <div slot="weaker">
+    <p>Business people must read, approve or change the process, or auditors expect a diagram. Much of the work is done by people in task lists with forms. You want running instances migrated when the process changes. Or the team has no developers comfortable with distributed systems and the discipline of deterministic code.</p>
+  </div>
+  <div slot="better">
+    <p>The processes are owned by developers: payments, provisioning, data pipelines, order handling, long-running AI agents. Logic is complex enough that loops, collections and dynamic parallelism would make a diagram unreadable. You want very high scale, polyglot workers and strong testing. Or you want to buy durability as a cloud service instead of running an engine.</p>
+  </div>
+</Compare>
+
+The two worlds can also be combined. A BPMN process in Camunda or Flowable can hand one technically demanding step to a Temporal workflow through a job worker or external worker that starts the workflow and completes the task when it finishes. The business keeps its diagram, and the developers get durable code for the hard part.
+
+## Compared with Camunda
+
+| Topic | Temporal | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Source of truth | Workflow code | BPMN model | BPMN model |
+| Who reads the process | Developers | Analysts and developers | Analysts and developers |
+| Where the engine runs | A separate server or Temporal Cloud | In your application, or as a REST server | A separate cluster or Camunda SaaS |
+| How work reaches your code | Workers poll task queues for workflow and activity tasks | The engine calls delegates in its own transaction | Job workers poll for jobs |
+| State | Event history per execution, SQL or Cassandra | Relational tables | Replicated log, secondary store for queries |
+| Human tasks | Build your own on updates and search attributes | Tasklist and forms | Tasklist and forms |
+| Decisions (DMN) | None | DMN with FEEL | DMN with FEEL |
+| Changing running instances | Versioned code, reset; no migration | Instance migration and modification | Instance migration and modification |
+| Licence for production | MIT, free self-hosting | Community ended with 7.24 | Self-Managed production needs a licence |
+
+The closest relative of Temporal in the Camunda world is Camunda 8. Both run a separate engine that your code reaches over the network, both scale with partitions or shards, and both use workers that poll for work. The difference is what the engine executes: Zeebe walks a BPMN model and asks workers only for the tasks, while Temporal asks the worker for the process logic as well. That one difference explains the rest of the table.
+
+## Sources
+
+- [Temporal server on GitHub](https://github.com/temporalio/temporal)
+- [Temporal documentation](https://docs.temporal.io/)
+- [Temporal Java SDK on Maven Central](https://repo1.maven.org/maven2/io/temporal/temporal-sdk/)
+- [Temporal Cloud pricing](https://temporal.io/pricing)
+- [Temporal vs. Cadence, Temporal](https://temporal.io/temporal-versus/cadence)
+- [From Azure to Cadence to Temporal, Temporal blog](https://temporal.io/blog/building-resilient-workflows-from-azure-to-cadence-to-temporal)

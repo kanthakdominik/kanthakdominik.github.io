@@ -1,0 +1,233 @@
+---
+title: "Temporal"
+description: "Temporal według stanu na serwer 1.32 i Java SDK 1.42: trwałe wykonanie zwykłego kodu, jak współpracują serwer i workerzy, czego wymaga determinizm, własny serwer a Temporal Cloud, kiedy go wybrać i czym różni się od Camundy."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+import CourseLink from '../../../../../components/CourseLink.astro';
+
+Temporal nie jest silnikiem BPMN i jest na tej stronie właśnie dlatego, że stanowi dla takiego silnika najmocniejszą alternatywę. Rozwiązuje ten sam problem co Camunda czy Flowable, czyli proces biznesowy, który trwa dniami, wywołuje zawodne systemy i musi przetrwać restarty i wdrożenia, ale zaczyna z przeciwnej strony. Nie ma diagramu. Proces to zwykły kod w Javie, Go, TypeScripcie, Pythonie albo innym języku, a Temporal sprawia, że ten kod jest trwały: zapisuje każdy krok na serwerze, a jeśli maszyna wykonująca kod padnie, inna podejmie pracę dokładnie tam, gdzie pierwsza przerwała. Temporal nazywa to trwałym wykonaniem (durable execution). Ta strona opisuje serwer open source 1.32 i Java SDK 1.42 według stanu na grudzień 2026.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platformą trwałego wykonania: workflow pisane jako kod, a stan trzymany przez serwer jako historia zdarzeń' },
+  { term: 'Najnowsze wersje', value: 'Serwer 1.32.3 i Java SDK 1.42.0, grudzień 2026; SDK dla Javy, Go, Pythona, TypeScriptu, .NET, Ruby i PHP' },
+  { term: 'Licencja', value: 'Serwer na MIT, SDK na MIT albo Apache 2.0; Temporal Cloud jako płatna usługa' },
+  { term: 'Typowe miejsce', value: 'Zespoły backendowe w firmach technologicznych: płatności, provisioning, obsługa zamówień, agenci AI' },
+]} />
+
+Temporal pochodzi od ludzi, którzy wcześniej zbudowali tę samą ideę trzy razy. Maxim Fateev prowadził Simple Workflow Service w Amazonie, Samar Abbas napisał Durable Task Framework w Microsofcie, a razem stworzyli Cadence w Uberze w 2015 roku. W 2019 roku założyli Temporal Technologies i zrobili fork Cadence; serwer 1.0 pojawił się we wrześniu 2020. Firma zebrała rundę Series D w lutym 2026 przy wycenie, którą sama podaje jako pięć miliardów dolarów, i deklaruje około 2900 klientów.
+
+<CourseLink course="temporal" name="Temporal" modules={22} lessons={125}>
+Ta strona wyjaśnia, czym jest Temporal i gdzie pasuje. Kurs uczy go w praktyce na Java SDK, od pierwszego workflow przez determinizm, sygnały i update, wersjonowanie i testy po własny serwer, Temporal Cloud i moduł, w którym proces BPMN zostaje przepisany na kod.
+</CourseLink>
+
+## Architektura
+
+Każdy system z Temporalem ma dwie połowy. Serwer przechowuje historie, kolejki zadań i timery, ale nigdy nie wykonuje Twojego kodu. Workerzy to procesy Twojej aplikacji, które łączą się z serwerem, pobierają zadania, wykonują kod workflow i aktywności i odsyłają wyniki. Wszystkie połączenia idą w jedną stronę, od Ciebie do serwera, więc workerzy mogą stać w dowolnej sieci za firewallem, a skalowanie ich to po prostu uruchomienie kolejnej kopii aplikacji.
+
+<ArchDiagram
+  title="Temporal: serwer i workerzy (serwer 1.32)"
+  width={800}
+  height={430}
+  groups={[
+    { x: 20, y: 20, w: 260, h: 300, label: 'Twoja aplikacja', accent: true },
+    { x: 330, y: 20, w: 450, h: 300, label: 'Serwer Temporal albo Temporal Cloud' },
+  ]}
+  boxes={[
+    { x: 40, y: 45, w: 220, h: 65, title: 'Klient', sub: 'uruchamia workflow, wysyła', sub2: 'sygnały i update' },
+    { x: 40, y: 135, w: 220, h: 80, title: 'Workerzy', sub: 'wykonują kod workflow', sub2: 'i kod aktywności' },
+    { x: 350, y: 45, w: 120, h: 235, title: 'Frontend', sub: 'gRPC na 7233', sub2: 'limity, autoryzacja', kind: 'inner' },
+    { x: 490, y: 45, w: 135, h: 105, title: 'History', sub: 'stan, zdarzenia,', sub2: 'timery, shardy', kind: 'inner' },
+    { x: 490, y: 170, w: 135, h: 110, title: 'Matching', sub: 'kolejki zadań', kind: 'inner' },
+    { x: 640, y: 45, w: 125, h: 105, title: 'Worker serwera', sub: 'harmonogramy,', sub2: 'operacje wsadowe', kind: 'inner' },
+    { x: 640, y: 170, w: 125, h: 110, title: 'Web UI', sub: 'i CLI', kind: 'inner' },
+    { x: 40, y: 360, w: 220, h: 55, title: 'Twoje usługi', sub: 'płatności, magazyn, e-mail' },
+    { x: 380, y: 360, w: 180, h: 55, title: 'Magazyn stanu', sub: 'PostgreSQL, MySQL, Cassandra', kind: 'store' },
+    { x: 585, y: 360, w: 190, h: 55, title: 'Magazyn widoczności', sub: 'SQL, Elasticsearch, OpenSearch', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M260,78 H348', label: 'gRPC', lx: 285, ly: 70 },
+    { d: 'M260,175 H348', label: 'long poll', lx: 278, ly: 167 },
+    { d: 'M470,100 H488' },
+    { d: 'M470,225 H488' },
+    { d: 'M150,217 V358', label: 'aktywności', lx: 158, ly: 300 },
+    { d: 'M470,322 V358' },
+    { d: 'M680,322 V358' },
+  ]}
+  badges={[[1, 40, 45], [2, 40, 135], [3, 350, 45], [4, 490, 45], [5, 490, 170], [6, 380, 360]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Klient', text: 'Dowolny kod, który uruchamia workflow, wysyła mu sygnał albo update lub czeka na jego wynik. Rozmawia tylko z serwerem i nie potrzebuje workera.' },
+  { n: 2, title: 'Workerzy wykonują Twój kod', text: 'Worker prosi o pracę długim zapytaniem (long poll) na nazwanej kolejce zadań. Gdy żaden worker nie działa, nic nie ginie: zadania czekają w kolejce, a timery dalej odliczają.' },
+  { n: 3, title: 'Frontend', text: 'Brama API serwera. Przyjmuje każde wywołanie od klientów i workerów, sprawdza limity i uprawnienia przestrzeni nazw i przekazuje wywołanie dalej.' },
+  { n: 4, title: 'History', text: 'Właściciel stanu. Wykonania są podzielone na shardy, każdy z jednym właścicielem naraz; liczbę shardów ustala się przy tworzeniu klastra i nie da się jej później zmienić.' },
+  { n: 5, title: 'Matching', text: 'Kolejki zadań. Przydziela zadania workflow i zadania aktywności workerom, które o nie proszą, z uwzględnieniem priorytetów i partycji.' },
+  { n: 6, title: 'Dwa magazyny', text: 'Magazyn stanu trzyma historie, stan i timery i decyduje o trwałości. Magazyn widoczności trzyma uproszczoną kopię do list i zapytań. Oba mogą być w PostgreSQL.' },
+]} />
+
+Kluczowa idea siedzi w workerze, nie w serwerze. Workflow to kod, który jedynie decyduje o kolejności kroków; każdy krok dotykający świata zewnętrznego jest aktywnością. Gdy workflow wywołuje aktywność albo uruchamia timer, worker nie wykonuje tego od razu, tylko wysyła polecenie do serwera, który zapisuje zdarzenie w historii workflow. Jeśli worker później padnie, inny worker odbudowuje stan workflow, uruchamiając jego kod od początku i biorąc wyniki zakończonych kroków z historii, zamiast wywoływać je ponownie.
+
+<Steps>
+
+1. **Workflow startuje.** Klient prosi serwer o uruchomienie `order-1001`. Serwer zapisuje `WorkflowExecutionStarted` i kładzie zadanie workflow na kolejce.
+
+2. **Worker wykonuje kod do pierwszego oczekiwania.** Wywołuje `charge`, co zamienia się w polecenie; serwer zapisuje `ActivityTaskScheduled`, a później, gdy jakiś worker wykona aktywność, `ActivityTaskCompleted` z jej wynikiem.
+
+3. **Kod dochodzi do trzydniowego timera.** Serwer zapisuje `TimerStarted`. Żaden wątek nie czeka trzy dni; worker jest wolny, a workflow istnieje tylko jako historia na serwerze.
+
+4. **Maszyna workera zostaje wymieniona.** Dwa dni później aplikacja zostaje wdrożona na nowych maszynach. Workflow nic się nie dzieje, bo jego stanem jest historia, a nie cokolwiek w pamięci.
+
+5. **Timer się odpala, a nowy worker odtwarza przebieg.** Worker, który nigdy nie widział tego workflow, uruchamia jego kod od początku. Gdy kod znów wywołuje `charge`, SDK znajduje w historii zdarzenie zakończenia i zwraca zapisany wynik bez wywoływania usługi płatności.
+
+6. **Wykonanie idzie dalej za koniec historii.** Gdy odtwarzanie dojdzie do ostatniego zapisanego zdarzenia, kod działa już naprawdę i planuje `askForReview`, krok, który jeszcze się nie wydarzył.
+
+</Steps>
+
+## Modelowanie i wsparcie standardów
+
+Temporal nie obsługuje żadnego z trzech standardów OMG i jest to decyzja projektowa, a nie luka, która czeka na wypełnienie. Nie ma pliku modelu, modelera ani notacji, którą mogliby czytać ludzie biznesu. Proces to klasa albo funkcja w Twoim języku programowania, wersjonowana razem z resztą kodu i testowana tymi samymi narzędziami.
+
+| Standard | Wsparcie | Co go zastępuje |
+| --- | --- | --- |
+| BPMN 2.0 | Brak | Kod workflow: warunki, pętle, wywołania metod, workflow potomne |
+| DMN | Brak | Zwykły kod albo biblioteka reguł wywoływana z aktywności |
+| CMMN | Brak | Długo działający workflow, który czeka na sygnały i update |
+| Widok graficzny | Tylko działającego wykonania | Web UI pokazuje historię zdarzeń i oś czasu każdego wykonania, nie model procesu |
+
+Niemal każdy element BPMN ma jednak odpowiednik, zwykle w postaci zwykłej konstrukcji języka. To zestawienie pomaga osobom przychodzącym z Camundy albo Flowable, ale dobry workflow nie powinien naśladować diagramu element po elemencie: kod ułatwia rzeczy, które w BPMN są niezgrabne, na przykład dynamiczną liczbę równoległych gałęzi, i utrudnia rzeczy, które BPMN daje za darmo, na przykład listę zadań.
+
+| Element BPMN | Odpowiednik w Temporalu |
+| --- | --- |
+| Definicja procesu i wersja | Typ workflow (klasa w workerze); wersje przez `Workflow.getVersion` albo Worker Versioning |
+| Instancja procesu i klucz biznesowy | Wykonanie workflow i workflow ID |
+| Zadanie serwisowe, job worker, external task | Aktywność, z polityką ponowień i limitami czasu ustawionymi przy wywołaniu |
+| Bramka wykluczająca | `if` albo `switch` |
+| Bramka równoległa | `Async.function` i `Promise.allOf` |
+| Zdarzenie czasowe, timer brzegowy | `Workflow.sleep`, `Workflow.await` z limitem czasu |
+| Zdarzenie komunikatu | Sygnał albo update |
+| Zadanie użytkownika | Oczekiwanie na update z walidatorem; lista zadań zbudowana z atrybutów wyszukiwania |
+| Brzegowe zdarzenie błędu, kompensacja | `try`/`catch` na błędach aktywności; wzorzec saga |
+| Incydent | Nieudane zadanie workflow ponawiane, dopóki kod nie zostanie poprawiony |
+| Migracja instancji | Brak migracji działających wykonań; reset do wcześniejszego zdarzenia albo wersjonowany kod |
+| Cockpit, Operate | Web UI i CLI `temporal` |
+
+<Compare wrong="Proces jako model BPMN" right="Ten sam proces jako workflow" kind="options">
+  <div slot="weaker">
+    <p>Około dwunastu elementów na diagramie: rezerwacja, bramka na kwotę, akceptacja z timerem brzegowym i eskalacją, wysyłka i faktura równolegle, kompensacja przy odrzuceniu. Analityk czyta to bez znajomości Javy, a Operate albo narzędzia Flowable pokazują, gdzie stoi każda instancja. Kod zadań leży w osobnych klasach.</p>
+  </div>
+  <div slot="better">
+    <p>Około trzydziestu linii Javy w jednej metodzie, z timerem jako <code>Workflow.await</code> z limitem czasu i kompensacją jako sagą. Da się to przetestować jednostkowo z przeskakiwaniem czasu w milisekundach i refaktoryzować w IDE. Analityk musi czytać kod albo historię zdarzeń, żeby zobaczyć, co proces robi.</p>
+  </div>
+</Compare>
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Serwer można uruchomić na dwa sposoby, a w obu Twoi workerzy działają po Twojej stronie: platforma nigdy nie wykonuje Twojego kodu.
+
+| Temat | Własny serwer | Temporal Cloud |
+| --- | --- | --- |
+| Co uruchamiasz | Cztery usługi (frontend, history, matching, worker), bazę, opcjonalnie Elasticsearch | Tylko swoich workerów; serwer prowadzi chmura |
+| Bazy danych | PostgreSQL, MySQL albo Cassandra dla stanu; SQL, Elasticsearch albo OpenSearch dla widoczności | Prowadzone przez Temporal |
+| Aktualizacje i shardy | Twoje zadanie: najpierw schemat, potem usługi, po jednej wersji minor; liczba shardów ustalona przy tworzeniu | Prowadzone przez Temporal |
+| Bezpieczeństwo | Domyślnie wyłączone: TLS między usługami i do frontendu oraz autoryzację trzeba skonfigurować | mTLS albo klucze API dla każdej przestrzeni nazw |
+| Koszt | Infrastruktura i ludzie | Rozliczenie za akcje (Actions) i przechowywane dane; plan Business od 500 USD miesięcznie (cennik z grudnia 2026) |
+
+Lokalnie cały serwer działa jako jeden proces: `temporal server start-dev` uruchamia go z SQLite i Web UI na porcie 8233. W produkcji usługi działają osobno, zwykle na Kubernetesie z oficjalnym chartem Helm, i znajdują się nawzajem przez tabelę członkostwa i protokół gossip. Serwer deweloperski domyślnie trzyma dane w pamięci, więc jest narzędziem do nauki, a nie małym serwerem produkcyjnym.
+
+Codzienne utrzymanie kręci się wokół kilku pojęć. Przestrzeń nazw (namespace) izoluje wykonania i ustala okres retencji, po którym historia zakończonego workflow jest usuwana. Limity na przestrzeń nazw chronią klaster; gdy zostaną przekroczone, SDK ponawia wywołania z rosnącym odstępem, więc w aplikacji objawem są opóźnienia, a nie błędy. Operacje wsadowe kończą, anulują, sygnalizują albo resetują każde wykonanie pasujące do zapytania i nie da się ich cofnąć, więc warto najpierw policzyć pasujące wykonania.
+
+<Rule>Serwer nigdy nie wykonuje Twojego kodu, a Twoi workerzy nigdy nie przyjmują połączeń: wszystkie pytania operacyjne o Twoją logikę są pytaniami o Twoją własną aplikację.</Rule>
+
+## Praca programisty
+
+Model programowania jest powodem, dla którego zespoły kochają Temporala, i powodem, dla którego niektóre się z nim męczą. Workflow czyta się jak naiwną wersję procesu, z trzydniowym czekaniem i wywołaniami, które nigdy nie zawodzą, a platforma sprawia, że ten naiwny kod jest poprawny. Ceną jest determinizm: ponieważ kod workflow jest odtwarzany z historii, przy każdym uruchomieniu musi podejmować te same decyzje.
+
+```java
+public class OrderWorkflowImpl implements OrderWorkflow {
+
+    private final OrderActivities activities = Workflow.newActivityStub(OrderActivities.class,
+            ActivityOptions.newBuilder().setStartToCloseTimeout(Duration.ofSeconds(30)).build());
+
+    @Override
+    public String process(String orderId) {
+        activities.charge(orderId);          // usługa płatności, ponawiana przy błędzie
+        activities.ship(orderId);            // magazyn
+        Workflow.sleep(Duration.ofDays(3));  // przetrwa restarty i wdrożenia
+        activities.askForReview(orderId);    // e-mail
+        return "done";
+    }
+}
+```
+
+| W kodzie workflow nie używaj | Używaj zamiast tego | Dlaczego |
+| --- | --- | --- |
+| `Thread.sleep` | `Workflow.sleep` | Trwały timer zapisany na serwerze, a nie zablokowany wątek |
+| `System.currentTimeMillis`, `LocalDateTime.now` | `Workflow.currentTimeMillis` | Odtworzenie musi widzieć ten sam czas co pierwotny przebieg |
+| `UUID.randomUUID`, `new Random` | `Workflow.randomUUID`, `Workflow.newRandom` | Wartości losowe muszą się powtórzyć przy odtworzeniu |
+| Wywołania HTTP, dostęp do bazy, pliki | Aktywność | Skutki uboczne dzieją się raz, a ich wyniki są zapisywane |
+| Własne wątki, `CompletableFuture` | `Async.function`, `Promise` | SDK kontroluje kolejność wykonania, więc odtworzenie jest powtarzalne |
+
+Najtrudniejsza jest zmiana kodu workflow, który ma działające wykonania. Jeśli wdrożona zmiana sprawi, że kod wyda inne polecenia niż zapisane w historii, worker zgłasza błąd niedeterminizmu, a zadanie workflow jest ponawiane, dopóki kod nie zostanie poprawiony. Temporal daje dwa narzędzia: `Workflow.getVersion` rozgałęzia kod od środka, a Worker Versioning (ogólnie dostępne od 2026) kieruje wykonania do tej wersji workera, na której wystartowały. Działających wykonań nigdy nie przenosi się na nową definicję, jak w Camundzie czy Flowable.
+
+Testowanie jest mocną stroną. Framework testowy Javy uruchamia workflow na serwerze w pamięci z przeskakiwaniem czasu, więc workflow z trzydniowym timerem kończy się w milisekundach, a replayer sprawdza nową wersję kodu na zapisanych historiach przed wdrożeniem. Spring Boot jest obsługiwany przez `temporal-spring-boot-starter`, który działa ze Spring Boot 4. Ostatnie wydania dodały Nexus do wywoływania operacji między przestrzeniami nazw i zespołami, samodzielne aktywności działające bez workflow, priorytety i sprawiedliwy podział kolejek oraz integrację z OpenAI Agents SDK, dzięki której Temporal stał się popularną bazą dla agentów AI.
+
+## Licencja i ekosystem
+
+Serwer jest na licencji MIT, Java SDK na Apache 2.0, a w serwerze nie ma funkcji zarezerwowanych dla wersji komercyjnej: Temporal Technologies zarabia na Temporal Cloud. Własny serwer nie kosztuje więc nic w licencjach, ale kosztuje w utrzymaniu, a komunikacja firmy kieruje większych klientów w stronę chmury.
+
+| Część | Licencja | Uwagi |
+| --- | --- | --- |
+| Serwer Temporal | MIT | Wyrósł z kodu Cadence z 2016 roku |
+| SDK | MIT albo Apache 2.0 | Java, Go, Python, TypeScript, .NET, Ruby, PHP; Rust w publicznej wersji zapoznawczej |
+| Web UI i CLI | MIT | CLI zawiera też serwer deweloperski |
+| Temporal Cloud | Usługa komercyjna | Plany Developer, Business, Enterprise i Mission Critical |
+
+Ekosystem jest duży i żywy wśród programistów backendu, z aktywnym forum, spotkaniami i coroczną konferencją, a znacznie mniejszy wśród analityków biznesowych, którzy rzadko w ogóle widzą Temporala. Partnerzy doradczy istnieją, ale jest ich mniej niż w przypadku Camundy, a oferty pracy wymieniają Temporala głównie w firmach technologicznych, rzadziej w bankach czy ubezpieczeniach. Workflow w jednym języku może wywoływać aktywności napisane w innym, bo łączy je tylko nazwa kolejki zadań, co czyni Temporala praktycznym w organizacjach używających wielu języków.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Temporal słabo pasuje" right="Kiedy Temporal pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Ludzie biznesu muszą czytać, zatwierdzać albo zmieniać proces, albo audytorzy oczekują diagramu. Dużą część pracy wykonują ludzie na listach zadań z formularzami. Chcesz migrować działające instancje, gdy proces się zmienia. Albo w zespole brakuje programistów obytych z systemami rozproszonymi i dyscypliną deterministycznego kodu.</p>
+  </div>
+  <div slot="better">
+    <p>Właścicielami procesów są programiści: płatności, provisioning, potoki danych, obsługa zamówień, długo działający agenci AI. Logika jest na tyle złożona, że pętle, kolekcje i dynamiczna równoległość uczyniłyby diagram nieczytelnym. Chcesz bardzo dużej skali, workerów w wielu językach i mocnych testów. Albo chcesz kupić trwałość jako usługę w chmurze zamiast utrzymywać silnik.</p>
+  </div>
+</Compare>
+
+Oba światy da się też połączyć. Proces BPMN w Camundzie albo Flowable może przekazać jeden technicznie wymagający krok do workflow Temporala przez job workera albo zewnętrznego workera, który uruchamia workflow i kończy zadanie, gdy workflow się zakończy. Biznes zachowuje swój diagram, a programiści dostają trwały kod do trudnej części.
+
+## Porównanie z Camundą
+
+| Temat | Temporal | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Źródło prawdy | Kod workflow | Model BPMN | Model BPMN |
+| Kto czyta proces | Programiści | Analitycy i programiści | Analitycy i programiści |
+| Gdzie działa silnik | Osobny serwer albo Temporal Cloud | W Twojej aplikacji albo jako serwer REST | Osobny klaster albo Camunda SaaS |
+| Jak praca trafia do Twojego kodu | Workerzy odpytują kolejki o zadania workflow i aktywności | Silnik wywołuje delegaty we własnej transakcji | Job workery odpytują o joby |
+| Stan | Historia zdarzeń każdego wykonania, SQL albo Cassandra | Tabele relacyjne | Replikowany log, drugi magazyn do zapytań |
+| Zadania ludzi | Budujesz sam na update i atrybutach wyszukiwania | Tasklist i formularze | Tasklist i formularze |
+| Decyzje (DMN) | Brak | DMN z FEEL | DMN z FEEL |
+| Zmiana działających instancji | Wersjonowany kod, reset; bez migracji | Migracja i modyfikacja instancji | Migracja i modyfikacja instancji |
+| Licencja na produkcję | MIT, darmowy własny serwer | Community zakończona na 7.24 | Produkcja Self-Managed wymaga licencji |
+
+Najbliższym krewnym Temporala w świecie Camundy jest Camunda 8. Obie uruchamiają osobny silnik, do którego Twój kod sięga przez sieć, obie skalują się partycjami albo shardami i obie używają workerów, którzy odpytują o pracę. Różnica dotyczy tego, co silnik wykonuje: Zeebe przechodzi po modelu BPMN i prosi workerów tylko o zadania, a Temporal prosi workera także o logikę procesu. Ta jedna różnica tłumaczy resztę tabeli.
+
+## Źródła
+
+- [Serwer Temporal na GitHubie](https://github.com/temporalio/temporal)
+- [Dokumentacja Temporala](https://docs.temporal.io/)
+- [Temporal Java SDK w Maven Central](https://repo1.maven.org/maven2/io/temporal/temporal-sdk/)
+- [Cennik Temporal Cloud](https://temporal.io/pricing)
+- [Temporal vs. Cadence, Temporal](https://temporal.io/temporal-versus/cadence)
+- [From Azure to Cadence to Temporal, blog Temporala](https://temporal.io/blog/building-resilient-workflows-from-azure-to-cadence-to-temporal)
