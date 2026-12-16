@@ -1,0 +1,136 @@
+---
+title: "Porównanie"
+description: "Wszystkie silniki z tej sekcji obok siebie: wsparcie BPMN, DMN i CMMN, sposób działania i skalowania, modele programowania, licencje i utrzymanie, a na końcu przewodnik krok po kroku zawężający wybór i odnośniki do stron wszystkich silników."
+sidebar:
+  order: 61
+---
+
+import Rule from '../../../../../components/Rule.astro';
+import Compare from '../../../../../components/Compare.astro';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Ta strona zbiera to, co mówią strony poszczególnych silników, tak żeby dało się je porównać na jednym ekranie. Jest celowo podsumowaniem: każdy wiersz prowadzi do strony ze szczegółami, wersjami i źródłami. Stan faktów odpowiada grudniowi 2026 roku. Symbole w tabelach oznaczają: ● pełne wsparcie wykonywalnej części standardu, ◐ wsparcie częściowe albo ze znaczącymi odstępstwami, ○ brak wsparcia.
+
+## Standardy i środowisko w skrócie
+
+<Tabs>
+<TabItem label="Silniki BPMN">
+
+| Silnik | BPMN | DMN | CMMN | Jak działa | Licencja |
+| --- | --- | --- | --- | --- | --- |
+| [Camunda 8](/pl/knowledge/camunda/camunda-8/) | ● | ● | ○ | Rozproszony klaster (Zeebe), SaaS albo Kubernetes | Licencja Enterprise na produkcję, SaaS |
+| [Camunda 7 i forki](/pl/knowledge/engines/camunda-7-forks/) | ● | ● | ◐ | Biblioteka Javy albo serwer, relacyjna baza danych | Apache 2.0 (forki); C7 Enterprise do 2030 |
+| [Flowable](/pl/knowledge/engines/flowable/) | ● | ◐ | ● | Biblioteka Javy, relacyjna baza danych | Apache 2.0, platforma komercyjna |
+| [jBPM / Apache KIE](/pl/knowledge/engines/jbpm/) | ● | ● | ○ | Procesy kompilowane do usług Quarkus albo Spring Boot | Apache 2.0 |
+| [Activiti](/pl/knowledge/engines/activiti/) | ● | ○ | ○ | Biblioteka Javy na Spring Boot | Apache 2.0 |
+| [Bonita](/pl/knowledge/engines/bonita/) | ◐ | ○ | ○ | Serwer platformy ze Studio i narzędziami UI | Silnik LGPL 2.1, subskrypcje |
+| [SpiffWorkflow](/pl/knowledge/engines/spiffworkflow/) | ● | ◐ | ○ | Biblioteka Pythona, SpiffArena jako aplikacja | LGPL |
+| [Imixs-Workflow](/pl/knowledge/engines/imixs-workflow/) | ◐ | ○ | ○ | Aplikacja Jakarta EE, maszyna stanów na BPMN | EPL 2.0 albo GPL 2.0+ |
+
+</TabItem>
+<TabItem label="Workflow jako kod">
+
+| Silnik | Model | Jak działa | Licencja |
+| --- | --- | --- | --- |
+| [Temporal](/pl/knowledge/engines/temporal/) | Kod w siedmiu językach, odtwarzany z historii | Klaster serwerów z bazą albo Temporal Cloud | MIT, płatna chmura |
+| [Cadence](/pl/knowledge/engines/workflow-as-code/cadence/) | Kod (Go, Java), odtwarzany | Klaster serwerów z Cassandrą albo SQL | Apache 2.0 |
+| [Conductor](/pl/knowledge/engines/workflow-as-code/conductor/) | Definicje w JSON-ie, workery w dowolnym języku | Serwer Javy z bazą i kolejkami | Apache 2.0, Orkes |
+| [AWS Step Functions](/pl/knowledge/engines/workflow-as-code/step-functions/) | Amazon States Language (JSON) | Zarządzana usługa AWS | Opłata za przejście |
+| [Azure Durable Functions](/pl/knowledge/engines/workflow-as-code/durable-functions/) | Kod (C#, JavaScript, Python, Java, PowerShell), odtwarzany | Azure Functions z dostawcą magazynu stanu | Rozszerzenie MIT, rozliczenie Azure |
+| [Restate](/pl/knowledge/engines/workflow-as-code/restate/) | Kod z trwałymi handlerami, oparty na dzienniku | Serwer w jednym pliku binarnym albo Restate Cloud | Serwer BSL 1.1, SDK MIT |
+| [Dapr Workflow](/pl/knowledge/engines/workflow-as-code/dapr-workflow/) | Kod w SDK Dapra, odtwarzany | Sidecar Dapra z magazynem stanu | Apache 2.0 |
+| [LittleHorse](/pl/knowledge/engines/workflow-as-code/littlehorse/) | Kod kompilowany do specyfikacji workflow | Serwer na Kafka Streams | Serwer AGPL 3.0, SDK Apache |
+
+Żaden z tych silników nie wykonuje BPMN, DMN ani CMMN. Ich modelem jest kod albo definicja w JSON-ie, co dla programistów jest zaletą, a wadą wtedy, gdy proces muszą czytać ludzie biznesu.
+
+</TabItem>
+<TabItem label="Pakiety low-code">
+
+| Pakiet | BPMN | DMN | CMMN | Jak działa | Licencja |
+| --- | --- | --- | --- | --- | --- |
+| [Pega](/pl/knowledge/engines/low-code/pega/) | ◐ | ○ | ○ | Pega Cloud albo platforma self-managed | Subskrypcja |
+| [Appian](/pl/knowledge/engines/low-code/appian/) | ◐ | ○ | ○ | Głównie Appian Cloud | Subskrypcja |
+| [IBM BAW](/pl/knowledge/engines/low-code/ibm-baw/) | ◐ | ○ | ○ | WebSphere albo kontenery Liberty | Licencja IBM, Cloud Pak |
+| [Power Automate](/pl/knowledge/engines/low-code/power-automate/) | ○ | ○ | ○ | SaaS Microsoftu | Microsoft 365, per użytkownik i bot |
+| [Azure Logic Apps](/pl/knowledge/engines/low-code/logic-apps/) | ○ | ○ | ○ | Azure albo hybryda | Zużycie Azure albo plan |
+| [ServiceNow](/pl/knowledge/engines/low-code/servicenow/) | ○ | ○ | ○ | SaaS ServiceNow | Subskrypcja per produkt i rola |
+| [Bizagi](/pl/knowledge/engines/low-code/bizagi/) | ● | ○ | ○ | Chmura Bizagi albo lokalnie | Darmowy Modeler, platforma w subskrypcji |
+| [ProcessMaker](/pl/knowledge/engines/low-code/processmaker/) | ● | ○ | ○ | Chmura albo własna aplikacja Laravela | Rdzeń AGPL, subskrypcja |
+
+◐ przy BPMN oznacza tu notację w stylu BPMN wewnątrz własnego modelu; diagramów nie da się wymieniać z silnikiem BPMN. Wszystkie pakiety mają własne tabele decyzyjne, które nie są plikami DMN.
+
+</TabItem>
+</Tabs>
+
+## Architektura i skalowanie
+
+Silniki dzielą się na kilka typów architektury, a typ w dużej mierze przesądza o tym, jak silnik zachowuje się na produkcji. Biblioteki osadzane, takie jak Flowable, Activiti i Camunda 7, działają wewnątrz aplikacji Javy i trzymają stan w relacyjnej bazie; łatwo z nimi zacząć i są transakcyjne razem z danymi aplikacji, ale skalują się tylko tak daleko jak ta baza. Centralne serwery z workerami, takie jak Temporal, Cadence, Conductor i LittleHorse, uruchamiają silnik jako osobną usługę, z której workery w dowolnym języku pobierają zadania; skalują się przez dokładanie serwerów i shardów, kosztem utrzymania systemu rozproszonego. Do tej grupy należy też Camunda 8, z własnym replikowanym logiem zamiast zewnętrznej bazy. Zarządzane usługi chmurowe, takie jak Step Functions, Durable Functions i Logic Apps, niemal całkowicie zdejmują utrzymanie, ale wiążą proces z jedną chmurą i jej limitami. Platformy low-code przynoszą całą aplikację, łącznie z interfejsami i danymi, i skalują się jako produkt, a nie jako komponent.
+
+| Typ | Przykłady | Mocna strona | Cena |
+| --- | --- | --- | --- |
+| Biblioteka osadzana | Camunda 7 i forki, Flowable, Activiti, SpiffWorkflow | Prosta, transakcyjna z danymi aplikacji | Baza danych ogranicza skalę |
+| Centralny serwer z workerami | Camunda 8, Temporal, Cadence, Conductor, LittleHorse, Restate | Skalowanie poziome, workery w dowolnym języku | System rozproszony do utrzymania |
+| Kompilacja do usług | jBPM / Apache KIE (Kogito) | Pasuje do mikrousług cloud-native | Zmiana procesu wymaga nowego builda |
+| Zarządzana usługa chmurowa | Step Functions, Durable Functions, Logic Apps | Prawie zerowe utrzymanie | Uzależnienie od chmury, limity usługi |
+| Platforma aplikacyjna | Pega, Appian, IBM BAW, ServiceNow, Bizagi, ProcessMaker, Bonita | Całe aplikacje, szybkie dostarczanie | Własne modele, koszt licencji |
+
+<Rule>Najpierw wybierz architekturę, potem produkt: gdy wiadomo już, czy potrzebna jest biblioteka osadzana, serwer z workerami, usługa zarządzana czy cała platforma, zwykle zostaje dwóch albo trzech kandydatów.</Rule>
+
+## Model programowania
+
+Drugi duży podział przebiega między silnikami, które wykonują model, a silnikami, które wykonują kod. W silnikach BPMN diagram jest programem: programiści podpinają kod pod zadania, a analitycy biznesowi mogą czytać przebieg, omawiać go i często zmieniać. W silnikach workflow jako kod program jest modelem: przebieg zapisuje się w języku ogólnego przeznaczenia, co programiści uważają za naturalne i łatwe do testowania, a analitycy widzą tylko to, co kod pokazuje w panelu. Pakiety low-code umieszczają model i większość logiki we własnych narzędziach wizualnych, co przyspiesza dostarczanie i utrudnia przeniesienie rozwiązania.
+
+<Compare kind="options" wrong="Najpierw model (BPMN)" right="Najpierw kod (workflow jako kod)">
+  <div slot="weaker">
+    <p>Proces jest widoczny dla wszystkich i wersjonowany jako standardowy plik, z DMN dla reguł. Programiści piszą workery albo delegaty dla każdego zadania. Najlepsze, gdy biznes i IT dzielą odpowiedzialność za proces, a procesy trwają długo i obejmują ludzi.</p>
+  </div>
+  <div slot="better">
+    <p>Proces to zwykły kod z trwałym wykonaniem pod spodem, testowany jak każdy inny kod. Diagramu nie ma, chyba że się go wygeneruje. Najlepsze, gdy programiści odpowiadają za przebieg od początku do końca, przy orkiestracji technicznej, sagach i pętlach agentów AI.</p>
+  </div>
+</Compare>
+
+Żadna z kolumn nie jest ogólnie lepsza; etykiety pokazują tylko dwa kierunki. Wiele organizacji używa obu: silnika BPMN do procesów biznesowych i silnika workflow jako kod do orkiestracji technicznej wewnątrz poszczególnych usług.
+
+## Licencje i utrzymanie
+
+W ostatnich latach licencje zmieniały się bardziej niż technologia. Camunda 8 od wersji 8.6 wymaga licencji Enterprise na produkcji, Camunda 7 Community Edition zakończyła się wersją 7.24 w październiku 2025 roku, LittleHorse przeszedł na AGPL, a Restate używa Business Source License. Z drugiej strony Cadence przeszedł na Apache 2.0 i dołączył do CNCF, a forki Camundy 7 utrzymują stary silnik na Apache 2.0. Porównując koszty, trzeba pamiętać, że licencja to tylko część: ludzie potrzebni do utrzymania klastra, rachunek za usługę zarządzaną i ceny per użytkownik w pakietach low-code często ważą więcej w perspektywie pięciu lat.
+
+| Model licencji | Silniki |
+| --- | --- |
+| Liberalne open source (Apache 2.0, MIT, EPL) | Flowable, jBPM / Apache KIE, Activiti, forki Camundy 7, Temporal, Cadence, Conductor, Dapr, Imixs-Workflow (EPL albo GPL) |
+| Open source typu copyleft (LGPL, AGPL) | Silnik Bonity, SpiffWorkflow, serwer LittleHorse, rdzeń ProcessMakera |
+| Kod dostępny albo licencja na produkcję | Camunda 8 (licencja Enterprise na produkcję), Restate (BSL 1.1) |
+| Płatność za użycie w chmurze | Step Functions, Durable Functions, Logic Apps, Temporal Cloud, Camunda SaaS |
+| Komercyjna subskrypcja | Pega, Appian, IBM BAW, Power Automate, ServiceNow, platforma Bizagi, platforma ProcessMaker |
+
+## Typowe zastosowania
+
+| Zastosowanie | Zwykle dobrze pasuje |
+| --- | --- |
+| Procesy biznesowe od początku do końca, przez wiele systemów i zespołów, z ludźmi i długim oczekiwaniem | Camunda 8, forki Camundy 7, Flowable |
+| Obsługa spraw z elastycznymi krokami | Flowable (CMMN), Pega, Appian |
+| Decyzje oparte na wielu regułach obok procesów | jBPM / Apache KIE z Droolsem, Camunda z DMN |
+| Orkiestracja mikrousług i sagi należące do programistów | Temporal, Restate, Conductor, Camunda 8 |
+| Przepływy serverless w obrębie jednej chmury | Step Functions, Durable Functions, Logic Apps |
+| Aplikacje w Pythonie z BPMN | SpiffWorkflow |
+| Automatyzacja działowa w Microsoft 365, RPA | Power Automate |
+| Przepływy usługowe IT i HR | ServiceNow |
+| Aplikacje procesowe budowane przez analityków | Bizagi, ProcessMaker, Bonita, Appian |
+
+## Jak zawęzić wybór
+
+<Steps>
+  <ol>
+    <li>Ustal, kto jest właścicielem procesu. Jeśli analitycy biznesowi i programiści muszą go wspólnie omawiać, zostań przy silnikach BPMN albo pakiecie, który mówi BPMN; jeśli będą go dotykać tylko programiści, workflow jako kod jest realną opcją.</li>
+    <li>Ustal, gdzie proces ma działać. Jedna chmura i akceptowalne uzależnienie wskazują na usługi zarządzane; własny Kubernetes albo centrum danych na Camundę, Temporala, Flowable albo forki; istniejąca platforma, taka jak ServiceNow albo Microsoft 365, może już obsłużyć proste przypadki.</li>
+    <li>Sprawdź wolumen i czas trwania. Duża przepustowość i skalowanie poziome przemawiają za Camundą 8, Temporalem i innymi silnikami typu serwer z workerami; procesy czekające miesiącami wymagają silnika bez limitów czasu przebiegu, co wyklucza standardowe plany Power Automate i Logic Apps.</li>
+    <li>Sprawdź potrzebne standardy. CMMN zawęża pole do Flowable; mocny DMN do Camundy i jBPM / Apache KIE; Python do SpiffWorkflow.</li>
+    <li>Sprawdź licencję i długoterminowego właściciela. Zapytaj, kto utrzymuje silnik, jak zmieniała się jego licencja i jakie wsparcie można kupić; potem zbuduj pilota z jednym prawdziwym procesem na dwóch pozostałych kandydatach.</li>
+  </ol>
+</Steps>
+
+Jeśli już korzystasz z jakiegoś silnika i myślisz o odejściu, strona [Przejście między silnikami](/pl/knowledge/engines/switching/) opisuje, z czym wiąże się taka zmiana.
+
+## Źródła
+
+Fakty w tym porównaniu pochodzą ze stron poszczególnych silników, a każda z nich podaje własne źródła pierwotne: informacje o wydaniach, dokumentację, pliki licencji i repozytoria pakietów. Mapę i drzewo genealogiczne wszystkich silników zawiera [przegląd sekcji](/pl/knowledge/engines/).
