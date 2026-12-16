@@ -1,0 +1,156 @@
+---
+title: "Restate"
+description: "Restate w wersji 1.8: serwer trwałego wykonania napisany w Ruście, który sam wywołuje twoje usługi, z workflow, obiektami wirtualnymi i trwałymi obietnicami, wbudowanym logiem zamiast zewnętrznej bazy, licencją i porównaniem z Camundą."
+sidebar:
+  order: 24
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Restate to najmłodszy silnik w tej grupie i ten, który najwięcej przemyśla od nowa. Założyli go w Berlinie w 2022 roku Stephan Ewen, Till Rohrmann i Igal Shilman, trzej ludzie stojący za Apache Flink, a wersja 1.0 ukazała się w czerwcu 2024. Podobnie jak Temporal czyni trwałym zwykły kod, ale odwraca relację: zamiast workerów odpytujących klaster jeden serwer Restate przyjmuje żądania, zapisuje każdy krok we własnym logu i sam wywołuje twoje usługi przez HTTP, dzięki czemu mogą one działać także na platformach bezserwerowych. Ta strona opisuje Restate 1.8 (serwer 1.8.1, październik 2026).
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Serwerem trwałego wykonania, który stoi przed twoimi usługami, zapisuje ich kroki w dzienniku i ponawia je' },
+  { term: 'Najnowsze wersje', value: 'Serwer 1.8.1 (październik 2026); SDK dla TypeScriptu, Javy i Kotlina, Pythona, Go i Rusta' },
+  { term: 'Licencja', value: 'Serwer na Business Source License 1.1 (każda wersja przechodzi na Apache 2.0 po czterech latach); SDK na MIT; Restate Cloud jako usługa zarządzana' },
+  { term: 'Typowe miejsce', value: 'Orkiestracja mikroserwisów, płatności i zamówienia, przetwarzanie zdarzeń, agenci AI' },
+]} />
+
+Restate oferuje trzy rodzaje handlerów. Zwykłe usługi to bezstanowe funkcje, których kroki trafiają do dziennika. Obiekty wirtualne są kluczowane: każdy klucz ma własny trwały stan i tylko jeden handler naraz może go zmieniać, co daje semantykę jednego zapisującego bez blokad. Workflow to szczególny obiekt wirtualny, którego handler `run` wykonuje się dokładnie raz na klucz, z dodatkowymi handlerami, które mogą wysyłać mu sygnały albo czytać jego stan w trakcie działania. Łączą je trwałe obietnice: workflow czeka na nazwaną obietnicę, a inny handler ją rozwiązuje.
+
+## Architektura
+
+Serwer to jeden plik binarny w Ruście, bez zewnętrznej bazy danych. Może działać jako pojedynczy węzeł albo jako klaster, który replikuje swój log między węzłami.
+
+<ArchDiagram
+  title="Restate 1.8: jeden serwer przed twoimi usługami"
+  width={800}
+  height={290}
+  groups={[{ x: 230, y: 20, w: 330, h: 250, label: 'Serwer Restate (Rust, jeden plik binarny)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 180, h: 70, title: 'Klienci', sub: 'HTTP, Kafka, klienci SDK' },
+    { x: 20, y: 170, w: 180, h: 60, title: 'UI i CLI', sub: 'API admina, wgląd przez SQL' },
+    { x: 250, y: 45, w: 135, h: 70, title: 'Ingress', sub: 'idempotencja', kind: 'inner' },
+    { x: 405, y: 45, w: 135, h: 70, title: 'Trwały log', sub: 'replikowany w klastrze', kind: 'inner' },
+    { x: 250, y: 140, w: 135, h: 70, title: 'Partycje', sub: 'stan w RocksDB', kind: 'inner' },
+    { x: 405, y: 140, w: 135, h: 70, title: 'Invoker', sub: 'ponowienia, timery', kind: 'inner' },
+    { x: 600, y: 45, w: 180, h: 90, title: 'Twoje usługi', sub: 'kontenery, Kubernetes,', sub2: 'Lambda i inne FaaS' },
+    { x: 600, y: 175, w: 180, h: 60, title: 'Systemy zewnętrzne', sub: 'wywoływane z ctx.run' },
+  ]}
+  arrows={[
+    { d: 'M200,80 H248' },
+    { d: 'M200,200 H220 V100 H248' },
+    { d: 'M385,80 H403' },
+    { d: 'M472,117 V138' },
+    { d: 'M403,175 H387' },
+    { d: 'M540,175 H570 V90 H598', label: 'push', lx: 543, ly: 197, both: true },
+    { d: 'M690,137 V173' },
+  ]}
+  badges={[[1, 250, 45], [2, 405, 45], [3, 250, 140], [4, 405, 140], [5, 600, 45]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Ingress', text: 'Żądania przychodzą przez HTTP, z subskrypcji Kafki albo od klientów SDK. Klucz idempotencji albo klucz workflow sprawia, że powtórzone wywołania są bezpieczne: drugie wywołanie podłącza się do pierwszego.' },
+  { n: 2, title: 'Trwały log', text: 'Każde wywołanie, wpis dziennika, zmiana stanu i timer najpierw trafiają do własnego logu Restate, który klaster replikuje między węzłami. Nie ma osobnej bazy do utrzymania.' },
+  { n: 3, title: 'Partycje', text: 'Procesory partycji czytają log i trzymają stan pochodny, czyli dzienniki, stan obiektów wirtualnych i timery, we wbudowanym RocksDB, z migawkami do odtwarzania.' },
+  { n: 4, title: 'Invoker', text: 'Wywołuje twoje usługi, przesyła wpisy dziennika w obie strony i ponawia z odstępami, gdy usługa zawiedzie albo przekroczy czas.' },
+  { n: 5, title: 'Twoje usługi', text: 'Zwykłe endpointy HTTP zbudowane z SDK Restate. Ponieważ to Restate wysyła im pracę, mogą skalować się do zera na Lambdzie albo innej platformie funkcji lub działać jako długo żyjące kontenery.' },
+]} />
+
+Model push to główna różnica architektoniczna względem Temporala i Cadence. Worker Temporala musi działać i odpytywać, żeby proces szedł do przodu; usługa Restate musi być tylko osiągalna. Gdy handler czeka na obietnicę albo długi timer, Restate może zawiesić wywołanie, proces usługi może zniknąć, a Restate wywoła go ponownie z dziennikiem, gdy będzie coś do zrobienia.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Restate | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Brak | Workflow to handlery pisane w kodzie |
+| DMN | Brak | Decyzje są kodem |
+| CMMN | Brak | |
+| Klocki | Usługi, obiekty wirtualne, workflow, trwałe obietnice, timery, sagi w kodzie | Kluczowany stan i semantyka jednego zapisującego są wbudowane, co większość silników zostawia tobie |
+
+Słownictwo Restate jest bliższe aktorom i RPC niż procesom. Długotrwałe zamówienie z akceptacją to workflow kluczowany numerem zamówienia; konto klienta, którego nigdy nie wolno zaktualizować dwa razy jednocześnie, to obiekt wirtualny kluczowany numerem konta. Kompensację pisze się jako zwykły kod `try` i `catch`, który cofa wcześniejsze kroki.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Serwer deweloperski startuje przez `npx @restatedev/restate-server`, Homebrew albo Dockera; usługi rejestruje się potem przez CLI (`restate deployments register http://host:9080`), a Restate sam odkrywa ich handlery. Na produkcji uruchamia się klaster węzłów Restate, zwykle trzy lub więcej, skonfigurowany do replikacji logu i zapisywania migawek stanu partycji w magazynie obiektowym, albo korzysta się z Restate Cloud. UI i interfejs SQL nad wewnętrznymi tabelami serwera pokazują wywołania, dzienniki i stan i pozwalają operatorowi anulować albo zabić wywołanie.
+
+Główne pytanie operacyjne to uruchomienie nowego rodzaju komponentu infrastruktury. Restate łatwo wystartować, ale klaster produkcyjny to stanowy system rozproszony z własnymi procedurami aktualizacji i odtwarzania, a wiedzy operacyjnej na rynku jest dużo mniej niż o PostgreSQL czy Kafce. Podczas testowania przykładu z tej strony domyślna konfiguracja oczekiwała też IPv6 dla nasłuchujących portów; w kontenerze tylko z IPv4 adresy trzeba było ustawić jawnie.
+
+## Praca programisty
+
+Poniższy workflow został uruchomiony na serwerze Restate 1.8.1 z SDK TypeScript 1.19: rezerwuje towar, przy dużych zamówieniach czeka na akceptację przez trwałą obietnicę i obciąża klienta.
+
+```typescript
+import * as restate from "@restatedev/restate-sdk";
+
+type Order = { items: string[]; total: number };
+
+const order = restate.workflow({
+  name: "order",
+  handlers: {
+    run: async (ctx: restate.WorkflowContext, req: Order) => {
+      await ctx.run("reserve stock", () => reserveStock(req.items));
+      if (req.total > 1000) {
+        const approved = await ctx.promise<boolean>("approval");  // trwałe czekanie
+        if (!approved) return "rejected";
+      }
+      await ctx.run("charge", () => charge(req.total));
+      return "completed";
+    },
+    approve: async (ctx: restate.WorkflowSharedContext, approved: boolean) => {
+      await ctx.promise<boolean>("approval").resolve(approved);
+    },
+  },
+});
+
+restate.serve({ services: [order], port: 9080 });
+```
+
+Każdy handler jest dostępny przez zwykłe HTTP za pośrednictwem ingressu, więc cały cykl życia da się poprowadzić `curl`-em. W testowym uruchomieniu `POST /order/o-42/run/send` z kwotą 1500 zwrócił `Accepted`, `POST /order/o-42/approve` z wartością `true` rozwiązał obietnicę, a podłączenie się do workflow zwróciło `"completed"`. Drugi `POST /order/o-42/run` został odrzucony ze statusem 409 i komunikatem, że metoda workflow została już wywołana, bo klucz workflow wykonuje się dokładnie raz.
+
+Doświadczenie programisty to najmocniejszy argument: mało ceremonii, handlery wyglądające jak zwykłe handlery żądań, typowane klienty i praca lokalna z jednym plikiem binarnym. Zasada determinizmu nadal obowiązuje, ale w łagodniejszej postaci niż w Temporalu: efekty uboczne idą do `ctx.run`, którego wynik trafia do dziennika, a kod wokół nich jest odtwarzany tylko do ostatniego wpisu.
+
+<Rule>Restate to trwałe wykonanie jako pośrednik przed twoimi usługami: serwer jest właścicielem logu i sam cię wywołuje, zamiast twoich workerów odpytujących klaster.</Rule>
+
+## Licencja i ekosystem
+
+Serwer jest na licencji Business Source License 1.1. Można go swobodnie używać, także produkcyjnie, poza oferowaniem samego Restate jako publicznej platformy zarządzanej; każda wersja przechodzi na Apache 2.0 cztery lata po wydaniu. SDK są na MIT. Restate Software pozyskało rundę seed w czerwcu 2024 razem z wydaniem 1.0 i Restate Cloud, a we wrześniu 2026 rundę A na 20 milionów dolarów prowadzoną przez Singular, wymieniając Replit wśród użytkowników. Społeczność jest aktywna, ale mała, a duża część obecnego marketingu kręci się wokół trwałych agentów AI.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Restate słabo pasuje" right="Kiedy Restate pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Organizacje, które wymagają licencji zatwierdzonej przez OSI dla każdego komponentu serwerowego albo długiej historii i dużej społeczności operacyjnej. Procesy należące do ludzi z biznesu i modelowane jako diagramy. Praca skupiona na ludziach, z listami zadań, formularzami i przydziałami.</p>
+  </div>
+  <div slot="better">
+    <p>Backendy mikroserwisowe i bezserwerowe, które potrzebują niezawodnych wieloetapowych wywołań, sag i idempotencji bez utrzymywania silnika opartego na bazie danych. Systemy z kluczowanym stanem o jednym zapisującym, takim jak konta, koszyki czy urządzenia, gdzie obiekty wirtualne usuwają kod blokad. Zespoły, które cenią szybką pętlę lokalną i zwykłe HTTP między komponentami.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Restate 1.8 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Definicja procesu | Handlery w TypeScripcie, Javie, Kotlinie, Pythonie, Go lub Ruście | Model BPMN | Model BPMN |
+| Kto kogo wywołuje | Serwer wysyła wywołania do usług | Silnik wywołuje delegaty albo workery pobierają external tasks | Workery odpytują albo strumieniują joby z brokera |
+| Stan | Własny replikowany log i RocksDB | Relacyjna baza danych | Replikowany log i magazyn pomocniczy |
+| Kluczowany stan | Obiekty wirtualne, wbudowane | Zmienne procesu na instancję | Zmienne procesu na instancję |
+| Ludzie | Trwałe obietnice; UI po twojej stronie | Zadania użytkownika, Tasklist, formularze | Zadania użytkownika, Tasklist, formularze |
+| Decyzje | Kod | DMN z FEEL | DMN z FEEL |
+| Licencja | Serwer BSL 1.1, SDK MIT | Community Edition skończyła się na 7.24 | Licencja Enterprise na produkcję |
+
+Architektonicznie Restate i Camunda 8 to kuzyni: oba trzymają stan we własnym replikowanym logu zamiast w bazie relacyjnej i oba oddzielają silnik od kodu wykonującego pracę. Różnica leży w modelu. Camunda wykonuje diagram BPMN, który dzielą biznes i IT; Restate wykonuje kod, który czytają tylko programiści. Do technicznej orkiestracji w krajobrazie usług Restate jest eleganckim wyborem; do procesów biznesowych z ludźmi i decyzjami lepiej pasuje Camunda.
+
+## Źródła
+
+- [Restate na GitHubie](https://github.com/restatedev/restate)
+- [Dokumentacja Restate](https://docs.restate.dev)
+- [SDK TypeScript dla Restate na GitHubie](https://github.com/restatedev/sdk-typescript)
+- [Announcing Restate 1.0, Restate Cloud and our seed funding round, blog Restate](https://restate.dev/blog/announcing-restate-1.0-restate-cloud-and-our-seed-funding-round)
+- [Restate lands 20M as the need for durable infrastructure increases with AI agents, TechCrunch, wrzesień 2026](https://techcrunch.com/2026/09/30/restate-lands-20m-as-the-need-for-durable-infrastructure-increases-with-ai-agents/)

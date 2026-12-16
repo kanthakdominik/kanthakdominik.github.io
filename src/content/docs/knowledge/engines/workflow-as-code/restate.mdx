@@ -1,0 +1,156 @@
+---
+title: "Restate"
+description: "Restate as of version 1.8: a durable execution server written in Rust that pushes invocations to your services, with workflows, virtual objects and durable promises, a built-in log instead of an external database, its licence, and how it compares with Camunda."
+sidebar:
+  order: 24
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Restate is the youngest engine in this group and the one that rethinks the most. It was founded in Berlin in 2022 by Stephan Ewen, Till Rohrmann and Igal Shilman, three of the people behind Apache Flink, and released version 1.0 in June 2024. Like Temporal it makes ordinary code durable, but it turns the relationship around: instead of workers polling a cluster, a single Restate server receives requests, records every step in its own log and calls your services over HTTP, which also lets them run on serverless platforms. This page describes Restate 1.8 (server 1.8.1, October 2026).
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A durable execution server that sits in front of your services, journals their steps and retries them' },
+  { term: 'Newest versions', value: 'Server 1.8.1 (October 2026); SDKs for TypeScript, Java and Kotlin, Python, Go and Rust' },
+  { term: 'Licence', value: 'Server under the Business Source License 1.1 (each version becomes Apache 2.0 after four years); SDKs MIT; Restate Cloud as managed service' },
+  { term: 'Typical home', value: 'Microservice orchestration, payments and order flows, event processing, AI agents' },
+]} />
+
+Restate offers three kinds of handlers. Plain services are stateless functions whose steps are journaled. Virtual objects are keyed: each key has its own durable state and only one handler at a time may change it, which gives you single-writer semantics without locks. Workflows are a special virtual object whose `run` handler executes exactly once per key, with extra handlers that can signal it or read its state while it runs. Durable promises connect them: a workflow waits on a named promise, and another handler resolves it.
+
+## Architecture
+
+The server is one Rust binary with no external database. It can run as a single node or as a cluster that replicates its log across nodes.
+
+<ArchDiagram
+  title="Restate 1.8: one server in front of your services"
+  width={800}
+  height={290}
+  groups={[{ x: 230, y: 20, w: 330, h: 250, label: 'Restate server (Rust, single binary)' }]}
+  boxes={[
+    { x: 20, y: 45, w: 180, h: 70, title: 'Clients', sub: 'HTTP, Kafka, SDK clients' },
+    { x: 20, y: 170, w: 180, h: 60, title: 'UI and CLI', sub: 'admin API, SQL introspection' },
+    { x: 250, y: 45, w: 135, h: 70, title: 'Ingress', sub: 'idempotent calls', kind: 'inner' },
+    { x: 405, y: 45, w: 135, h: 70, title: 'Durable log', sub: 'replicated in a cluster', kind: 'inner' },
+    { x: 250, y: 140, w: 135, h: 70, title: 'Partitions', sub: 'state in RocksDB', kind: 'inner' },
+    { x: 405, y: 140, w: 135, h: 70, title: 'Invoker', sub: 'retries, timers', kind: 'inner' },
+    { x: 600, y: 45, w: 180, h: 90, title: 'Your services', sub: 'containers, Kubernetes,', sub2: 'Lambda and other FaaS' },
+    { x: 600, y: 175, w: 180, h: 60, title: 'External systems', sub: 'called from ctx.run' },
+  ]}
+  arrows={[
+    { d: 'M200,80 H248' },
+    { d: 'M200,200 H220 V100 H248' },
+    { d: 'M385,80 H403' },
+    { d: 'M472,117 V138' },
+    { d: 'M403,175 H387' },
+    { d: 'M540,175 H570 V90 H598', label: 'push', lx: 543, ly: 197, both: true },
+    { d: 'M690,137 V173' },
+  ]}
+  badges={[[1, 250, 45], [2, 405, 45], [3, 250, 140], [4, 405, 140], [5, 600, 45]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Ingress', text: 'Requests arrive over HTTP, from Kafka subscriptions or from SDK clients. An idempotency key or a workflow key makes repeated calls safe: the second call attaches to the first.' },
+  { n: 2, title: 'Durable log', text: 'Every invocation, journal entry, state change and timer is first appended to Restate\'s own log, which a cluster replicates across nodes. There is no separate database to run.' },
+  { n: 3, title: 'Partitions', text: 'Partition processors consume the log and keep the derived state, such as journals, virtual object state and timers, in embedded RocksDB, with snapshots for recovery.' },
+  { n: 4, title: 'Invoker', text: 'Calls your services, streams journal entries back and forth, and retries with backoff when a service fails or times out.' },
+  { n: 5, title: 'Your services', text: 'Ordinary HTTP endpoints built with a Restate SDK. Because Restate pushes work to them, they can scale to zero on Lambda or another function platform, or run as long-lived containers.' },
+]} />
+
+The push model is the main architectural difference from Temporal and Cadence. A Temporal worker must be running and polling to make progress; a Restate service only has to be reachable. When a handler awaits a promise or a long timer, Restate can suspend the invocation, the service process can go away, and Restate calls it again with the journal when there is something to do.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Restate | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Workflows are handlers written in code |
+| DMN | None | Decisions are code |
+| CMMN | None | |
+| Building blocks | Services, virtual objects, workflows, durable promises, timers, sagas in code | Keyed state and single-writer semantics are built in, which most engines leave to you |
+
+Restate's vocabulary is closer to actors and RPC than to processes. A long-running order with an approval is a workflow keyed by the order number; a customer account that must never be updated twice at the same time is a virtual object keyed by the account. Compensation is written as ordinary `try` and `catch` code that undoes earlier steps.
+
+## Running it: deployment and operations
+
+A development server starts with `npx @restatedev/restate-server`, Homebrew or Docker; services are then registered with the CLI (`restate deployments register http://host:9080`), and Restate discovers their handlers. In production you run a cluster of Restate nodes, usually three or more, configured to replicate the log and to snapshot partition state to object storage, or you use Restate Cloud. The UI and a SQL interface over the server's internal tables show invocations, journals and state, and let an operator cancel or kill invocations.
+
+Running a new kind of infrastructure component is the main operational question. Restate is easy to start, but a production cluster is a stateful distributed system with its own upgrade and recovery procedures, and the operational know-how in the market is much thinner than for PostgreSQL or Kafka. While the example on this page was being tested, the default configuration also expected IPv6 for its listeners; in an IPv4-only container the bind addresses had to be set explicitly.
+
+## Developer experience
+
+The workflow below was run against Restate server 1.8.1 with the TypeScript SDK 1.19: it reserves stock, waits for an approval on large orders through a durable promise, and charges the customer.
+
+```typescript
+import * as restate from "@restatedev/restate-sdk";
+
+type Order = { items: string[]; total: number };
+
+const order = restate.workflow({
+  name: "order",
+  handlers: {
+    run: async (ctx: restate.WorkflowContext, req: Order) => {
+      await ctx.run("reserve stock", () => reserveStock(req.items));
+      if (req.total > 1000) {
+        const approved = await ctx.promise<boolean>("approval");  // durable wait
+        if (!approved) return "rejected";
+      }
+      await ctx.run("charge", () => charge(req.total));
+      return "completed";
+    },
+    approve: async (ctx: restate.WorkflowSharedContext, approved: boolean) => {
+      await ctx.promise<boolean>("approval").resolve(approved);
+    },
+  },
+});
+
+restate.serve({ services: [order], port: 9080 });
+```
+
+Every handler is reachable over plain HTTP through the ingress, so the whole lifecycle can be driven with `curl`. In the test run, `POST /order/o-42/run/send` with a total of 1500 returned `Accepted`, `POST /order/o-42/approve` with `true` resolved the promise, and attaching to the workflow returned `"completed"`. A second `POST /order/o-42/run` was rejected with status 409 and the message that the workflow method was already invoked, because a workflow key runs exactly once.
+
+The developer experience is the strongest selling point: little ceremony, handlers that look like normal request handlers, typed clients, and local development with one binary. The determinism rule still applies, but in a milder form than in Temporal: side effects go inside `ctx.run`, whose result is journaled, and the code around them is replayed only up to the last journal entry.
+
+<Rule>Restate is durable execution as a proxy in front of your services: the server owns the log and calls you, instead of your workers polling a cluster.</Rule>
+
+## Licensing and ecosystem
+
+The server is licensed under the Business Source License 1.1. You may use it freely, including in production, except to offer Restate itself as a public managed platform; each version converts to Apache 2.0 four years after its release. The SDKs are MIT. Restate Software raised a seed round in June 2024 together with the 1.0 release and Restate Cloud, and a 20 million dollar Series A led by Singular in September 2026, naming Replit among its users. The community is active but small, and much of the current marketing centres on durable AI agents.
+
+## When to choose it
+
+<Compare wrong="When Restate is a poor fit" right="When Restate fits well" kind="options">
+  <div slot="weaker">
+    <p>Organisations that require an OSI-approved licence for every server component, or a long track record and a large operations community. Processes owned by business users and modelled as diagrams. Human-centric work with task lists, forms and assignments.</p>
+  </div>
+  <div slot="better">
+    <p>Microservice and serverless back ends that need reliable multi-step calls, sagas and idempotency without running a database-backed engine. Systems with keyed, single-writer state such as accounts, carts or devices, where virtual objects remove locking code. Teams that value a fast local loop and plain HTTP between components.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Restate 1.8 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process definition | Handlers in TypeScript, Java, Kotlin, Python, Go or Rust | BPMN model | BPMN model |
+| Who calls whom | Server pushes invocations to services | Engine calls delegates, or workers fetch external tasks | Workers poll or stream jobs from the broker |
+| State | Own replicated log and RocksDB | Relational database | Replicated log and secondary store |
+| Keyed state | Virtual objects, built in | Process variables per instance | Process variables per instance |
+| People | Durable promises; UI is yours | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | Code | DMN with FEEL | DMN with FEEL |
+| Licence | BSL 1.1 server, MIT SDKs | Community Edition ended with 7.24 | Enterprise licence for production |
+
+Architecturally, Restate and Camunda 8 are cousins: both keep state in their own replicated log rather than in a relational database, and both separate the engine from the code that does the work. The difference is the model. Camunda executes a BPMN diagram that business and IT share; Restate executes code that only developers read. For technical orchestration inside a service landscape Restate is an elegant choice; for business processes with people and decisions, Camunda remains the better fit.
+
+## Sources
+
+- [Restate on GitHub](https://github.com/restatedev/restate)
+- [Restate documentation](https://docs.restate.dev)
+- [Restate TypeScript SDK on GitHub](https://github.com/restatedev/sdk-typescript)
+- [Announcing Restate 1.0, Restate Cloud and our seed funding round, Restate blog](https://restate.dev/blog/announcing-restate-1.0-restate-cloud-and-our-seed-funding-round)
+- [Restate lands 20M as the need for durable infrastructure increases with AI agents, TechCrunch, September 2026](https://techcrunch.com/2026/09/30/restate-lands-20m-as-the-need-for-durable-infrastructure-increases-with-ai-agents/)
