@@ -1,0 +1,79 @@
+---
+title: "ProcessMaker"
+description: "ProcessMaker from a Camunda point of view: a PHP and Laravel BPM platform with an AGPL core, BPMN 2.0 models executed by the Nayra engine, a commercial platform with AI agents and document processing, fortnightly 2026.x releases, and how it compares with Camunda."
+sidebar:
+  order: 47
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+ProcessMaker is one of the few BPM platforms built in PHP. It started in the early 2000s at Colosa in Bolivia, and the company, now based in Durham, North Carolina, rewrote it from scratch as ProcessMaker 4 on the Laravel framework. Its core is open source under the AGPL, while most of what customers buy, such as AI agents, document processing and many connectors, comes in the commercial platform. It is popular in higher education, finance and the public sector, especially in the Americas. For a Camunda team, it is the low-code suite that stays closest to standard BPMN, which makes the comparison unusually direct.
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A low-code BPM platform with a web BPMN modeller, screens, scripts, decision tables and AI agents' },
+  { term: 'Newest version', value: '2026.17.7 (10 December 2026); since 2026 versioned by year with a release roughly every two weeks' },
+  { term: 'Licence', value: 'Core under AGPL-3.0; the engine library Nayra under Apache 2.0; the full platform as a commercial subscription, cloud or self-hosted' },
+  { term: 'Stack', value: 'PHP 8.4+, Laravel 13, MySQL, Redis, Vue.js front end' },
+]} />
+
+## Architecture
+
+ProcessMaker is a Laravel application. Processes are stored as BPMN 2.0 XML and executed by Nayra, ProcessMaker's own BPMN engine library, with tokens and state kept in MySQL and asynchronous work handled by Laravel queues on Redis. Around the engine sit the parts a business application needs: a Screen Builder for forms, scripts that run in isolated Docker containers in several languages, data connectors for REST services, collections for application data, decision tables, and a task inbox. The commercial platform adds packages for AI (FlowGenie agents with MCP support since 2026.9), intelligent document processing, more connectors and DevLink for moving assets between environments.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in ProcessMaker | What it means for a Camunda team |
+| --- | --- | --- |
+| BPMN 2.0 | Native: models are BPMN 2.0 XML, edited in a web modeller and executed by Nayra | Diagrams can be exchanged, but ProcessMaker extensions (screens, scripts, assignments) must be recreated as Camunda bindings |
+| DMN | Decision tables in ProcessMaker's own format | Tables are rebuilt in DMN, usually with little conceptual change |
+| CMMN | Not supported | Cases are modelled with BPMN patterns in both tools |
+
+Because both platforms use BPMN as their real execution format, moving a process between them is mainly a matter of the technical layer: ProcessMaker's screens, scripts and data connectors on one side, Camunda's forms, job workers and connectors on the other. The diagrams themselves often carry over with only modest cleanup.
+
+## Running it: deployment and operations
+
+Customers can use ProcessMaker's cloud or host the platform themselves, either on servers or with Docker; the open-source core can be run locally through a dockerised distribution. Operations follow the usual pattern of a Laravel application: web servers, queue workers, MySQL and Redis, plus Docker for script execution. Releases come quickly: in 2026 a new version appeared about every two weeks, some with breaking changes such as the removal of Data Lake views in 2026.15, so self-hosted installations need a disciplined upgrade routine.
+
+## Developer experience
+
+ProcessMaker is low-code first, with a drag-and-drop modeller and Screen Builder, but developers get more room than in most suites: scripts in PHP, JavaScript, Python and other languages, a REST API for every object, and an open codebase they can read when something is unclear. FlowGenie, the AI assistant, can generate processes and documentation and act as an agent inside them. Version control of processes is possible through exported packages and DevLink, though not as naturally as with BPMN files in a Git repository.
+
+<Rule>ProcessMaker is the low-code suite most likely to share BPMN diagrams with Camunda; the work in any move lies in screens, scripts and connectors, not in the process models.</Rule>
+
+## Licensing and ecosystem
+
+The open-source core under AGPL-3.0 is enough to model and run processes, but it lacks most enterprise packages, and network use of modified versions triggers the AGPL's source-sharing obligation. The commercial platform is sold as a subscription, with pricing depending on users and packages. The ecosystem is smaller than that of the big suites, with partners in the Americas and Europe, a community forum and documentation that is public.
+
+## When to choose it
+
+<Compare wrong="When ProcessMaker is a poor fit" right="When ProcessMaker fits well" kind="options">
+  <div slot="weaker">
+    <p>Very high-volume orchestration of microservices, horizontal scaling across many nodes, or organisations whose engineers work in Java or .NET and want process logic in their own code. Teams that cannot accept the AGPL and do not want a commercial subscription either.</p>
+  </div>
+  <div slot="better">
+    <p>Business process applications with forms, approvals and document handling, built by a mix of analysts and developers, in organisations comfortable with PHP and Laravel. Universities and public bodies that value BPMN, an open core and quick delivery.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | ProcessMaker 2026.x | Camunda 8 |
+| --- | --- | --- |
+| Approach | Low-code BPM platform with an open core | Process orchestration engine with low-code additions |
+| Model | BPMN 2.0 XML with ProcessMaker extensions | BPMN 2.0 XML with Zeebe extensions, DMN, forms |
+| Engine | Nayra in a Laravel application, MySQL and Redis | Zeebe, a distributed log-based engine |
+| Logic | Scripts in containers, data connectors, screens | Job workers in Java, Node.js, Python, C# and others |
+| Scale | Vertical and through queue workers | Horizontal through partitions and brokers |
+| Licence | AGPL core, commercial platform | Enterprise licence or SaaS subscription |
+
+The choice between the two is less about BPMN, which both speak, and more about who builds and how far it must scale. ProcessMaker suits organisations that want a complete application platform with forms and AI included, delivered by a small mixed team on a PHP stack. Camunda suits organisations that orchestrate many systems, need high throughput and resilience, and prefer to build user interfaces and services in their own technology while the engine handles the process.
+
+## Sources
+
+- [ProcessMaker release notes 2026, ProcessMaker documentation](https://docs.processmaker.com/docs/release-notes-2026)
+- [ProcessMaker/processmaker repository (AGPL-3.0, tag v2026.17.7), GitHub](https://github.com/ProcessMaker/processmaker)
+- [ProcessMaker/nayra repository (Apache 2.0), GitHub](https://github.com/ProcessMaker/nayra)

@@ -1,0 +1,79 @@
+---
+title: "ProcessMaker"
+description: "ProcessMaker z perspektywy Camundy: platforma BPM w PHP i Laravelu z rdzeniem na AGPL, modele BPMN 2.0 wykonywane przez silnik Nayra, komercyjna platforma z agentami AI i przetwarzaniem dokumentów, wydania 2026.x co dwa tygodnie oraz porównanie z Camundą."
+sidebar:
+  order: 47
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+ProcessMaker to jedna z nielicznych platform BPM napisanych w PHP. Powstała na początku XXI wieku w firmie Colosa w Boliwii, a firma, dziś z siedzibą w Durham w Karolinie Północnej, przepisała ją od zera jako ProcessMaker 4 na frameworku Laravel. Rdzeń jest otwarty na licencji AGPL, a większość tego, za co płacą klienci, czyli agenci AI, przetwarzanie dokumentów i wiele konektorów, wchodzi w skład platformy komercyjnej. Jest popularna na uczelniach, w finansach i w sektorze publicznym, zwłaszcza w obu Amerykach. Dla zespołu Camundy to pakiet low-code, który trzyma się standardowego BPMN najbliżej, dzięki czemu porównanie jest wyjątkowo bezpośrednie.
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Platforma low-code BPM z webowym modelerem BPMN, ekranami, skryptami, tabelami decyzyjnymi i agentami AI' },
+  { term: 'Najnowsza wersja', value: '2026.17.7 (10 grudnia 2026); od 2026 roku numeracja według roku, wydanie mniej więcej co dwa tygodnie' },
+  { term: 'Licencja', value: 'Rdzeń na AGPL-3.0; biblioteka silnika Nayra na Apache 2.0; pełna platforma w komercyjnej subskrypcji, w chmurze lub na własnych serwerach' },
+  { term: 'Stos', value: 'PHP 8.4+, Laravel 13, MySQL, Redis, front-end w Vue.js' },
+]} />
+
+## Architektura
+
+ProcessMaker to aplikacja w Laravelu. Procesy są zapisywane jako BPMN 2.0 XML i wykonywane przez Nayrę, własną bibliotekę silnika BPMN, a tokeny i stan trafiają do MySQL; pracę asynchroniczną obsługują kolejki Laravela na Redisie. Wokół silnika są części potrzebne aplikacji biznesowej: Screen Builder do formularzy, skrypty uruchamiane w izolowanych kontenerach Dockera w kilku językach, konektory danych do usług REST, kolekcje na dane aplikacji, tabele decyzyjne i skrzynka zadań. Platforma komercyjna dodaje pakiety AI (agenci FlowGenie z obsługą MCP od wersji 2026.9), inteligentne przetwarzanie dokumentów, kolejne konektory i DevLink do przenoszenia zasobów między środowiskami.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w ProcessMaker | Co to oznacza dla zespołu Camundy |
+| --- | --- | --- |
+| BPMN 2.0 | Natywne: modele to BPMN 2.0 XML, edytowane w webowym modelerze i wykonywane przez Nayrę | Diagramy można wymieniać, ale rozszerzenia ProcessMakera (ekrany, skrypty, przydziały) trzeba odtworzyć jako powiązania Camundy |
+| DMN | Tabele decyzyjne we własnym formacie ProcessMakera | Tabele odtwarza się w DMN, zwykle bez większych zmian koncepcyjnych |
+| CMMN | Nieobsługiwany | W obu narzędziach sprawy modeluje się wzorcami BPMN |
+
+Ponieważ obie platformy używają BPMN jako rzeczywistego formatu wykonania, przeniesienie procesu między nimi to głównie kwestia warstwy technicznej: ekranów, skryptów i konektorów danych ProcessMakera z jednej strony, a formularzy, job workerów i konektorów Camundy z drugiej. Same diagramy często przechodzą po niewielkich porządkach.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Klienci mogą korzystać z chmury ProcessMakera albo hostować platformę samodzielnie, na serwerach lub w Dockerze; otwarty rdzeń da się uruchomić lokalnie z dystrybucji w kontenerach. Utrzymanie wygląda jak w każdej aplikacji Laravela: serwery WWW, workery kolejek, MySQL i Redis, a do tego Docker do wykonywania skryptów. Wydania przychodzą szybko: w 2026 roku nowa wersja pojawiała się mniej więcej co dwa tygodnie, niektóre ze zmianami niezgodnymi wstecz, jak usunięcie widoków Data Lake w 2026.15, więc instalacje własne wymagają zdyscyplinowanego procesu aktualizacji.
+
+## Praca programisty
+
+ProcessMaker stawia najpierw na low-code, z modelerem i Screen Builderem typu przeciągnij i upuść, ale programiści mają więcej swobody niż w większości pakietów: skrypty w PHP, JavaScripcie, Pythonie i innych językach, REST API dla każdego obiektu i otwarty kod, do którego można zajrzeć, gdy coś jest niejasne. FlowGenie, asystent AI, generuje procesy i dokumentację i może działać jako agent wewnątrz nich. Kontrola wersji procesów jest możliwa przez eksportowane pakiety i DevLink, choć nie tak naturalnie jak z plikami BPMN w repozytorium Git.
+
+<Rule>ProcessMaker to pakiet low-code, który najłatwiej dzieli diagramy BPMN z Camundą; praca przy każdej migracji dotyczy ekranów, skryptów i konektorów, a nie modeli procesów.</Rule>
+
+## Licencja i ekosystem
+
+Otwarty rdzeń na AGPL-3.0 wystarcza do modelowania i uruchamiania procesów, ale brakuje w nim większości pakietów enterprise, a udostępnianie przez sieć zmodyfikowanej wersji uruchamia obowiązek udostępnienia kodu wynikający z AGPL. Platformę komercyjną sprzedaje się w subskrypcji, a cena zależy od użytkowników i pakietów. Ekosystem jest mniejszy niż u dużych pakietów: partnerzy w obu Amerykach i Europie, forum społeczności i publiczna dokumentacja.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy ProcessMaker słabo pasuje" right="Kiedy ProcessMaker dobrze pasuje" kind="options">
+  <div slot="weaker">
+    <p>Orkiestracja mikrousług o bardzo dużym wolumenie, skalowanie poziome na wiele węzłów albo organizacje, których inżynierowie pracują w Javie lub .NET i chcą mieć logikę procesów we własnym kodzie. Zespoły, które nie mogą przyjąć AGPL, a nie chcą też komercyjnej subskrypcji.</p>
+  </div>
+  <div slot="better">
+    <p>Aplikacje procesów biznesowych z formularzami, zatwierdzeniami i obsługą dokumentów, budowane przez mieszany zespół analityków i programistów, w organizacjach, którym odpowiada PHP i Laravel. Uczelnie i instytucje publiczne, dla których liczy się BPMN, otwarty rdzeń i szybkie dostarczanie.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | ProcessMaker 2026.x | Camunda 8 |
+| --- | --- | --- |
+| Podejście | Platforma low-code BPM z otwartym rdzeniem | Silnik orkiestracji procesów z dodatkami low-code |
+| Model | BPMN 2.0 XML z rozszerzeniami ProcessMakera | BPMN 2.0 XML z rozszerzeniami Zeebe, DMN, formularze |
+| Silnik | Nayra w aplikacji Laravela, MySQL i Redis | Zeebe, rozproszony silnik oparty na logu |
+| Logika | Skrypty w kontenerach, konektory danych, ekrany | Job workery w Javie, Node.js, Pythonie, C# i innych |
+| Skala | Pionowo i przez workery kolejek | Poziomo przez partycje i brokery |
+| Licencja | Rdzeń AGPL, platforma komercyjna | Licencja Enterprise albo subskrypcja SaaS |
+
+Wybór między nimi mniej zależy od BPMN, którym posługują się oba narzędzia, a bardziej od tego, kto buduje i jak daleko trzeba skalować. ProcessMaker pasuje do organizacji, które chcą kompletnej platformy aplikacyjnej z formularzami i AI w zestawie, dostarczanej przez mały mieszany zespół na stosie PHP. Camunda pasuje do organizacji, które orkiestrują wiele systemów, potrzebują dużej przepustowości i odporności, a interfejsy i usługi wolą budować we własnej technologii, zostawiając silnikowi sam proces.
+
+## Źródła
+
+- [ProcessMaker release notes 2026, dokumentacja ProcessMaker](https://docs.processmaker.com/docs/release-notes-2026)
+- [Repozytorium ProcessMaker/processmaker (AGPL-3.0, tag v2026.17.7), GitHub](https://github.com/ProcessMaker/processmaker)
+- [Repozytorium ProcessMaker/nayra (Apache 2.0), GitHub](https://github.com/ProcessMaker/nayra)
