@@ -1,0 +1,148 @@
+---
+title: "Dapr Workflow"
+description: "Dapr Workflow w wersji Dapr 1.19: trwałe przepływy jako kod wewnątrz sidecara Dapr, zbudowane na aktorach, usłudze Scheduler i dowolnym wspieranym magazynie stanu, z SDK dla pięciu języków i porównaniem z Camundą."
+sidebar:
+  order: 25
+---
+
+import AtAGlance from '../../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../../components/Compare.astro';
+import Rule from '../../../../../../components/Rule.astro';
+
+Dapr, czyli Distributed Application Runtime, to projekt CNCF o statusie graduated, który daje mikroserwisom zestaw klocków przez sidecar: wywoływanie usług, stan, publikację i subskrypcję, sekrety, aktory i więcej. Workflow jest jednym z tych klocków. Dodano go jako wersję alfa w 2023 roku, a w Dapr 1.15 z lutego 2025 uznano za stabilny. Jego model to model odtwarzania znany z Durable Functions i Temporala, z którymi ma wspólnego przodka: silnik w sidecarze to `durabletask-go`, implementacja podejścia Durable Task w Go. Ta strona opisuje Dapr 1.19 (1.19.3, grudzień 2026).
+
+## W skrócie
+
+<AtAGlance facts={[
+  { term: 'Czym jest', value: 'Klockiem workflow w sidecarze Dapr: przepływy i aktywności pisane jako kod, utrwalane przez odtwarzanie' },
+  { term: 'Najnowsza wersja', value: 'Dapr 1.19.3 (grudzień 2026); workflow stabilny od 1.15 (luty 2025)' },
+  { term: 'Licencja', value: 'Apache 2.0, projekt CNCF graduated; usługi komercyjne od Diagrid i innych' },
+  { term: 'Typowe miejsce', value: 'Zespoły, które już używają Dapr na Kubernetesie i chcą orkiestracji bez kolejnej platformy' },
+]} />
+
+Głównym argumentem jest brak nowego serwera. Jeśli twoje usługi już działają z sidecarem Dapr, przepływy przychodzą razem z nim: dodajesz SDK do aplikacji, rejestrujesz funkcje przepływów i aktywności, a sidecar trzyma ich historię w magazynie stanu, który już masz skonfigurowany. Nic więcej nie trzeba instalować, licencjonować ani utrzymywać.
+
+## Architektura
+
+W każdym podzie aplikacji twój kod działa obok sidecara `daprd`. Silnik przepływów mieszka w sidecarze i korzysta z dwóch innych części Dapr: aktorów, które dają każdej instancji przepływu jednego właściciela naraz, oraz usługi Scheduler, która przechowuje trwałe timery i przypomnienia.
+
+<ArchDiagram
+  title="Dapr 1.19: przepływy wewnątrz sidecara"
+  width={800}
+  height={330}
+  groups={[{ x: 20, y: 20, w: 470, h: 200, label: 'Pod aplikacji' }]}
+  boxes={[
+    { x: 40, y: 45, w: 190, h: 90, title: 'Twoja aplikacja', sub: 'kod przepływów i aktywności,', sub2: 'SDK Dapr' },
+    { x: 280, y: 45, w: 190, h: 90, title: 'Sidecar Dapr (daprd)', sub: 'silnik przepływów', sub2: '(durabletask-go), aktory' },
+    { x: 560, y: 45, w: 220, h: 60, title: 'Usługa Scheduler', sub: 'trwałe timery, przypomnienia' },
+    { x: 560, y: 125, w: 220, h: 60, title: 'Usługa Placement', sub: 'który pod ma którego aktora' },
+    { x: 280, y: 260, w: 190, h: 55, title: 'Magazyn stanu', sub: 'Postgres, Redis, Cosmos DB …', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M230,90 H278', label: 'gRPC', lx: 238, ly: 82, both: true },
+    { d: 'M470,75 H558', both: true },
+    { d: 'M470,120 H515 V155 H558', both: true },
+    { d: 'M375,137 V258' },
+  ]}
+  badges={[[1, 40, 45], [2, 280, 45], [3, 560, 45], [4, 280, 260]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Twoja aplikacja', text: 'Rejestruje funkcje przepływów i aktywności przez SDK Dapr. Sidecar przesyła jej porcje pracy strumieniem gRPC; aplikacja wykonuje kod i odsyła nowe zdarzenia.' },
+  { n: 2, title: 'Sidecar', text: 'Uruchamia silnik przepływów. Każda instancja przepływu jest oparta na wewnętrznych aktorach, więc w danym momencie należy dokładnie do jednej repliki, która odtwarza jej historię, gdy dzieje się coś nowego.' },
+  { n: 3, title: 'Scheduler', text: 'Usługa warstwy sterującej, która trwale przechowuje timery i przypomnienia i odpala je we właściwym sidecarze, także po restarcie albo skalowaniu do zera.' },
+  { n: 4, title: 'Magazyn stanu', text: 'Historię i stan przepływu trzyma dowolny magazyn stanu Dapr wspierający aktory. Jego limity, na przykład rozmiary paczek w niektórych bazach NoSQL, stają się limitami silnika przepływów.' },
+]} />
+
+Dapr 1.19 zmienił ilość danych przesyłanych między sidecarem a aplikacją: workery, które to wspierają, zachowują historię, którą już mają, i dostają tylko nowe zdarzenia zamiast pełnej historii przy każdym kroku, a opcjonalna szybka ścieżka obsługuje wybudzenia i lokalne aktywności bez okrążenia przez Scheduler.
+
+## Modelowanie i wsparcie standardów
+
+| Standard | Wsparcie w Dapr Workflow | Uwagi |
+| --- | --- | --- |
+| BPMN 2.0 | Brak | Przepływy to funkcje w kodzie |
+| DMN | Brak | Decyzje są kodem |
+| CMMN | Brak | |
+| Wzorce | Łańcuch, fan-out i fan-in, asynchroniczne API HTTP, monitory, zdarzenia zewnętrzne, przepływy podrzędne | Ten sam katalog co w Durable Functions |
+
+Model programowania wyda się znajomy każdemu, kto przeczytał stronę o [Durable Functions](/pl/knowledge/engines/workflow-as-code/durable-functions/): przepływ wywołuje aktywności, czeka na trwałe timery i zdarzenia zewnętrzne, uruchamia przepływy podrzędne i musi pozostać deterministyczny, żeby dało się go odtworzyć. Aktywności mogą korzystać z każdego innego klocka Dapr i tu leży prawdziwa wygoda: wysłanie wiadomości, wywołanie innej usługi albo zapis stanu to w każdym z nich jedna linijka.
+
+## Uruchomienie: wdrożenie i utrzymanie
+
+Dapr działa w trybie samodzielnym do pracy lokalnej (`dapr init` i `dapr run`) i na Kubernetesie na produkcji, gdzie operator wstrzykuje sidecary i uruchamia warstwę sterującą, w tym usługi Scheduler i Placement. Przepływami zarządza się przez API HTTP i gRPC sidecara albo klientów SDK: uruchomienie, odczyt stanu, zgłoszenie zdarzenia, wstrzymanie, wznowienie, przerwanie i usunięcie. Otwarty Dapr nie ma osobnego interfejsu dla przepływów; Diagrid, firma założona przez twórców Dapr, sprzedaje Catalyst i panel, które dodają wizualizację i zarządzanie.
+
+Główne ryzyka operacyjne to ryzyka platformy pod spodem. Historia przepływów leży w magazynie stanu ogólnego przeznaczenia, więc obowiązują jego limity przepustowości i rozmiaru; usługi aktorów i Scheduler muszą być zdrowe, żeby timery się odpalały; a aktualizacja Dapr to jednoczesna aktualizacja silnika przepływów dla każdej aplikacji w klastrze.
+
+## Praca programisty
+
+Poniższy przepływ realizuje opisany w dokumentacji wzorzec interakcji z człowiekiem w SDK dla Pythona: rezerwuje towar, przy dużych zamówieniach czeka do trzech dni na zdarzenie akceptacji, a potem obciąża klienta.
+
+```python
+from datetime import timedelta
+from dapr.ext.workflow import (WorkflowRuntime, DaprWorkflowContext,
+                               WorkflowActivityContext, when_any)
+
+wfr = WorkflowRuntime()
+
+@wfr.workflow(name="order")
+def order(ctx: DaprWorkflowContext, order: dict):
+    yield ctx.call_activity(reserve_stock, input=order)
+    if order["total"] > 1000:
+        approval = ctx.wait_for_external_event("approval")
+        timeout = ctx.create_timer(timedelta(days=3))
+        winner = yield when_any([approval, timeout])
+        if winner == timeout or not approval.get_result():
+            return "rejected"
+    yield ctx.call_activity(charge, input=order)
+    return "completed"
+
+@wfr.activity(name="reserve_stock")
+def reserve_stock(ctx: WorkflowActivityContext, order: dict): ...
+
+@wfr.activity(name="charge")
+def charge(ctx: WorkflowActivityContext, order: dict): ...
+```
+
+Przepływy w Pythonie to funkcje-generatory, które oddają każdy trwały krok przez `yield`; SDK dla .NET, Javy, JavaScriptu i Go używają zwykłego dla swoich języków stylu asynchronicznego. Praca lokalna z `dapr run` jest szybka, gdy Dapr jest już zainstalowany, a ten sam kod działa bez zmian na Kubernetesie. SDK są mniej dojrzałe niż w Temporalu, a wsparcie testów różni się między językami, co zespoły powinny sprawdzić dla swojego języka przed podjęciem decyzji.
+
+<Rule>Dapr Workflow to oczywisty wybór, gdy Dapr już jest twoją platformą, i rzadko sam w sobie powód, żeby Dapr przyjąć.</Rule>
+
+## Licencja i ekosystem
+
+Dapr jest na licencji Apache 2.0 i pod opieką CNCF, gdzie ma status graduated. Zapoczątkował go Microsoft w 2019 roku, a główną firmą komercyjną wokół niego jest Diagrid, założony przez jego twórców, z ofertą zarządzaną dla przepływów i agentów. Od 2025 roku duża część uwagi projektu idzie w Dapr Agents, framework agentów AI zbudowany na przepływach, który w marcu 2026 doszedł do wersji 1.0. Klocek workflow korzysta z tej inwestycji, ale jego baza użytkowników to wciąż ułamek bazy Temporala.
+
+## Kiedy go wybrać
+
+<Compare wrong="Kiedy Dapr Workflow słabo pasuje" right="Kiedy Dapr Workflow pasuje dobrze" kind="options">
+  <div slot="weaker">
+    <p>Zespoły, które nie używają Dapr i przyjęłyby całą platformę sidecarów tylko dla przepływów. Procesy, które potrzebują diagramu dla biznesu, zadań użytkownika albo tabel decyzyjnych. Przepływy o bardzo dużym wolumenie, których historia doprowadziłaby magazyn stanu ogólnego przeznaczenia do granic.</p>
+  </div>
+  <div slot="better">
+    <p>Aplikacje na Kubernetesie już zbudowane na Dapr, które potrzebują sag, długotrwałych zadań albo oczekiwania na akceptacje. Zespoły wielojęzyczne, które chcą jednego modelu przepływów dla usług w Pythonie, .NET, Javie, JavaScripcie i Go, z magazynem stanu, który już utrzymują. Organizacje, które wolą neutralny projekt fundacji.</p>
+  </div>
+</Compare>
+
+## Porównanie z Camundą
+
+| Temat | Dapr Workflow 1.19 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Definicja procesu | Kod w Pythonie, .NET, Javie, JS lub Go | Model BPMN | Model BPMN |
+| Gdzie jest silnik | W sidecarze każdej aplikacji | W aplikacji albo na serwerze | Osobny klaster |
+| Stan | Dowolny magazyn stanu aktorów Dapr | Relacyjna baza danych | Replikowany log i magazyn pomocniczy |
+| Ludzie | Zdarzenia zewnętrzne; UI po twojej stronie | Zadania użytkownika, Tasklist, formularze | Zadania użytkownika, Tasklist, formularze |
+| Decyzje | Kod | DMN z FEEL | DMN z FEEL |
+| Utrzymanie | API sidecara, komercyjne panele | Cockpit | Operate |
+| Licencja | Apache 2.0, CNCF | Community Edition skończyła się na 7.24 | Licencja Enterprise na produkcję |
+
+Dapr Workflow i Camunda rzadko konkurują o to samo zadanie. Dapr Workflow to instalacja dla programistów wewnątrz systemu opartego na Dapr; Camunda to platforma procesów, w której biznes i IT dzielą wspólny model. Gdy obecne są oba, naturalny podział polega na tym, że Camunda prowadzi proces biznesowy i ze swoich zadań serwisowych wywołuje usługi Dapr albo przepływy Dapr dla kroków technicznych.
+
+## Źródła
+
+- [Dapr Workflow overview, dokumentacja Dapr](https://docs.dapr.io/developing-applications/building-blocks/workflow/workflow-overview/)
+- [Dapr v1.15 is now available, blog Dapr, luty 2025](https://blog.dapr.io/posts/2025/02/27/dapr-v1.15-is-now-available/)
+- [Dapr 1.19 speeds up durable workflows, Business Wire, listopad 2026](https://www.financialcontent.com/article/bizwire-2026-11-9-dapr-119-speeds-up-durable-workflows-and-simplifies-the-control-plane-for-ai-agent-workloads)
+- [Dapr na GitHubie](https://github.com/dapr/dapr)
+- [durabletask-go na GitHubie](https://github.com/dapr/durabletask-go)
+- [General availability of Dapr Agents, CNCF, marzec 2026](https://www.cncf.io/announcements/2026/03/23/general-availability-of-dapr-agents-delivers-production-reliability-for-enterprise-ai/)

@@ -1,0 +1,148 @@
+---
+title: "Dapr Workflow"
+description: "Dapr Workflow as of Dapr 1.19: durable workflows as code inside the Dapr sidecar, built on actors, the Scheduler service and any supported state store, with SDKs for five languages, and how it compares with Camunda."
+sidebar:
+  order: 25
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import ArchDiagram from '../../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Dapr, the Distributed Application Runtime, is a CNCF graduated project that gives microservices a set of building blocks through a sidecar: service invocation, state, publish and subscribe, secrets, actors and more. Workflow is one of those building blocks. It was added as an alpha in 2023 and declared stable in Dapr 1.15 in February 2025. Its model is the replay model of Durable Functions and Temporal, and it shares an ancestor with them: the engine inside the sidecar is `durabletask-go`, a Go implementation of the Durable Task approach. This page describes Dapr 1.19 (1.19.3, December 2026).
+
+## At a glance
+
+<AtAGlance facts={[
+  { term: 'What it is', value: 'A workflow building block of the Dapr sidecar: workflows and activities written as code, made durable by replay' },
+  { term: 'Newest version', value: 'Dapr 1.19.3 (December 2026); workflow stable since 1.15 (February 2025)' },
+  { term: 'Licence', value: 'Apache 2.0, CNCF graduated project; commercial services from Diagrid and others' },
+  { term: 'Typical home', value: 'Teams that already run Dapr on Kubernetes and want orchestration without another platform' },
+]} />
+
+The selling point is that there is no new server. If your services already run with a Dapr sidecar, workflows come with it: you add the SDK to your application, register workflow and activity functions, and the sidecar keeps their history in the state store you already configured. Nothing else has to be installed, licensed or operated.
+
+## Architecture
+
+Each application pod runs your code next to its sidecar, `daprd`. The workflow engine lives in the sidecar and uses two other parts of Dapr: actors, which give every workflow instance a single owner at a time, and the Scheduler service, which keeps durable timers and reminders.
+
+<ArchDiagram
+  title="Dapr 1.19: workflows inside the sidecar"
+  width={800}
+  height={330}
+  groups={[{ x: 20, y: 20, w: 470, h: 200, label: 'Application pod' }]}
+  boxes={[
+    { x: 40, y: 45, w: 190, h: 90, title: 'Your application', sub: 'workflow and activity code,', sub2: 'Dapr SDK' },
+    { x: 280, y: 45, w: 190, h: 90, title: 'Dapr sidecar (daprd)', sub: 'workflow engine', sub2: '(durabletask-go), actors' },
+    { x: 560, y: 45, w: 220, h: 60, title: 'Scheduler service', sub: 'durable timers, reminders' },
+    { x: 560, y: 125, w: 220, h: 60, title: 'Placement service', sub: 'which pod owns which actor' },
+    { x: 280, y: 260, w: 190, h: 55, title: 'State store', sub: 'Postgres, Redis, Cosmos DB …', kind: 'store' },
+  ]}
+  arrows={[
+    { d: 'M230,90 H278', label: 'gRPC', lx: 238, ly: 82, both: true },
+    { d: 'M470,75 H558', both: true },
+    { d: 'M470,120 H515 V155 H558', both: true },
+    { d: 'M375,137 V258' },
+  ]}
+  badges={[[1, 40, 45], [2, 280, 45], [3, 560, 45], [4, 280, 260]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'Your application', text: 'Registers workflow and activity functions with the Dapr SDK. The sidecar streams work items to it over gRPC; the application runs the code and returns the new events.' },
+  { n: 2, title: 'Sidecar', text: 'Runs the workflow engine. Each workflow instance is backed by internal actors, so exactly one replica owns an instance at a time and replays its history when something new happens.' },
+  { n: 3, title: 'Scheduler', text: 'A control-plane service that stores timers and reminders durably and fires them back to the right sidecar, also after restarts or scale to zero.' },
+  { n: 4, title: 'State store', text: 'Any Dapr state store that supports actors holds the workflow history and state. Its limits, such as batch sizes in some NoSQL databases, become the workflow engine\'s limits.' },
+]} />
+
+Dapr 1.19 changed how much data moves between sidecar and application: workers that support it keep the history they already hold and receive only new events instead of the full history on every step, and an opt-in fast path handles wake-ups and local activities without a round trip through the Scheduler.
+
+## Modelling and standards support (BPMN, DMN, CMMN)
+
+| Standard | Support in Dapr Workflow | Notes |
+| --- | --- | --- |
+| BPMN 2.0 | None | Workflows are functions in code |
+| DMN | None | Decisions are code |
+| CMMN | None | |
+| Patterns | Chaining, fan-out and fan-in, async HTTP APIs, monitors, external events, child workflows | The same catalogue as Durable Functions |
+
+The programming model will look familiar to anyone who has read the [Durable Functions](/knowledge/engines/workflow-as-code/durable-functions/) page: a workflow calls activities, waits on durable timers and external events, starts child workflows and must stay deterministic so that it can be replayed. Activities can use every other Dapr building block, which is where the real convenience lies: publishing a message, calling another service or saving state is one line in any of them.
+
+## Running it: deployment and operations
+
+Dapr runs in self-hosted mode for development (`dapr init` and `dapr run`) and on Kubernetes in production, where the operator injects sidecars and runs the control plane, including the Scheduler and Placement services. Workflows are managed through the sidecar's HTTP and gRPC API or the SDK clients: start, query, raise an event, pause, resume, terminate and purge. There is no dedicated workflow UI in open source Dapr; Diagrid, the company founded by Dapr's creators, sells Catalyst and a dashboard that add visualisation and management.
+
+The main operational risks are the ones of the platform underneath. Workflow history lives in a general-purpose state store, so its throughput and size limits apply; the actor and Scheduler services must be healthy for timers to fire; and an upgrade of Dapr is an upgrade of the workflow engine for every application in the cluster at once.
+
+## Developer experience
+
+The workflow below follows the documented human-interaction pattern with the Python SDK: reserve stock, wait up to three days for an approval event on large orders, then charge the customer.
+
+```python
+from datetime import timedelta
+from dapr.ext.workflow import (WorkflowRuntime, DaprWorkflowContext,
+                               WorkflowActivityContext, when_any)
+
+wfr = WorkflowRuntime()
+
+@wfr.workflow(name="order")
+def order(ctx: DaprWorkflowContext, order: dict):
+    yield ctx.call_activity(reserve_stock, input=order)
+    if order["total"] > 1000:
+        approval = ctx.wait_for_external_event("approval")
+        timeout = ctx.create_timer(timedelta(days=3))
+        winner = yield when_any([approval, timeout])
+        if winner == timeout or not approval.get_result():
+            return "rejected"
+    yield ctx.call_activity(charge, input=order)
+    return "completed"
+
+@wfr.activity(name="reserve_stock")
+def reserve_stock(ctx: WorkflowActivityContext, order: dict): ...
+
+@wfr.activity(name="charge")
+def charge(ctx: WorkflowActivityContext, order: dict): ...
+```
+
+Python workflows are generator functions that `yield` each durable step; the .NET, Java, JavaScript and Go SDKs use their languages' usual asynchronous style. Local development with `dapr run` is quick once Dapr is installed, and the same code runs unchanged on Kubernetes. The SDKs are less mature than Temporal's, and testing support differs between languages, which teams should check for their language before committing.
+
+<Rule>Dapr Workflow is the obvious choice when Dapr is already your platform, and rarely a reason on its own to adopt Dapr.</Rule>
+
+## Licensing and ecosystem
+
+Dapr is Apache 2.0 and governed by the CNCF, where it has graduated status. Microsoft started it in 2019, and Diagrid, founded by its creators, is the main commercial company around it, with a managed offering for workflows and agents. Since 2025 much of the project's attention has gone to Dapr Agents, a framework for AI agents built on workflows, which reached version 1.0 in March 2026. The workflow building block benefits from that investment, but its user base is still a fraction of Temporal's.
+
+## When to choose it
+
+<Compare wrong="When Dapr Workflow is a poor fit" right="When Dapr Workflow fits well" kind="options">
+  <div slot="weaker">
+    <p>Teams that do not use Dapr and would adopt the whole sidecar platform only for workflows. Processes that need a business-facing diagram, user tasks or decision tables. Very high-volume workflows whose history would push a general-purpose state store to its limits.</p>
+  </div>
+  <div slot="better">
+    <p>Kubernetes applications already built on Dapr that need sagas, long-running jobs or approval waits. Polyglot teams that want one workflow model across Python, .NET, Java, JavaScript and Go services, with the state store they already run. Organisations that prefer a vendor-neutral foundation project.</p>
+  </div>
+</Compare>
+
+## Compared with Camunda
+
+| Topic | Dapr Workflow 1.19 | Camunda 7 | Camunda 8 |
+| --- | --- | --- | --- |
+| Process definition | Code in Python, .NET, Java, JS or Go | BPMN model | BPMN model |
+| Engine location | In every application's sidecar | In the application or a server | Separate cluster |
+| State | Any Dapr actor state store | Relational database | Replicated log and secondary store |
+| People | External events; UI is yours | User tasks, Tasklist, forms | User tasks, Tasklist, forms |
+| Decisions | Code | DMN with FEEL | DMN with FEEL |
+| Operations | Sidecar API, commercial dashboards | Cockpit | Operate |
+| Licence | Apache 2.0, CNCF | Community Edition ended with 7.24 | Enterprise licence for production |
+
+Dapr Workflow and Camunda rarely compete for the same job. Dapr Workflow is plumbing for developers inside a Dapr-based system; Camunda is a process platform where business and IT share a model. Where both are present, a natural split is to let Camunda run the business process and call Dapr services, or Dapr workflows, from its service tasks for the technical steps.
+
+## Sources
+
+- [Dapr Workflow overview, Dapr documentation](https://docs.dapr.io/developing-applications/building-blocks/workflow/workflow-overview/)
+- [Dapr v1.15 is now available, Dapr blog, February 2025](https://blog.dapr.io/posts/2025/02/27/dapr-v1.15-is-now-available/)
+- [Dapr 1.19 speeds up durable workflows, Business Wire, November 2026](https://www.financialcontent.com/article/bizwire-2026-11-9-dapr-119-speeds-up-durable-workflows-and-simplifies-the-control-plane-for-ai-agent-workloads)
+- [Dapr on GitHub](https://github.com/dapr/dapr)
+- [durabletask-go on GitHub](https://github.com/dapr/durabletask-go)
+- [General availability of Dapr Agents, CNCF, March 2026](https://www.cncf.io/announcements/2026/03/23/general-availability-of-dapr-agents-delivers-production-reliability-for-enterprise-ai/)
