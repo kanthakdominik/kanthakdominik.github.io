@@ -307,6 +307,7 @@ export default defineConfig({
 						{ label: 'Camunda 7 course', translations: { pl: 'Kurs Camunda 7' }, link: '/courses/camunda-7/' },
 						{ label: 'Flowable course', translations: { pl: 'Kurs Flowable' }, link: '/courses/flowable/' },
 						{ label: 'Temporal course', translations: { pl: 'Kurs Temporal' }, link: '/courses/temporal/' },
+						{ label: 'jBPM course', translations: { pl: 'Kurs jBPM' }, link: '/courses/jbpm/' },
 					],
 				},
 				{

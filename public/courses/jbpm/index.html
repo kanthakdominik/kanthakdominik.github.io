@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jBPM course</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* jBPM course (state: server 1.32, Java SDK 1.42). Shell shared with the Camunda 7 course.
+   VOICE everyday learning, calm and exact – a study course, not a landing page
+   IDEA the course is itself a BPMN process: modules are tasks on one sequence flow, your progress is the token
+   PICTURE course map drawn as a BPMN diagram (start event → 20 tasks → end event), tasks fill as lessons are done
+   COLOUR white ground, near-black ink header band, Camunda orange as the token/progress accent, cool tints only for callouts
+   TYPE IBM Plex Sans for text and titles, IBM Plex Mono for code and IDs
+   LAYOUT laptop: ink header with progress + search, sidebar syllabus left, reading column right; phone: header, map, drawer syllabus */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#5a5f6a,#a5aab5);
+--line:light-dark(#e2e4e9,#2b2e35);--panel:light-dark(#f5f5f3,#191b20);--hover:light-dark(#ecece8,#23262c);
+--band:#15171c;--bandink:#f3f4f6;--acc:#fc5d0d;--accink:light-dark(#b23c00,#ff8d52);--accsoft:light-dark(#fff1e8,#2d1a0e);
+--code:light-dark(#f6f6f4,#1a1c21);--ok:light-dark(#1d7a46,#5fd193);--okbg:light-dark(#eaf6ef,#13261b);--bad:light-dark(#b3261e,#ff8a80);--badbg:light-dark(#fdeceb,#2c1513);
+--c8:light-dark(#eef2fc,#182034);--c8ink:light-dark(#2849a8,#a9bdff);--prod:light-dark(#fdf3ea,#2a1d13);--tip:light-dark(#edf6ef,#15241a);--tipink:light-dark(#1d6b3d,#7fd6a0);--warn:light-dark(#fdf6d8,#2a2410);--warnink:light-dark(#7a5a00,#f0cf6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--accink)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{position:sticky;top:0;z-index:30;background:var(--band);color:var(--bandink);display:flex;align-items:center;gap:16px;padding:10px max(16px,2vw);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:600;font-size:17px;white-space:nowrap}
+.brand svg{flex:none}
+.menu{display:none;background:none;border:1px solid #3a3d45;border-radius:8px;width:44px;height:40px;cursor:pointer;color:var(--bandink)}
+.prog{display:flex;align-items:center;gap:10px;flex:1 1 220px;max-width:420px}
+.bar{flex:1;height:8px;background:#30333b;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .4s}
+.prog span{font-size:14px;color:#c9ccd3;white-space:nowrap}
+.search{position:relative;margin-left:auto;flex:0 1 300px}
+.search input{width:100%;height:40px;border-radius:8px;border:1px solid #3a3d45;background:#20232a;color:#f3f4f6;padding:0 12px;font:16px "IBM Plex Sans",sans-serif}
+.search input::placeholder{color:#9a9ea8}
+#results{position:absolute;right:0;top:46px;width:min(440px,92vw);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none;max-height:70vh;overflow:auto}
+#results a{display:block;padding:10px 14px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line)}
+#results a:hover,#results a:focus{background:var(--hover)}
+#results small{display:block;color:var(--mute);font-size:13px}
+#results mark{background:var(--accsoft);color:inherit}
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100% - 60px)}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px 40px;position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto}
+.side .home{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600}
+.side .home:hover{background:var(--hover)}
+.mod{margin-top:2px}
+.mh{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:44px}
+.mh:hover{background:var(--hover)}
+.mh .n{font:500 13px "IBM Plex Mono",monospace;color:var(--mute)}
+.mh .t{font-size:14.5px;line-height:1.3}
+.mh .f{font:500 12.5px "IBM Plex Mono",monospace;color:var(--mute);white-space:nowrap}
+.mod.done .mh .f{color:var(--ok)}
+.mod.cur .mh{background:var(--hover)}
+.mod.cur .mh .t{font-weight:600}
+.ls{list-style:none;margin:2px 0 8px;padding:0 0 0 30px;display:none}
+.mod.open .ls{display:block}
+.ls a{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.35}
+.ls a:hover{background:var(--hover)}
+.ls a.on{background:var(--accsoft);color:var(--accink);font-weight:500}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--mute);margin-top:2px;position:relative}
+.dot.y{background:var(--ok);border-color:var(--ok)}
+.dot.y::after{content:"";position:absolute;left:4px;top:1.5px;width:3px;height:6px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dot.sq{border-radius:3px}
+main{padding:clamp(20px,3.5vw,48px) clamp(16px,4vw,56px) 80px}
+.loading{color:var(--mute)}
+.wrap{max-width:780px}
+.home-wrap{max-width:1180px}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+.lead{font-size:18px;color:var(--mute);max-width:62ch;margin:0 0 24px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin:8px 0 8px}
+.stat b{display:block;font-size:28px;line-height:1.1;font-weight:600;white-space:nowrap}
+.stat span{font-size:14px;color:var(--mute)}
+.cta{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:10px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer}
+.cta:hover{filter:brightness(1.07)}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-decoration:none;color:var(--ink);cursor:pointer}
+.ghost:hover{background:var(--hover)}
+.mapbox{margin:22px 0 10px;border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--bg)}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig a{cursor:pointer}
+.fig .tk rect.box{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.fig .tk:hover rect.box{fill:var(--hover)}
+.fig .tk.done rect.box{fill:var(--ink)}
+.fig .tk.done text{fill:var(--bg)}
+.fig .tk.cur rect.box{stroke:var(--acc);stroke-width:3}
+.fig text{font-family:"IBM Plex Sans",sans-serif;fill:var(--ink)}
+.fig .num{font:500 12px "IBM Plex Mono",monospace;fill:var(--mute)}
+.fig .tk.done .num{fill:#b9bcc4}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);padding:4px 6px 0}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;border:1.5px solid var(--ink);vertical-align:-1px;margin-right:6px}
+.tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:30px 0}
+.track{border-top:2px solid var(--ink);padding-top:10px}
+.track h3{margin:0 0 6px;font-size:16px}
+.track p{margin:0;font-size:14.5px;color:var(--mute)}
+.crumb{font-size:14px;color:var(--mute);margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.crumb a{color:var(--mute)}
+.meta{font-size:14px;color:var(--mute);margin:0 0 22px;display:flex;gap:16px;flex-wrap:wrap}
+.intro{background:var(--panel);border-radius:12px;padding:14px 18px;margin:0 0 24px;font-size:16px}
+.prose h2,.prose h3{line-height:1.2;margin:1.6em 0 .5em}
+.prose p,.prose li{max-width:72ch}
+.prose ul,.prose ol{padding-left:1.3em}
+.prose li{margin:.25em 0}
+.prose code{font:14.5px "IBM Plex Mono",monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.prose pre{margin:0;padding:14px 16px;background:var(--code);border-radius:10px;overflow-x:auto;font:13.5px/1.55 "IBM Plex Mono",monospace;border:1px solid var(--line)}
+.prose pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal;white-space:pre}
+.code{position:relative;margin:16px 0}
+.copy{position:absolute;top:6px;right:6px;font-size:13px;padding:4px 10px;min-height:30px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer}
+.copy:hover{color:var(--ink)}
+.tbl{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+.prose table{border-collapse:collapse;width:100%;font-size:14.5px}
+.prose th,.prose td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.prose th{background:var(--panel);font-weight:600}
+.prose tr:last-child td{border-bottom:0}
+.prose td code{overflow-wrap:normal;white-space:nowrap}
+.call{border-radius:12px;padding:12px 18px;margin:20px 0;font-size:15.5px}
+.call p:first-of-type{margin-top:6px}.call>*:last-child{margin-bottom:4px}
+.call-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.call.c8,.call.c7{background:var(--c8)}.call.c8 .tag,.call.c7 .tag{background:var(--c8ink);color:var(--bg)}
+.call.prod{background:var(--prod)}.call.prod .tag{background:var(--accink);color:var(--bg)}
+.call.tip{background:var(--tip)}.call.tip .tag{background:var(--tipink);color:var(--bg)}
+.call.warn{background:var(--warn)}.call.warn .tag{background:var(--warnink);color:var(--bg)}
+.call pre{background:var(--bg)}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.foot .nav{display:flex;gap:10px;flex-wrap:wrap}
+.mark.on{border-color:var(--ok);color:var(--ok);background:var(--okbg)}
+.q{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+.q h3{margin:0 0 12px;font-size:17px;line-height:1.4;font-weight:600}
+.q h3 span{font:500 13px "IBM Plex Mono",monospace;color:var(--mute);margin-right:8px}
+.opt{display:block;width:100%;text-align:left;padding:10px 14px;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:44px;line-height:1.4}
+.opt:hover:not(:disabled){background:var(--hover)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.ex{margin:10px 0 0;font-size:15px;padding:10px 14px;border-radius:8px;background:var(--panel)}
+.ex b{margin-right:6px}
+.score{position:sticky;top:72px;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.score b{font-size:18px}
+.scrim{display:none}
+.hljs-keyword,.hljs-literal,.hljs-built_in,.hljs-selector-tag{color:light-dark(#8a2be2,#c89bff)}
+.hljs-string,.hljs-attr-value{color:light-dark(#1d7a46,#7fd6a0)}
+.hljs-comment{color:var(--mute);font-style:italic}
+.hljs-title,.hljs-title.class_,.hljs-type{color:light-dark(#2849a8,#a9bdff)}
+.hljs-number{color:var(--accink)}
+.hljs-attr,.hljs-name,.hljs-tag{color:light-dark(#9a3a00,#ffb27f)}
+.hljs-meta{color:light-dark(#6b6f78,#9ca1ab)}
+@media(max-width:900px){
+.search{flex:1 1 100%;order:5}
+.menu{display:inline-flex;align-items:center;justify-content:center}
+.shell{grid-template-columns:minmax(0,1fr)}
+.side{position:fixed;top:0;left:0;bottom:0;height:100%;width:min(320px,86vw);z-index:40;transform:translateX(-102%);transition:transform .25s;padding-top:20px}
+body.nav .side{transform:none}
+body.nav .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
+}
+@media(max-width:640px){
+.search{flex:1 1 100%;order:5}
+.prog .left{display:none}
+.brand{font-size:16px}
+.prog{flex:1 1 120px}
+.top{gap:10px}
+.score{top:118px}
+.prose th,.prose td{padding:6px 8px}
+.prose table{min-width:540px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script id="site-theme">try{const t=localStorage.getItem('starlight-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style id="site-chrome">
+:root{--bg:light-dark(#ffffff,#16191f);--ink:light-dark(#17222d,#e6edf3);--mute:light-dark(#5b6875,#9aa7b4);
+--line:light-dark(#dde7f0,#2a3340);--panel:light-dark(#fafcfe,#131b24);--hover:light-dark(#eef5fb,#1c2733);
+--acc:light-dark(#2a9d89,#6fcbb9);--accink:light-dark(#1c7464,#a6e3d7);--accsoft:light-dark(#e2f5f1,#15302c);
+--code:light-dark(#f3f8fc,#141d27);--c8:light-dark(#e4f1fc,#16324a);--c8ink:light-dark(#1e6aa8,#a9d4f6);
+--fp:light-dark(#5ba8e6,#6db4ec);--fptext:light-dark(#1e6aa8,#a9d4f6);--fplow:light-dark(#e4f1fc,#16324a);
+--fblow:light-dark(#ededfc,#22243f);--fnav:light-dark(#f5fafe,#141e29);--stripline:light-dark(#bfe6dd,#24504a);
+--hh:64px;--sh:46px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.fig text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accink)}
+.top{background:var(--fnav);color:var(--ink);border-top:3px solid var(--fp);border-bottom:1px solid var(--line);min-height:var(--hh);gap:20px}
+.top .sp{flex:1}
+.site{display:flex;align-items:center;gap:12px;text-decoration:none;font-size:18px;white-space:nowrap;color:var(--mute)}
+.site b{font-weight:600;color:var(--fptext)}
+.site .dk{width:34px;height:34px;flex:none}
+.top .search{margin-left:0}
+.search input{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.search input::placeholder{color:var(--mute)}
+.lang{font-size:15px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.lang:hover{color:var(--fptext)}
+.menu{color:var(--ink);border-color:var(--line)}
+.strip{position:sticky;top:var(--hh);z-index:29;display:flex;align-items:center;gap:20px;min-height:var(--sh);padding:6px max(16px,2vw);background:var(--accsoft);border-bottom:1px solid var(--stripline);color:var(--accink);font-size:14.5px;flex-wrap:wrap}
+.strip .back{color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .back:hover{text-decoration:underline}
+.strip .brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--accink);text-decoration:none;white-space:nowrap}
+.strip .prog{max-width:380px}
+.strip .bar{background:light-dark(#c4e9e0,#21423d)}
+.strip .bar i{background:linear-gradient(90deg,var(--fp),var(--acc))}
+.strip .prog span{color:var(--accink)}
+.cta{background:var(--acc);color:light-dark(#fff,#0d1f1b)}
+.ls a.on{box-shadow:inset 3px 0 0 var(--acc)}
+.track{border-top-color:var(--fp)}
+@media(min-width:901px){
+.side{background:linear-gradient(180deg,var(--fplow) 0%,var(--panel) 45%,var(--fblow) 100%);top:calc(var(--hh) + var(--sh));height:calc(100vh - var(--hh) - var(--sh))}
+}
+/* Visual blocks for lessons (since 2026-12-09): terminal, container list, app window, diagrams. */
+.vis{margin:22px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 6px 18px light-dark(rgba(23,34,45,.07),rgba(0,0,0,.35))}
+.vis-h{display:flex;align-items:center;gap:7px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.vis-h i{width:10px;height:10px;border-radius:50%;background:light-dark(#d5dde5,#3a4552)}
+.vis-h b{margin-left:8px;font-weight:600}
+.vis-h .url{margin-left:10px;flex:1;max-width:420px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 10px;font:12.5px "IBM Plex Mono",monospace}
+.vis figcaption,.vis-cap{padding:8px 14px;font-size:13.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--panel)}
+.term pre.t{margin:0;border:0;border-radius:0;background:#0f1720;color:#d3dee9;padding:14px 16px;font:13.5px/1.65 "IBM Plex Mono",monospace;overflow-x:auto;white-space:pre}
+.term .pr{color:#6fcbb9;user-select:none}.term .cm{color:#7f93a6}.term .ok{color:#8bdcae}.term .hl{color:#a9d4f6}.term .wa{color:#f0cf6a}
+.dock table{width:100%;border-collapse:collapse;font-size:14px}
+.dock th{font-weight:600;text-align:left;font-size:12.5px;color:var(--mute);padding:8px 14px;border-bottom:1px solid var(--line);background:none}
+.dock td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dock tr:last-child td{border-bottom:0}
+.dock td code{font-size:13px;background:none;padding:0}
+.dock .st{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:500}
+.dock .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.dock .st.off{color:var(--mute)}.dock .st.off::before{background:var(--mute)}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:200px}
+.app-side{background:var(--panel);border-right:1px solid var(--line);padding:12px;font-size:13.5px}
+.app-side b{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 8px}
+.app-side div{padding:5px 8px;border-radius:6px}.app-side div.on{background:var(--accsoft);color:var(--accink);font-weight:600}
+.app-main{padding:14px;min-width:0}
+.app-main svg{width:100%;height:auto;display:block}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;padding:14px}
+.kv span{color:var(--mute)}.kv code{font-size:13.5px}
+span.mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:light-dark(#fff,#0d1f1b);font:600 12.5px/1 sans-serif;margin-right:6px;vertical-align:1px}
+.diag svg{width:100%;height:auto;display:block;padding:14px}
+.diag svg text{font-family:inherit;fill:var(--ink);font-size:14px}
+.diag .mu{font-size:12px}
+.vis .fx{white-space:pre;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;padding:10px 12px;border-radius:8px;background:var(--code);overflow-x:auto}
+.vis .code{margin:0}.vis .code .copy{top:8px;right:8px;background:#1b2632;color:#c3d0dc;border-color:#334355}
+.vis .tbl{margin:0;border:0;border-radius:0}
+.app-main.diag svg{max-width:680px;margin:0 auto;padding:6px}
+/* Wider lesson column, the same width as the site's main column (Dominik 2026-12-11). */
+.wrap{max-width:62rem}
+.prose p,.prose li{max-width:none}
+@media(min-width:1152px){body{font-size:17px}}
+.diag .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.6}
+.diag .bx2{fill:var(--accsoft);stroke:var(--acc);stroke-width:1.6}
+.diag .bx3{fill:var(--c8);stroke:var(--fp);stroke-width:1.6}
+.diag .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.diag .mu{fill:var(--mute);font-size:12px}
+.diag .tok{fill:var(--acc)}
+@media(max-width:640px){.app{grid-template-columns:1fr}.app-side{display:none}}
+@media(max-width:900px){.site span{display:none}.strip .back span{display:none}.strip{position:static}}
+</style>
+</head>
+<body>
+<!--chrome-->
+<header class="top">
+  <button id="menu" class="menu" aria-label="Contents" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <a href="/" class="site"><svg class="dk" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="dkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F86D0"/><stop offset="1" stop-color="#6F72D9"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#dkg)"/><text x="32" y="41.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="-0.5" fill="#fff">DK</text></svg><span><b>Dominik Kanthak</b> · Process Automation</span></a>
+  <div class="sp"></div>
+  <div class="search"><input id="q" type="search" placeholder="Search the course, e.g. timer" autocomplete="off" aria-label="Search the course"><div id="results" role="listbox"></div></div>
+  <a class="lang" href="/pl/courses/jbpm/" hreflang="pl">Polski</a>
+</header>
+<div class="strip">
+  <a class="back" href="/courses/">← <span>All courses</span></a>
+  <a href="#home" class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>jBPM course</a>
+  <div class="prog" title="Course progress"><div class="bar"><i id="pbar"></i></div><span id="ptext">…</span></div>
+</div>
+<!--/chrome-->
+<div class="shell">
+  <nav id="side" class="side" aria-label="Modules"></nav>
+  <main id="main"><p class="loading">Loading the course…</p></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<script type="application/json" id="course-data">{"title": "jBPM – course", "modules": [{"id": "m01", "n": 1, "t": "What jBPM is today", "track": "Foundations", "intro": "The name jBPM covers two quite different products today: classic jBPM 7, with a central server and a browser-based workbench, and the jBPM of the Apache KIE project, where a process is compiled together with a Quarkus or Spring Boot service. This module explains where the change came from, what Apache KIE 10.2.0 contains, what is left of jBPM 7 and how to read the rest of the course. To start, we ran a ready-made example from the project's repository, so that from the very first lesson you can see what this looks like in practice.", "lessons": [{"id": "m01-1", "t": "The engine inside the service", "h": "<p>The quickest way to understand today's jBPM is to build one service. We took the orders example from the Kogito examples repository (branch 10.2.x) and built it as a plain Maven project with two dependency lists, Quarkus and Kogito:<\/p>\n<pre><code class=\"language-xml\">&lt;dependencyManagement&gt;\n  &lt;dependencies&gt;\n    &lt;dependency&gt;\n      &lt;groupId&gt;io.quarkus&lt;/groupId&gt;\n      &lt;artifactId&gt;quarkus-bom&lt;/artifactId&gt;\n      &lt;version&gt;3.27.2&lt;/version&gt;\n      &lt;type&gt;pom&lt;/type&gt;\n      &lt;scope&gt;import&lt;/scope&gt;\n    &lt;/dependency&gt;\n    &lt;dependency&gt;\n      &lt;groupId&gt;org.kie.kogito&lt;/groupId&gt;\n      &lt;artifactId&gt;kogito-bom&lt;/artifactId&gt;\n      &lt;version&gt;10.2.0&lt;/version&gt;\n      &lt;type&gt;pom&lt;/type&gt;\n      &lt;scope&gt;import&lt;/scope&gt;\n    &lt;/dependency&gt;\n  &lt;/dependencies&gt;\n&lt;/dependencyManagement&gt;\n\n&lt;dependencies&gt;\n  &lt;dependency&gt;\n    &lt;groupId&gt;org.jbpm&lt;/groupId&gt;\n    &lt;artifactId&gt;jbpm-with-drools-quarkus&lt;/artifactId&gt;   &lt;!-- processes + rules + decisions --&gt;\n  &lt;/dependency&gt;\n  &lt;dependency&gt;\n    &lt;groupId&gt;io.quarkus&lt;/groupId&gt;\n    &lt;artifactId&gt;quarkus-resteasy-jackson&lt;/artifactId&gt;\n  &lt;/dependency&gt;\n&lt;/dependencies&gt;<\/code><\/pre>\n<p>The project has three BPMN files, a few Java classes and a Drools rules file. There is no REST controller class at all, and yet after building and starting it the service accepts orders over HTTP:<\/p>\n<pre><code class=\"language-text\">$ mvn package -DskipTests\n$ java -jar target/quarkus-app/quarkus-run.jar\n... kjbpm 1.0 on JVM (powered by Quarkus 3.27.2) started in 1.261s. Listening on: http://0.0.0.0:8080\n... Installed features: [cdi, kie-addon-process-management-extension, kogito-decisions,\n    kogito-predictions, kogito-processes, kogito-rules, narayana-jta, resteasy, resteasy-jackson, ...]\n\n$ curl -X POST localhost:8080/orders -H &#x27;Content-Type: application/json&#x27; \\\n       -d &#x27;{&quot;approver&quot;:&quot;john&quot;,&quot;order&quot;:{&quot;orderNumber&quot;:&quot;12345&quot;,&quot;shipped&quot;:false}}&#x27;\n{&quot;id&quot;:&quot;3d36cd9a-f590-4371-b0ca-1d809dda294d&quot;,&quot;approver&quot;:&quot;john&quot;,\n &quot;order&quot;:{&quot;orderNumber&quot;:&quot;12345&quot;,&quot;shipped&quot;:false,&quot;total&quot;:0.6888820693035708}}\n\n$ curl localhost:8080/orders\n[{&quot;id&quot;:&quot;3d36cd9a-f590-4371-b0ca-1d809dda294d&quot;,&quot;approver&quot;:&quot;john&quot;,&quot;order&quot;:{...}}]<\/code><\/pre>\n<p>The service started in 1.3 seconds, and the list of installed features shows what it got: processes, rules, decisions and predictions. Starting the <code>orders<\/code> process is a single <code>POST<\/code> request, and the response contains the instance id and the process variables, including the total computed by the service task.<\/p>\n<p>Where did the <code>/orders<\/code> endpoint come from? During the build Maven read the BPMN files and generated Java code for them:<\/p>\n<pre><code class=\"language-text\">$ find target/generated-sources/kogito -name &#x27;*.java&#x27; | wc -l\n58\n$ ls target/generated-sources/kogito/org/kie/kogito/examples/ | grep Orders\nOrdersModel.java            OrdersModelInput.java      OrdersModelOutput.java\nOrdersProcess.java          OrdersProcessInstance.java OrdersResource.java\n\n# OrdersResource.java (generated from orders.bpmn2)\n@Path(&quot;/orders&quot;)\n    @POST                       start an instance\n    @GET                        list instances\n    @GET    @Path(&quot;/{id}&quot;)      read one instance\n    @PUT    @Path(&quot;/{id}&quot;)      replace its variables\n    @DELETE @Path(&quot;/{id}&quot;)      abort it\n    @GET    @Path(&quot;/{id}/tasks&quot;) its open user tasks<\/code><\/pre>\n<ol>\n<li><strong>The process becomes a class.<\/strong> The file <code>orders.bpmn2<\/code> produced classes for the process, its instances and its data model. An error in the model stops the build before anything reaches a server.<\/li>\n<li><strong>Variables become a model.<\/strong> The classes <code>OrdersModelInput<\/code> and <code>OrdersModelOutput<\/code> describe what the REST API accepts and returns, so process variables have types checked at compile time.<\/li>\n<li><strong>REST appears on its own.<\/strong> <code>OrdersResource<\/code> has methods to start, read, update and abort an instance, and to list its user tasks.<\/li>\n<\/ol>\n<aside class=\"call c7\"><div class=\"call-h\"><span class=\"tag\">In Camunda<\/span><b>Deployed model versus compiled model<\/b><\/div><p>In Camunda 7 and 8, and in Flowable, a BPMN file is deployed to a running engine, which reads it at runtime. A new process version does not require rebuilding the application. In Apache KIE the model is part of the service's source code: changing the process means a new build and a new deployment, just like changing any class.<\/p><\/aside>", "min": 9, "txt": "The quickest way to understand today's jBPM is to build one service. We took the orders example from the Kogito examples repository (branch 10.2.x) and built it as a plain Maven project with two dependency lists, Quarkus and Kogito: <dependencyManagement> <dependencies> <dependency> <groupId>io.quarkus<\/groupId> <artifactId>quarkus-bom<\/artifactId> <version>3.27.2<\/version> <type>pom<\/type> <scope>import<\/scope> <\/dependency> <dependency> <groupId>org.kie.kogito<\/groupId> <artifactId>kogito-bom<\/artifactId> <version>10.2.0<\/version> <type>pom<\/type> <scope>import<\/scope> <\/dependency> <\/dependencies> <\/dependencyManagement> <dependencies> <dependency> <groupId>org.jbpm<\/groupId> <artifactId>jbpm-with-drools-quarkus<\/artifactId> <!-- processes + rules + decisions --> <\/dependency> <dependency> <groupId>io.quarkus<\/groupId> <artifactId>quarkus-resteasy-jackson<\/artifactId> <\/dependency> <\/dependencies> The project has three BPMN files, a few Java classes and a Drools rules file. There is no REST controller class at all, and yet after building and starting it the service accepts orders over HTTP: $ mvn package -DskipTests $ java -jar target/quarkus-app/quarkus-run.jar ... kjbpm 1.0 on JVM (powered by Quarkus 3.27.2) started in 1.261s. Listening on: http://0.0.0.0:8080 ... Installed features: [cdi, kie-addon-process-management-extension, kogito-decisions, kogito-predictions, kogito-processes, kogito-rules, narayana-jta, resteasy, resteasy-jackson, ...] $ curl -X POST localhost:8080/orders -H 'Content-Type: application/json' \\ -d '{\"approver\":\"john\",\"order\":{\"orderNumber\":\"12345\",\"shipped\":false}}' {\"id\":\"3d36cd9a-f590-4371-b0ca-1d809dda294d\",\"approver\":\"john\", \"order\":{\"orderNumber\":\"12345\",\"shipped\":false,\"total\":0.6888820693035708}} $ curl localhost:8080/orders [{\"id\":\"3d36cd9a-f590-4371-b0ca-1d809dda294d\",\"approver\":\"john\",\"order\":{...}}] The service started in 1.3 seconds, and the list of installed features shows what it got: processes, rules, decisions and predictions. Starting the orders process is a single POST request, and the response contains the instance id and the process variables, including the total computed by the service task. Where did the /orders endpoint come from? During the build Maven read the BPMN files and generated Java code for them: $ find target/generated-sources/kogito -name '*.java' | wc -l 58 $ ls target/generated-sources/kogito/org/kie/kogito/examples/ | grep Orders OrdersModel.java OrdersModelInput.java OrdersModelOutput.java OrdersProcess.java OrdersProcessInstance.java OrdersResource.java # OrdersResource.java (generated from orders.bpmn2) @Path(\"/orders\") @POST start an instance @GET list instances @GET @Path(\"/{id}\") read one instance @PUT @Path(\"/{id}\") replace its variables @DELETE @Path(\"/{id}\") abort it @GET @Path(\"/{id}/tasks\") its open user tasks The process becomes a class. The file orders.bpmn2 produced classes for the process, its instances and its data model. An error in the model stops the build before anything reaches a server. Variables become a model. The classes OrdersModelInput and OrdersModelOutput describe what the REST API accepts and returns, so process variables have types checked at compile time. REST appears on its own. OrdersResource has methods to start, read, update and abort an instance, and to list its user tasks. In Camunda Deployed model versus compiled model In Camunda 7 and 8, and in Flowable, a BPMN file is deployed to a running engine, which reads it at runtime. A new process version does not require rebuilding the application. In Apache KIE the model is part of the service's source code: changing the process means a new build and a new deployment, just like changing any class."}, {"id": "m01-2", "t": "Where it came from", "h": "<p>jBPM is the oldest open source process engine in the Java world that is still being developed. Each generation answered a different question, and today's shape is easier to understand once you know that path:<\/p>\n<table>\n<thead><tr><th>Period<\/th><th>Generation<\/th><th>What changed<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>2000s<\/td><td>jBPM 3 and 4<\/td><td>Tom Baeyens builds an engine with its own process language, jPDL; the project joins JBoss, which Red Hat buys in 2006<\/td><\/tr>\n<tr><td>2010–2011<\/td><td>jBPM 5<\/td><td>The engine is rebuilt on the Drools core and moves to BPMN 2.0; Baeyens and Joram Barrez leave and found Activiti, from which Flowable and Camunda later grow<\/td><\/tr>\n<tr><td>2017<\/td><td>jBPM 7<\/td><td>KIE Server executes processes and rules, Business Central provides a browser modeler; Red Hat sells it all as Process Automation Manager<\/td><\/tr>\n<tr><td>2019<\/td><td>Kogito<\/td><td>A new generation for cloud-native services is announced: processes and rules compiled at build time into a Quarkus application<\/td><\/tr>\n<tr><td>January 2023<\/td><td>Apache KIE<\/td><td>Drools, jBPM and Kogito move to the Apache Software Foundation incubator<\/td><\/tr>\n<tr><td>July 2023<\/td><td>End of jBPM 7<\/td><td>The last release of the classic line: 7.74.1.Final<\/td><\/tr>\n<tr><td>December 2024 – April 2026<\/td><td>Apache KIE 10.x<\/td><td>Releases 10.0.0, 10.1.0 and 10.2.0; the latest brings Quarkus 3.27, Spring Boot 3.5 and a new BPMN editor<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>Over the same period commercial support moved from Red Hat to IBM. In 2023 Red Hat announced the transfer of Process Automation Manager and Decision Manager to IBM, which sells them as Business Automation Manager Open Editions (BAMOE). Version 8 of that product continues the jBPM 7 line, while version 9 is built on Kogito.<\/p>\n<aside class=\"call c7\"><div class=\"call-h\"><span class=\"tag\">In Camunda<\/span><b>Common ancestors<\/b><\/div><p>Camunda 7 and Flowable descend from Activiti, which was created when the authors of jBPM left Red Hat. That is why Camunda 7 and jBPM 7 are similar in spirit: a Java engine, a relational database, a browser console. Kogito broke with that model, and Camunda took a different road, building a separate Zeebe cluster in version 8.<\/p><\/aside>", "min": 3, "txt": "jBPM is the oldest open source process engine in the Java world that is still being developed. Each generation answered a different question, and today's shape is easier to understand once you know that path: Period Generation What changed 2000s jBPM 3 and 4 Tom Baeyens builds an engine with its own process language, jPDL; the project joins JBoss, which Red Hat buys in 2006 2010–2011 jBPM 5 The engine is rebuilt on the Drools core and moves to BPMN 2.0; Baeyens and Joram Barrez leave and found Activiti, from which Flowable and Camunda later grow 2017 jBPM 7 KIE Server executes processes and rules, Business Central provides a browser modeler; Red Hat sells it all as Process Automation Manager 2019 Kogito A new generation for cloud-native services is announced: processes and rules compiled at build time into a Quarkus application January 2023 Apache KIE Drools, jBPM and Kogito move to the Apache Software Foundation incubator July 2023 End of jBPM 7 The last release of the classic line: 7.74.1.Final December 2024 – April 2026 Apache KIE 10.x Releases 10.0.0, 10.1.0 and 10.2.0; the latest brings Quarkus 3.27, Spring Boot 3.5 and a new BPMN editor Over the same period commercial support moved from Red Hat to IBM. In 2023 Red Hat announced the transfer of Process Automation Manager and Decision Manager to IBM, which sells them as Business Automation Manager Open Editions (BAMOE). Version 8 of that product continues the jBPM 7 line, while version 9 is built on Kogito. In Camunda Common ancestors Camunda 7 and Flowable descend from Activiti, which was created when the authors of jBPM left Red Hat. That is why Camunda 7 and jBPM 7 are similar in spirit: a Java engine, a relational database, a browser console. Kogito broke with that model, and Camunda took a different road, building a separate Zeebe cluster in version 8."}, {"id": "m01-3", "t": "What is in Apache KIE", "h": "<p>Apache KIE (from \"Knowledge Is Everything\") is a family of projects, and jBPM is only one of them. They are all released together, with a single version number, under the Apache 2.0 licence:<\/p>\n<table>\n<thead><tr><th>Project<\/th><th>What it does<\/th><th>In this course<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>jBPM<\/td><td>BPMN process engine<\/td><td>Main topic<\/td><\/tr>\n<tr><td>Drools<\/td><td>Rule engine (DRL) and a DMN engine with full FEEL, with DMN 1.6 since 10.2<\/td><td>Modules 11 and 12<\/td><\/tr>\n<tr><td>Kogito<\/td><td>Service layer: code generation, REST, add-ons (persistence, events), supporting services<\/td><td>Every module<\/td><\/tr>\n<tr><td>Data Index, Jobs Service, Management Console<\/td><td>Separate services for browsing instances, durable timers and administration<\/td><td>Modules 14 and 15<\/td><\/tr>\n<tr><td>SonataFlow<\/td><td>Runs flows written in the CNCF Serverless Workflow specification, with a Kubernetes operator<\/td><td>Out of scope<\/td><\/tr>\n<tr><td>OptaPlanner<\/td><td>Solves planning and optimisation problems<\/td><td>Out of scope<\/td><\/tr>\n<tr><td>Tooling<\/td><td>BPMN, DMN and test scenario editors for VS Code and the browser<\/td><td>Module 3<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>The artifacts on Maven Central also show which line is alive. We checked the latest versions of a few key artifacts:<\/p>\n<pre><code class=\"language-text\">org.jbpm:jbpm-with-drools-quarkus     10.2.0       (April 2026)\norg.jbpm:jbpm-quarkus                 10.2.0\norg.jbpm:jbpm-spring-boot-starter     10.2.0\norg.kie.kogito:kogito-bom             10.2.0\norg.drools:drools-core                10.2.0\norg.jbpm:jbpm-flow                    7.74.1.Final (July 2023, the last jBPM 7)\norg.jbpm:jbpm-bpmn2                   7.74.1.Final<\/code><\/pre>\n<p>The new jBPM artifacts are at version 10.2.0, the same number as Kogito and Drools. The jBPM 7 core (<code>jbpm-flow<\/code>, <code>jbpm-bpmn2<\/code>) stopped at 7.74.1.Final. If you see 7.x dependencies in a project, that is classic jBPM, not the one this course teaches.<\/p>\n<aside class=\"call warn\"><div class=\"call-h\"><span class=\"tag\">Note<\/span><b>The project is still incubating<\/b><\/div><p>\"Incubating\" in the name means the project has not yet met all of the Apache Software Foundation's requirements for governance and dependency licensing. The code is mature and used in production, but the release pace is slower than Camunda's or Flowable's: nine months passed between 10.1.0 and 10.2.0.<\/p><\/aside>", "min": 5, "txt": "Apache KIE (from \"Knowledge Is Everything\") is a family of projects, and jBPM is only one of them. They are all released together, with a single version number, under the Apache 2.0 licence: Project What it does In this course jBPM BPMN process engine Main topic Drools Rule engine (DRL) and a DMN engine with full FEEL, with DMN 1.6 since 10.2 Modules 11 and 12 Kogito Service layer: code generation, REST, add-ons (persistence, events), supporting services Every module Data Index, Jobs Service, Management Console Separate services for browsing instances, durable timers and administration Modules 14 and 15 SonataFlow Runs flows written in the CNCF Serverless Workflow specification, with a Kubernetes operator Out of scope OptaPlanner Solves planning and optimisation problems Out of scope Tooling BPMN, DMN and test scenario editors for VS Code and the browser Module 3 The artifacts on Maven Central also show which line is alive. We checked the latest versions of a few key artifacts: org.jbpm:jbpm-with-drools-quarkus 10.2.0 (April 2026) org.jbpm:jbpm-quarkus 10.2.0 org.jbpm:jbpm-spring-boot-starter 10.2.0 org.kie.kogito:kogito-bom 10.2.0 org.drools:drools-core 10.2.0 org.jbpm:jbpm-flow 7.74.1.Final (July 2023, the last jBPM 7) org.jbpm:jbpm-bpmn2 7.74.1.Final The new jBPM artifacts are at version 10.2.0, the same number as Kogito and Drools. The jBPM 7 core ( jbpm-flow , jbpm-bpmn2 ) stopped at 7.74.1.Final. If you see 7.x dependencies in a project, that is classic jBPM, not the one this course teaches. Note The project is still incubating \"Incubating\" in the name means the project has not yet met all of the Apache Software Foundation's requirements for governance and dependency licensing. The code is mature and used in production, but the release pace is slower than Camunda's or Flowable's: nine months passed between 10.1.0 and 10.2.0."}, {"id": "m01-4", "t": "jBPM 7 versus today's jBPM", "h": "<p>Many materials online, forum answers and company projects still concern jBPM 7. It pays to recognise straight away which jBPM is meant, because they differ in almost everything except the notation itself:<\/p>\n<table>\n<thead><tr><th><\/th><th>jBPM 7<\/th><th>jBPM in Apache KIE 10<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Where the engine runs<\/td><td>KIE Server, shared by many applications<\/td><td>Inside each service, as a library<\/td><\/tr>\n<tr><td>How a process gets there<\/td><td>A KJAR deployed to a running server<\/td><td>A BPMN file in the sources, compiled at build time<\/td><\/tr>\n<tr><td>API<\/td><td>A generic KIE Server REST API for all processes<\/td><td>A separate REST API generated for each process<\/td><\/tr>\n<tr><td>Modelling<\/td><td>Business Central in the browser<\/td><td>An editor in VS Code or the browser, models in Git<\/td><\/tr>\n<tr><td>Task list and administration<\/td><td>Business Central<\/td><td>Task REST API, Management Console, your own screens<\/td><\/tr>\n<tr><td>Overview of all instances<\/td><td>A single server database<\/td><td>Data Index built from events<\/td><\/tr>\n<tr><td>Platform<\/td><td>Application servers (WildFly, EAP), Spring Boot<\/td><td>Quarkus 3.27 or Spring Boot 3.5<\/td><\/tr>\n<tr><td>Development<\/td><td>Ended with 7.74.1.Final (July 2023)<\/td><td>Active, 10.2.0 (April 2026)<\/td><\/tr>\n<\/tbody>\n<\/table>\n<p>The most important difference concerns the life cycle of a process. In jBPM 7 an analyst could change a process in Business Central and deploy it to a running server without a developer. In Apache KIE a process change goes through the repository, the build, the tests and the service deployment, like any code change. For teams that already work this way it is an advantage; for organisations that want the business to change processes on its own, it is a real loss.<\/p>\n<aside class=\"call\"><div class=\"call-h\"><span class=\"tag\">Rule<\/span><b>Check the version before you trust advice<\/b><\/div><p>When searching for a solution, watch the names: KIE Server, Business Central, KJAR, <code>KieSession<\/code> and <code>RuntimeManager<\/code> mean jBPM 7. Kogito, Quarkus, <code>jbpm-quarkus<\/code>, Data Index and generated endpoints mean the line this course covers. Advice from one world rarely works in the other.<\/p><\/aside>", "min": 3, "txt": "Many materials online, forum answers and company projects still concern jBPM 7. It pays to recognise straight away which jBPM is meant, because they differ in almost everything except the notation itself: jBPM 7 jBPM in Apache KIE 10 Where the engine runs KIE Server, shared by many applications Inside each service, as a library How a process gets there A KJAR deployed to a running server A BPMN file in the sources, compiled at build time API A generic KIE Server REST API for all processes A separate REST API generated for each process Modelling Business Central in the browser An editor in VS Code or the browser, models in Git Task list and administration Business Central Task REST API, Management Console, your own screens Overview of all instances A single server database Data Index built from events Platform Application servers (WildFly, EAP), Spring Boot Quarkus 3.27 or Spring Boot 3.5 Development Ended with 7.74.1.Final (July 2023) Active, 10.2.0 (April 2026) The most important difference concerns the life cycle of a process. In jBPM 7 an analyst could change a process in Business Central and deploy it to a running server without a developer. In Apache KIE a process change goes through the repository, the build, the tests and the service deployment, like any code change. For teams that already work this way it is an advantage; for organisations that want the business to change processes on its own, it is a real loss. Rule Check the version before you trust advice When searching for a solution, watch the names: KIE Server, Business Central, KJAR, KieSession and RuntimeManager mean jBPM 7. Kogito, Quarkus, jbpm-quarkus , Data Index and generated endpoints mean the line this course covers. Advice from one world rarely works in the other."}, {"id": "m01-5", "t": "How to read this course", "h": "<p>The course has 21 modules in six tracks and describes the state of Apache KIE 10.2.0. Every module is based on a working project: command results and program output come from real runs, not from the documentation.<\/p>\n<table>\n<thead><tr><th>Track<\/th><th>Modules<\/th><th>About<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Foundations<\/td><td>1–4<\/td><td>What jBPM is, the architecture of Kogito services, getting started, the first process<\/td><\/tr>\n<tr><td>Modelling and execution<\/td><td>5–10<\/td><td>Service tasks, gateways and events, user tasks, time, errors and compensation, Kafka<\/td><\/tr>\n<tr><td>Rules and decisions<\/td><td>11–12<\/td><td>DMN in a process and Drools rules<\/td><\/tr>\n<tr><td>Data and operations<\/td><td>13–15<\/td><td>Persistence in PostgreSQL, Data Index and Jobs Service, Management Console<\/td><\/tr>\n<tr><td>Change and testing<\/td><td>16–17<\/td><td>Versioning, instance migration, tests<\/td><\/tr>\n<tr><td>Production and wrap-up<\/td><td>18–21<\/td><td>Deployment and monitoring, security, comparison with Camunda and Flowable, lessons from practice<\/td><\/tr>\n<\/tbody>\n<\/table>\n<ol>\n<li><strong>Quarkus as the main platform.<\/strong> Most of the project's examples and the best tooling support target Quarkus, so that is what we build on. Spring Boot appears where it behaves differently.<\/li>\n<li><strong>Java and Maven.<\/strong> Familiarity with Java 17, Maven and REST basics helps. Previous experience with Quarkus is not needed.<\/li>\n<li><strong>\"In Camunda\" boxes.<\/strong> If you know Camunda 7, Camunda 8 or Flowable, these boxes show how the same thing looks there. Module 20 brings the comparisons together.<\/li>\n<\/ol>\n<aside class=\"call c7\"><div class=\"call-h\"><span class=\"tag\">In Camunda<\/span><b>When this course is for you<\/b><\/div><p>If you maintain jBPM 7 or Red Hat Process Automation Manager and are looking for a way forward, or if rules and decisions are the heart of your processes and Drools with full DMN is a real advantage, this course is for you. If you need one central engine with a modeler for analysts, Camunda or Flowable may fit better.<\/p><\/aside>", "min": 3, "txt": "The course has 21 modules in six tracks and describes the state of Apache KIE 10.2.0. Every module is based on a working project: command results and program output come from real runs, not from the documentation. Track Modules About Foundations 1–4 What jBPM is, the architecture of Kogito services, getting started, the first process Modelling and execution 5–10 Service tasks, gateways and events, user tasks, time, errors and compensation, Kafka Rules and decisions 11–12 DMN in a process and Drools rules Data and operations 13–15 Persistence in PostgreSQL, Data Index and Jobs Service, Management Console Change and testing 16–17 Versioning, instance migration, tests Production and wrap-up 18–21 Deployment and monitoring, security, comparison with Camunda and Flowable, lessons from practice Quarkus as the main platform. Most of the project's examples and the best tooling support target Quarkus, so that is what we build on. Spring Boot appears where it behaves differently. Java and Maven. Familiarity with Java 17, Maven and REST basics helps. Previous experience with Quarkus is not needed. \"In Camunda\" boxes. If you know Camunda 7, Camunda 8 or Flowable, these boxes show how the same thing looks there. Module 20 brings the comparisons together. In Camunda When this course is for you If you maintain jBPM 7 or Red Hat Process Automation Manager and are looking for a way forward, or if rules and decisions are the heart of your processes and Drools with full DMN is a real advantage, this course is for you. If you need one central engine with a modeler for analysts, Camunda or Flowable may fit better."}], "quiz": [{"q": "Where did the /orders REST API in the example service come from?", "o": ["A hand-written controller", "It was generated from the BPMN file during the build", "KIE Server", "Business Central"], "c": 1, "e": "Maven generated OrdersResource from orders.bpmn2."}, {"q": "What does changing a process mean in Apache KIE?", "o": ["Deploying a new file to a running server", "A new build and a new deployment of the service", "Editing it in Business Central", "Restarting the database"], "c": 1, "e": "The model is part of the service's source code."}, {"q": "Which version ended the jBPM 7 line?", "o": ["7.24", "7.74.1.Final", "8.0.0", "10.0.0"], "c": 1, "e": "The last release, from July 2023."}, {"q": "Since when have Drools, jBPM and Kogito been in the Apache incubator?", "o": ["Since 2019", "Since January 2023", "Since 2010", "Since April 2026"], "c": 1, "e": "Apache KIE entered the incubator on 13 January 2023."}, {"q": "Which Apache KIE project executes rules and DMN decisions?", "o": ["Kogito", "Drools", "SonataFlow", "OptaPlanner"], "c": 1, "e": "The Drools DMN engine supports full FEEL and DMN 1.6."}, {"q": "Which name tells you that advice is about jBPM 7?", "o": ["Data Index", "KIE Server", "jbpm-quarkus", "Quarkus"], "c": 1, "e": "KIE Server, Business Central and KJAR belong to the jBPM 7 world."}, {"q": "Who offers commercial support for jBPM today?", "o": ["Red Hat", "IBM, in the BAMOE product", "Camunda", "Nobody"], "c": 1, "e": "Red Hat transferred Process Automation Manager to IBM."}], "qmin": 4}]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+const SHORT=["What jBPM is today"];
+const TRACKS=[["Foundations", "Modules 1–4: what jBPM is today, the architecture of Kogito services, running it and the first process."], ["Modelling and execution", "Modules 5–10: service tasks, gateways and events, user tasks, time, errors and compensation, Kafka."], ["Rules and decisions", "Modules 11–12: DMN in a process and Drools rules."], ["Data and operations", "Modules 13–15: persistence in PostgreSQL, Data Index and Jobs Service, Management Console."], ["Change and testing", "Modules 16–17: versioning and instance migration, testing."], ["Production and wrap-up", "Modules 18–21: deployment and monitoring, security, a comparison with Camunda and Flowable, lessons from practice."]];
+const KEY="jbcourse.en.v1";
+let C=null,S={done:{},quiz:{},last:null},flat=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const qres=m=>{const a=(S.quiz[m.id]||{});let ok=0,n=0;m.quiz.forEach((q,i)=>{if(a[i]!=null){n++;if(a[i]===q.c)ok++}});return{ok,n,all:m.quiz.length}};
+const qpass=m=>{const r=qres(m);return r.n===r.all&&r.ok/r.all>=.7};
+const modDone=m=>m.lessons.every(l=>S.done[l.id])&&qpass(m);
+const modCount=m=>m.lessons.filter(l=>S.done[l.id]).length+(qpass(m)?1:0);
+function fmt(min){const h=Math.floor(min/60),m=min%60;return h?`${h} h ${m} min`:`${m} min`}
+function totals(){let all=0,left=0,ld=0,ln=0;C.modules.forEach(m=>{m.lessons.forEach(l=>{all+=l.min;ln++;if(S.done[l.id])ld++;else left+=l.min});all+=m.qmin;if(!qpass(m))left+=m.qmin});return{all,left,ld,ln,qd:C.modules.filter(qpass).length}}
+function nextUp(){for(const it of flat){if(it.type==="l"&&!S.done[it.id])return it;if(it.type==="q"&&!qpass(it.m))return it}return null}
+function header(){const t=totals(),units=t.ln+C.modules.length,doneU=t.ld+t.qd,p=Math.round(doneU/units*100);$("#pbar").style.width=p+"%";$("#ptext").innerHTML=`${p}%<span class="left"> · ${fmt(t.left)} left</span>`}
+function side(curMod,curId){
+  let h=`<a class="home" href="#home"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="4" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="5" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 9h2" stroke="currentColor" stroke-width="1.6"/></svg>Course map</a>`;
+  C.modules.forEach((m,i)=>{const cnt=modCount(m),tot=m.lessons.length+1,isCur=m.id===curMod;
+    h+=`<div class="mod${isCur?" cur open":""}${modDone(m)?" done":""}" data-m="${m.id}"><button class="mh" aria-expanded="${isCur}"><span class="n">${String(m.n).padStart(2,"0")}</span><span class="t">${esc(m.t)}</span><span class="f">${cnt}/${tot}</span></button><ul class="ls">`;
+    m.lessons.forEach(l=>{h+=`<li><a href="#${l.id}" class="${l.id===curId?"on":""}"><span class="dot${S.done[l.id]?" y":""}"></span><span>${esc(l.t)}</span></a></li>`});
+    const qid=m.id+"-quiz";h+=`<li><a href="#${qid}" class="${qid===curId?"on":""}"><span class="dot sq${qpass(m)?" y":""}"></span><span>Module quiz (${m.quiz.length} questions)</span></a></li></ul></div>`});
+  const sd=$("#side");sd.innerHTML=h;
+  sd.querySelectorAll(".mh").forEach(b=>b.addEventListener("click",()=>{const d=b.parentElement;d.classList.toggle("open");b.setAttribute("aria-expanded",d.classList.contains("open"))}));
+  const on=sd.querySelector("a.on");if(on)on.scrollIntoView({block:"nearest"});
+}
+function wrapTxt(t,max){const w=t.split(" "),out=[];let cur="";w.forEach(x=>{if((cur+" "+x).trim().length>max&&cur){out.push(cur);cur=x}else cur=(cur+" "+x).trim()});if(cur)out.push(cur);if(out.length>2){out[1]=out.slice(1).join(" ");out.length=2;if(out[1].length>max)out[1]=out[1].slice(0,max-1)+"…"}return out}
+let mapRO=null;
+function drawMap(fig){
+  const svg=fig.querySelector("svg");const nx=nextUp();
+  const draw=()=>{const W=fig.clientWidth;const cols=W>=1000?5:W>=720?4:W>=470?3:2;const rows=Math.ceil(C.modules.length/cols);
+    const padX=W<520?34:46,gap=W<520?22:34,bw=(W-padX*2-gap*(cols-1))/cols,bh=W<520?70:76,rg=W<520?40:48,top=24;
+    const H=top+rows*bh+(rows-1)*rg+28;fig.style.height=H+"px";svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    const pos=C.modules.map((m,i)=>{const r=Math.floor(i/cols),c0=i%cols,c=r%2?cols-1-c0:c0;return{x:padX+c*(bw+gap),y:top+r*(bh+rg),r}});
+    let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g stroke="currentColor" stroke-width="1.4" fill="none" style="color:var(--mute)">`;
+    const p0=pos[0];s+=`<path d="M${p0.x-padX+10+16} ${p0.y+bh/2}H${p0.x-2}" marker-end="url(#ah)"/>`;
+    for(let i=0;i<pos.length-1;i++){const a=pos[i],b=pos[i+1];
+      if(a.r===b.r){const ltr=b.x>a.x;s+=ltr?`<path d="M${a.x+bw} ${a.y+bh/2}H${b.x-2}" marker-end="url(#ah)"/>`:`<path d="M${a.x} ${a.y+bh/2}H${b.x+bw+2}" marker-end="url(#ah)"/>`}
+      else{const cx=a.x+bw/2;s+=`<path d="M${cx} ${a.y+bh}V${b.y-2}" marker-end="url(#ah)"/>`}}
+    const L=pos[pos.length-1],lr=L.r%2===1,ex=lr?L.x-24:L.x+bw+24;
+    s+=lr?`<path d="M${L.x} ${L.y+bh/2}H${ex+13}" marker-end="url(#ah)"/>`:`<path d="M${L.x+bw} ${L.y+bh/2}H${ex-13}" marker-end="url(#ah)"/>`;
+    s+=`</g><circle cx="${p0.x-padX+18}" cy="${p0.y+bh/2}" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.6"/><circle cx="${ex}" cy="${L.y+bh/2}" r="10" fill="var(--bg)" stroke="var(--ink)" stroke-width="3.4"/>`;
+    const maxc=Math.max(8,Math.floor((bw-22)/7.4));
+    C.modules.forEach((m,i)=>{const p=pos[i],done=modDone(m),cur=nx&&nx.m.id===m.id,frac=modCount(m)/(m.lessons.length+1);
+      const lines=wrapTxt(SHORT[i]||m.t,maxc);const target=(cur?nx.id:m.lessons[0].id);
+      s+=`<a href="#${target}" class="tk${done?" done":""}${cur?" cur":""}" aria-label="Module ${m.n}: ${esc(m.t)}"><rect class="box" x="${p.x}" y="${p.y}" width="${bw}" height="${bh}" rx="10"/>`;
+      if(!done&&frac>0)s+=`<rect x="${p.x+1.5}" y="${p.y+bh-7}" width="${(bw-3)*frac}" height="5.5" rx="2.5" fill="var(--acc)"/>`;
+      s+=`<text class="num" x="${p.x+11}" y="${p.y+19}">${String(m.n).padStart(2,"0")}</text>`;
+      lines.forEach((ln,k)=>{s+=`<text x="${p.x+11}" y="${p.y+(lines.length>1?38:44)+k*17}" font-size="${W<520?13.5:14.5}" font-weight="500">${esc(ln)}</text>`});
+      if(cur)s+=`<circle cx="${p.x+bw-14}" cy="${p.y+15}" r="6" fill="var(--acc)"/>`;
+      s+=`</a>`});
+    svg.innerHTML=s};
+  if(mapRO)mapRO.disconnect();mapRO=new ResizeObserver(draw);mapRO.observe(fig);draw();
+}
+function home(){
+  const t=totals(),nx=nextUp();document.title="jBPM course";
+  let cont=nx?`<a class="cta" href="#${nx.id}">${t.ld||t.qd?"Continue":"Start"}: ${esc(nx.title)} <span aria-hidden="true">→</span></a>`:`<span class="cta">Course completed</span>`;
+  $("#main").innerHTML=`<div class="home-wrap"><h1>jBPM from the first process to production</h1><p class="lead">A jBPM course as of Apache KIE 10.2.0 (Quarkus 3.27, Spring Boot 3.5), from a process compiled into a service through modelling, rules and decisions to persistence, operations and production: ${C.modules.length} modules, ${t.ln} lessons, a quiz after each module. Your progress is saved in this browser.</p>
+  <div class="stats"><div class="stat"><b>${t.ld}/${t.ln}</b><span>lessons done</span></div><div class="stat"><b>${t.qd}/${C.modules.length}</b><span>quizzes passed (≥70%)</span></div><div class="stat"><b>${fmt(t.left)}</b><span>left of ${fmt(t.all)}</span></div>${cont}</div>
+  <div class="mapbox"><div class="fig" id="map"><svg role="img" aria-label="Course map as a BPMN process"></svg></div><div class="legend"><span><i></i>module to do</span><span><i style="background:var(--acc);border-color:var(--acc)"></i>module in progress</span><span><i style="background:var(--ink)"></i>module completed</span><span><i style="border-color:var(--acc);border-width:2.5px"></i>you are here</span></div></div>
+  <div class="tracks">${TRACKS.map(x=>`<div class="track"><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div>
+  <p style="font-size:14px;color:var(--mute)">Frames marked <b>In Camunda</b> show how the same is done in Camunda 7 and 8 and in Flowable; module 20 brings the comparison together. The course is being written module by module since December 2026; examples checked on a running engine. <a href="/pl/courses/jbpm/">Wersja polska</a>. <button class="ghost" id="reset" style="margin-left:8px">Reset progress</button></p></div>`;
+  drawMap($("#map"));
+  const r=$("#reset");r.addEventListener("click",()=>{if(r.dataset.arm){S={done:{},quiz:{},last:null};save();render()}else{r.dataset.arm=1;r.textContent="Sure? Click again"}});
+}
+function enhance(root){
+  root.querySelectorAll("table").forEach(t=>{const d=document.createElement("div");d.className="tbl";t.parentNode.insertBefore(d,t);d.appendChild(t)});
+  root.querySelectorAll("pre").forEach(p=>{const d=document.createElement("div");d.className="code";p.parentNode.insertBefore(d,p);d.appendChild(p);
+    const c=p.querySelector("code");const lang=((c&&c.className)||"").replace("language-","");
+    if(window.hljs&&c&&lang&&hljs.getLanguage(lang)){try{hljs.highlightElement(c)}catch(e){}}
+    const b=document.createElement("button");b.className="copy";b.textContent="Copy";d.appendChild(b);
+    b.addEventListener("click",()=>{navigator.clipboard.writeText(p.innerText).then(()=>{b.textContent="Copied"},()=>{b.textContent="Select manually"});setTimeout(()=>b.textContent="Copy",1600)})});
+}
+function navBtns(i){const prev=flat[i-1],next=flat[i+1];return `<div class="nav">${prev?`<a class="ghost" href="#${prev.id}">← Back</a>`:""}${next?`<a class="cta" id="next" href="#${next.id}">Next: ${esc(next.title)} →</a>`:`<a class="cta" href="#home">Course map</a>`}</div>`}
+function lesson(it,i){
+  const m=it.m,l=it.l,idx=m.lessons.indexOf(l);document.title=l.t+" · jBPM course";
+  $("#main").innerHTML=`<article class="wrap"><div class="crumb"><a href="#home">Course map</a><span>›</span><span>Module ${String(m.n).padStart(2,"0")} · ${esc(m.t)}</span><span>· ${esc(m.track)}</span></div>
+  <h1>${esc(l.t)}</h1><p class="meta"><span>Lesson ${idx+1} of ${m.lessons.length}</span><span>about ${l.min} min</span></p>
+  ${idx===0?`<div class="intro">${esc(m.intro)}</div>`:""}<div class="prose">${l.h}</div>
+  <div class="foot"><button class="ghost mark${S.done[l.id]?" on":""}" id="mark">${S.done[l.id]?"✓ Done":"Mark as done"}</button>${navBtns(i)}</div></article>`;
+  enhance($("#main"));
+  $("#mark").addEventListener("click",()=>{S.done[l.id]=!S.done[l.id];save();lesson(it,i);header();side(m.id,l.id)});
+  const n=$("#next");if(n)n.addEventListener("click",()=>{S.done[l.id]=true;save()});
+}
+function quiz(it,i){
+  const m=it.m;document.title="Quiz: "+m.t+" · jBPM course";const a=S.quiz[m.id]||(S.quiz[m.id]={});
+  const r=qres(m);
+  let h=`<article class="wrap"><div class="crumb"><a href="#home">Course map</a><span>›</span><span>Module ${String(m.n).padStart(2,"0")} · ${esc(m.t)}</span></div><h1>Quiz: ${esc(m.t)}</h1>
+  <div class="score"><span><b>${r.ok}/${r.all}</b> correct · answered ${r.n}/${r.all}${r.n===r.all?(r.ok/r.all>=.7?" · passed":" · review needed (pass mark 70%)"):""}</span><button class="ghost" id="qreset">Start over</button></div>`;
+  m.quiz.forEach((q,qi)=>{const ans=a[qi];h+=`<div class="q" data-q="${qi}"><h3><span>${qi+1}.</span>${esc(q.q)}</h3>`;
+    q.o.forEach((o,oi)=>{let cls="opt";if(ans!=null){if(oi===q.c)cls+=" right";else if(oi===ans)cls+=" wrong"}h+=`<button class="${cls}" data-o="${oi}"${ans!=null?" disabled":""}>${esc(o)}</button>`});
+    if(ans!=null)h+=`<p class="ex"><b style="color:${ans===q.c?"var(--ok)":"var(--bad)"}">${ans===q.c?"Dobrze.":"Nie tym razem."}</b>${esc(q.e)}</p>`;h+=`</div>`});
+  h+=`<div class="foot"><span style="color:var(--mute);font-size:14px">Zaliczenie: wszystkie odpowiedzi i co najmniej 70% poprawnych.</span>${navBtns(i)}</div></article>`;
+  $("#main").innerHTML=h;
+  $("#main").querySelectorAll(".q").forEach(el=>el.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{const y=window.scrollY;a[+el.dataset.q]=+b.dataset.o;save();quiz(it,i);window.scrollTo(0,y);header();side(m.id,it.id)})));
+  $("#qreset").addEventListener("click",()=>{S.quiz[m.id]={};save();quiz(it,i);header();side(m.id,it.id)});
+}
+function search(){
+  const box=$("#results"),q=$("#q").value.trim().toLowerCase();if(q.length<2){box.style.display="none";return}
+  const hits=[];flat.forEach(it=>{if(it.type!=="l")return;const l=it.l,t=l.t.toLowerCase(),x=l.txt.toLowerCase();const p=x.indexOf(q);if(t.includes(q)||p>=0)hits.push({it,score:t.includes(q)?0:1,p})});
+  hits.sort((a,b)=>a.score-b.score);
+  box.innerHTML=hits.length?hits.slice(0,10).map(h=>{const x=h.it.l.txt;let sn="";if(h.p>=0){const s=Math.max(0,h.p-50),e=Math.min(x.length,h.p+q.length+70);sn=esc((s?"…":"")+x.slice(s,h.p))+"<mark>"+esc(x.slice(h.p,h.p+q.length))+"</mark>"+esc(x.slice(h.p+q.length,e))+"…"}
+    return `<a href="#${h.it.id}">${esc(h.it.l.t)}<small>Module ${h.it.m.n} · ${esc(h.it.m.t)}</small>${sn?`<small>${sn}</small>`:""}</a>`}).join(""):`<a>No results for “${esc(q)}”</a>`;
+  box.style.display="block";
+}
+function render(){
+  const id=(location.hash||"#home").slice(1);document.body.classList.remove("nav");$("#menu").setAttribute("aria-expanded","false");
+  $("#results").style.display="none";
+  const i=flat.findIndex(x=>x.id===id);header();
+  if(i<0){side(null,null);home();window.scrollTo(0,0);return}
+  const it=flat[i];S.last=it.id;save();side(it.m.id,it.id);
+  if(it.type==="l")lesson(it,i);else quiz(it,i);window.scrollTo(0,0);
+}
+function start(){
+  load();
+  Promise.resolve(JSON.parse(document.getElementById("course-data").textContent)).then(d=>{C=d;
+    C.modules.forEach(m=>{m.lessons.forEach(l=>flat.push({type:"l",id:l.id,m,l,title:l.t}));flat.push({type:"q",id:m.id+"-quiz",m,title:"Quiz: "+m.t})});
+    render()}).catch(e=>{$("#main").innerHTML=`<p class="loading">Could not load the course content (${esc(e.message)}). Reload the page.</p>`});
+  window.addEventListener("hashchange",render);
+  $("#q").addEventListener("input",search);
+  $("#q").addEventListener("keydown",e=>{if(e.key==="Escape"){$("#q").value="";search()}if(e.key==="Enter"){const f=$("#results a[href]");if(f){location.hash=f.getAttribute("href");$("#q").value="";search()}}});
+  document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("#results").style.display="none"});
+  $("#results").addEventListener("click",e=>{if(e.target.closest("a[href]")){$("#q").value=""}});
+  $("#menu").addEventListener("click",()=>{const o=document.body.classList.toggle("nav");$("#menu").setAttribute("aria-expanded",o)});
+  $("#scrim").addEventListener("click",()=>document.body.classList.remove("nav"));
+}
+start();
+}
+</script>
+</body>
+</html>
