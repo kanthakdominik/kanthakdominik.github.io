@@ -79,3 +79,7 @@ quiz=[
 ("Co się stanie przy wdrożeniu modelu z nieobsługiwanym elementem?", ["Element zostanie pominięty", "Wdrożenie zostanie odrzucone w całości", "Proces wykona się do tego elementu", "Element zostanie zamieniony na zadanie nieokreślone"], 1, "Silnik odrzuca wdrożenie, dlatego warto polegać na linterze w modelerze."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm04_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

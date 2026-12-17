@@ -79,3 +79,7 @@ quiz=[
 ("What happens when you deploy a model with an unsupported element?", ["The element is skipped", "The whole deployment is rejected", "The process runs up to that element", "The element is turned into an undefined task"], 1, "The engine rejects the deployment, which is why it pays to rely on the linter in the modeler."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm04_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
