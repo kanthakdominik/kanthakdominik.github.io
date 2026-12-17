@@ -19,11 +19,9 @@ const modules = pl
 const small = pl
 	? [
 			{ t: 'Playground', d: 'Podgląd BPMN i DMN, FEEL, symulacja tokenów.', h: `${p}/playground/` },
-			{ t: 'Blog', d: 'Artykuły i wnioski z projektów.', h: `${p}/blog/` },
 		]
 	: [
 			{ t: 'Playground', d: 'BPMN and DMN viewers, FEEL, token simulation.', h: '/playground/' },
-			{ t: 'Blog', d: 'Articles and lessons from projects.', h: '/blog/' },
 		];
 ---
 
@@ -54,7 +52,7 @@ const small = pl
 		grid-template-columns: repeat(4, 1fr);
 		gap: 1.25rem;
 	}
-	.small { margin-top: 1.25rem; grid-template-columns: repeat(2, 1fr); }
+	.small { margin-top: 1.25rem; grid-template-columns: 1fr; }
 	a { text-decoration: none; display: flex; flex-direction: column; }
 	.mod {
 		position: relative;
