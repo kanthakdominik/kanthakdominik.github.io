@@ -30,7 +30,7 @@ lessons=[
 <aside class="call tip"><div class="call-h"><span class="tag">Wskazówka</span><b>Domyślne ustawienia są rozsądne</b></div><p>Dla większości procesów biznesowych domyślne odpytywanie wystarcza. Streaming warto włączyć dopiero wtedy, gdy pomiar pokaże, że opóźnienie między zadaniami ma znaczenie dla biznesu.</p></aside>
 """),
 ("Równoległość i obciążenie", r"""
-<p>Jeden worker w starterze może przetwarzać wiele jobów naraz. Najważniejsze ustawienia, w sekcji <code>camunda.client.worker.defaults</code> albo na adnotacji konkretnego workera:</p>
+<p>Jeden worker w starterze może trzymać wiele jobów naraz, ale wykonuje je tyle wątków, ile ustawia <code>camunda.client.execution-threads</code>, a domyślnie jest to jeden wątek na całą aplikację. Najważniejsze ustawienia, w sekcji <code>camunda.client.worker.defaults</code> albo na adnotacji konkretnego workera:</p>
 <table>
 <thead><tr><th>Ustawienie</th><th>Domyślnie</th><th>Znaczenie</th></tr></thead>
 <tbody>
@@ -40,7 +40,7 @@ lessons=[
 <tr><td><code>fetchVariables</code> (na adnotacji)</td><td>wszystkie</td><td>które zmienne pobierać</td></tr>
 </tbody>
 </table>
-<p>Zwiększanie <code>max-jobs-active</code> ma sens, gdy worker głównie czeka na sieć. Gdy worker obciąża procesor albo bazę, lepiej uruchomić więcej replik aplikacji. Workery skaluje się niezależnie od klastra: dziesięć instancji aplikacji z tym samym workerem po prostu dzieli się pracą.</p>
+<p>Zwiększanie <code>max-jobs-active</code> razem z liczbą wątków ma sens, gdy worker głównie czeka na sieć. Gdy worker obciąża procesor albo bazę, lepiej uruchomić więcej replik aplikacji. Workery skaluje się niezależnie od klastra: dziesięć instancji aplikacji z tym samym workerem po prostu dzieli się pracą.</p>
 <aside class="call prod"><div class="call-h"><span class="tag">Z życia projektu</span><b>Worker szybszy niż system, który woła</b></div><p>Po zwiększeniu liczby replik workera usługa płatności, którą wołał, zaczęła odrzucać żądania z powodu limitu. Jobów nie ubyło szybciej, tylko przybyło incydentów. Tempo workera musi pasować do możliwości systemu docelowego; czasem lepszy jest mniejszy <code>max-jobs-active</code> niż więcej replik.</p></aside>
 """),
 ("Priorytety jobów", r"""
@@ -87,3 +87,7 @@ quiz=[
 ("Co robi CamundaError.jobError(...) w workerze z autoComplete?", ["Rzuca błąd BPMN", "Kończy joba niepowodzeniem z komunikatem, ponowieniami i odstępem", "Anuluje instancję", "Tworzy nową instancję"], 1, "To sposób na kontrolę ponowień bez ręcznego kończenia joba."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm10_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

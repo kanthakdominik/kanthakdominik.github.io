@@ -30,7 +30,7 @@ lessons=[
 <aside class="call tip"><div class="call-h"><span class="tag">Tip</span><b>The defaults are sensible</b></div><p>For most business processes the default polling is enough. Turn on streaming only when measurements show that the delay between tasks matters to the business.</p></aside>
 """),
 ("Concurrency and load", r"""
-<p>A single worker in the starter can process many jobs at once. The most important settings, in the <code>camunda.client.worker.defaults</code> section or on the annotation of a specific worker:</p>
+<p>A single worker in the starter can hold many jobs at once, but they are executed by as many threads as <code>camunda.client.execution-threads</code> sets, and the default is one thread for the whole application. The most important settings, in the <code>camunda.client.worker.defaults</code> section or on the annotation of a specific worker:</p>
 <table>
 <thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
@@ -40,7 +40,7 @@ lessons=[
 <tr><td><code>fetchVariables</code> (on the annotation)</td><td>all</td><td>which variables to fetch</td></tr>
 </tbody>
 </table>
-<p>Raising <code>max-jobs-active</code> makes sense when the worker mostly waits for the network. When the worker loads the CPU or a database, it is better to run more replicas of the application. Workers scale independently of the cluster: ten instances of an application with the same worker simply share the work.</p>
+<p>Raising <code>max-jobs-active</code> together with the number of threads makes sense when the worker mostly waits for the network. When the worker loads the CPU or a database, it is better to run more replicas of the application. Workers scale independently of the cluster: ten instances of an application with the same worker simply share the work.</p>
 <aside class="call prod"><div class="call-h"><span class="tag">From a real project</span><b>A worker faster than the system it calls</b></div><p>After the number of worker replicas was increased, the payment service it called started rejecting requests because of a rate limit. Jobs did not get done any faster; only the number of incidents grew. The worker's pace has to fit what the target system can handle; sometimes a lower <code>max-jobs-active</code> is better than more replicas.</p></aside>
 """),
 ("Job priorities", r"""
@@ -87,3 +87,7 @@ quiz=[
 ("What does CamundaError.jobError(...) do in a worker with autoComplete?", ["It throws a BPMN error", "It fails the job with a message, retries and a backoff", "It cancels the instance", "It creates a new instance"], 1, "It is a way to control retries without completing the job manually."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm10_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
