@@ -96,3 +96,7 @@ quiz=[
 ("How do you evaluate a decision without a process through REST?", ["POST /v2/decision-definitions/evaluation", "POST /v2/process-instances", "GET /v2/decisions/run", "You cannot"], 0, "This endpoint evaluates a deployed decision."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm14_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

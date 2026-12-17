@@ -96,3 +96,7 @@ quiz=[
 ("Jak wywołać decyzję bez procesu przez REST?", ["POST /v2/decision-definitions/evaluation", "POST /v2/process-instances", "GET /v2/decisions/run", "Nie da się"], 0, "Ten endpoint wylicza wdrożoną decyzję."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm14_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
