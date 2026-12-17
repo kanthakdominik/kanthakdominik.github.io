@@ -82,3 +82,7 @@ quiz=[
 ("Co oznacza processDefinitionId w API Camundy 8?", ["Liczbowy klucz wdrożonej wersji", "Id procesu z pliku BPMN", "Identyfikator instancji", "Nazwę pliku"], 1, "W C8 processDefinitionId to id z BPMN, a processDefinitionKey to klucz wdrożonej wersji, odwrotnie niż w C7."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm03_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

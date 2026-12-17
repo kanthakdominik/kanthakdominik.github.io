@@ -82,3 +82,7 @@ quiz=[
 ("What does processDefinitionId mean in the Camunda 8 API?", ["The numeric key of a deployed version", "The process id from the BPMN file", "The instance identifier", "The file name"], 1, "In C8 processDefinitionId is the id from BPMN and processDefinitionKey is the key of a deployed version, the opposite of C7."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm03_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
