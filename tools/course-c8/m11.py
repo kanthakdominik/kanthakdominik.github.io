@@ -58,7 +58,7 @@ public Map&lt;String, Object&gt; charge(ActivatedJob job, @Variable String order
 <thead><tr><th>Typ incydentu</th><th>Najczęstsza przyczyna</th></tr></thead>
 <tbody>
 <tr><td><code>JOB_NO_RETRIES</code></td><td>worker wyczerpał ponowienia</td></tr>
-<tr><td><code>CONDITION_ERROR</code></td><td>żaden warunek bramki nie pasuje, często przez null</td></tr>
+<tr><td><code>CONDITION_ERROR</code></td><td>żaden warunek bramki nie jest prawdziwy, a bramka nie ma przepływu domyślnego (null w warunku daje <code>EXTRACT_VALUE_ERROR</code>)</td></tr>
 <tr><td><code>EXTRACT_VALUE_ERROR</code></td><td>wyrażenie FEEL nie dało wymaganej wartości, na przykład klucza korelacji</td></tr>
 <tr><td><code>IO_MAPPING_ERROR</code></td><td>mapowanie wejścia lub wyjścia się nie powiodło</td></tr>
 <tr><td><code>UNHANDLED_ERROR_EVENT</code></td><td>nikt nie przechwycił błędu BPMN</td></tr>
@@ -94,3 +94,7 @@ quiz=[
 ("Czy incydent w jednej gałęzi zatrzymuje inne gałęzie tej samej instancji?", ["Tak, cała instancja staje", "Nie, inne gałęzie i instancje działają dalej", "Tak, cały proces staje", "Tylko w SaaS"], 1, "Incydent zatrzymuje tylko element, w którym wystąpił."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm11_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

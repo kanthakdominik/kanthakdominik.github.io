@@ -58,7 +58,7 @@ public Map&lt;String, Object&gt; charge(ActivatedJob job, @Variable String order
 <thead><tr><th>Incident type</th><th>Most common cause</th></tr></thead>
 <tbody>
 <tr><td><code>JOB_NO_RETRIES</code></td><td>the worker used up its retries</td></tr>
-<tr><td><code>CONDITION_ERROR</code></td><td>no gateway condition matches, often because of null</td></tr>
+<tr><td><code>CONDITION_ERROR</code></td><td>no gateway condition is true and the gateway has no default flow (null in a condition gives <code>EXTRACT_VALUE_ERROR</code>)</td></tr>
 <tr><td><code>EXTRACT_VALUE_ERROR</code></td><td>a FEEL expression did not produce a required value, such as a correlation key</td></tr>
 <tr><td><code>IO_MAPPING_ERROR</code></td><td>an input or output mapping failed</td></tr>
 <tr><td><code>UNHANDLED_ERROR_EVENT</code></td><td>nobody caught a BPMN error</td></tr>
@@ -94,3 +94,7 @@ quiz=[
 ("Does an incident in one branch stop the other branches of the same instance?", ["Yes, the whole instance stops", "No, the other branches and instances carry on", "Yes, the whole process stops", "Only in SaaS"], 1, "An incident stops only the element where it occurred."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm11_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
