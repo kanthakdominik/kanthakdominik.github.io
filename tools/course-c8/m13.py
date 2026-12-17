@@ -82,3 +82,7 @@ quiz=[
 ("Którym endpointem kończy się zadanie z własnego interfejsu?", ["POST /v2/user-tasks/{userTaskKey}/completion", "POST /v2/jobs/{jobKey}/completion", "PUT /v2/process-instances/{key}", "POST /v2/tasks/complete"], 0, "Zadania użytkownika Camundy mają własne endpointy w /v2/user-tasks."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm13_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
