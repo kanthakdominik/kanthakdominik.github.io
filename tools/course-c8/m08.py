@@ -14,7 +14,7 @@ lessons=[
 </table>
 <p>Cykle można też zapisywać wyrażeniem cron. Każda z definicji może być wyrażeniem FEEL, na przykład <code>= deadline</code>, gdzie <code>deadline</code> to zmienna z datą; jest liczona w chwili tworzenia timera.</p>
 <p>Timery występują jako zdarzenia startowe (proces uruchamiany według harmonogramu), pośrednie (czekaj do jutra 9:00) i brzegowe (limit czasu na zadanie).</p>
-<aside class="call warn"><div class="call-h"><span class="tag">Uwaga</span><b>Strefa czasowa</b></div><p>Data bez strefy czasowej jest interpretowana w strefie klastra, która na serwerach zwykle jest UTC. Termin „do północy” dla klienta w Polsce zapisuj z jawną strefą albo przelicz w workerze.</p></aside>
+<aside class="call warn"><div class="call-h"><span class="tag">Uwaga</span><b>Strefa czasowa</b></div><p>Napis z datą bez strefy czasowej silnik odrzuca: w modelu już przy wdrożeniu, a ze zmiennej incydentem. Wartość <code>date and time</code> bez strefy, zbudowana w FEEL, jest przyjmowana i liczona w strefie klastra, która na serwerach zwykle jest UTC. Termin „do północy” dla klienta w Polsce zapisuj z jawną strefą albo przelicz w workerze.</p></aside>
 <aside class="call c7"><div class="call-h"><span class="tag">W Camunda 7</span><b>Job executor</b></div><p>W C7 timery obsługiwał job executor odpytujący bazę. W C8 timery są częścią stanu partycji i wyzwalane przez silnik, więc nie trzeba stroić żadnej puli wątków ani interwału odpytywania.</p></aside>
 """),
 ("Zdarzenia brzegowe", r"""
@@ -63,7 +63,7 @@ lessons=[
 <p>Gdy proces wykonał już kilka kroków w różnych systemach, a dalej coś się nie udało, nie można po prostu „wycofać transakcji”, bo każdy krok został zatwierdzony osobno. <strong>Kompensacja</strong> modeluje cofanie: do aktywności dokleja się zdarzenie brzegowe kompensacji połączone asocjacją z aktywnością kompensującą, na przykład „Zarezerwuj hotel” z „Anuluj rezerwację”.</p>
 <ol>
 <li>Proces wykonuje kroki normalnie; aktywności kompensujące są uśpione.</li>
-<li>Gdy dochodzi do zdarzenia rzucającego kompensację, Zeebe wywołuje aktywności kompensujące dla wszystkich <em>zakończonych</em> kroków w zakresie, w odwrotnej kolejności.</li>
+<li>Gdy dochodzi do zdarzenia rzucającego kompensację, Zeebe wywołuje aktywności kompensujące dla wszystkich <em>zakończonych</em> kroków w zakresie naraz, a nie po kolei od ostatniego (sprawdzone na 8.10 niżej).</li>
 <li>Kroki, które się nie wykonały, nie są kompensowane.</li>
 </ol>
 <p>To wzorzec saga w notacji BPMN. Zeebe obsługuje kompensację od wersji 8.5 i jest to zamiennik podprocesu transakcyjnego z Camundy 7.</p>
@@ -76,6 +76,10 @@ quiz=[
 ("Gdzie może wystąpić startowe zdarzenie błędu?", ["Na początku każdego procesu", "Tylko w podprocesie zdarzeniowym", "W call activity", "Nigdzie w Zeebe"], 1, "Startowe zdarzenia błędu i eskalacji istnieją tylko w podprocesach zdarzeniowych."),
 ("Czym eskalacja różni się od błędu BPMN?", ["Eskalacja zawsze przerywa", "Eskalacja może być nieprzerywająca i nie oznacza niepowodzenia kroku", "Eskalacja działa tylko w DMN", "Niczym"], 1, "Błąd zawsze przerywa; eskalacja może zgłosić potrzebę uwagi bez przerywania."),
 ("Kiedy zdarzenie warunkowe sprawdza swój warunek?", ["Co sekundę", "Przy zmianie zmiennych", "Tylko przy starcie instancji", "Gdy ktoś kliknie w Operate"], 1, "Warunek jest liczony przy zmianach zmiennych; warunki czasowe wymagają timera."),
-("Które kroki są kompensowane po rzuceniu kompensacji?", ["Wszystkie kroki procesu", "Tylko zakończone kroki w zakresie, w odwrotnej kolejności", "Tylko ostatni krok", "Kroki, które się nie udały"], 1, "Kompensuje się to, co zostało wykonane, od ostatniego do pierwszego."),
+("Które kroki są kompensowane po rzuceniu kompensacji?", ["Wszystkie kroki procesu", "Tylko zakończone kroki w zakresie", "Tylko ostatni krok", "Kroki, które się nie udały"], 1, "Kompensuje się tylko to, co zostało wykonane; Zeebe uruchamia wszystkie aktywności kompensujące naraz."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm08_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
