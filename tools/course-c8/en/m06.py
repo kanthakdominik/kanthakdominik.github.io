@@ -76,3 +76,7 @@ quiz=[
 ("What is the approximate data limit for one process instance?", ["64 KB", "4 MB", "100 MB", "No limit"], 1, "An instance can hold up to about 4 MB, but it is wise to stay well below that."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm06_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

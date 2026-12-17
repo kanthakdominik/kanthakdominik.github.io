@@ -76,3 +76,7 @@ quiz=[
 ("Jaki jest przybliżony limit danych jednej instancji procesu?", ["64 KB", "4 MB", "100 MB", "Brak limitu"], 1, "Instancja może mieć do około 4 MB, ale warto trzymać się dużo poniżej."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm06_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
