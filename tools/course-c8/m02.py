@@ -86,3 +86,7 @@ quiz=[
 ("Dlaczego aplikacja może nie znaleźć instancji, którą właśnie utworzyła?", ["Bo instancja startuje dopiero po minucie", "Bo wyszukiwanie czyta z secondary storage, do którego dane trafiają z opóźnieniem", "Bo wyszukiwanie wymaga uprawnień administratora", "Bo instancje są widoczne tylko w Operate"], 1, "Zapis i odczyt są rozdzielone; klucz instancji jest jednak od razu w odpowiedzi polecenia."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm02_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

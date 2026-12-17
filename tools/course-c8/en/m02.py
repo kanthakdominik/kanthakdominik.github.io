@@ -86,3 +86,7 @@ quiz=[
 ("Why might an application not find an instance it has just created?", ["Because the instance only starts after a minute", "Because search reads from secondary storage, which receives data with a delay", "Because search requires administrator rights", "Because instances are only visible in Operate"], 1, "Writing and reading are separated; the instance key, however, is in the command response straight away."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm02_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
