@@ -7,4 +7,4 @@ TRACKS = [
     ["Production and wrap-up", "Modules 18–21: deployment and monitoring, security, a comparison with Camunda and Flowable, lessons from practice."],
 ]
 LEAD = "A jBPM course as of Apache KIE 10.2.0 (Quarkus 3.27, Spring Boot 3.5), from a process compiled into a service through modelling, rules and decisions to persistence, operations and production:"
-FOOT = "Frames marked <b>In Camunda</b> show how the same is done in Camunda 7 and 8 and in Flowable; module 20 brings the comparison together. The course is being written module by module since December 2026; examples checked on a running engine. <a href=\"/pl/courses/jbpm/\">Wersja polska</a>. "
+FOOT = "Frames marked <b>In Camunda</b> show how the same is done in Camunda 7 and 8 and in Flowable; module 20 brings the comparison together. As of Apache KIE 10.2.0 with Quarkus 3.27.2 (December 2026); examples checked on a running engine. <a href=\"/pl/courses/jbpm/\">Wersja polska</a>. "

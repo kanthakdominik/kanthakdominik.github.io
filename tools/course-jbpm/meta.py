@@ -7,4 +7,4 @@ TRACKS = [
     ["Produkcja i na koniec", "Moduły 18–21: wdrożenie i monitoring, bezpieczeństwo, porównanie z Camundą i Flowable, lekcje z praktyki."],
 ]
 LEAD = "Kurs jBPM według stanu na Apache KIE 10.2.0 (Quarkus 3.27, Spring Boot 3.5), od procesu wkompilowanego w usługę przez modelowanie, reguły i decyzje po trwałość, operacje i produkcję:"
-FOOT = "Ramki <b>W Camundzie</b> pokazują, jak to samo robi się w Camundzie 7 i 8 oraz we Flowable; moduł 20 zbiera porównanie w całość. Kurs powstaje moduł po module, od grudnia 2026; przykłady sprawdzone na działającym silniku. <a href=\"/courses/jbpm/\">English version</a>. "
+FOOT = "Ramki <b>W Camundzie</b> pokazują, jak to samo robi się w Camundzie 7 i 8 oraz we Flowable; moduł 20 zbiera porównanie w całość. Stan na Apache KIE 10.2.0 z Quarkusem 3.27.2 (grudzień 2026); przykłady sprawdzone na działającym silniku. <a href=\"/courses/jbpm/\">English version</a>. "

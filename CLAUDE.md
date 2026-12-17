@@ -107,7 +107,7 @@ page can be built from them:
 8. Compared with Camunda / Porównanie z Camundą
 
 Where a course exists for the engine (or its family), the page links it with `CourseLink`
-(Dominik 2026-12-16): Flowable, Temporal, Camunda 7 on the forks page, jBPM once its course is out.
+(Dominik 2026-12-16): Flowable, Temporal, Camunda 7 on the forks page, jBPM.
 Architecture figures use `ArchDiagram` with boxes passed from the page. Low-code suites get shorter
 pages written from the angle of someone comparing them with Camunda. Plan: Claude Doc
 "Plan sekcji „Inne silniki”"; workflow-as-code pages go in `engines/workflow-as-code/`, suites in
@@ -165,10 +165,10 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     keys `tmcourse.en.v1` (EN) and `tmcourse.v1` (PL). Same mechanism as Flowable: `tools/course-temporal/mNN.py`
     (+ `en/mNN.py`, shared code in `mNN_code.py`), visuals in `tools/course-visuals/temporal/mNN.py`. Frames comparing with
     BPMN engines use `class="call c7"` ("W BPMN" / "In BPMN"). Keep the lesson count on the card in step with the build output.
-  - jBPM / Apache KIE (21 modules planned, as of Apache KIE 10.2.0 on Quarkus; in progress since 2026-12-16),
+  - jBPM / Apache KIE (21 modules, 105 lessons, as of Apache KIE 10.2.0 on Quarkus 3.27.2; finished 2026-12-17),
     keys `jbcourse.en.v1` (EN) and `jbcourse.v1` (PL). Same mechanism as Temporal: `tools/course-jbpm/mNN.py`
     (+ `en/mNN.py`, shared code in `mNN_code.py`), visuals in `tools/course-visuals/jbpm/mNN.py`. Frames comparing with
-    Camunda and Flowable use `class="call c7"` ("W Camundzie" / "In Camunda"). The card shows ready modules and lessons while it is built.
+    Camunda and Flowable use `class="call c7"` ("W Camundzie" / "In Camunda"). Keep the lesson count on the card in step with the build output.
   - After any of these builds, run `python3 scripts/course-chrome.py` again.
 - Visuals in lessons (Dominik 2026-12-09: only where they help understand something complex, not in
   every lesson): helpers in `tools/course-visuals/vis.py` (terminal, container list, app window,

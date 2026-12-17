@@ -13,6 +13,7 @@ import DiagramLegend from '../../../../components/DiagramLegend.astro';
 import Compare from '../../../../components/Compare.astro';
 import Rule from '../../../../components/Rule.astro';
 import Timeline from '../../../../components/Timeline.astro';
+import CourseLink from '../../../../components/CourseLink.astro';
 
 jBPM is the oldest open source process engine in the Java world that is still developed, and the name now covers two quite different products. The first is jBPM 7, the classic setup with a central execution server and a web workbench, which ended with version 7.74.1.Final in July 2023 and still runs in many companies. The second is jBPM as part of Kogito, rebuilt for cloud-native services: each process is compiled into a Quarkus or Spring Boot application at build time and gets its own REST API. Since January 2023 the whole family, jBPM together with the Drools rule engine and Kogito, has been developed at the Apache Software Foundation as Apache KIE, still in the incubator. This page describes Apache KIE 10.2.0 (April 2026) and explains where jBPM 7 fits.
 
@@ -26,6 +27,10 @@ jBPM is the oldest open source process engine in the Java world that is still de
 ]} />
 
 Two things set jBPM apart from every other engine in this section. It sits next to Drools, one of the most capable rule engines available, and next to the Drools DMN engine, which implements DMN and FEEL very completely. And the Kogito generation turns the usual model upside down: there is no engine server to deploy processes to, because the process becomes part of the service that runs it.
+
+<CourseLink course="jbpm" name="jBPM" modules={21} lessons={105}>
+This page is a reference for choosing and comparing. The course builds Apache KIE 10.2 services hands-on, from the first compiled process through user tasks, DMN, Drools, persistence, Data Index, security and production to migrations from jBPM 7 and Camunda 7, with every example run on a working service.
+</CourseLink>
 
 ## Architecture
 

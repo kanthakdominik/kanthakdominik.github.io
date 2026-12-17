@@ -13,6 +13,7 @@ import DiagramLegend from '../../../../../components/DiagramLegend.astro';
 import Compare from '../../../../../components/Compare.astro';
 import Rule from '../../../../../components/Rule.astro';
 import Timeline from '../../../../../components/Timeline.astro';
+import CourseLink from '../../../../../components/CourseLink.astro';
 
 jBPM to najstarszy wciąż rozwijany silnik procesów open source w świecie Javy, a jego nazwa obejmuje dziś dwa całkiem różne produkty. Pierwszy to jBPM 7, klasyczny układ z centralnym serwerem wykonawczym i webowym środowiskiem pracy, który zakończył się wersją 7.74.1.Final w lipcu 2023 i nadal działa w wielu firmach. Drugi to jBPM jako część Kogito, przebudowany pod usługi cloud-native: każdy proces jest kompilowany do aplikacji Quarkus albo Spring Boot w czasie budowania i dostaje własne REST API. Od stycznia 2023 cała rodzina, czyli jBPM razem z silnikiem reguł Drools i Kogito, jest rozwijana w Apache Software Foundation jako Apache KIE, wciąż w inkubatorze. Ta strona opisuje Apache KIE 10.2.0 (kwiecień 2026) i wyjaśnia, gdzie mieści się jBPM 7.
 
@@ -26,6 +27,10 @@ jBPM to najstarszy wciąż rozwijany silnik procesów open source w świecie Jav
 ]} />
 
 Dwie rzeczy odróżniają jBPM od każdego innego silnika w tej sekcji. Stoi obok Droolsa, jednego z najbardziej rozbudowanych dostępnych silników reguł, i obok silnika DMN z Droolsa, który bardzo kompletnie implementuje DMN i FEEL. A pokolenie Kogito odwraca zwykły model: nie ma serwera silnika, na który wdraża się procesy, bo proces staje się częścią usługi, która go wykonuje.
+
+<CourseLink course="jbpm" name="jBPM" modules={21} lessons={105}>
+Ta strona służy do wyboru i porównania. Kurs buduje usługi Apache KIE 10.2 w praktyce, od pierwszego skompilowanego procesu przez zadania użytkownika, DMN, Drools, trwałość, Data Index, bezpieczeństwo i produkcję po migracje z jBPM 7 i Camundy 7, a każdy przykład był uruchomiony na działającej usłudze.
+</CourseLink>
 
 ## Architektura
 
