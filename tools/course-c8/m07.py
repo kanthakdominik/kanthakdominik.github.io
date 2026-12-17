@@ -43,7 +43,7 @@ lessons=[
 <li><strong>Proces subskrybuje.</strong> Token dociera do zdarzenia, Zeebe liczy klucz korelacji i otwiera subskrypcję.</li>
 <li><strong>Nadawca publikuje.</strong> Komunikat trafia do partycji wyznaczonej na podstawie klucza korelacji, więc komunikaty i subskrypcje z tym samym kluczem spotykają się w jednym miejscu.</li>
 <li><strong>Zeebe koreluje albo buforuje.</strong> Jeśli subskrypcja jest otwarta, zmienne komunikatu trafiają do instancji, a token idzie dalej. Jeśli nie, komunikat czeka przez TTL.</li>
-<li><strong>Raz na instancję.</strong> Ten sam komunikat może trafić do kilku instancji czekających na ten sam klucz, ale do każdej najwyżej raz.</li>
+<li><strong>Raz na proces.</strong> Ten sam komunikat trafia najwyżej do jednej instancji każdego procesu (po id procesu, we wszystkich wersjach). Instancje różnych procesów czekające na ten sam klucz dostaną go wszystkie.</li>
 </ol>
 <p>Opcjonalny <strong>identyfikator komunikatu</strong> (message id) pozwala odrzucić duplikat: drugi komunikat z tym samym id, opublikowany w czasie życia pierwszego, nie zostanie przyjęty. To przydatne, gdy nadawca ponawia wysyłkę po błędzie sieci.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Uwaga</span><b>Klucz korelacji musi wskazywać jedną sprawę</b></div><p>Klucz typu <code>customerId</code> wydaje się wygodny, dopóki klient nie ma dwóch otwartych zamówień. Wtedy płatność za pierwsze trafi do obu. Używaj identyfikatora sprawy, a nie osoby czy systemu.</p></aside>
@@ -80,3 +80,7 @@ quiz=[
 ("Co daje message id przy publikacji?", ["Szyfrowanie treści", "Odrzucenie duplikatu opublikowanego w czasie życia pierwszego komunikatu", "Priorytet korelacji", "Start nowej instancji"], 1, "Identyfikator komunikatu chroni przed duplikatami przy ponowieniach nadawcy."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm07_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

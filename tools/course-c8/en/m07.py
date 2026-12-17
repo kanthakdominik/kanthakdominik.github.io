@@ -43,7 +43,7 @@ lessons=[
 <li><strong>The process subscribes.</strong> The token reaches the event, Zeebe evaluates the correlation key and opens a subscription.</li>
 <li><strong>The sender publishes.</strong> The message goes to a partition chosen from the correlation key, so messages and subscriptions with the same key meet in one place.</li>
 <li><strong>Zeebe correlates or buffers.</strong> If the subscription is open, the message variables go into the instance and the token moves on. If not, the message waits for its TTL.</li>
-<li><strong>Once per instance.</strong> The same message can reach several instances waiting for the same key, but each of them at most once.</li>
+<li><strong>Once per process.</strong> The same message reaches at most one instance of each process (by process id, across all versions). Instances of different processes waiting for the same key all receive it.</li>
 </ol>
 <p>An optional <strong>message id</strong> lets you reject a duplicate: a second message with the same id, published within the first one's time to live, will not be accepted. This is useful when the sender retries after a network error.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Watch out</span><b>The correlation key must point to one case</b></div><p>A key such as <code>customerId</code> seems convenient until a customer has two open orders. Then the payment for the first goes to both. Use the identifier of the case, not of a person or a system.</p></aside>
@@ -80,3 +80,7 @@ quiz=[
 ("What does a message id give you when publishing?", ["Encryption of the content", "Rejection of a duplicate published within the first message's time to live", "Correlation priority", "The start of a new instance"], 1, "The message id protects against duplicates when the sender retries."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm07_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
