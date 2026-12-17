@@ -116,3 +116,7 @@ quiz=[
 ("Why should you deploy the worker before a new model version with a new job type?", ["Because a model without a worker cannot be deployed", "Because otherwise new instances get stuck at a task nobody handles", "Because the worker deploys the model", "The order does not matter"], 1, "A worker can wait for work, but a job will not run without a worker."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm09_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

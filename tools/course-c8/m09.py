@@ -116,3 +116,7 @@ quiz=[
 ("Dlaczego warto wdrażać workera przed nową wersją modelu z nowym typem joba?", ["Bo model bez workera nie da się wdrożyć", "Bo inaczej nowe instancje utkną na zadaniu, którego nikt nie obsługuje", "Bo worker wdraża model", "Kolejność nie ma znaczenia"], 1, "Worker może czekać na pracę, ale job nie wykona się bez workera."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm09_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
