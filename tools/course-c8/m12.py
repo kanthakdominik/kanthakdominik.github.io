@@ -46,7 +46,7 @@ lessons=[
 <li><strong>Zarezerwuj towar</strong> — kompensacja: zwolnij rezerwację.</li>
 <li><strong>Obciąż kartę</strong> — kompensacja: zwróć płatność.</li>
 <li><strong>Zamów kuriera</strong> — gdy się nie uda, rzuć błąd BPMN.</li>
-<li>Obsługa błędu rzuca kompensację: Zeebe zwraca płatność, potem zwalnia rezerwację.</li>
+<li>Obsługa błędu rzuca kompensację: Zeebe uruchamia zwrot płatności i zwolnienie rezerwacji jednocześnie (moduł 8), a proces idzie dalej, gdy oba się zakończą.</li>
 </ol>
 <p>Kompensacja nie zawsze jest prostym „cofnij”. Zwrot płatności to nowa operacja z własnym kosztem i czasem; odwołanie wysłanego e-maila jest niemożliwe, można tylko wysłać kolejny. Dlatego projektując sagę, ustawiaj kroki tak, by te najtrudniejsze do cofnięcia były na końcu.</p>
 <aside class="call prod"><div class="call-h"><span class="tag">Z życia projektu</span><b>Kolejność kroków jako decyzja biznesowa</b></div><p>W procesie sprzedaży ubezpieczeń przeniesiono „Wyślij polisę do klienta” z drugiego kroku na ostatni. Wcześniej każda późniejsza porażka wymagała wysłania klientowi anulowania. Po zmianie kompensacja sprowadziła się do operacji wewnętrznych, niewidocznych dla klienta.</p></aside>
@@ -74,3 +74,7 @@ quiz=[
 ("Co daje platforma, a czego musi dostarczyć worker?", ["Platforma: idempotencję; worker: replikację", "Platforma: że praca nie zginie; worker: że powtórzenie nie zaszkodzi", "Platforma: kompensację; worker: backpressure", "Nic, platforma zapewnia wszystko"], 1, "To dwie połowy niezawodności procesu."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm12_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

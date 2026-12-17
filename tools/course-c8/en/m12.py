@@ -46,7 +46,7 @@ lessons=[
 <li><strong>Reserve stock</strong>: compensation releases the reservation.</li>
 <li><strong>Charge the card</strong>: compensation refunds the payment.</li>
 <li><strong>Book a courier</strong>: if it fails, throw a BPMN error.</li>
-<li>The error handling throws compensation: Zeebe refunds the payment, then releases the reservation.</li>
+<li>The error handling throws compensation: Zeebe starts the refund and the release of the reservation at the same time (module 8), and the process continues once both have finished.</li>
 </ol>
 <p>Compensation is not always a simple "undo". A refund is a new operation with its own cost and time; recalling a sent e-mail is impossible, you can only send another one. So when designing a saga, arrange the steps so that the hardest to undo come last.</p>
 <aside class="call prod"><div class="call-h"><span class="tag">From a real project</span><b>The order of steps as a business decision</b></div><p>In an insurance sales process, "Send the policy to the customer" was moved from the second step to the last. Before that, every later failure required sending the customer a cancellation. After the change, compensation came down to internal operations that the customer never sees.</p></aside>
@@ -74,3 +74,7 @@ quiz=[
 ("What does the platform provide, and what must the worker provide?", ["Platform: idempotency; worker: replication", "Platform: that work will not be lost; worker: that a repeat does no harm", "Platform: compensation; worker: backpressure", "Nothing, the platform provides everything"], 1, "These are the two halves of a process's reliability."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm12_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
