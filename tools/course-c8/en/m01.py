@@ -94,3 +94,7 @@ quiz=[
 ("How long is each minor version of Camunda 8 maintained?", ["6 months", "12 months", "18 months", "36 months"], 2, "Versions come out every six months and each is maintained for 18 months, so three versions are supported at the same time."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm01_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

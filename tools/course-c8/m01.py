@@ -94,3 +94,7 @@ quiz=[
 ("Jak długo utrzymywana jest każda wersja minor Camundy 8?", ["6 miesięcy", "12 miesięcy", "18 miesięcy", "36 miesięcy"], 2, "Wersje wychodzą co pół roku i każda jest utrzymywana 18 miesięcy, więc wspierane są jednocześnie trzy wersje."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm01_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
