@@ -97,3 +97,7 @@ quiz=[
 ("Co zwraca items.price, gdy items to lista obiektów z polem price?", ["Cenę pierwszego elementu", "Listę cen wszystkich elementów", "Sumę cen", "null"], 1, "Ścieżka na liście zwraca listę wartości pola z każdego elementu."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm05_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

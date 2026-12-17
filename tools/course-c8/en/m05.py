@@ -97,3 +97,7 @@ quiz=[
 ("What does items.price return when items is a list of objects with a price field?", ["The price of the first element", "A list of the prices of all elements", "The sum of the prices", "null"], 1, "A path on a list returns a list of the field's values from each element."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm05_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
