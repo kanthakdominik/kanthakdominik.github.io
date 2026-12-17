@@ -67,7 +67,6 @@ src/content/docs/
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
                                 token-simulation, token-quiz, spot-the-error, model-checker, timer-tester,
                                 modeler
-  blog/                         index + posts
   pl/...                        Polish mirror of all of the above
 src/components/BpmnViewer.astro bpmn-js NavigatedViewer, used from .mdx pages
 public/diagrams/                .bpmn / .dmn files shown on pages (BPMN section: public/diagrams/bpmn/,
@@ -114,11 +113,11 @@ pages written from the angle of someone comparing them with Camunda. Plan: Claud
 "Plan sekcji „Inne silniki”"; workflow-as-code pages go in `engines/workflow-as-code/`, suites in
 `engines/low-code/`.
 
-### Blog
+### Blog (on hold)
 
-Posts go in `src/content/docs/blog/YYYY-MM-DD-slug.md` (and the PL counterpart under `pl/blog/`),
-with `sidebar.order` set so that newer posts come first. If the blog grows, consider the
-`starlight-blog` plugin (check compatibility with the installed Starlight version first).
+The blog was removed on 2026-12-17 (`/blog/` redirects to the home page). If it comes back, it
+should be a practitioner's journal (project stories, release commentary, opinions), not more
+reference content, and could use the `starlight-blog` plugin.
 
 ### Courses
 
@@ -235,7 +234,7 @@ samples shows "Your file: name" after a file is opened. One tool per page.
 
 ## Page design and layout
 
-These rules apply to **every section of the site** (BPMN, Camunda, engines, blog, playground),
+These rules apply to **every section of the site** (BPMN, Camunda, engines, courses, playground),
 not only to the BPMN chapters. Dominik's goal: pages must not read as one continuous block of
 text. Keep the writing in full sentences and in depth, but give each page structure and
 variety, while staying calm and restrained: no busy colours, no decorative charts, no

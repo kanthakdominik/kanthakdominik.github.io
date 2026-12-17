@@ -26,6 +26,9 @@ export default defineConfig({
 		'/pl/knowledge/camunda/camunda-8/connectors/': '/pl/knowledge/camunda/camunda-8/integrations/',
 		'/knowledge/camunda/camunda-8/job-workers/': '/knowledge/camunda/camunda-8/development/',
 		'/pl/knowledge/camunda/camunda-8/job-workers/': '/pl/knowledge/camunda/camunda-8/development/',
+		// Blog put on hold and removed (2026-12-17).
+		'/blog/': '/',
+		'/pl/blog/': '/pl/',
 	},
 	integrations: [
 		starlight({
@@ -314,11 +317,6 @@ export default defineConfig({
 					label: 'Playground',
 					translations: { pl: 'Playground' },
 					items: [{ autogenerate: { directory: 'playground' } }],
-				},
-				{
-					label: 'Blog',
-					translations: { pl: 'Blog' },
-					items: [{ autogenerate: { directory: 'blog' } }],
 				},
 			],
 		}),
