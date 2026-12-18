@@ -38,7 +38,7 @@ runtimeService.newMigration(plan)
 <p>Rules and limitations:</p>
 <ul>
 <li>You map the <strong>activities that hold tokens</strong> (wait states, active scopes). If the old version has a token in an activity with no mapping → the plan is invalid (validated at <code>build()</code>).</li>
-<li>Not every change can be migrated (e.g. moving an activity into another subprocess, changing its type to an incompatible one). The validator returns a report.</li>
+<li>Not every change can be migrated (e.g. changing the type to an incompatible one). The validator returns a report. Wrapping an activity in a new subprocess migrated without trouble in the lab (result below).</li>
 <li>Variables stay; new variables required by the new version have to be set (in newer versions the plan can set variables: <code>setVariables</code>).</li>
 <li>Cockpit EE has a migration wizard with a preview of the mapping.</li>
 </ul>
@@ -88,7 +88,7 @@ runtimeService.deleteProcessInstancesAsync(ids, query, reason, skipCustomListene
 <li>With mass incidents, consider <strong>suspending the job definition</strong> of that step so that no further incidents are generated.</li>
 <li>An annotation on the incident (since 7.15): who is dealing with it.</li>
 </ol>
-<aside class="call c8"><div class="call-h"><span class="tag">In Camunda 8</span><b>In Camunda 8</b></div><p>Operate offers incident retry, variable editing, instance modification (adding/cancelling/moving tokens), instance migration (since around 8.4, in the API and Operate) and batch operations. There is no suspension of instances or job definitions in the C7 sense, and no restart from history. Versioning works the same way: instances stay on their version.</p></aside>
+<aside class="call c8"><div class="call-h"><span class="tag">In Camunda 8</span><b>In Camunda 8</b></div><p>Operate offers incident retry, variable editing, instance modification (adding/cancelling/moving tokens), instance migration (since around 8.4, in the API and Operate) and batch operations. Since 8.10 an instance can be suspended and resumed (state SUSPENDED, also in batches), but there is no suspension of job definitions in the C7 sense and no restart from history. Versioning works the same way: instances stay on their version.</p></aside>
 """),
 ],
 quiz=[
@@ -99,3 +99,7 @@ quiz=[
 ("How does restarting an instance differ from modifying one?", ["It does not", "A restart creates new instances based on the history of completed/cancelled ones; a modification changes a running instance", "Restart only works in EE", "A modification creates a new instance ID"], 1, "A restart works on historical data and gives a new ID; a modification works in place."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm14_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

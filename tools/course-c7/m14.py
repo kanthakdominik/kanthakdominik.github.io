@@ -38,7 +38,7 @@ runtimeService.newMigration(plan)
 <p>Zasady i ograniczenia:</p>
 <ul>
 <li>Mapuje się <strong>aktywności, w których są tokeny</strong> (wait states, aktywne scope'y). Jeśli w starej wersji jest token w aktywności, która nie ma mapowania → plan jest niepoprawny (walidacja przy <code>build()</code>).</li>
-<li>Nie każdą zmianę da się zmigrować (np. przeniesienie aktywności do innego podprocesu, zmiana typu na niekompatybilny). Walidator zwraca raport.</li>
+<li>Nie każdą zmianę da się zmigrować (np. zmiana typu na niekompatybilny). Walidator zwraca raport. Dodanie nowego podprocesu wokół aktywności przeszło w laboratorium bez problemu (wynik niżej).</li>
 <li>Zmienne zostają; nowe zmienne wymagane przez nową wersję trzeba ustawić (od nowszych wersji plan może ustawić zmienne: <code>setVariables</code>).</li>
 <li>Cockpit EE ma kreator migracji z podglądem mapowania.</li>
 </ul>
@@ -88,7 +88,7 @@ runtimeService.deleteProcessInstancesAsync(ids, query, reason, skipCustomListene
 <li>Przy masowych incydentach rozważ <strong>zawieszenie job definition</strong> danego kroku, żeby nie generować kolejnych incydentów.</li>
 <li>Adnotacja przy incydencie (od 7.15) – kto się tym zajmuje.</li>
 </ol>
-<aside class="call c8"><div class="call-h"><span class="tag">W Camunda 8</span><b>W Camunda 8</b></div><p>Operate oferuje: retry incydentów, edycję zmiennych, modyfikację instancji (dodawanie/anulowanie/przenoszenie tokenów), migrację instancji (od ok. 8.4, w API i Operate), operacje wsadowe. Nie ma zawieszania instancji ani job definitions w sensie C7 i nie ma restartu z historii. Wersjonowanie działa tak samo: instancje zostają na swojej wersji.</p></aside>
+<aside class="call c8"><div class="call-h"><span class="tag">W Camunda 8</span><b>W Camunda 8</b></div><p>Operate oferuje: retry incydentów, edycję zmiennych, modyfikację instancji (dodawanie/anulowanie/przenoszenie tokenów), migrację instancji (od ok. 8.4, w API i Operate), operacje wsadowe. Od wersji 8.10 można wstrzymać i wznowić instancję (stan SUSPENDED, także wsadowo), ale nie ma zawieszania job definitions w sensie C7 ani restartu z historii. Wersjonowanie działa tak samo: instancje zostają na swojej wersji.</p></aside>
 """),
 ],
 quiz=[
@@ -101,3 +101,8 @@ quiz=[
 mins=[4, 4, 4, 4, 4],
 qmin=3,
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm14_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
+M['mins'] = [n + _X['extra'](_X['PL'][i]) for i, n in enumerate(M['mins'])]
