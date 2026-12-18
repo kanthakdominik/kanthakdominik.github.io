@@ -5,7 +5,7 @@ Usage: python3 apply_c7.py <repo-root>
 
 VIS = [(lesson, block, pl_html, en_html)]: block > 0 inserts the visual after that top-level block,
 block < 0 replaces block -block (for example an ASCII diagram in a <pre>) with the visual.
-The Polish file is the hand-written source of truth, so the script is idempotent: inserted
+The script is idempotent: inserted
 figures carry data-ins and are removed before inserting again; a replaced block becomes a figure
 with data-rep, which is one block like the <pre> it replaced, so positions stay the same.
 Run it after tools/course-c7/build_en.py (which regenerates the English file from en/mNN.py)

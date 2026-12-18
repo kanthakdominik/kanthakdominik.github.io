@@ -145,12 +145,13 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
   or docs. Practical exercises, if added later, go to a separate repo with runnable code and
   are linked from the course.
 - Current courses, both in English and Polish:
-  - Camunda 7 (20 modules), keys `c7course.en.v1` (EN) and `c7course.v1` (PL). The Polish file
-    `public/pl/courses/camunda-7/index.html` is hand-written and is the source of truth
-    for the shell (CSS + JS), lesson ids and reading times. The English file is generated: edit
-    `tools/course-c7/en/mNN.py` and `en/meta.py`, then run `python3 tools/course-c7/build_en.py .`
-    (`tools/course-c7/dump_pl.py . N` prints a Polish module in the same format). A content change in
-    the Polish file must be mirrored in `en/mNN.py`.
+  - Camunda 7 (20 modules), keys `c7course.en.v1` (EN) and `c7course.v1` (PL). Both files are generated
+    (since 2026-12-18): edit `tools/course-c7/mNN.py` (Polish, with `mins` = reading minutes per lesson and
+    `qmin`) and `tools/course-c7/en/mNN.py` (English) together, plus `meta.py` / `en/meta.py`, then run
+    `python3 tools/course-c7/build.py .` (Polish; the Polish file is also the shell, so its CSS and JS are kept),
+    `python3 tools/course-c7/build_en.py .` (English, takes lesson ids and reading times from the Polish file),
+    then `python3 tools/course-visuals/apply_c7.py .`. Additions from real runs go in `mNN_more.py`
+    (PL=[...], EN=[...], one entry per lesson), appended by a hook at the end of `mNN.py` / `en/mNN.py`.
   - Camunda 8 (26 modules, as of 8.10), keys `c8course.en.v1` (EN) and `c8course.v1` (PL). Both files
     are generated: edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English)
     together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
