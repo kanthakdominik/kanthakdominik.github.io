@@ -63,3 +63,7 @@ quiz=[
 ("Jaka jest droga powrotu po nieudanym upgradzie z migracją danych?", ["helm rollback", "Odtworzenie kopii zapasowej", "Restart brokerów", "Usunięcie partycji"], 1, "Downgrade danych nie jest wspierany."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm23_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

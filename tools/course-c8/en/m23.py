@@ -63,3 +63,7 @@ quiz=[
 ("What is the way back after a failed upgrade with data migration?", ["helm rollback", "Restoring a backup", "Restarting the brokers", "Deleting partitions"], 1, "Downgrading data is not supported."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm23_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
