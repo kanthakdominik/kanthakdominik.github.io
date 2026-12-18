@@ -183,3 +183,7 @@ quiz=[
 ("Why is a batch made of seed, execution and monitor jobs?", ["It is an EE licence requirement", "To split the operation into many small transactions run by the Job Executor and to track progress", "To run the operation synchronously", "To bypass authorizations"], 1, "The seed creates execution jobs in portions, each processes a few items, and the monitor detects the end. This way bulk operations do not block the database with one transaction."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm07_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
