@@ -237,3 +237,7 @@ quiz=[
 ("What happens with taskQuery()...singleResult() when 3 tasks match?", ["It returns the first", "It returns null", "It throws a ProcessEngineException", "It returns a random one"], 2, "singleResult() expects 0 or 1 results. With more it throws an exception, a common bug in code that \"always worked\" on test data."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm03_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
