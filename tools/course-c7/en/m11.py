@@ -134,3 +134,7 @@ quiz=[
 ("Where do you check which DMN rule fired for a specific instance?", ["In the application logs", "In the decision history (ACT_HI_DECINST and related tables), shown in Cockpit's decision view", "In ACT_RU_VARIABLE", "You cannot"], 1, "Historic decision instances store the inputs, matched rules and outputs of every evaluation."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm11_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
