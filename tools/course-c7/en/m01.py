@@ -201,3 +201,7 @@ quiz=[
 ("Why do the C7 webapps in a cluster behind a load balancer usually need sticky sessions?", ["Because Cockpit/Tasklist authentication is held in the HTTP session of a given instance", "Because the engine keeps process state in memory", "Because the REST API is stateful", "They do not: C7 uses JWT"], 0, "Process state is in the database, but the webapp login session is a classic HTTP session. Without sticky sessions (or a shared session) users are logged out at random."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm01_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
