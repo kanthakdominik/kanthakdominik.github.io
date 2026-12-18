@@ -91,3 +91,7 @@ quiz=[
 ("Where is the best place to run tests with a real model and an AI judge?", ["In every build", "In a separate, less frequent stage with a budget", "Only in production", "Nowhere"], 1, "They are costly and non-deterministic."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm20_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
