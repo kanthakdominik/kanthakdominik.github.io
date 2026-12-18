@@ -163,3 +163,7 @@ quiz=[
 ("In C8, how do you make sure that a message sent \"too early\" is not lost?", ["You cannot", "By publishing it with a timeToLive: the broker buffers the message until a subscription with that correlationKey appears", "By using correlateAll", "Through a signal"], 1, "The TTL on publish message is the built-in buffering that C7 lacked."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm10_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
