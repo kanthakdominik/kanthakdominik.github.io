@@ -16,11 +16,11 @@ lessons=[
 <li><strong>Delegates</strong>: <code>class</code> (a new instance per execution), <code>delegateExpression</code> (a bean, a singleton, stateless), <code>expression</code>, <code>external</code>.</li>
 <li><strong>Listeners</strong>: execution (start/end/take), task (create/assignment/update/complete/delete/timeout).</li>
 <li><strong>Variables</strong>: scope and propagation, <code>setVariableLocal</code>, input/output isolates the scope, transient variables.</li>
-<li><strong>Serialisation</strong>: JSON through Spin; Java serialisation off since 7.9; watch out for class changes and size; a ~4,000-character limit for strings.</li>
+<li><strong>Serialisation</strong>: JSON through Spin; Java serialisation off since 7.9 (the block applies to REST; the Java API still stores the JAVA format, module 5); watch out for class changes and size; a ~4,000-character limit for strings.</li>
 <li><strong>JUEL</strong> in the model (<code>${}</code>), with access to beans; DMN with FEEL (feel-scala since 7.13).</li>
 <li><strong>Correlation</strong>: <code>correlate()</code> = exactly one match; <strong>no buffering</strong>; the send/receive race; <code>correlateAll()</code> loses messages silently.</li>
 <li><strong>BpmnError</strong> = business, no rollback; an exception = technical, rollback/retry/incident; an uncaught BpmnError quietly ends the path.</li>
-<li><strong>Compensation</strong> undoes completed steps in reverse order: SAGA in BPMN; transaction subprocess + cancel only in C7.</li>
+<li><strong>Compensation</strong> undoes completed steps that have a handler in reverse order, one after another (in C8 in parallel): SAGA in BPMN; transaction subprocess + cancel only in C7.</li>
 <li><strong>Versioning</strong>: instances stay on their version; side-by-side vs <strong>migration</strong> (MigrationPlan); a new deployment removes the old version's timer start jobs.</li>
 <li><strong>Instance modification</strong> to move tokens; <strong>restart</strong> from history; <strong>suspension</strong>.</li>
 <li><strong>History</strong>: none/activity/audit/full (starter: full); <strong>TTL required since 7.20</strong>; removal-time-based cleanup in a time window.</li>
@@ -106,7 +106,7 @@ lessons=[
 </tr>
 <tr>
 <td><strong>Camunda Run</strong></td>
-<td>a ready-made distribution: engine + REST + webapps</td>
+<td>a ready-made distribution: engine + REST + webapps (its image left Docker Hub in 2026, module 16)</td>
 </tr>
 <tr>
 <td><strong>Spin</strong></td>
@@ -163,3 +163,7 @@ quiz=[
 ("Which migration tool rewrites Java code (delegates, API calls) for C8?", ["Data Migrator", "Diagram Converter", "OpenRewrite recipes (code conversion)", "Optimize"], 2, "The Diagram Converter deals with models, the Data Migrator with instance and history data, and OpenRewrite with code."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm20_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

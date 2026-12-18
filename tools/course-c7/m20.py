@@ -16,11 +16,11 @@ lessons=[
 <li><strong>Delegaty</strong>: <code>class</code> (nowa instancja co wykonanie), <code>delegateExpression</code> (bean – singleton, bez stanu), <code>expression</code>, <code>external</code>.</li>
 <li><strong>Listenery</strong>: execution (start/end/take), task (create/assignment/update/complete/delete/timeout).</li>
 <li><strong>Zmienne</strong>: scope i propagacja, <code>setVariableLocal</code>, input/output izoluje scope, transient variables.</li>
-<li><strong>Serializacja</strong>: JSON przez Spin; Java serialization wyłączona od 7.9; uwaga na zmiany klas i rozmiar; limit ~4000 znaków dla string.</li>
+<li><strong>Serializacja</strong>: JSON przez Spin; Java serialization wyłączona od 7.9 (blokada dotyczy REST, API Javy nadal zapisze format JAVA, moduł 5); uwaga na zmiany klas i rozmiar; limit ~4000 znaków dla string.</li>
 <li><strong>JUEL</strong> w modelu (<code>${}</code>), dostęp do beanów; DMN z FEEL (feel-scala od 7.13).</li>
 <li><strong>Korelacja</strong>: <code>correlate()</code> = dokładnie jedno dopasowanie; <strong>brak buforowania</strong>; wyścig send/receive; <code>correlateAll()</code> gubi po cichu.</li>
 <li><strong>BpmnError</strong> = biznes, bez rollbacku; wyjątek = technika, rollback/retry/incydent; niezłapany BpmnError cicho kończy ścieżkę.</li>
-<li><strong>Kompensacja</strong> cofa ukończone kroki w odwrotnej kolejności – SAGA w BPMN; transaction subprocess + cancel tylko w C7.</li>
+<li><strong>Kompensacja</strong> cofa ukończone kroki z handlerem w odwrotnej kolejności, jeden po drugim (w C8 równolegle) – SAGA w BPMN; transaction subprocess + cancel tylko w C7.</li>
 <li><strong>Wersjonowanie</strong>: instancje zostają na swojej wersji; side-by-side vs <strong>migracja</strong> (MigrationPlan); nowy deploy usuwa timer start joby starej wersji.</li>
 <li><strong>Modyfikacja instancji</strong> do przestawiania tokenów; <strong>restart</strong> z historii; <strong>suspension</strong>.</li>
 <li><strong>Historia</strong>: none/activity/audit/full (starter: full); <strong>TTL wymagany od 7.20</strong>; removal-time-based cleanup w oknie czasowym.</li>
@@ -106,7 +106,7 @@ lessons=[
 </tr>
 <tr>
 <td><strong>Camunda Run</strong></td>
-<td>gotowa dystrybucja silnika + REST + webappy</td>
+<td>gotowa dystrybucja silnika + REST + webappy (w 2026 obraz zniknął z Docker Hub, moduł 16)</td>
 </tr>
 <tr>
 <td><strong>Spin</strong></td>
@@ -165,3 +165,8 @@ quiz=[
 mins=[6, 4],
 qmin=12,
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm20_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
+M['mins'] = [n + _X['extra'](_X['PL'][i]) for i, n in enumerate(M['mins'])]
