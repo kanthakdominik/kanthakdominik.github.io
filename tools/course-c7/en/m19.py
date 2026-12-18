@@ -427,3 +427,7 @@ quiz=[
 ("Which C7 element has no counterpart in C8?", ["Compensation", "Inclusive gateway", "Transaction subprocess with a cancel event", "Execution listener"], 2, "Compensation, the inclusive join and listeners arrived in later C8 versions. The transaction subprocess and the cancel event are not supported."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm19_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
