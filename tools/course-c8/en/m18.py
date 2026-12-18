@@ -36,7 +36,7 @@ lessons=[
 <tbody>
 <tr><td><strong>Modification</strong></td><td>cancels the token on one element and activates another, or adds a token</td><td>skipped steps do not run; you have to set their variables yourself</td></tr>
 <tr><td><strong>Migration</strong></td><td>moves instances to another process version with an explicit element mapping</td><td>not every change can be migrated; unmapped instances stay behind and are reported</td></tr>
-<tr><td><strong>Suspension</strong> (8.10)</td><td>stops the instance; no element progresses until it is resumed</td><td>timers and messages from the suspension period are handled after resuming</td></tr>
+<tr><td><strong>Suspension</strong> (8.10)</td><td>stops the instance; no element progresses until it is resumed</td><td>overdue timers fire right after resuming; a message published during the suspension arrives only if its TTL outlasts the pause</td></tr>
 </tbody>
 </table>
 <p>Migration step by step:</p>
@@ -83,3 +83,7 @@ quiz=[
 ("What answers the question of who changed a variable in an instance?", ["Optimize", "The audit log (since 8.9)", "The worker logs", "Tasklist"], 1, "The audit log records user operations."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm18_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

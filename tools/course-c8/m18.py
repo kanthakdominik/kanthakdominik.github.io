@@ -36,7 +36,7 @@ lessons=[
 <tbody>
 <tr><td><strong>Modyfikacja</strong></td><td>anuluje token na jednym elemencie i aktywuje inny albo dodaje token</td><td>pominięte kroki się nie wykonują; ich zmienne trzeba ustawić ręcznie</td></tr>
 <tr><td><strong>Migracja</strong></td><td>przenosi instancje do innej wersji procesu z jawnym mapowaniem elementów</td><td>nie każdą zmianę da się zmigrować; niezmapowane instancje zostają i są raportowane</td></tr>
-<tr><td><strong>Wstrzymanie</strong> (8.10)</td><td>zatrzymuje instancję, żaden element nie postępuje, aż do wznowienia</td><td>timery i komunikaty z czasu wstrzymania są obsługiwane po wznowieniu</td></tr>
+<tr><td><strong>Wstrzymanie</strong> (8.10)</td><td>zatrzymuje instancję, żaden element nie postępuje, aż do wznowienia</td><td>zaległe timery odpalają tuż po wznowieniu; komunikat opublikowany w czasie wstrzymania dociera tylko wtedy, gdy ma TTL dłuższy niż przerwa</td></tr>
 </tbody>
 </table>
 <p>Migracja krok po kroku:</p>
@@ -83,3 +83,7 @@ quiz=[
 ("Co odpowiada na pytanie, kto zmienił zmienną w instancji?", ["Optimize", "Dziennik audytu (od 8.9)", "Logi workera", "Tasklist"], 1, "Dziennik audytu zapisuje operacje użytkowników."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm18_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
