@@ -156,3 +156,7 @@ quiz=[
 ("You are moving from 7.18 to 7.22. How do you update the schema?", ["You run only the 7.21_to_7.22 script", "You run all the scripts in order: 7.18→7.19, 7.19→7.20, 7.20→7.21, 7.21→7.22 (and read each version's update guide)", "schema-update=true is always enough", "You need a new database"], 1, "Minor scripts are incremental. The update guides describe behaviour changes, which can matter more than the SQL."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm15_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
