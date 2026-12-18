@@ -206,3 +206,7 @@ quiz=[
 ("What in C8 corresponds to the topic of C7 external tasks?", ["correlationKey", "The job type in zeebe:taskDefinition", "bpmnProcessId", "tenant"], 1, "A C8 worker subscribes to a job type, just as a C7 worker subscribed to a topic."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm08_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
