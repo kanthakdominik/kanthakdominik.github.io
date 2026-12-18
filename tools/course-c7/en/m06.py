@@ -111,3 +111,7 @@ quiz=[
 ("A @Transactional method catches a MismatchingMessageCorrelationException from runtimeService.correlateMessage and goes on to save an entity. What do you see?", ["The entity is saved correctly", "An UnexpectedRollbackException on commit: the transaction was marked rollback-only", "A deadlock", "The engine ignores the exception"], 1, "An exception from an engine command marks the Spring transaction as rollback-only. Catching it does not undo that mark."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm06_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
