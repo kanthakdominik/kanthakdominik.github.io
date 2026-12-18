@@ -104,3 +104,7 @@ quiz=[
 ("A cron timer 0 0 9 * * ? fires at 10:00 after the application moved into containers. Why?", ["A mistake in the cron", "The timer is computed in the JVM's time zone, and the container runs in UTC", "The Job Executor has an hour's delay", "The database is in another zone"], 1, "The engine uses the JVM's default zone. You have to set it explicitly or use dates with a zone."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm18_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
