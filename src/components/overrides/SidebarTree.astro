@@ -169,13 +169,14 @@ const overviewOf = (g: Extract<Entry, { type: 'group' }>): Link | undefined => {
 	/* Course card */
 	ul ul li.course-item {
 		border-inline-start-color: transparent;
-		padding-top: 0.4rem;
+		padding-top: 0.55rem;
 	}
 	a.course-link {
 		display: flex;
 		align-items: center;
-		gap: 0.55rem;
-		padding: 0.45rem 0.6rem;
+		gap: 0.65rem;
+		min-height: 3.25rem;
+		padding: 0.8rem 0.85rem;
 		border: 1px solid color-mix(in srgb, var(--fj-a) 60%, transparent);
 		border-radius: 0.4rem;
 		background: var(--fj-a-low);
