@@ -75,7 +75,6 @@ lessons=[
 <li>Jak przygotować aktualizację z 8.9 do 8.10 w organizacji, która używa API v1 Operate? (moduł 23)</li>
 </ol>
 <aside class="call c7"><div class="call-h"><span class="tag">W Camunda 7</span><b>Ostatnia ramka</b></div><p>Jeśli przyszedłeś z Camundy 7, największa zmiana nie dotyczy API, tylko myślenia: silnik jest osobnym, rozproszonym systemem, a kod rozmawia z nim przez sieć. Gdy to się utrwali, reszta różnic staje się konsekwencją, a nie listą do zapamiętania.</p></aside>
-<p>Dziękuję za przejście kursu. Działające przykłady kodu i aktualizacje materiału znajdziesz w sekcji Camunda na tej stronie.</p>
 """),
 ],
 quiz=[
@@ -87,3 +86,7 @@ quiz=[
 ("Jaka jest główna zmiana myślenia przy przejściu z C7 na C8?", ["Nowa notacja BPMN", "Silnik jest osobnym systemem rozproszonym, z którym kod rozmawia przez sieć", "Brak zadań użytkownika", "Brak DMN"], 1, "Z tego wynika większość różnic."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm26_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

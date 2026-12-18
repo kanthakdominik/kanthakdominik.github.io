@@ -75,7 +75,6 @@ lessons=[
 <li>How would you prepare an upgrade from 8.9 to 8.10 in an organisation that uses the Operate v1 API? (module 23)</li>
 </ol>
 <aside class="call c7"><div class="call-h"><span class="tag">In Camunda 7</span><b>The last frame</b></div><p>If you came from Camunda 7, the biggest change is not in the API but in the way of thinking: the engine is a separate, distributed system, and your code talks to it over the network. Once that sinks in, the rest of the differences become consequences rather than a list to memorise.</p></aside>
-<p>Thank you for completing the course. You will find working code examples and updates to the material in the Camunda section of this site.</p>
 """),
 ],
 quiz=[
@@ -87,3 +86,7 @@ quiz=[
 ("What is the main change of mindset when moving from C7 to C8?", ["A new BPMN notation", "The engine is a separate distributed system that your code talks to over the network", "No user tasks", "No DMN"], 1, "Most of the differences follow from this."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm26_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
