@@ -83,3 +83,7 @@ quiz=[
 ("What should the UI do after completing a task so it does not still show it in the list?", ["Query the search straight away", "Update the view locally based on the command result", "Reload the page", "Turn off secondary storage"], 1, "The command result is immediate; the search catches up a moment later."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm19_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
