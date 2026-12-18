@@ -152,6 +152,10 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     `python3 tools/course-c7/build_en.py .` (English, takes lesson ids and reading times from the Polish file),
     then `python3 tools/course-visuals/apply_c7.py .`. Additions from real runs go in `mNN_more.py`
     (PL=[...], EN=[...], one entry per lesson), appended by a hook at the end of `mNN.py` / `en/mNN.py`.
+    Shared constants (real program outputs) for a module live in `mNN_code.py` (from m13), loaded by `mNN_more.py`
+    with runpy. Expansion finished 2026-12-18: all 20 modules, card "ok. 18,5 h" / "about 18.5 h"; facts were
+    checked on Spring Boot 3.5 + camunda 7.24.0 with PostgreSQL. The official C7 Docker image is gone from Docker Hub
+    (2026), so lab examples use the engine from Maven Central.
   - Camunda 8 (26 modules, as of 8.10), keys `c8course.en.v1` (EN) and `c8course.v1` (PL). Both files
     are generated: edit `tools/course-c8/mNN.py` (Polish) and `tools/course-c8/en/mNN.py` (English)
     together, plus `meta.py`, then run `python3 tools/course-c8/build.py . pl` and `... . en`; the Polish
