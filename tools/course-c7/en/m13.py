@@ -119,3 +119,7 @@ quiz=[
 ("How does testing in C8 differ from C7?", ["C8 needs no tests", "C8 requires starting an engine (CPT / zeebe-process-test), whereas C7 is an in-memory library in JUnit", "C8 has camunda-bpm-assert", "There is no difference"], 1, "C7's architecture allowed very fast unit tests of processes. In C8 tests are closer to integration tests."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm13_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
