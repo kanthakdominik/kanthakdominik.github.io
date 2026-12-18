@@ -85,3 +85,7 @@ quiz=[
 ("What does production use of Self-Managed require?", ["Nothing", "An Enterprise licence", "A SaaS account", "Kubernetes 2.0"], 1, "Production requires a licence key."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm22_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
