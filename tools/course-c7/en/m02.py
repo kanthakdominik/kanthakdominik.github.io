@@ -204,3 +204,7 @@ quiz=[
 ("Which BPMN elements does C7 support but C8 does not?", ["Message boundary event", "Call activity", "Transaction subprocess with a cancel event", "Timer start event"], 2, "The transaction subprocess and the cancel end/boundary event exist in C7 and are not supported in C8. The other elements work in both versions."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm02_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
