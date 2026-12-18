@@ -256,3 +256,7 @@ quiz=[
 ("What is the closest counterpart of a JavaDelegate in C8?", ["An execution listener", "A connector template", "A job worker handling a given job type (outside the broker, without a shared transaction)", "A FEEL script"], 2, "C8 does not run user code inside the engine. A service task creates a job, which is handled by an external worker with at-least-once semantics."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm04_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
