@@ -79,3 +79,7 @@ quiz=[
 ("Operate pokazuje dane sprzed kilku minut, a silnik działa normalnie. Gdzie szukać?", ["W modelu BPMN", "W magazynie drugorzędnym i eksporcie", "W workerach", "W licencji"], 1, "Opóźnienie eksportu wpływa na widoki, nie na wykonanie."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm24_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

@@ -79,3 +79,7 @@ quiz=[
 ("Operate shows data from a few minutes ago, while the engine works normally. Where should you look?", ["In the BPMN model", "In secondary storage and the export", "In the workers", "In the licence"], 1, "Export lag affects the views, not the execution."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm24_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
