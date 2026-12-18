@@ -78,3 +78,7 @@ quiz=[
 ("Jak ograniczyć agenta, który kręci się w kółko?", ["Usunąć narzędzia", "Limitem wywołań modelu i timerem brzegowym", "Zwiększyć liczbę partycji", "Wyłączyć Operate"], 1, "To proste ograniczenie wysiłku i kosztu."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm17_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

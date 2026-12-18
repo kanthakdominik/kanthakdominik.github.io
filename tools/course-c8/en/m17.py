@@ -78,3 +78,7 @@ quiz=[
 ("How do you limit an agent that goes round in circles?", ["Remove its tools", "With a limit on model calls and a boundary timer", "Increase the number of partitions", "Turn off Operate"], 1, "This is a simple bound on effort and cost."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm17_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
