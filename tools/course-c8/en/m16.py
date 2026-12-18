@@ -77,3 +77,7 @@ quiz=[
 ("What is generated from an OpenAPI specification?", ["Java workers", "Element templates based on the REST connector", "BPMN models", "CPT tests"], 1, "Each API operation becomes a choice in the template."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm16_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

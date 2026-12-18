@@ -77,3 +77,7 @@ quiz=[
 ("Co generuje się ze specyfikacji OpenAPI?", ["Workery w Javie", "Szablony elementów oparte na konektorze REST", "Modele BPMN", "Testy CPT"], 1, "Każda operacja API staje się wyborem w szablonie."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm16_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
