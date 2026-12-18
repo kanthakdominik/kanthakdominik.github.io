@@ -25,7 +25,7 @@ spring.datasource:
   username: camunda
   password: ${DB_PASSWORD}
 </code></pre>
-<p>The Docker image: <strong><code>camunda/camunda-bpm-platform</code></strong> with tags <code>run-7.x.y</code>, <code>tomcat-7.x.y</code>, <code>wildfly-7.x.y</code> (and <code>run-latest</code>). Configured through the variables <code>DB_DRIVER</code>, <code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>WAIT_FOR</code>, or a mounted <code>production.yml</code>. EE images come from Camunda's private registry.</p>
+<p>The Docker image (historically; in 2026 the repository disappeared from Docker Hub, details below): <strong><code>camunda/camunda-bpm-platform</code></strong> with tags <code>run-7.x.y</code>, <code>tomcat-7.x.y</code>, <code>wildfly-7.x.y</code> (and <code>run-latest</code>). Configured through the variables <code>DB_DRIVER</code>, <code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>WAIT_FOR</code>, or a mounted <code>production.yml</code>. EE images come from Camunda's private registry.</p>
 <p>Run does not take your own Java delegates in the usual way: the logic is meant to live in <strong>external task workers</strong>, and engine extensions go in as JARs in <code>userlib</code>.</p>
 """),
 ("Shared engine: Tomcat and WildFly", r"""
@@ -165,3 +165,7 @@ quiz=[
 ("Why were Cockpit/Admin often exposed only on the internal network?", ["Because they do not work over HTTPS", "Because they are administrative tools with wide powers (instance modification, variables, users), so a smaller attack surface helps", "Because they require a licence", "Because they are slow"], 1, "The C7 webapps allow high-impact operations. Restricting network access is a standard layer of defence."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm16_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

@@ -25,7 +25,7 @@ spring.datasource:
   username: camunda
   password: ${DB_PASSWORD}
 </code></pre>
-<p>Obraz Docker: <strong><code>camunda/camunda-bpm-platform</code></strong> z tagami <code>run-7.x.y</code>, <code>tomcat-7.x.y</code>, <code>wildfly-7.x.y</code> (oraz <code>run-latest</code>). Konfiguracja przez zmienne <code>DB_DRIVER</code>, <code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>WAIT_FOR</code>, lub zamontowany <code>production.yml</code>. Obrazy EE – z prywatnego registry Camundy.</p>
+<p>Obraz Docker (historycznie; w 2026 roku repozytorium zniknęło z Docker Hub, szczegóły niżej): <strong><code>camunda/camunda-bpm-platform</code></strong> z tagami <code>run-7.x.y</code>, <code>tomcat-7.x.y</code>, <code>wildfly-7.x.y</code> (oraz <code>run-latest</code>). Konfiguracja przez zmienne <code>DB_DRIVER</code>, <code>DB_URL</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code>, <code>WAIT_FOR</code>, lub zamontowany <code>production.yml</code>. Obrazy EE – z prywatnego registry Camundy.</p>
 <p>Run nie przyjmuje własnych delegatów Java w zwykły sposób – logika ma być w <strong>external task workerach</strong>, a rozszerzenia silnika jako JAR w <code>userlib</code>.</p>
 """),
 ("Shared engine: Tomcat i WildFly", r"""
@@ -161,3 +161,8 @@ quiz=[
 mins=[5, 4, 4, 4, 4],
 qmin=3,
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm16_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
+M['mins'] = [n + _X['extra'](_X['PL'][i]) for i, n in enumerate(M['mins'])]
