@@ -108,3 +108,7 @@ quiz=[
 ("Which C7 deployment model gives each team autonomy and a shared transaction with the service's data?", ["A central engine + external tasks", "An embedded engine in the service that owns the process", "A shared engine on WildFly", "Camunda Run"], 1, "An embedded engine in the service gives autonomy and transactionality, at the cost of many engines to maintain."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm17_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
