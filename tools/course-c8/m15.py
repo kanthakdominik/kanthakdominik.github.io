@@ -22,7 +22,7 @@ lessons=[
 <li><strong>Wynik wraca przez mapowania.</strong> Wyrażenie wyniku wybiera części odpowiedzi, a wyrażenie błędu potrafi zamienić odpowiedź w błąd BPMN.</li>
 </ol>
 <pre><code class="language-text">Result expression:  = { customerId: response.body.id, tier: response.body.tier }
-Error expression:   = if response.status = 404 then bpmnError("NOT_FOUND", "Brak klienta") else null
+Error expression:   = if error.code = "404" then bpmnError("NOT_FOUND", "Brak klienta") else null
 </code></pre>
 <p>Wyrażenie błędu to sposób na rozróżnienie wyniku biznesowego od awarii technicznej bez kodu: 404 „brak klienta” idzie ścieżką w modelu, a 503 „usługa niedostępna” jest zwykłym niepowodzeniem z ponowieniami.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Uwaga</span><b>Cała odpowiedź w zmiennej</b></div><p>Zmienna wyniku bez wyrażenia wyniku zapisuje całą odpowiedź, z nagłówkami i całym ciałem, w procesie. Przy dużych odpowiedziach to szybka droga do ciężkich instancji. Wybieraj z odpowiedzi tylko to, czego proces potrzebuje.</p></aside>
@@ -79,3 +79,7 @@ quiz=[
 ("Kiedy lepiej napisać własnego workera niż użyć konektora?", ["Przy prostym wywołaniu REST", "Przy logice domenowej i zapisie w bazie usługi", "Przy wysyłce na Slacka", "Nigdy"], 1, "Logika domenowa zasługuje na kod z testami jednostkowymi."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm15_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

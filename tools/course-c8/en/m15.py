@@ -22,7 +22,7 @@ lessons=[
 <li><strong>The result comes back through mappings.</strong> The result expression picks parts of the response, and the error expression can turn a response into a BPMN error.</li>
 </ol>
 <pre><code class="language-text">Result expression:  = { customerId: response.body.id, tier: response.body.tier }
-Error expression:   = if response.status = 404 then bpmnError("NOT_FOUND", "No such customer") else null
+Error expression:   = if error.code = "404" then bpmnError("NOT_FOUND", "No such customer") else null
 </code></pre>
 <p>The error expression is a way to tell a business outcome from a technical failure without code: 404 "no such customer" follows a path in the model, while 503 "service unavailable" is an ordinary failure with retries.</p>
 <aside class="call warn"><div class="call-h"><span class="tag">Watch out</span><b>The whole response in a variable</b></div><p>A result variable without a result expression stores the whole response, with headers and the full body, in the process. With large responses that is a quick way to heavy instances. Pick from the response only what the process needs.</p></aside>
@@ -79,3 +79,7 @@ quiz=[
 ("When is it better to write your own worker than to use a connector?", ["For a simple REST call", "For domain logic and writes to the service's database", "For posting to Slack", "Never"], 1, "Domain logic deserves code with unit tests."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm15_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
