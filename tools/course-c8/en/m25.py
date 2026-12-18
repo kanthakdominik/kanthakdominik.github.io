@@ -84,3 +84,7 @@ quiz=[
 ("When is draining C7 a good choice?", ["When processes take months", "When processes finish quickly", "Never", "Only in SaaS"], 1, "Short processes can finish in C7 while new ones start in C8."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm25_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]

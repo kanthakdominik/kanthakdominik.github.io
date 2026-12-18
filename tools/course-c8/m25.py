@@ -84,3 +84,7 @@ quiz=[
 ("Kiedy wygaszanie C7 jest dobrym wyborem?", ["Gdy procesy trwają miesiącami", "Gdy procesy kończą się szybko", "Nigdy", "Tylko w SaaS"], 1, "Krótkie procesy można dokończyć w C7, a nowe uruchamiać w C8."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm25_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]
