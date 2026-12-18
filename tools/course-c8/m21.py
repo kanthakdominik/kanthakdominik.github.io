@@ -92,3 +92,7 @@ quiz=[
 ("Jak bezpiecznie użyć klucza API w konektorze?", ["Wpisać go w model", "Odwołać się do sekretu", "Przekazać jako zmienną procesu", "Zapisać w opisie zadania"], 1, "Sekret podstawia runtime konektorów, poza modelem i zmiennymi."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'm21_more.py'))
+M['lessons'] = [(t, h + _X['PL'][i]) for i, (t, h) in enumerate(M['lessons'])]

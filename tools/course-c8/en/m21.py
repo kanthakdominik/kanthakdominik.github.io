@@ -92,3 +92,7 @@ quiz=[
 ("How do you safely use an API key in a connector?", ["Write it into the model", "Refer to a secret", "Pass it as a process variable", "Put it in the task description"], 1, "The connectors runtime substitutes the secret outside the model and the variables."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm21_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
