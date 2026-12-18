@@ -139,3 +139,7 @@ quiz=[
 ("With historyLevel=full, where does every subsequent change of a variable's value go?", ["ACT_RU_VARIABLE", "ACT_HI_VARINST", "ACT_HI_DETAIL", "ACT_GE_PROPERTY"], 2, "ACT_HI_VARINST holds the current/latest state of the variable (from audit), and ACT_HI_DETAIL holds every update (full). This is a common cause of database growth."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm05_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
