@@ -187,3 +187,7 @@ quiz=[
 ("Why is it better to send things outside from an eventing bridge listener after the commit?", ["Because DelegateExecution is slow", "Because the listener runs in the engine's transaction, so a sent event could describe state that will be rolled back", "Because Spring requires it", "It makes no difference"], 1, "A synchronous listener in the transaction can publish information about a step that is about to be rolled back. AFTER_COMMIT prevents that."),
 ],
 )
+
+import os as _os, runpy as _runpy
+_X = _runpy.run_path(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'm12_more.py'))
+M['lessons'] = [(t, h + _X['EN'][i]) for i, (t, h) in enumerate(M['lessons'])]
