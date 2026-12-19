@@ -21,7 +21,7 @@ lessons=[
 </table>
 <p>W praktyce oznacza to dwie różne strategie. Użytkownik Operatona dostaje poprawki bezpieczeństwa za darmo, ale tylko w najnowszej linii, więc musi nadążać za nią i co kilka miesięcy przechodzić na kolejną wersję minor, czasem razem z nowym Spring Bootem (2.0 przyniosło Spring Boota 4). Użytkownik CIB seven bez umowy dostaje nowe wersje dwa razy w roku i między nimi nie ma poprawek. Długie wsparcie starszych linii istnieje, ale za danymi logowania do repozytorium Community+ albo Enterprise, których warunków publiczna dokumentacja nie opisuje.</p>
 """ + code('text', C['TAGS']) + r"""
-<p>Ta sama różnica widać w obrazach w Docker Hub: Operaton ma znacznik dla każdej poprawki i każdej wersji Javy, CIB seven tylko dla wydań głównych. Przy planowaniu warto zapisać w dokumentacji systemu, która ścieżka obowiązuje: albo regularne przejścia na nowe wersje minor, albo umowa, która daje poprawki dla linii, na której system stoi.</p>
+<p>Tę samą różnicę widać w obrazach w Docker Hub: Operaton ma znacznik dla każdej poprawki i każdej wersji Javy, CIB seven tylko dla wydań głównych. Przy planowaniu warto zapisać w dokumentacji systemu, która ścieżka obowiązuje: albo regularne przejścia na nowe wersje minor, albo umowa, która daje poprawki dla linii, na której system stoi.</p>
 """ + frame('warn', 'Uwaga', 'Ta sama sytuacja co przy Camundzie 7', r"""<p>Ostatnie lata Camundy 7 Community wyglądały podobnie do modelu CIB seven: wydania minor dla wszystkich, poprawki tylko w wersji Enterprise (moduł 1 kursu C7). Kto migruje z Camundy, bo skończyły się poprawki, powinien świadomie wybrać, czy chce znów tego samego układu.</p>""") + r"""
 """),
 ("Aktualizacja poprawkowa w praktyce", r"""
