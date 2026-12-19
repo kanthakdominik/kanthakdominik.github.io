@@ -11,6 +11,7 @@ import AtAGlance from '../../../../../../components/AtAGlance.astro';
 import Compare from '../../../../../../components/Compare.astro';
 import Rule from '../../../../../../components/Rule.astro';
 import Timeline from '../../../../../../components/Timeline.astro';
+import CourseLink from '../../../../../../components/CourseLink.astro';
 
 "Camunda 7 is end of life" is often understood as "Camunda 7 stops working", which is not what happens. The software keeps running, and enterprise customers keep receiving patches for years. What ends is development: there will be no new features and, for the Community Edition, no more fixes. Every organisation running Camunda 7 therefore has a decision to make, but not an emergency. This chapter lays out the dates, the paths and a way to choose between them; the [migration chapter](/knowledge/camunda/migration/) then describes the move to Camunda 8 in detail.
 
@@ -64,6 +65,10 @@ Forks are a reasonable choice for systems that are valuable as they are and need
     <p>The system moves to a fork to stay patched while a Camunda 8 migration is prepared without time pressure. This works when the migration is large and the enterprise licence is not an option, and it separates the urgent problem from the strategic one.</p>
   </div>
 </Compare>
+
+<CourseLink course="camunda-7-forks" name="Camunda 7 → Operaton / CIB seven" modules={13} lessons={66}>
+A step-by-step migration of a running Camunda 7.24 application to Operaton or CIB seven, with OpenRewrite recipes, database scripts, running instances, tests and a tested rollback plan, all checked on both forks.
+</CourseLink>
 
 ## How to decide
 

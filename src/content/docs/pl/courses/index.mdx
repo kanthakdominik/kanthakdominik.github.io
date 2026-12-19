@@ -1,6 +1,6 @@
 ---
 title: "Kursy"
-description: "Kursy Camundy 8, Camundy 7, Flowable, Temporala i jBPM do nauki we własnym tempie, z postępem zapisywanym w przeglądarce."
+description: "Kursy Camundy 8, Camundy 7, migracji na fork Camundy 7, Flowable, Temporala i jBPM do nauki we własnym tempie, z postępem zapisywanym w przeglądarce."
 sidebar:
   order: 0
   label: "Kursy"
@@ -21,6 +21,8 @@ Wszystkie kursy istnieją po polsku i po angielsku, z tą samą treścią. Link 
 ## Który kurs wybrać
 
 Jeśli zaczynasz nowy projekt albo Twoja organizacja zdecydowała się odejść od Camundy 7, wybierz kurs Camundy 8: opisuje platformę według stanu na wersję 8.10 i kończy się modułem o migracji z Camundy 7. Jeśli dziś utrzymujesz systemy na Camundzie 7, wybierz kurs Camundy 7: wchodzi głęboko w silnik, jego transakcje i utrzymanie, a na końcu systematycznie porównuje go z Camundą 8, więc przygotowuje też grunt pod późniejszą migrację. Oba kursy zostały w grudniu 2026 rozbudowane o przykłady, których wyniki pochodzą z prawdziwych uruchomień: kurs Camundy 8 na klastrze 8.10 w kontenerze, kurs Camundy 7 na silniku 7.24 w aplikacji Spring Boot z PostgreSQL, łącznie z testami, migracją instancji i odtworzonymi awariami z projektów. Oba kursy Camundy się uzupełniają, a materiał referencyjny do nich znajdziesz w [sekcji Camunda](/pl/knowledge/camunda/) bazy wiedzy.
+
+Kurs „Camunda 7 → Operaton / CIB seven” jest dla zespołów, które chcą zostać przy silniku Camundy 7, ale potrzebują poprawek po końcu jego wsparcia. Prowadzi działającą aplikację z Camundy 7.24 na Operaton 2.2 albo CIB seven 3.0: od wyboru forka, przez recepty OpenRewrite, bazę danych i trwające instancje, po testy, utrzymanie i cały dzień przełączenia z planem wycofania. Ma 13 modułów, a każdy krok był sprawdzony na tej samej aplikacji i bazie PostgreSQL na obu forkach, łącznie z miejscami, w których zachowują się inaczej.
 
 Kurs Flowable jest dla osób, które pracują z silnikiem Flowable Open Source albo rozważają go jako alternatywę dla Camundy, na przykład przy odchodzeniu od Camundy 7 Community Edition. Opisuje wersję 8.0, kładzie nacisk na to, czym Flowable różni się od Camundy, czyli na CMMN, Event Registry i silnik aplikacji, a przykłady uruchamia w Dockerze i Spring Boot.
 

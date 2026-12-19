@@ -107,7 +107,7 @@ page can be built from them:
 8. Compared with Camunda / Porównanie z Camundą
 
 Where a course exists for the engine (or its family), the page links it with `CourseLink`
-(Dominik 2026-12-16): Flowable, Temporal, Camunda 7 on the forks page, jBPM.
+(Dominik 2026-12-16): Flowable, Temporal, Camunda 7 and the fork migration course on the forks page, jBPM.
 Architecture figures use `ArchDiagram` with boxes passed from the page. Low-code suites get shorter
 pages written from the angle of someone comparing them with Camunda. Plan: Claude Doc
 "Plan sekcji „Inne silniki”"; workflow-as-code pages go in `engines/workflow-as-code/`, suites in
@@ -174,6 +174,13 @@ Courses are self-contained, single-file HTML apps (lessons, quizzes, progress in
     keys `jbcourse.en.v1` (EN) and `jbcourse.v1` (PL). Same mechanism as Temporal: `tools/course-jbpm/mNN.py`
     (+ `en/mNN.py`, shared code in `mNN_code.py`), visuals in `tools/course-visuals/jbpm/mNN.py`. Frames comparing with
     Camunda and Flowable use `class="call c7"` ("W Camundzie" / "In Camunda"). Keep the lesson count on the card in step with the build output.
+  - Camunda 7 → Operaton / CIB seven (13 modules, 66 lessons, migration of a running Camunda 7.24 application to
+    Operaton 2.2.3 or CIB seven 3.0.0; finished 2026-12-19), keys `fkcourse.en.v1` (EN) and `fkcourse.v1` (PL), served at
+    `/courses/camunda-7-forks/`. Same mechanism as Temporal: `tools/course-forks/mNN.py` (+ `en/mNN.py`, real program
+    outputs in `mNN_code.py`), `python3 tools/course-forks/build.py . pl` and `... . en`, visuals in
+    `tools/course-visuals/forks/mNN.py`. Frames where the forks behave differently use `class="call c7"` with the tag
+    "Operaton" / "CIB seven". Every fact was checked on Spring Boot apps and the Run distributions of both forks with PostgreSQL.
+    Linked with `CourseLink` from `knowledge/engines/camunda-7-forks` and `knowledge/camunda/camunda-7/after-eol`.
   - After any of these builds, run `python3 scripts/course-chrome.py` again.
 - Visuals in lessons (Dominik 2026-12-09: only where they help understand something complex, not in
   every lesson): helpers in `tools/course-visuals/vis.py` (terminal, container list, app window,

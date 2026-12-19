@@ -1,6 +1,6 @@
 ---
 title: "Courses"
-description: "Self-paced courses on Camunda 8, Camunda 7, Flowable, Temporal and jBPM, with progress saved in your browser."
+description: "Self-paced courses on Camunda 8, Camunda 7, moving to a Camunda 7 fork, Flowable, Temporal and jBPM, with progress saved in your browser."
 sidebar:
   order: 0
   label: "Courses"
@@ -21,6 +21,8 @@ All courses exist in English and in Polish with the same content. The language l
 ## Which course to choose
 
 If you are starting a new project, or your organisation has decided to move off Camunda 7, take the Camunda 8 course: it describes the platform as of version 8.10 and ends with a module on migrating from Camunda 7. If you maintain Camunda 7 systems today, take the Camunda 7 course: it goes deep into the engine, its transactions and its operation, and finishes with a systematic comparison with Camunda 8, so it also prepares the ground for a later migration. Both were expanded in December 2026 with examples whose output comes from real runs: the Camunda 8 course on an 8.10 cluster in a container, the Camunda 7 course on the 7.24 engine in a Spring Boot application with PostgreSQL, including tests, instance migration and failures from real projects reproduced in the lab. The two Camunda courses complement each other, and the reference material behind both of them is in the [Camunda section](/knowledge/camunda/) of the knowledge base.
+
+The "Camunda 7 → Operaton / CIB seven" course is for teams who want to stay on the Camunda 7 engine but need fixes after its support ends. It takes a running application from Camunda 7.24 to Operaton 2.2 or CIB seven 3.0: from choosing the fork, through OpenRewrite recipes, the database and running instances, to testing, maintenance and the whole switch day with a rollback plan. It has 13 modules, and every step was checked on the same application and PostgreSQL database on both forks, including the places where they behave differently.
 
 The Flowable course is for people who work with the Flowable Open Source engine or are considering it as an alternative to Camunda, for example when leaving Camunda 7 Community Edition. It describes version 8.0, focuses on what sets Flowable apart from Camunda, namely CMMN, the Event Registry and the app engine, and runs its examples in Docker and Spring Boot.
 

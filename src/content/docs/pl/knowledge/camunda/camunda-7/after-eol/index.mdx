@@ -11,6 +11,7 @@ import AtAGlance from '../../../../../../../components/AtAGlance.astro';
 import Compare from '../../../../../../../components/Compare.astro';
 import Rule from '../../../../../../../components/Rule.astro';
 import Timeline from '../../../../../../../components/Timeline.astro';
+import CourseLink from '../../../../../../../components/CourseLink.astro';
 
 „Koniec życia Camundy 7” bywa rozumiany jako „Camunda 7 przestaje działać”, a tak się nie dzieje. Oprogramowanie działa dalej, a klienci Enterprise jeszcze latami dostają poprawki. Kończy się rozwój: nie będzie nowych funkcji, a w przypadku edycji Community także poprawek. Każda organizacja używająca Camundy 7 ma więc decyzję do podjęcia, ale nie sytuację awaryjną. Ten rozdział przedstawia daty, ścieżki i sposób wyboru między nimi; [rozdział o migracji](/pl/knowledge/camunda/migration/) szczegółowo opisuje przejście na Camundę 8.
 
@@ -64,6 +65,10 @@ Forki to rozsądny wybór dla systemów, które są wartościowe w obecnej posta
     <p>System przechodzi na fork, żeby dostawać poprawki, podczas gdy migracja do Camundy 8 jest przygotowywana bez presji czasu. Działa to, gdy migracja jest duża, a licencja Enterprise nie wchodzi w grę, i oddziela pilny problem od strategicznego.</p>
   </div>
 </Compare>
+
+<CourseLink course="camunda-7-forks" name="Camunda 7 → Operaton / CIB seven" modules={13} lessons={66}>
+Migracja działającej aplikacji z Camundy 7.24 na Operaton albo CIB seven krok po kroku: recepty OpenRewrite, skrypty bazy, trwające instancje, testy i sprawdzony plan wycofania, wszystko na obu forkach.
+</CourseLink>
 
 ## Jak podjąć decyzję
 
