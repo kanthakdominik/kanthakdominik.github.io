@@ -1,0 +1,20 @@
+---
+title: "Knowledge base"
+description: "Everything about process automation on this site, grouped by topic: BPMN as a standard, Camunda 7 and 8, and other process engines."
+sidebar:
+  order: 0
+---
+
+import ElementCards from '../../../components/ElementCards.astro';
+
+The knowledge base is the reference part of this site. It is written to be read page by page when you need an answer, rather than from start to finish, and every page links to the related ones. It has three parts, which build on each other: the notation, the product I work with every day, and the other engines that a team choosing a platform usually looks at.
+
+<ElementCards items={[
+  { href: '/knowledge/bpmn/', symbol: 'gateway-exclusive', title: 'BPMN', text: 'BPMN 2.0 as a vendor-neutral standard: elements, execution semantics, patterns, good practices and anti-patterns, in twelve chapters with a glossary.' },
+  { href: '/knowledge/camunda/', symbol: 'task-service', title: 'Camunda', text: 'Camunda 7 and Camunda 8 in practice: architecture, development, operations, DMN and FEEL, and migration from 7 to 8.' },
+  { href: '/knowledge/engines/', symbol: 'subprocess', title: 'Other engines', text: 'Flowable, Temporal, jBPM and a dozen other engines and suites, each described with the same headings and compared with Camunda.' },
+]} />
+
+If you are new to process automation, start with the BPMN section, because the other two assume that you can read a diagram. If you already model processes and want to know how an engine executes them, go straight to the Camunda section. The engines section is most useful when you are choosing a platform or moving from one to another.
+
+Two other modules complement the knowledge base. The [courses](/courses/) teach one engine at a time in an ordered sequence of lessons with quizzes, and the [playground](/playground/) lets you open, simulate and check your own models in the browser.

@@ -83,7 +83,7 @@ lessons=[
 <p>Flowable jest dobrym wyborem, gdy:</p>
 <ul>
 <li><strong>Proces jest częścią aplikacji w Javie.</strong> Silnik osadzony w Spring Boot daje wspólną transakcję z kodem biznesowym, proste testy i brak dodatkowej infrastruktury poza bazą danych.</li>
-<li><strong>Praca ma charakter spraw.</strong> Obsługa reklamacji, wniosków czy dochodzeń, w których człowiek decyduje, co zrobić dalej, dobrze pasuje do CMMN, a Flowable ma jeden z najdojrzałych silników CMMN w open source.</li>
+<li><strong>Praca ma charakter spraw.</strong> Obsługa reklamacji, wniosków czy dochodzeń, w których człowiek decyduje, co zrobić dalej, dobrze pasuje do CMMN, a Flowable ma jeden z najdojrzalszych silników CMMN w open source.</li>
 <li><strong>Procesy mają reagować na zdarzenia z Kafki albo kolejek.</strong> Event Registry pozwala startować i korelować instancje na podstawie wiadomości bez pisania własnego konsumenta.</li>
 <li><strong>Licencja ma znaczenie.</strong> Apache 2.0 pozwala używać silnika na produkcji bez opłat i bez ograniczeń, także w produktach sprzedawanych dalej.</li>
 <li><strong>Organizacja odchodzi od Camundy 7 Community Edition</strong> i chce zostać przy podobnej architekturze. Wtedy Flowable jest jedną z opcji obok forków Camundy 7, a jego przewagą jest dłuższa historia samodzielnego rozwoju.</li>

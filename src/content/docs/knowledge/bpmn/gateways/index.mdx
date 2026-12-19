@@ -18,7 +18,7 @@ A gateway is not work. It takes no time, nobody performs it and it has no result
 
 This distinction has a practical consequence that is worth taking seriously. If a decision has to be made, for example whether a loan application is creditworthy, the decision is made by an activity: a person assesses the application, a service calculates a score, or a business rule task evaluates a DMN table. The gateway after that activity only reads the result and routes the process. A diagram in which the gateway itself is called "Assess creditworthiness" hides real work inside an element that, by definition, does none. Nobody can be assigned to it, nothing about it can be measured, and an engine cannot run it. The correct form is an activity "Assess creditworthiness" followed by a gateway "Creditworthy?".
 
-<Rule source="Chapter 11, good practices" href="/knowledge/bpmn/good-practices/">
+<Rule source="Chapter 11, good practices" href="/knowledge/bpmn/good-practices/naming/">
 A gateway routes, it does not decide. The decision is made by the activity before it, and the gateway only reads the result.
 </Rule>
 

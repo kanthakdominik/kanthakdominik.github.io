@@ -95,6 +95,8 @@ ui = [
     ('Od nowa', 'Start over'),
     ('<small>Moduł ${h.it.m.n}', '<small>Module ${h.it.m.n}'),
     ('Brak wyników dla „${esc(q)}”', 'No results for “${esc(q)}”'),
+    ('"Dobrze.":"Nie tym razem."', '"Correct.":"Not this time."'),
+    ('Zaliczenie: wszystkie odpowiedzi i co najmniej 70% poprawnych.', 'To pass: answer every question and get at least 70% right.'),
     ('Nie udało się wczytać treści kursu (${esc(e.message)}). Odśwież stronę.',
      'Could not load the course content (${esc(e.message)}). Reload the page.'),
 ]
@@ -103,7 +105,7 @@ for a, b in ui:
         sys.exit('missing in the Polish file: ' + a)
     out = out.replace(a, b)
 rest = re.sub(DATA_RE, '', out, flags=re.S)
-left = [w for w in ('Moduł', 'Lekcja', 'lekcji', 'zostało', 'Zacznij', 'Kurs ') if w in rest]
+left = [w for w in ('Moduł', 'Lekcja', 'lekcji', 'zostało', 'Zacznij', 'Kurs ', 'Dobrze', 'Zaliczenie') if w in rest]
 if left:
     sys.exit('Polish interface strings left: ' + ', '.join(left))
 

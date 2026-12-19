@@ -106,7 +106,7 @@ Szablony mają wersje. Gdy szablon się zmienia, modele używające starszej wer
 
 ## Linting
 
-Oba modelery sprawdzają modele podczas rysowania, korzystając z reguł zbudowanych na [bpmnlint](https://github.com/bpmn-io/bpmnlint). Część reguł zgłasza rzeczy, które nie przejdą wdrożenia, na przykład service task bez typu joba. Inne zgłaszają rzeczy poprawne, ale zwykle błędne, na przykład bramkę wykluczającą bez przepływu domyślnego albo element bez etykiety. W Desktop Modelerze zespół może dodać własne reguły przez wtyczkę, a te same reguły mogą działać w pipelinie budowania, więc model łamiący konwencję zespołu nie przejdzie builda, zamiast trafić na przegląd. Najpierw warto dodać reguły, które zapisują [dobre praktyki](/pl/knowledge/bpmn/good-practices/) z sekcji BPMN: elementy z etykietami, jawne bramki i przepływ domyślny przy każdej bramce wykluczającej.
+Oba modelery sprawdzają modele podczas rysowania, korzystając z reguł zbudowanych na [bpmnlint](https://github.com/bpmn-io/bpmnlint). Część reguł zgłasza rzeczy, które nie przejdą wdrożenia, na przykład service task bez typu joba. Inne zgłaszają rzeczy poprawne, ale zwykle błędne, na przykład bramkę wykluczającą bez przepływu domyślnego albo element bez etykiety. W Desktop Modelerze zespół może dodać własne reguły przez wtyczkę, a te same reguły mogą działać w pipelinie budowania, więc model łamiący konwencję zespołu nie przejdzie builda, zamiast trafić na przegląd. Najpierw warto dodać reguły, które zapisują [dobre praktyki](/pl/knowledge/bpmn/good-practices/naming/) z sekcji BPMN: elementy z etykietami, jawne bramki i przepływ domyślny przy każdej bramce wykluczającej.
 
 ## Źródła
 

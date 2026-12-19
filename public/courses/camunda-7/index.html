@@ -367,8 +367,8 @@ function quiz(it,i){
   <div class="score"><span><b>${r.ok}/${r.all}</b> correct · answered ${r.n}/${r.all}${r.n===r.all?(r.ok/r.all>=.7?" · passed":" · review needed (pass mark 70%)"):""}</span><button class="ghost" id="qreset">Start over</button></div>`;
   m.quiz.forEach((q,qi)=>{const ans=a[qi];h+=`<div class="q" data-q="${qi}"><h3><span>${qi+1}.</span>${esc(q.q)}</h3>`;
     q.o.forEach((o,oi)=>{let cls="opt";if(ans!=null){if(oi===q.c)cls+=" right";else if(oi===ans)cls+=" wrong"}h+=`<button class="${cls}" data-o="${oi}"${ans!=null?" disabled":""}>${esc(o)}</button>`});
-    if(ans!=null)h+=`<p class="ex"><b style="color:${ans===q.c?"var(--ok)":"var(--bad)"}">${ans===q.c?"Dobrze.":"Nie tym razem."}</b>${esc(q.e)}</p>`;h+=`</div>`});
-  h+=`<div class="foot"><span style="color:var(--mute);font-size:14px">Zaliczenie: wszystkie odpowiedzi i co najmniej 70% poprawnych.</span>${navBtns(i)}</div></article>`;
+    if(ans!=null)h+=`<p class="ex"><b style="color:${ans===q.c?"var(--ok)":"var(--bad)"}">${ans===q.c?"Correct.":"Not this time."}</b>${esc(q.e)}</p>`;h+=`</div>`});
+  h+=`<div class="foot"><span style="color:var(--mute);font-size:14px">To pass: answer every question and get at least 70% right.</span>${navBtns(i)}</div></article>`;
   $("#main").innerHTML=h;
   $("#main").querySelectorAll(".q").forEach(el=>el.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>{const y=window.scrollY;a[+el.dataset.q]=+b.dataset.o;save();quiz(it,i);window.scrollTo(0,y);header();side(m.id,it.id)})));
   $("#qreset").addEventListener("click",()=>{S.quiz[m.id]={};save();quiz(it,i);header();side(m.id,it.id)});

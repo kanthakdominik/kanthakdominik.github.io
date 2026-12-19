@@ -106,7 +106,7 @@ Templates are versioned. When a template changes, models that use an older versi
 
 ## Linting
 
-Both modelers check models while you draw them, using rules built on [bpmnlint](https://github.com/bpmn-io/bpmnlint). Some rules report things that would fail at deployment, such as a service task without a job type. Others report things that are valid but usually wrong, such as an exclusive gateway without a default flow or an element without a label. In Desktop Modeler, teams can add their own rules through a plugin, and the same rules can run in a build pipeline, so that a model that breaks a team convention fails the build instead of reaching review. The rules worth adding first are the ones that encode the [good practices](/knowledge/bpmn/good-practices/) of the BPMN section: labelled elements, explicit gateways, and default flows on every exclusive gateway.
+Both modelers check models while you draw them, using rules built on [bpmnlint](https://github.com/bpmn-io/bpmnlint). Some rules report things that would fail at deployment, such as a service task without a job type. Others report things that are valid but usually wrong, such as an exclusive gateway without a default flow or an element without a label. In Desktop Modeler, teams can add their own rules through a plugin, and the same rules can run in a build pipeline, so that a model that breaks a team convention fails the build instead of reaching review. The rules worth adding first are the ones that encode the [good practices](/knowledge/bpmn/good-practices/naming/) of the BPMN section: labelled elements, explicit gateways, and default flows on every exclusive gateway.
 
 ## Sources
 
