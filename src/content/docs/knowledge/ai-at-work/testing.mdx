@@ -1,0 +1,91 @@
+---
+title: "Testing processes with AI"
+description: "Using AI to derive test scenarios from a process model and write process tests, with coverage as the referee, the weak tests assistants tend to write, a setting that let a test run wipe a whole Camunda cluster, and how to test processes that contain an AI agent."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The previous pages ended in the same place: the mistakes that cost the most are the ones that run, and only a test with realistic data finds them. Testing is also where coding assistants save the most tedious work. Process tests have a lot of setup, mocked workers, instance creation and assertions on paths and variables, and an assistant writes all of that quickly. The risk is the opposite of the one in modelling: not that the tests fail, but that they pass without proving anything.
+
+For the testing tools themselves, see [testing in Camunda 8](/knowledge/camunda/camunda-8/testing/) and [testing in Camunda 7](/knowledge/camunda/camunda-7/testing/).
+
+## Where AI helps and where it does not
+
+| Task | How well AI does it | What to keep in human hands |
+| --- | --- | --- |
+| Listing the scenarios a model allows | Well: every gateway outcome, boundary event and timer is in the XML | Which scenarios matter to the business |
+| Writing test code and mocked workers | Very well, given the testing library and its version | Whether the mocks behave like the real systems |
+| Choosing test data | Well for boundaries once asked, badly unprompted | Realistic data: formats, missing fields, text where a number is expected |
+| Reading a failed test | Well: process test failures name the element and the state | Deciding whether the test or the process is wrong |
+| Deciding what "correct" means | Not at all | The expected outcome comes from the policy and the people who own it |
+
+## Scenarios from the model, coverage as the referee
+
+A BPMN model is a precise description of every path a case can take, which makes it a good input for a model that is asked to list test scenarios. The list is only as good as the prompt, though, and assistants tend to stop at the obvious paths. The useful check is the coverage report that process test libraries produce: it shows which elements and flows of the model no test has touched.
+
+On the Camunda 8 course, four tests for an order process looked complete and reached 92 per cent coverage, 22 of 24 elements. The two missing ones were the end event for a rejected order and the flow leading to it: nobody had tested a rejection. One more test case closed the gap. That is exactly the kind of omission a generated test suite makes, and exactly what a coverage report shows without anyone having to read the tests.
+
+<Steps>
+
+1. **Give the assistant the model and ask for a scenario table first, not code.** One row per scenario: the path, the input data, the expected end state and the expected variables. A table is quick to review; a hundred lines of test code are not.
+
+2. **Ask explicitly for the unhappy paths.** Each BPMN error, each timer that fires, each rejected decision, each incident a worker can raise. Assistants include these when asked and often skip them when not.
+
+3. **Fill in the expected outcomes from the policy, not from the code.** If the assistant reads the worker code to decide what the test should expect, the test only confirms that the code does what it does.
+
+4. **Generate the tests, run them, read the coverage.** Every element without coverage is either a missing scenario or dead modelling. Both are worth knowing.
+
+</Steps>
+
+Camunda Process Test 8.10 also accepts test cases written as JSON, with instructions such as "create a process instance", "complete the job of this type with these variables" and "assert that this element is active". A declarative format like that suits assistants well, because the schema is short and fixed and a mistake in a test case is easy to spot in review.
+
+## Weak tests that assistants write
+
+| Weak test | What it looks like | Why it proves little |
+| --- | --- | --- |
+| "It completed" | The only assertion is that the instance finished | A wrong path also finishes; check the elements passed and the variables written |
+| Everything mocked | The worker under test is mocked too, returning what the test expects | The test checks the mock |
+| Expectations read from the code | Expected values copied from what the implementation returns today | It cannot catch a wrong implementation |
+| Waiting with sleep | A fixed pause before each assertion | Slow and flaky; process test assertions already wait up to a timeout |
+| One happy-path case per process | No errors, timers or rejections | The paths that fail in production are the untested ones |
+
+A small detail helps an assistant fix failing tests on its own. When a test on the course expected the flow `approved` but the model said `approve`, the assertion waited ten seconds and then failed with a message naming the element that was never activated, followed by a dump of the process state and variables. An assistant that can run the tests reads that message and finds the typo; one that cannot run them guesses.
+
+:::caution[A test run that wiped the cluster]
+Camunda Process Test can run against an existing cluster instead of starting its own container. In version 8.10 its default data deletion mode in that setup is a full cluster purge after each test. On the course, pointing the tests at a shared development cluster deleted all 65 process instances and every deployed definition on it. An assistant told to "run the tests against the dev cluster" will do exactly that. Use the default container mode, or set the deletion mode to none and give the tests a cluster of their own.
+:::
+
+## Testing a process that contains an agent
+
+A process with an AI agent has two things to test, and they need different methods. The process around the agent is deterministic and is tested like any other process. The agent's decisions are not deterministic and are evaluated, not asserted.
+
+| What to test | Method | Example |
+| --- | --- | --- |
+| The process around the agent | Ordinary process tests with the agent's step scripted | In Camunda Process Test, complete the agent's ad-hoc sub-process job with a chosen tool call and then a chosen answer, without any model; in Temporal, run the workflow against a scripted model stub and use replay tests |
+| Guardrails and limits | Tests that force the bad case | The model asks for an unknown tool, the limit of model calls is reached, the model is unreachable, the answer does not match the schema |
+| The quality of the agent's decisions | Evaluation on a set of cases, repeated | Fifty real past cases with known good outcomes; measure how often the agent chooses the right tool and outcome, and compare after every prompt or model change |
+| Free-text answers | A rubric scored by a person, or by a second model checked against people | Score a sample by hand first, then let a judging model score the rest only if it agrees with the human scores |
+
+The module on AI inside processes describes the failure modes these tests are meant to catch, measured on a running engine, in [AI in production](/knowledge/ai-in-processes/production/).
+
+<Compare wrong="Tests written to make the code pass" right="Scenarios from the model and the policy">
+  <div slot="weaker">
+    <p>The assistant writes the worker, then the tests, reading the worker to decide what to expect. Everything is green on the first run. A rejected order still has no path, and the test suite agrees with the code about it.</p>
+  </div>
+  <div slot="better">
+    <p>The scenario table comes from the model and the policy, written or at least reviewed by someone who knows the process. The assistant turns the table into tests, the coverage report shows the gaps, and a failing test is a question for a person, not a reason to change the expectation.</p>
+  </div>
+</Compare>
+
+<Rule>
+A test that AI wrote to pass is not evidence. A scenario taken from the model and the policy, with an expected outcome a person agreed to, is.
+</Rule>
+
+## Sources
+
+- [Camunda Process Test: getting started](https://docs.camunda.io/docs/apis-tools/testing/getting-started/) and [configuration, including data deletion and coverage](https://docs.camunda.io/docs/apis-tools/testing/configuration/)
+- [Temporal: testing, including replay tests](https://docs.temporal.io/develop/java/best-practices/testing-suite)

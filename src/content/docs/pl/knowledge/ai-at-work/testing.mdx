@@ -1,0 +1,91 @@
+---
+title: "Testowanie procesów z AI"
+description: "AI do wyprowadzania scenariuszy testowych z modelu procesu i pisania testów procesów, z pokryciem w roli sędziego, słabe testy, które piszą asystenci, ustawienie, przez które przebieg testów wyczyścił cały klaster Camundy, i testowanie procesów z agentem AI."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Poprzednie strony kończyły się w tym samym miejscu: najdroższe są błędy, które działają, a znajduje je tylko test z realistycznymi danymi. Testowanie to też miejsce, w którym asystenci kodowania oszczędzają najwięcej żmudnej pracy. Testy procesów wymagają sporo przygotowań, atrap workerów, tworzenia instancji i asercji na ścieżkach i zmiennych, a asystent pisze to wszystko szybko. Ryzyko jest odwrotne niż przy modelowaniu: nie to, że testy nie przejdą, tylko to, że przejdą i niczego nie udowodnią.
+
+Same narzędzia do testów opisują strony [testowanie w Camundzie 8](/pl/knowledge/camunda/camunda-8/testing/) i [testowanie w Camundzie 7](/pl/knowledge/camunda/camunda-7/testing/).
+
+## W czym AI pomaga, a w czym nie
+
+| Zadanie | Jak AI sobie radzi | Co zostawić ludziom |
+| --- | --- | --- |
+| Wypisanie scenariuszy, na które pozwala model | Dobrze: każde wyjście bramki, zdarzenie brzegowe i timer są w XML | Które scenariusze mają znaczenie dla biznesu |
+| Pisanie kodu testów i atrap workerów | Bardzo dobrze, jeśli zna bibliotekę testową i jej wersję | Czy atrapy zachowują się jak prawdziwe systemy |
+| Dobór danych testowych | Dobrze dla granic, gdy się o nie poprosi, źle bez prośby | Realistyczne dane: formaty, brakujące pola, tekst tam, gdzie oczekiwana jest liczba |
+| Czytanie nieudanego testu | Dobrze: błędy testów procesu wskazują element i stan | Decyzja, czy błędny jest test, czy proces |
+| Ustalenie, co znaczy „poprawnie” | Wcale | Oczekiwany wynik pochodzi z regulaminu i od ludzi, którzy za niego odpowiadają |
+
+## Scenariusze z modelu, pokrycie jako sędzia
+
+Model BPMN to dokładny opis każdej ścieżki, którą może przejść sprawa, więc jest dobrym materiałem dla modelu językowego, którego prosimy o listę scenariuszy testowych. Lista jest jednak tak dobra jak prompt, a asystenci zwykle zatrzymują się na oczywistych ścieżkach. Przydatnym sprawdzianem jest raport pokrycia, który tworzą biblioteki do testów procesów: pokazuje, których elementów i przepływów modelu nie dotknął żaden test.
+
+W kursie Camundy 8 cztery testy procesu zamówienia wyglądały na kompletne i dawały 92 procent pokrycia, 22 z 24 elementów. Brakowało zdarzenia końcowego dla odrzuconego zamówienia i prowadzącego do niego przepływu: nikt nie przetestował odrzucenia. Jeden dodatkowy przypadek testowy zamknął lukę. To dokładnie ten rodzaj pominięcia, który zdarza się w wygenerowanym zestawie testów, i dokładnie to pokazuje raport pokrycia, bez potrzeby czytania testów.
+
+<Steps>
+
+1. **Daj asystentowi model i poproś najpierw o tabelę scenariuszy, nie o kod.** Jeden wiersz na scenariusz: ścieżka, dane wejściowe, oczekiwany stan końcowy i oczekiwane zmienne. Tabelę przegląda się szybko; sto linii kodu testów już nie.
+
+2. **Poproś wprost o ścieżki nieszczęśliwe.** Każdy błąd BPMN, każdy timer, który odpala, każdą odrzuconą decyzję, każdy incydent, który może wywołać worker. Asystenci dodają je, gdy się o to poprosi, i często pomijają, gdy nie.
+
+3. **Oczekiwane wyniki wpisuj z regulaminu, nie z kodu.** Jeśli asystent czyta kod workera, żeby ustalić, czego test ma oczekiwać, test potwierdza tylko, że kod robi to, co robi.
+
+4. **Wygeneruj testy, uruchom je, przeczytaj pokrycie.** Każdy element bez pokrycia to albo brakujący scenariusz, albo martwy fragment modelu. Warto wiedzieć o jednym i drugim.
+
+</Steps>
+
+Camunda Process Test 8.10 przyjmuje też przypadki testowe zapisane w JSON, z instrukcjami takimi jak „utwórz instancję procesu”, „zakończ job tego typu z tymi zmiennymi” i „sprawdź, że ten element jest aktywny”. Taki deklaratywny format dobrze pasuje do asystentów, bo schemat jest krótki i stały, a błąd w przypadku testowym łatwo zauważyć przy przeglądzie.
+
+## Słabe testy, które piszą asystenci
+
+| Słaby test | Jak wygląda | Dlaczego niewiele dowodzi |
+| --- | --- | --- |
+| „Zakończył się” | Jedyna asercja sprawdza, że instancja się skończyła | Zła ścieżka też się kończy; sprawdzaj przebyte elementy i zapisane zmienne |
+| Wszystko na atrapach | Testowany worker też jest atrapą, która zwraca to, czego test oczekuje | Test sprawdza atrapę |
+| Oczekiwania przepisane z kodu | Oczekiwane wartości skopiowane z tego, co dziś zwraca implementacja | Nie wyłapie błędnej implementacji |
+| Czekanie przez sleep | Stała przerwa przed każdą asercją | Wolne i niestabilne; asercje testów procesu same czekają do limitu czasu |
+| Jeden przypadek ze ścieżką szczęśliwą na proces | Bez błędów, timerów i odrzuceń | Na produkcji zawodzą właśnie ścieżki nieprzetestowane |
+
+Pewien drobiazg pomaga asystentowi samodzielnie naprawiać nieudane testy. Gdy test w kursie oczekiwał przepływu `approved`, a model mówił `approve`, asercja czekała dziesięć sekund, a potem zawiodła z komunikatem wskazującym element, który nigdy nie został aktywowany, i ze zrzutem stanu procesu i zmiennych. Asystent, który może uruchamiać testy, czyta ten komunikat i znajduje literówkę; asystent, który nie może, zgaduje.
+
+:::caution[Przebieg testów, który wyczyścił klaster]
+Camunda Process Test może działać na istniejącym klastrze zamiast uruchamiać własny kontener. W wersji 8.10 domyślny tryb usuwania danych w takim ustawieniu to pełne czyszczenie klastra po każdym teście. W kursie skierowanie testów na wspólny klaster deweloperski usunęło wszystkie 65 instancji procesów i każdą wdrożoną definicję. Asystent, któremu każesz „uruchomić testy na klastrze dev”, zrobi dokładnie to. Używaj domyślnego trybu z kontenerem albo ustaw tryb usuwania na none i daj testom własny klaster.
+:::
+
+## Testowanie procesu z agentem
+
+Proces z agentem AI ma dwie rzeczy do przetestowania i każda wymaga innej metody. Proces wokół agenta jest deterministyczny i testuje się go jak każdy inny proces. Decyzje agenta nie są deterministyczne, więc się je ocenia, a nie sprawdza asercjami.
+
+| Co testować | Metoda | Przykład |
+| --- | --- | --- |
+| Proces wokół agenta | Zwykłe testy procesu z oskryptowanym krokiem agenta | W Camunda Process Test zakończ job podprocesu ad hoc agenta wybranym wywołaniem narzędzia, a potem wybraną odpowiedzią, bez żadnego modelu; w Temporalu uruchom workflow na oskryptowanej atrapie modelu i użyj testów odtwarzania |
+| Zabezpieczenia i limity | Testy, które wymuszają zły przypadek | Model prosi o nieznane narzędzie, limit wywołań modelu zostaje osiągnięty, model jest nieosiągalny, odpowiedź nie pasuje do schematu |
+| Jakość decyzji agenta | Ocena na zestawie przypadków, powtarzana | Pięćdziesiąt prawdziwych dawnych spraw ze znanym dobrym wynikiem; mierz, jak często agent wybiera właściwe narzędzie i wynik, i porównuj po każdej zmianie promptu albo modelu |
+| Odpowiedzi tekstowe | Kryteria oceniane przez człowieka albo przez drugi model sprawdzony na ocenach ludzi | Najpierw oceń próbkę ręcznie, a resztę oddaj modelowi oceniającemu tylko wtedy, gdy zgadza się z ocenami ludzi |
+
+Moduł o AI wewnątrz procesów opisuje rodzaje awarii, które te testy mają wyłapać, zmierzone na działającym silniku, na stronie [AI na produkcji](/pl/knowledge/ai-in-processes/production/).
+
+<Compare wrong="Testy pisane tak, żeby kod przeszedł" right="Scenariusze z modelu i regulaminu">
+  <div slot="weaker">
+    <p>Asystent pisze worker, potem testy, i czyta worker, żeby ustalić, czego oczekiwać. Wszystko jest zielone przy pierwszym uruchomieniu. Odrzucone zamówienie nadal nie ma ścieżki, a zestaw testów zgadza się w tej sprawie z kodem.</p>
+  </div>
+  <div slot="better">
+    <p>Tabela scenariuszy pochodzi z modelu i regulaminu, napisana albo przynajmniej przejrzana przez kogoś, kto zna proces. Asystent zamienia tabelę na testy, raport pokrycia pokazuje luki, a nieudany test jest pytaniem do człowieka, a nie powodem do zmiany oczekiwania.</p>
+  </div>
+</Compare>
+
+<Rule>
+Test, który AI napisało po to, żeby przeszedł, nie jest dowodem. Dowodem jest scenariusz wzięty z modelu i regulaminu, z oczekiwanym wynikiem, na który zgodził się człowiek.
+</Rule>
+
+## Źródła
+
+- [Camunda Process Test: pierwsze kroki](https://docs.camunda.io/docs/apis-tools/testing/getting-started/) i [konfiguracja, w tym usuwanie danych i pokrycie](https://docs.camunda.io/docs/apis-tools/testing/configuration/)
+- [Temporal: testowanie, w tym testy odtwarzania](https://docs.temporal.io/develop/java/best-practices/testing-suite)
