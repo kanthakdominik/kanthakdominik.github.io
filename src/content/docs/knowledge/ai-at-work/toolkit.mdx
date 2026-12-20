@@ -1,0 +1,60 @@
+---
+title: "Tools by task"
+description: "An overview of the kinds of AI tools available for each task in process work in December 2026, with examples, what to look for when choosing them, and a sensible starting set for analysts, developers, consultants and operators."
+sidebar:
+  order: 10
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../components/Rule.astro';
+
+Tool names in this field change every few months; the kinds of tools change much more slowly. This page is organised by task and by kind of tool, with current examples only to make each kind concrete. The examples are a snapshot from December 2026, not a recommendation, and most of them are described in more detail on the earlier pages of this module.
+
+## Kinds of tools by task
+
+| Task | Kind of tool | Examples, December 2026 | What to look for |
+| --- | --- | --- | --- |
+| Discovering a process | Transcription and summarising assistants; AI features in process mining tools | General assistants with transcription; Celonis, SAP Signavio and other mining suites with natural-language questions and agent access | Quotes back to the source; numbers computed by the tool, not the model; where the data is processed |
+| Modelling | Copilots inside modelling tools; coding assistants editing `.bpmn` files | Camunda's BPMN Copilot (alpha), Flowable Design's AI features, SAP Signavio's text-to-process; any coding assistant with a BPMN skill | Support for your engine's extensions, pools and lanes; diagram layout in the output; small edits instead of full regeneration |
+| Decisions and expressions | Expression copilots; evaluation endpoints and testers | Camunda's FEEL Copilot (alpha); Camunda 8.10's expression and decision evaluation APIs; FEEL and decision table testers in the browser | Evaluation by the same engine you run; warnings shown next to results |
+| Code around the process | Coding assistants with engine knowledge | Claude Code, Codex CLI, Gemini CLI, Copilot, Cursor and others, with vendor skills from Camunda and Temporal or a documentation MCP server | Can it run the build, the tests and a local engine? Does it load version-specific knowledge? |
+| Testing | Coding assistants plus the engine's test library | Camunda Process Test (including JSON test cases and coverage), Temporal's test environment and replay tests, Flowable's test support | Coverage reports; tests that run the real model against a real engine |
+| Migration | Deterministic converters and recipes, plus agentic skills | Camunda's Diagram Converter, code conversion recipes, Data Migrator and migration skill; the Operaton and CIB seven rewrite recipes | Reports of what was not converted; a dry run on a copy of real data |
+| Operations | Engine MCP servers and CLIs, observability assistants | Camunda 8's cluster MCP server and `c8ctl`; Operaton's MCP server; Temporal's CLI and execution MCP server | Read-only accounts, audit logging, dry runs, which tools change state |
+| AI inside the process | Agent steps in engines and durable agent frameworks | Camunda 8 AI Agent, Flowable's agents, Bonita and CIB seven connectors; Temporal, Restate and Dapr integrations with agent SDKs | Limits, human approval for risky tools, observability of each model call; see the [AI in processes](/knowledge/ai-in-processes/) module |
+
+## What to look for when choosing
+
+<Steps>
+
+1. **Does it know your version?** A tool that loads current, version-specific knowledge through skills, documentation servers or the vendor's own integration beats a stronger model that guesses.
+
+2. **Can it check its own work?** Running the build, deploying to a local engine and running tests turn a plausible answer into a checked one. Tools that only produce text leave all the checking to you.
+
+3. **Where does the data go?** Region, retention, use for training and the provider's contract terms decide whether a tool may be used on client work at all.
+
+4. **What can it change, and with whose rights?** Prefer tools that separate reading from changing, support dry runs and act under their own identity, so the audit log shows what they did.
+
+5. **Will it still be there next year?** Many features above are labelled alpha, beta, preview or early access. Fine for learning and drafts; for a team's daily work, check the status and the exit path.
+
+</Steps>
+
+## A starting set by role
+
+| Role | Start with | Add later |
+| --- | --- | --- |
+| Business analyst | A transcription and summarising assistant; the copilot in your modelling tool | AI questions in a process mining tool; a reviewer prompt built from good practices |
+| Developer | A coding assistant with the vendor's skill and a local engine it can run | The engine's MCP server for a test cluster; JSON test cases generated from the model |
+| Consultant | The same as a developer, plus the vendor's migration tooling | A standard set of review prompts and checklists; a clear answer to the client-data question for each engagement |
+| Operator | A CLI and a read-only account the assistant can use on production | An MCP server for test environments; incident summaries from logs and metrics |
+
+<Rule>
+Choose tools for the checks they let you run, not for the text they produce. A modest assistant that can deploy and test beats a brilliant one that cannot.
+</Rule>
+
+## Sources
+
+- [Camunda skills for coding assistants](https://github.com/camunda/skills)
+- [Camunda: migration tooling](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/)
+- [Camunda: Orchestration Cluster MCP server](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-mcp/orchestration-cluster-api-mcp-overview/) and [c8ctl](https://docs.camunda.io/docs/apis-tools/c8ctl/getting-started/)
+- [Camunda Process Test](https://docs.camunda.io/docs/apis-tools/testing/getting-started/)

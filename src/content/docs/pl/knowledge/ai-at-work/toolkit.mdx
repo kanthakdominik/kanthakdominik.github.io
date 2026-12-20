@@ -1,0 +1,60 @@
+---
+title: "Narzędzia według zadań"
+description: "Przegląd rodzajów narzędzi AI dostępnych w grudniu 2026 dla każdego zadania w pracy z procesami, z przykładami, wskazówkami, na co patrzeć przy wyborze, i rozsądnym zestawem na start dla analityków, programistów, konsultantów i osób utrzymujących systemy."
+sidebar:
+  order: 10
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Rule from '../../../../../components/Rule.astro';
+
+Nazwy narzędzi w tej dziedzinie zmieniają się co kilka miesięcy; rodzaje narzędzi zmieniają się dużo wolniej. Ta strona jest uporządkowana według zadań i rodzajów narzędzi, a bieżące przykłady służą tylko temu, żeby każdy rodzaj był konkretny. Przykłady to stan z grudnia 2026, a nie rekomendacja, i większość z nich jest dokładniej opisana na wcześniejszych stronach tego modułu.
+
+## Rodzaje narzędzi według zadań
+
+| Zadanie | Rodzaj narzędzia | Przykłady, grudzień 2026 | Na co patrzeć |
+| --- | --- | --- | --- |
+| Odkrywanie procesu | Asystenci do transkrypcji i streszczania; funkcje AI w narzędziach do process miningu | Ogólni asystenci z transkrypcją; Celonis, SAP Signavio i inne pakiety do process miningu z pytaniami zwykłym językiem i dostępem dla agentów | Cytaty odsyłające do źródła; liczby liczone przez narzędzie, nie przez model; gdzie dane są przetwarzane |
+| Modelowanie | Copiloty w narzędziach do modelowania; asystenci kodowania edytujący pliki `.bpmn` | BPMN Copilot Camundy (alfa), funkcje AI we Flowable Design, text-to-process w SAP Signavio; dowolny asystent kodowania ze skillem BPMN | Obsługa rozszerzeń twojego silnika, pul i torów; układ diagramu w wyniku; małe edycje zamiast generowania całości od nowa |
+| Decyzje i wyrażenia | Copiloty do wyrażeń; endpointy i testery do obliczania | FEEL Copilot Camundy (alfa); API obliczania wyrażeń i decyzji w Camundzie 8.10; testery FEEL i tabel decyzyjnych w przeglądarce | Obliczanie tym samym silnikiem, którego używasz; ostrzeżenia pokazywane obok wyników |
+| Kod wokół procesu | Asystenci kodowania z wiedzą o silniku | Claude Code, Codex CLI, Gemini CLI, Copilot, Cursor i inne, ze skillami producentów od Camundy i Temporala albo z serwerem MCP z dokumentacją | Czy potrafi uruchomić build, testy i lokalny silnik? Czy ładuje wiedzę dla konkretnej wersji? |
+| Testowanie | Asystenci kodowania plus biblioteka testowa silnika | Camunda Process Test (z przypadkami testowymi w JSON i pokryciem), środowisko testowe i testy odtwarzania Temporala, wsparcie testów we Flowable | Raporty pokrycia; testy, które uruchamiają prawdziwy model na prawdziwym silniku |
+| Migracja | Deterministyczne konwertery i receptury plus agentowe skille | Diagram Converter, receptury konwersji kodu, Data Migrator i skill migracyjny Camundy; receptury przepisujące Operatona i CIB seven | Raporty tego, czego nie przekonwertowano; przebieg próbny na kopii prawdziwych danych |
+| Operacje | Serwery MCP i CLI silników, asystenci platform obserwowalności | Serwer MCP klastra Camundy 8 i `c8ctl`; serwer MCP Operatona; CLI i serwer MCP wykonań Temporala | Konta tylko do odczytu, log audytowy, przebiegi próbne, które narzędzia zmieniają stan |
+| AI wewnątrz procesu | Kroki agentów w silnikach i trwałe frameworki agentów | AI Agent w Camundzie 8, agenci Flowable, konektory Bonity i CIB seven; integracje Temporala, Restate i Dapr z SDK agentów | Limity, zgoda człowieka przy ryzykownych narzędziach, obserwowalność każdego wywołania modelu; patrz moduł [AI w procesach](/pl/knowledge/ai-in-processes/) |
+
+## Na co patrzeć przy wyborze
+
+<Steps>
+
+1. **Czy zna twoją wersję?** Narzędzie, które ładuje aktualną wiedzę dla konkretnej wersji przez skille, serwery z dokumentacją albo własną integrację producenta, wygrywa z mocniejszym modelem, który zgaduje.
+
+2. **Czy potrafi sprawdzić własną pracę?** Uruchomienie buildu, wdrożenie na lokalny silnik i testy zamieniają wiarygodną odpowiedź w sprawdzoną. Narzędzia, które tylko produkują tekst, zostawiają całe sprawdzanie tobie.
+
+3. **Dokąd trafiają dane?** Region, przechowywanie, użycie do trenowania i warunki umowy dostawcy decydują, czy narzędzia w ogóle można użyć przy pracy dla klienta.
+
+4. **Co może zmienić i z czyimi uprawnieniami?** Wybieraj narzędzia, które oddzielają odczyt od zmian, obsługują przebiegi próbne i działają pod własną tożsamością, tak żeby log audytowy pokazywał, co zrobiły.
+
+5. **Czy będzie dostępne za rok?** Wiele z powyższych funkcji ma etykietę alfa, beta, preview albo early access. To wystarcza do nauki i szkiców; do codziennej pracy zespołu sprawdź status i drogę wyjścia.
+
+</Steps>
+
+## Zestaw na start według roli
+
+| Rola | Zacznij od | Dodaj później |
+| --- | --- | --- |
+| Analityk biznesowy | Asystent do transkrypcji i streszczania; copilot w twoim narzędziu do modelowania | Pytania do AI w narzędziu do process miningu; prompt recenzenta zbudowany z dobrych praktyk |
+| Programista | Asystent kodowania ze skillem producenta i lokalny silnik, który może uruchamiać | Serwer MCP silnika dla klastra testowego; przypadki testowe w JSON generowane z modelu |
+| Konsultant | To samo co programista plus narzędzia migracji producenta | Standardowy zestaw promptów do przeglądów i list kontrolnych; jasna odpowiedź na pytanie o dane klienta przy każdym projekcie |
+| Utrzymanie | CLI i konto tylko do odczytu, którego asystent może używać na produkcji | Serwer MCP dla środowisk testowych; podsumowania incydentów z logów i metryk |
+
+<Rule>
+Wybieraj narzędzia ze względu na sprawdzenia, które pozwalają przeprowadzić, a nie na tekst, który produkują. Skromny asystent, który potrafi wdrożyć i przetestować, wygrywa z błyskotliwym, który tego nie potrafi.
+</Rule>
+
+## Źródła
+
+- [Skille Camundy dla asystentów kodowania](https://github.com/camunda/skills)
+- [Camunda: narzędzia migracji](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/)
+- [Camunda: serwer MCP Orchestration Cluster](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-mcp/orchestration-cluster-api-mcp-overview/) i [c8ctl](https://docs.camunda.io/docs/apis-tools/c8ctl/getting-started/)
+- [Camunda Process Test](https://docs.camunda.io/docs/apis-tools/testing/getting-started/)
