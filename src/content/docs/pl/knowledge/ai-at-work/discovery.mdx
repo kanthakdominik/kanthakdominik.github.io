@@ -1,0 +1,74 @@
+---
+title: "Odkrywanie i analiza procesów"
+description: "AI w odkrywaniu i analizie procesów: zamiana wywiadów i dokumentów na pierwszy model, co modele językowe wnoszą do process miningu i czego nie powinny tam robić oraz historia silnika jako źródło danych."
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Zanim cokolwiek zostanie zamodelowane albo zautomatyzowane, ktoś musi ustalić, jak praca naprawdę wygląda. Są do tego dwa źródła i rzadko się ze sobą zgadzają. Jedno to to, co mówią ludzie: wywiady, warsztaty, procedury, maile wyjaśniające, „jak to zwykle załatwiamy”. Drugie to to, co zapisują systemy: znaczniki czasu w ERP, w systemie zgłoszeń albo w historii silnika procesów. AI zmieniło pracę po obu stronach, ale na różne sposoby, a pomylenie tych dwóch spraw to najczęstszy błąd.
+
+## Dwa źródła, dwa rodzaje pomocy
+
+| | Co mówią ludzie | Co zapisują systemy |
+| --- | --- | --- |
+| Materiał | Nagrania wywiadów, notatki z warsztatów, procedury, maile | Logi zdarzeń: sprawa, czynność, znacznik czasu, atrybuty |
+| W czym AI jest dobre | Transkrypcja, streszczanie, wyłuskiwanie aktorów, kroków, decyzji i wyjątków; wskazywanie, gdzie dwóch rozmówców sobie przeczy; szkic pierwszego modelu | Odpowiadanie zwykłym językiem na pytania o dane, objaśnianie wariantów i opóźnień, podsuwanie przyczyn do sprawdzenia, pisanie zapytań |
+| Czego nie powinno robić | Rozstrzygać, która wersja historii jest prawdziwa | Samodzielnie liczyć statystyk z surowych danych wklejonych do promptu |
+| Kto robi trudną część | Ludzie, którzy przechodzą przez szkic z tymi, którzy wykonują pracę | Algorytmy process miningu i silniki zapytań, które liczą dokładnie |
+
+## Od wywiadów i dokumentów do pierwszego modelu
+
+To część, w której modele językowe oszczędzają najwięcej czasu. Godzinny wywiad oznaczał kiedyś kilka godzin notatek; dziś transkrypcja i uporządkowane streszczenie zajmują minuty, a streszczenie można poprosić o kształt, którego potrzebuje modelujący.
+
+<Steps>
+
+1. **Nagrywaj za zgodą i transkrybuj.** Powiedz uczestnikom, co stanie się z nagraniem i jakie narzędzie je przetworzy. Wywiady o pracy często wymieniają z nazwiska współpracowników i klientów.
+
+2. **Wyciągaj strukturę, nie diagram.** Poproś o zdarzenie wyzwalające, aktorów, kroki po kolei, decyzje z ich kryteriami, wyjątki i zaangażowane systemy, każde z cytatem z transkrypcji, który to potwierdza. Cytaty pozwalają sprawdzić streszczenie z tym, co naprawdę padło.
+
+3. **Poproś o sprzeczności i otwarte pytania.** Przy kilku wywiadach najcenniejszym wynikiem jest lista miejsc, w których ludzie różnie opisują ten sam krok, i pytań, na które nikt nie odpowiedział. Ta lista to program następnego warsztatu.
+
+4. **Naszkicuj model i przejdź przez niego z ludźmi.** Szkic powstaje tak, jak opisuje strona [Modelowanie z AI](/pl/knowledge/ai-at-work/modelling/). Potem czyta się go na głos, krok po kroku, z ludźmi, którzy wykonują tę pracę. Wtedy wychodzi „tak naprawdę nigdy tego nie robimy” i „zapomniałeś o piątkowym wyjątku”.
+
+</Steps>
+
+Narzędzia do modelowania już oferują skrót od tekstu do diagramu: SAP Signavio ma modeler text-to-process od marca 2025, a kilka innych pakietów ma podobne funkcje. Ten skrót pomija krok 3, czyli ten, który znajduje prawdziwy proces.
+
+## Process mining z AI
+
+Process mining odtwarza proces z danych o zdarzeniach: którymi ścieżkami sprawy naprawdę idą, gdzie czekają, jakie warianty istnieją i jak daleko rzeczywistość jest od modelu. Algorytmy, które za tym stoją, czyli odkrywanie, sprawdzanie zgodności i analiza wydajności, są starsze niż obecna fala AI i robią coś, w czym modele językowe są słabe: liczą dokładnie, na milionach zdarzeń.
+
+To, co wnoszą modele językowe, leży wokół tych algorytmów. Narzędzia do process miningu pozwalają dziś analitykom zadawać pytania zwykłym językiem i dostawać odpowiedź zbudowaną z obliczeń samego narzędzia, objaśniać, dlaczego wariant jest wolny, proponować przyczyny warte sprawdzenia i szkicować zapytania, które je potwierdzą. Celonis na przykład rozszerzył w maju 2026 swój zestaw narzędzi dla agentów tak, by zewnętrzni agenci mogli pobierać z niego kontekst operacyjny przez MCP, i zapowiedział odkrywanie zadań, które łączy aktywność na pulpicie z obiektami procesu. Jednocześnie upowszechnia się process mining zorientowany na obiekty, z formatem wymiany OCEL 2.0, i to ma znaczenie także dla AI: log, który trzyma zamówienia, pozycje i faktury jako osobne obiekty, opisuje rzeczywistość lepiej niż log spłaszczony do jednej sprawy.
+
+Badania dają wyważony obraz. Benchmark modeli językowych w zadaniach process miningu, opublikowany w 2024 roku przez grupę Wila van der Aalsta, wykazał, że większość modeli radzi sobie z częścią zadań zadowalająco, a bardzo małe modele nie. Badanie ze stycznia 2026 o przewidywaniu wyników spraw na małych logach wykazało, że model z promptem i zaledwie 100 przykładowymi sprawami pokonał klasyczne uczenie maszynowe na kilku logach, a jego trafność spadała, gdy nazwy czynności zastąpiono bezsensownymi kodami. Model korzystał z tego, co nazwy znaczą. To przydatne i zarazem ostrzeżenie: model przynosi założenia o tym, jak zwykle zachowują się „akceptacja” czy „poprawki”, a te założenia nie muszą być prawdziwe w twojej firmie.
+
+<Compare wrong="Liczy model" right="Liczy narzędzie, model objaśnia">
+  <div slot="weaker">
+    <p>Analityk wkleja do czatu dziesięć tysięcy wierszy logu zdarzeń i prosi o średni czas przejścia dla każdego wariantu. Odpowiedź jest pewna siebie, ładnie sformatowana i myli się o jedną trzecią, bo model szacował zamiast liczyć i po cichu pominął wiersze, które nie pasowały.</p>
+  </div>
+  <div slot="better">
+    <p>Liczby oblicza narzędzie do process miningu albo zapytanie. Model czyta wyniki, wyjaśnia, że wolny wariant to ten z drugą akceptacją, podsuwa, że druga akceptacja wiąże się z wartością zamówienia, i pisze zapytanie, które to sprawdzi. Każda liczba w końcowym raporcie pochodzi z narzędzia.</p>
+  </div>
+</Compare>
+
+<Rule>
+Niech liczą algorytmy, a model objaśnia. Każdą liczbę w analizie powinno dać się wywieść z zapytania, a nie z promptu.
+</Rule>
+
+## Historia silnika jako dane
+
+Silnik procesów już zapisuje log zdarzeń każdej sprawy, którą prowadzi: które elementy zostały aktywowane i zakończone, kiedy, przez kogo i z jakimi zmiennymi. Historia Camundy (w Camundzie 7 tabele historii, w Camundzie 8 secondary storage i Optimize), tabele historii Flowable i historie workflow w Temporalu to dane do process miningu, których nie trzeba odtwarzać. Asystent jest tu przydatny w bardzo praktyczny sposób: pisze zapytania SQL albo wywołania API, które zamieniają tę historię w analizę albo w eksport w formacie XES lub OCEL 2.0 dla narzędzia do process miningu.
+
+Obowiązują dwie przestrogi. Po pierwsze, historia zawiera zmienne prawdziwych spraw, więc działa ta sama zasada co na stronie [Operacje i incydenty](/pl/knowledge/ai-at-work/operations/): to, co przeczyta asystent, dostaje dostawca modelu. Eksportuj tylko kolumny potrzebne do analizy i pseudonimizuj dane spraw, zanim zbliżą się do promptu. Po drugie, log silnika pokazuje tylko tę część pracy, którą widzi silnik. Telefonu przed otwarciem sprawy i arkusza po jej zamknięciu w nim nie ma, i dlatego wywiady z pierwszej połowy tej strony wciąż mają znaczenie.
+
+## Źródła
+
+- [SAP: Signavio wprowadza modeler procesów AI text-to-process](https://news.sap.com/2025/03/sap-signavio-launches-ai-process-modeler-text-to-process/) (marzec 2025)
+- [Celonis: zapowiedzi z Celonis:NEXT 2026](https://www.celonis.com/news/article/finally-enterprise-ai-gets-the-context-it-needs-to-succeed-celonis-next-2026) (maj 2026)
+- [Berti, Kourani, van der Aalst: PM-LLM-Benchmark, ocena modeli językowych w zadaniach process miningu](https://arxiv.org/abs/2407.13244) (2024)
+- [Padella, de Leoni, Dumas: cechy LLM w predykcyjnym monitorowaniu procesów dla małych logów zdarzeń](https://arxiv.org/abs/2601.11468) (2026)
+- [Specyfikacja OCEL 2.0](https://arxiv.org/abs/2403.01975) (2024)

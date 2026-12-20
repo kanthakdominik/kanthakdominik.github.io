@@ -1,0 +1,74 @@
+---
+title: "Discovering and analysing processes"
+description: "AI in process discovery and analysis: turning interviews and documents into a first model, what language models add to process mining and what they should not do there, and using the engine's own history as data."
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Before anything is modelled or automated, someone has to find out how the work is actually done. There are two sources for that, and they rarely agree. One is what people say: interviews, workshops, procedure documents, emails explaining "how we usually handle this". The other is what systems record: timestamps in an ERP, a ticketing tool or a process engine's history. AI has changed the work on both sides, but in different ways, and mixing the two up is the most common mistake.
+
+## Two sources, two kinds of help
+
+| | What people say | What systems record |
+| --- | --- | --- |
+| Material | Interview recordings, workshop notes, procedures, emails | Event logs: case, activity, timestamp, attributes |
+| What AI does well | Transcribing, summarising, pulling out actors, steps, decisions and exceptions; spotting where two interviewees contradict each other; drafting a first model | Answering questions about the data in plain language, explaining variants and delays, suggesting causes to check, writing queries |
+| What it should not do | Decide which version of the story is true | Compute the statistics itself from raw data pasted into a prompt |
+| What does the hard part | People who walk through the draft with those who do the work | Process mining algorithms and query engines that count exactly |
+
+## From interviews and documents to a first model
+
+This is the part where language models save the most time. A one-hour interview used to mean several hours of notes; today the transcript and a structured summary take minutes, and the summary can be asked to follow the shape a modeller needs.
+
+<Steps>
+
+1. **Record with consent and transcribe.** Tell participants what happens to the recording and which tool processes it. Interviews about work often mention colleagues and customers by name.
+
+2. **Extract the structure, not a diagram.** Ask for the trigger, the actors, the steps in order, the decisions with their criteria, the exceptions and the systems involved, each with a quote from the transcript that supports it. Quotes make it possible to check the summary against what was said.
+
+3. **Ask for contradictions and open questions.** With several interviews, the most valuable output is the list of places where people describe the same step differently, and the questions nobody answered. That list is the agenda for the next workshop.
+
+4. **Draft the model and walk through it with the people.** The draft is produced as described on [modelling with AI](/knowledge/ai-at-work/modelling/). It is then read aloud, step by step, with the people who do the work. This is where "we never actually do that" and "you forgot the Friday exception" come out.
+
+</Steps>
+
+Modelling tools already offer the shortcut from text to diagram: SAP Signavio has had a text-to-process modeller since March 2025, and several other suites have similar features. The shortcut skips step 3, which is the one that finds the real process.
+
+## Process mining with AI
+
+Process mining reconstructs a process from event data: which paths cases really take, where they wait, which variants exist and how far reality is from the model. The algorithms behind it, discovery, conformance checking and performance analysis, are older than the current wave of AI and do something language models are bad at: they count exactly, over millions of events.
+
+What language models add sits around those algorithms. Mining tools now let analysts ask questions in plain language and get an answer built from the tool's own calculations, explain why a variant is slow, propose causes worth checking, and draft the queries that would confirm them. Celonis, for example, extended its agent toolkit in May 2026 so that external agents can pull operational context from it through MCP, and announced task discovery that links desktop activity to process objects. Object-centric process mining, with the OCEL 2.0 exchange format, is spreading at the same time, and it matters for AI as well: a log that keeps orders, items and invoices as separate objects describes reality better than one flattened to a single case.
+
+Research gives a measured picture. A benchmark of language models on process mining tasks, published in 2024 by the group of Wil van der Aalst, found that most models handle some tasks satisfactorily and that very small models do not. A January 2026 study on predicting case outcomes from small logs found that a prompted model with only 100 example cases beat classical machine learning on several logs, and that its accuracy dropped when activity names were replaced by meaningless codes. The model was using what the names mean. That is useful, and it is also a warning: a model brings assumptions about how "approval" or "rework" usually behave, and those assumptions may not hold in your company.
+
+<Compare wrong="The model computes" right="The tool computes, the model explains">
+  <div slot="weaker">
+    <p>An analyst pastes ten thousand rows of an event log into a chat and asks for the average throughput time per variant. The answer is confident, nicely formatted and off by a third, because the model estimated instead of counting and silently ignored the rows that did not fit.</p>
+  </div>
+  <div slot="better">
+    <p>The mining tool or a query computes the numbers. The model reads the results, explains that the slow variant is the one with a second approval, suggests that the second approval correlates with order value, and writes the query that checks it. Every number in the final report comes from the tool.</p>
+  </div>
+</Compare>
+
+<Rule>
+Let algorithms count and let the model explain. Every number in an analysis should be traceable to a query, not to a prompt.
+</Rule>
+
+## The engine's own history as data
+
+A process engine already records an event log of every case it runs: which elements were activated and completed, when, by whom, with which variables. Camunda's history (in Camunda 7 the history tables, in Camunda 8 the secondary storage and Optimize), Flowable's history tables and Temporal's workflow histories are all process mining data that needs no reconstruction. An assistant is useful here in a very practical way: it writes the SQL or API queries that turn this history into an analysis, or into an export in XES or OCEL 2.0 for a mining tool.
+
+Two cautions apply. First, history contains the variables of real cases, so the same rule as on [operations and incidents](/knowledge/ai-at-work/operations/) holds: what the assistant reads, the model provider receives. Export only the columns the analysis needs, and pseudonymise case data before it goes anywhere near a prompt. Second, the engine's log shows only the part of the work the engine sees. The phone call before the case was opened and the spreadsheet after it was closed are not in it, which is why the interviews from the first half of this page still matter.
+
+## Sources
+
+- [SAP: Signavio launches AI process modeler text-to-process](https://news.sap.com/2025/03/sap-signavio-launches-ai-process-modeler-text-to-process/) (March 2025)
+- [Celonis: announcements at Celonis:NEXT 2026](https://www.celonis.com/news/article/finally-enterprise-ai-gets-the-context-it-needs-to-succeed-celonis-next-2026) (May 2026)
+- [Berti, Kourani, van der Aalst: PM-LLM-Benchmark, evaluating large language models on process mining tasks](https://arxiv.org/abs/2407.13244) (2024)
+- [Padella, de Leoni, Dumas: exploring LLM features in predictive process monitoring for small-scale event logs](https://arxiv.org/abs/2601.11468) (2026)
+- [OCEL 2.0 specification](https://arxiv.org/abs/2403.01975) (2024)
