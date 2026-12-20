@@ -1,0 +1,104 @@
+---
+title: "MCP and A2A"
+description: "What the Model Context Protocol and the Agent2Agent protocol mean for process engines: four directions in which agents and processes meet, what Camunda, Flowable, Temporal and the Camunda 7 forks support, and how to keep such access safe."
+sidebar:
+  order: 3
+---
+
+import ArchDiagram from '../../../../components/ArchDiagram.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Two protocols come up in almost every conversation about AI and processes. The **Model Context Protocol** (MCP) describes how an AI application discovers and calls tools offered by another system. The **Agent2Agent protocol** (A2A) describes how one agent hands a task to another agent and gets the result. Both are open and both now sit at the Linux Foundation: Anthropic donated MCP to the newly formed Agentic AI Foundation in December 2025, and Google donated A2A, announced in April 2025, in June 2025. For a process engine they matter because they turn "integrate the agent with our systems" from custom code into configuration.
+
+## The two protocols in one paragraph each
+
+**MCP** has clients and servers. A server offers tools (actions with a name, a description and a JSON schema of their arguments), and optionally resources and prompts; a client, usually inside an AI assistant or an agent, lists the tools, shows them to the model, and calls the ones the model asks for. The model never talks to the server itself; the client does. A server can run as a local process or over HTTP, and an HTTP server is secured like any other API.
+
+**A2A** connects agents as peers. An agent publishes an agent card that says what it can do and how to reach it; another agent sends it a task with messages, and receives status updates and the results, either by polling or through a callback. Where MCP is about calling a function, A2A is about delegating a piece of work that may take time and that the other side carries out in its own way.
+
+## Four directions in which agents and processes meet
+
+The most common source of confusion is that "our engine supports MCP" can mean four different things. The figure separates them.
+
+<ArchDiagram
+  title="Four directions in which agents and process engines meet"
+  width={800}
+  height={400}
+  groups={[{ x: 250, y: 30, w: 300, h: 340, label: 'Process engine', accent: true }]}
+  boxes={[
+    { x: 20, y: 150, w: 175, h: 90, title: 'AI assistant or agent', sub: 'Claude, Copilot, ChatGPT,', sub2: 'an agent of another team' },
+    { x: 270, y: 60, w: 260, h: 65, title: 'Engine API as MCP server', sub: 'find instances, read incidents', kind: 'inner' },
+    { x: 270, y: 150, w: 260, h: 65, title: 'Process as an MCP tool', sub: '"open a claim", "onboard a supplier"', kind: 'inner' },
+    { x: 270, y: 260, w: 260, h: 80, title: 'Agent step in a process', sub: 'uses tools and other agents', kind: 'inner' },
+    { x: 610, y: 190, w: 170, h: 65, title: 'MCP servers', sub: 'tools of other systems' },
+    { x: 610, y: 295, w: 170, h: 65, title: 'Remote agent', sub: 'reached over A2A' },
+  ]}
+  arrows={[
+    { d: 'M110,148 V92 H268', label: 'MCP', lx: 150, ly: 84 },
+    { d: 'M195,182 H268', label: 'MCP', lx: 215, ly: 174 },
+    { d: 'M530,285 H570 V222 H608', label: 'MCP', lx: 560, ly: 214 },
+    { d: 'M530,325 H608', label: 'A2A', lx: 555, ly: 317, both: true },
+  ]}
+  badges={[[1, 270, 60], [2, 270, 150], [3, 610, 190], [4, 610, 295]]}
+/>
+
+<DiagramLegend items={[
+  { n: 1, title: 'The engine as an MCP server.', text: 'An external assistant inspects and operates the engine: it lists process definitions, finds instances, reads incidents, sometimes retries jobs. This is an operations and development tool, not part of a business process.' },
+  { n: 2, title: 'A process as an MCP tool.', text: 'An external agent starts a business process as one of its tools. The process brings its rules, approvals and audit; the agent only asks for the outcome.' },
+  { n: 3, title: 'A process as an MCP client.', text: 'An agent step inside a process uses the tools of external MCP servers, next to the tools modelled as BPMN elements.' },
+  { n: 4, title: 'A process talking to another agent.', text: 'An agent step delegates part of its work to a remote agent over A2A, or a process is itself offered as an agent to others.' },
+]} />
+
+Direction 2 is, in my view, the most interesting one for organisations. Without it, every assistant that should be able to, say, open an insurance claim needs its own integration with the claims system, and each of them can do it slightly differently. With it, "open a claim" exists once, as a process with the checks and the audit trail the business requires, and any assistant that speaks MCP can call it. The assistant gets a governed entry point instead of raw access to the systems behind it.
+
+<Compare wrong="Agents call the systems directly" right="Agents call a process">
+  <div slot="weaker">
+    <p>Each assistant gets credentials for the CRM, the claims system and the payment service, and its prompt describes the rules. The rules are repeated in every assistant, and nobody sees in one place which claims were opened by which agent and why.</p>
+  </div>
+  <div slot="better">
+    <p>The assistants see one tool, "open a claim", backed by a process. The process checks the input, applies the rules and records every case. A new assistant needs no new integration, and a rule changes in one place.</p>
+  </div>
+</Compare>
+
+## What the engines support, December 2026
+
+| Engine | 1. Engine as MCP server | 2. Process as MCP tool | 3. Process as MCP client | 4. A2A |
+| --- | --- | --- | --- | --- |
+| Camunda 8.10 | Yes: the cluster's MCP endpoint, authorised like the REST API | Yes: a message start event with the MCP template registers the process in the Processes MCP Server | Yes: an MCP Client connector inside the agent's ad-hoc sub-process | Client connectors in early access, without authentication to remote servers |
+| Flowable 2026.1 | Yes: the Work MCP server (ten tools, off by default, needs the AI Connector licence) and a Design MCP server | Through the Work MCP server's actions on work definitions | Yes: agents can use external MCP services | Yes: an A2A agent type |
+| CIB seven 2.2+ | No | No | Yes: MCP servers as a tool source of the AI Agent connector | No |
+| Operaton | An MCP server for the engine's REST API, published by the project (TypeScript, 105 tools) | No | No | No |
+| Temporal | A read-only MCP server for executions and history, pre-release; a docs MCP server | Not built in; possible in own code | Not built in; MCP calls run as activities in own code | Not built in |
+
+## What I checked on Camunda 8.10
+
+Two details of direction 2 surprised me when I ran it on a local Camunda 8.10 cluster, and both matter for design. First, the tool's name is built from the process name and the process definition key, so when a new version of the process is deployed, the old tool name is reported as removed and a client that remembered it must list the tools again. Second, the tool's input schema declared only a business ID; every other argument the agent sent was turned into process variables without any validation. The process must therefore check its input itself, exactly as it would for a call from an unknown system. The call also returns only the key of the new process instance; it does not wait for the result, so an agent that needs the outcome has to ask again later or be told through another channel.
+
+The cluster MCP endpoint in direction 1 offered eighteen tools in my run, covering definitions, instances, incidents, variables and user tasks. It is governed by the same authorisations as the REST API, which is the point: an assistant connected with a user's credentials can do exactly what that user could do, and no more.
+
+## Keeping it safe
+
+MCP makes it very easy to give a model access to a system, and that is exactly the risk. Four rules cover most of it.
+
+| Risk | What can happen | What to do |
+| --- | --- | --- |
+| Too broad credentials | An assistant connected as an administrator can cancel any instance | Connect with a technical user whose authorisations cover only what the assistant needs; read-only where possible |
+| Unvalidated input | An agent passes a wrong type or an unexpected field into a process | Validate input at the start of every process exposed as a tool, as for any public API |
+| Instructions hidden in data | Text in a customer's message tells the agent to call a tool it should not | Keep irreversible tools out of agents or behind approvals; treat tool results as data, not instructions |
+| Tool descriptions as an attack surface | A third-party MCP server changes a tool description to steer the model | Use servers you trust, pin versions, review the tools a server offers before connecting it |
+
+<Rule>
+Expose processes, not systems: an agent that can only start governed processes can do no more than the processes allow.
+</Rule>
+
+## Sources
+
+- [Model Context Protocol](https://modelcontextprotocol.io/) and [MCP joins the Agentic AI Foundation](https://blog.modelcontextprotocol.io/posts/2025-12-09-mcp-joins-agentic-ai-foundation/) (December 2025)
+- [Google donates the Agent2Agent protocol to the Linux Foundation](https://thenewstack.io/google-donates-the-agent2agent-protocol-to-the-linux-foundation/) (June 2025)
+- [Camunda: Three ways Camunda speaks MCP](https://camunda.com/blog/2026/08/three-ways-camunda-speaks-mcp-and-why-the-direction-matters/)
+- [Flowable: Work MCP server](https://documentation.flowable.com/latest/ai/ai-work-mcp-server)
+- [CIB seven: AI Agent Connector](https://docs.cibseven.org/manual/latest/reference/connect/ai-agent-connector/)
+- [Operaton MCP server](https://glama.ai/mcp/servers/operaton/operaton-mcp)
+- [Temporal: Develop with AI](https://docs.temporal.io/with-ai)
