@@ -1,0 +1,95 @@
+---
+title: "Modelowanie z AI"
+description: "Zamiana tekstu, notatek ze spotkań albo kodu na BPMN z pomocą AI: copiloty w narzędziach do modelowania, XML BPMN pisany przez asystentów kodowania, AI jako recenzent modeli, jedenaście typowych błędów w wygenerowanych modelach, reakcja Camundy 8.10 na każdy z nich i sposób pracy, który je wyłapuje."
+sidebar:
+  order: 2
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Narysowanie pierwszej wersji procesu zajmowało kiedyś warsztat i popołudnie w narzędziu do modelowania. Dziś model językowy zamienia stronę opisu na diagram BPMN w niecałą minutę, a kilka narzędzi do modelowania ma panel czatu, który robi dokładnie to. Szkic bywa zaskakująco dobry na ścieżce szczęśliwej i zaskakująco słaby wszędzie indziej: brakuje ścieżek błędów, bramki niczego nie rozstrzygają, a szczegóły techniczne silnik odrzuca. Ta strona opisuje trzy drogi, którymi AI wchodzi do modelowania, błędy, które popełnia, i sposób pracy, który zachowuje szybkość, ale bez tych błędów.
+
+## Trzy drogi AI do modelowania
+
+| Droga | Jak to wygląda | Przykłady, grudzień 2026 | Mocna strona | Słaba strona |
+| --- | --- | --- | --- | --- |
+| Copilot w narzędziu do modelowania | Panel czatu obok płótna tworzy albo zmienia diagram | BPMN Copilot i FEEL Copilot Camundy (alfa, SaaS); czat AI i generator aplikacji we Flowable Design; text-to-process w SAP Signavio; Bizagi Maker; Pega Blueprint | Szybkie pierwsze szkice dla analityków, objaśnianie istniejących modeli | Ograniczenia narzędzia: BPMN Copilot Camundy nie obsługuje na przykład pul, torów ani kolaboracji i oficjalnie zmienia tylko diagramy, które sam utworzył |
+| Asystent kodowania piszący XML BPMN | Asystent edytuje pliki `.bpmn` w repozytorium obok kodu | Dowolny asystent kodowania, najlepiej ze skillem BPMN, takim jak skill Camundy | Modele zgodne z kodem i wersją silnika; zmiany hurtowe w wielu plikach | Układ diagramu (współrzędne), który często pomija albo psuje |
+| AI jako recenzent | Model czyta istniejący diagram i go komentuje | Dowolny asystent, który dostanie XML albo wyeksportowany obraz | Wyszukiwanie brakujących ścieżek nieszczęśliwych, niespójnych nazw, niejasnych bramek | Ocena, czy to w ogóle właściwy proces |
+
+Badania wskazują w tę samą stronę co praktyka. Praca z 2025 roku o asystencie do modelowania wykazała, że pozwolenie modelowi zmieniać diagram małymi, uporządkowanymi operacjami edycji na reprezentacji JSON działa lepiej niż przepisywanie XML BPMN, a przy tym zużywa dużo mniej tokenów wyjściowych. Wniosek praktyczny: proś o konkretne zmiany w istniejącym modelu, zamiast za każdym razem generować cały plik od nowa.
+
+## Jedenaście typowych błędów i reakcja silnika
+
+Żeby zobaczyć, co naprawdę dzieje się z wygenerowanymi modelami, napisałem małe pliki BPMN z błędami, które najczęściej widzę w wynikach AI, i wdrożyłem każdy z nich na lokalny klaster Camunda 8.10. Dziesięć z jedenastu zostało odrzuconych już przy wdrożeniu, z komunikatem wskazującym plik i element; jeden wdrożył się i zawiódł dopiero wtedy, gdy przeszła przez niego sprawa.
+
+| Błąd w wygenerowanym modelu | Reakcja silnika w Camundzie 8.10 |
+| --- | --- |
+| Warunek zapisany jako `${amount > 100}`, w stylu Camundy 7 | Odrzucony: „wyrażenie musi zaczynać się od '='” |
+| Warunek bez początkowego `=`, jako `amount > 100` | Odrzucony: wartość statyczna zamiast wyrażenia |
+| Warunek `=${amount > 100}`, po dosłownym zastosowaniu powyższej podpowiedzi | Odrzucony: błąd parsowania FEEL, bo `${...}` to nie FEEL |
+| `&&` zamiast `and` w warunku | Odrzucony: błąd parsowania FEEL |
+| `==` zamiast `=` w warunku | Odrzucony: błąd parsowania FEEL |
+| Zadanie serwisowe z `camunda:class` albo `camunda:expression` z Camundy 7 | Odrzucone: zadanie potrzebuje dokładnie jednego `zeebe:taskDefinition` |
+| Zdarzenie komunikatu bez subskrypcji z kluczem korelacji | Odrzucone: potrzebna dokładnie jedna `zeebe:subscription` |
+| Czas timera zapisany jako `5 minutes` zamiast `PT5M` | Odrzucony: niepoprawny format czasu trwania |
+| Przepływ sekwencji wskazujący element, który nie istnieje | Odrzucony: błąd schematu XML dla brakującego odwołania |
+| Ten sam identyfikator użyty dla dwóch elementów | Odrzucony: błąd schematu XML dla zdublowanego identyfikatora |
+| Poprawny model, ale sprawa niesie `"150"` jako tekst tam, gdzie porównuje się liczbę | Wdrożony; w czasie działania incydent „can't compare '"150"' with '100'”, mimo że bramka miała przepływ domyślny |
+
+Wynikają z tego dwie lekcje. Po pierwsze, wdrożenie na prawdziwy silnik to najtańsza recenzja, jaka istnieje: większość błędów technicznych nie przechodzi dalej, a komunikaty są na tyle dokładne, że asystent sam potrafi je naprawić. Po drugie, błędy, które przechodzą, dotyczą danych, a nie składni, i znajdują je tylko testy z realistycznymi danymi; o tym jest strona [Testowanie procesów z AI](/pl/knowledge/ai-at-work/testing/).
+
+Jeszcze jeden szczegół ma znaczenie dla ludzi, a nie dla silników. Silnik przyjął model zupełnie bez układu diagramu, bo układ nie jest potrzebny do wykonania; ale bpmn-js, biblioteka, na której stoi większość modelerów w przeglądarce, odmówiła wyświetlenia tego samego pliku z komunikatem „no diagram to display”. Wygenerowane modele bez układu działają, ale nikt nie może na nie spojrzeć. Poproś wprost o sekcję diagram interchange albo przepuść plik przez narzędzie do automatycznego układu, zanim ktokolwiek zacznie go przeglądać.
+
+## Błędy strukturalne, których silnik nie wyłapie
+
+Silnik sprawdza, czy model da się wykonać, a nie czy jest dobrym modelem. Słabości, które najczęściej widzę w wygenerowanych diagramach, są strukturalne i należą do zadań recenzenta.
+
+| Słabość | Jak wygląda | O co poprosić |
+| --- | --- | --- |
+| Tylko ścieżka szczęśliwa | Każde zadanie się udaje, każda odpowiedź brzmi „tak” | „Dodaj, co się dzieje, gdy każde wywołanie zewnętrzne zawiedzie, przekroczy czas albo zwróci odmowę” |
+| Bramki, które nie rozstrzygają | Bramka wykluczająca z nazwą „sprawdź” i bez jasnych warunków | „Nazwij każdą bramkę pytaniem, a każdy wychodzący przepływ odpowiedzią” |
+| Zła szczegółowość | Trzydzieści zadań na jeden ekran albo jedno zadanie na tydzień pracy | „Jedno zadanie na jednostkę pracy, którą osoba albo system wykonuje za jednym razem” |
+| Kroki techniczne w modelu biznesowym | „Wywołaj endpoint REST”, „zmapuj JSON” jako zadania | „Trzymaj kroki techniczne wewnątrz job workerów i konektorów” |
+| Wymyślone zdarzenia | Sygnały i eskalacje tam, gdzie pasuje komunikat albo błąd | „Używaj tylko komunikatów, timerów i błędów, chyba że jest powód” |
+
+Rozdziały [Dobre praktyki BPMN](/pl/knowledge/bpmn/good-practices/) i [Antywzorce](/pl/knowledge/bpmn/anti-patterns/) na tej stronie są dobrą listą kontrolną do takiej recenzji, a [sprawdzanie modelu](/pl/playground/model-checker/) w playgroundzie uruchamia standardowe reguły bpmnlint na pliku w przeglądarce.
+
+## Sposób pracy, który zachowuje szybkość
+
+<Steps>
+
+1. **Najpierw opisz proces słowami.** Kto go rozpoczyna, co musi się wydarzyć, co może pójść źle, jakie systemy i osoby biorą w nim udział. Dobry opis daje dobry szkic; mglisty daje szkic pewny siebie i błędny.
+
+2. **Pozwól AI zrobić szkic, potem zmieniaj go małymi krokami.** Poproś o ścieżkę szczęśliwą, a potem o każdą grupę wyjątków osobno. Małe, konkretne zmiany łatwiej przejrzeć i, jak sugerują wspomniane badania, są bardziej niezawodne.
+
+3. **Uruchom linter i wdróż.** Puść linter i wdróż model na lokalny silnik. Popraw wszystko, co zostało odrzucone, zanim człowiek poświęci czas na model.
+
+4. **Przejrzyj strukturę z osobą, która zna proces.** Pytania z tabeli powyżej, zadane przez kogoś, kto wie, jak praca naprawdę wygląda, wyłapują to, czego nie wyłapie żadne narzędzie.
+
+5. **Traktuj model jako źródło prawdy.** Po recenzji plik BPMN trafia do systemu kontroli wersji razem z kodem. Późniejsze zmiany robi się w tym pliku, ręcznie albo przez asystenta, i przegląda jak każdą inną zmianę.
+
+</Steps>
+
+<Compare wrong="Jeden prompt, jeden gotowy diagram" right="Szkic, małe zmiany, silnik i recenzent">
+  <div slot="weaker">
+    <p>„Zamodeluj nasz proces reklamacji” daje schludny diagram, który od razu trafia do projektu. Wygląda na kompletny, więc nikt nie pyta, co się dzieje, gdy klient nie odpowiada, i pierwsza brakująca ścieżka wychodzi na produkcji.</p>
+  </div>
+  <div slot="better">
+    <p>Szkic jest punktem wyjścia. Wyjątki dochodzą grupa po grupie, silnik odrzuca to, czego nie da się wykonać, a osoba, która codziennie obsługuje reklamacje, przegląda wynik. Diagram powstał w godzinę zamiast w dzień i jest poprawny.</p>
+  </div>
+</Compare>
+
+<Rule>
+Wygenerowany diagram jest szkicem, dopóki silnik go nie wdroży, a osoba, która zna tę pracę, go nie przejrzy.
+</Rule>
+
+## Źródła
+
+- [Camunda: BPMN Copilot](https://docs.camunda.io/docs/components/early-access/alpha/bpmn-copilot/)
+- [Flowable: wprowadzenie do AI](https://documentation.flowable.com/latest/ai/ai-introduction) i [wydanie Flowable 2026.1](https://www.flowable.com/blog/releases/2026-1)
+- [SAP: Signavio wprowadza modeler procesów AI text-to-process](https://news.sap.com/2025/03/sap-signavio-launches-ai-process-modeler-text-to-process/) (marzec 2025)
+- [BPMN Assistant: an LLM-based approach to business process modeling](https://arxiv.org/abs/2509.24592) (arXiv, 2025)
+- [Repozytorium skilli Camundy](https://github.com/camunda/skills)

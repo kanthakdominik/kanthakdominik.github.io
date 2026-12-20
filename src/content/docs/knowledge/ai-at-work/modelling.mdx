@@ -1,0 +1,95 @@
+---
+title: "Modelling with AI"
+description: "Turning text, meeting notes or code into BPMN with AI: copilots in modelling tools, BPMN XML written by coding assistants, AI as a reviewer of models, eleven typical generated mistakes and how Camunda 8.10 reacted to each, and a workflow that catches them."
+sidebar:
+  order: 2
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Drawing a first version of a process used to take a workshop and an afternoon in a modelling tool. Today a language model turns a page of description into a BPMN diagram in under a minute, and several modelling tools have a chat panel that does exactly that. The draft is often surprisingly good on the happy path and surprisingly weak everywhere else: missing error paths, gateways that do not decide anything, technical details that the engine refuses. This page describes the three ways AI enters modelling, the mistakes it makes and a way of working that keeps the speed without the errors.
+
+## Three ways AI enters modelling
+
+| Way | What it looks like | Examples, December 2026 | Strong at | Weak at |
+| --- | --- | --- | --- | --- |
+| A copilot in the modelling tool | A chat panel next to the canvas creates or changes the diagram | Camunda's BPMN Copilot and FEEL Copilot (alpha, SaaS); Flowable Design's AI chat and app generator; SAP Signavio's text-to-process; Bizagi Maker; Pega Blueprint | Fast first drafts for analysts, explanations of existing models | Limits of the tool: Camunda's BPMN Copilot, for example, does not handle pools, lanes or collaborations and officially changes only diagrams it created |
+| A coding assistant writing BPMN XML | The assistant edits `.bpmn` files in the repository next to the code | Any coding assistant, ideally with a BPMN skill such as Camunda's | Models that match the code and the engine version; batch changes across many files | Layout (diagram coordinates), which it often omits or gets wrong |
+| AI as a reviewer | A model reads an existing diagram and comments on it | Any assistant given the XML or an exported image | Finding missing unhappy paths, inconsistent names, unclear gateways | Judging whether the process is the right process |
+
+Research points the same way as practice. A 2025 study of a modelling assistant found that letting the model change a diagram through small, structured editing operations on a JSON representation worked better than letting it rewrite the BPMN XML, and used far fewer output tokens. The practical lesson: ask for focused changes to an existing model rather than regenerating the whole file each time.
+
+## Eleven typical mistakes and how the engine reacted
+
+To see what actually happens with generated models, I wrote small BPMN files containing the mistakes I most often see in AI output and deployed each one to a local Camunda 8.10 cluster. Ten of the eleven were refused at deployment with a message naming the file and the element; one deployed and failed only when a case ran through it.
+
+| Mistake in the generated model | Engine reaction on Camunda 8.10 |
+| --- | --- |
+| Condition written as `${amount > 100}`, the Camunda 7 style | Refused: "an expression must start with '='" |
+| Condition without the leading `=`, as `amount > 100` | Refused: static value instead of an expression |
+| Condition `=${amount > 100}`, after following the hint above literally | Refused: FEEL parse error, because `${...}` is not FEEL |
+| `&&` instead of `and` in a condition | Refused: FEEL parse error |
+| `==` instead of `=` in a condition | Refused: FEEL parse error |
+| Service task with `camunda:class` or `camunda:expression` from Camunda 7 | Refused: the task needs exactly one `zeebe:taskDefinition` |
+| Message event without a correlation key subscription | Refused: needs exactly one `zeebe:subscription` |
+| Timer duration written as `5 minutes` instead of `PT5M` | Refused: invalid duration format |
+| Sequence flow pointing to an element that does not exist | Refused: XML schema error for the missing reference |
+| The same id used for two elements | Refused: XML schema error for the duplicate id |
+| Correct model, but the case carries `"150"` as text where a number is compared | Deployed; at run time an incident "can't compare '"150"' with '100'", even though the gateway had a default flow |
+
+Two lessons follow. First, deploying to a real engine is the cheapest review there is: most technical mistakes never get past it, and the error messages are precise enough for an assistant to fix them itself. Second, the mistakes that pass are about data, not syntax, and only tests with realistic data find them; the page [Testing processes with AI](/knowledge/ai-at-work/testing/) covers that.
+
+One more detail matters for people rather than engines. The engine accepted a model with no diagram layout at all, because layout is not needed to execute it; but bpmn-js, the library behind most web modellers, refused to display the same file with "no diagram to display". Generated models without layout run, and nobody can look at them. Ask for the diagram interchange section explicitly, or run the file through an automatic layout tool before anyone reviews it.
+
+## Structural mistakes the engine does not catch
+
+The engine checks whether a model can run, not whether it is a good model. The weaknesses I see most in generated diagrams are structural, and they are the reviewer's job.
+
+| Weakness | What it looks like | What to ask for |
+| --- | --- | --- |
+| Only the happy path | Every task succeeds, every answer is "yes" | "Add what happens when each external call fails, times out or returns a rejection" |
+| Gateways that do not decide | An exclusive gateway with "check" as its name and no clear conditions | "Name each gateway as a question and each outgoing flow as an answer" |
+| Wrong granularity | Thirty tasks for one screen, or one task for a week of work | "One task per unit of work that a person or a system does in one go" |
+| Technical steps in a business model | "Call REST endpoint", "map JSON" as tasks | "Keep technical steps inside workers and connectors" |
+| Invented events | Signals and escalations used where a message or an error fits | "Use only messages, timers and errors unless there is a reason" |
+
+The [BPMN good practices](/knowledge/bpmn/good-practices/) and [anti-patterns](/knowledge/bpmn/anti-patterns/) chapters on this site are a good checklist for this review, and the [model checker](/playground/model-checker/) in the playground runs the standard bpmnlint rules on a file in the browser.
+
+## A way of working that keeps the speed
+
+<Steps>
+
+1. **Describe the process in words first.** Who starts it, what must happen, what can go wrong, which systems and people are involved. A good description makes a good draft; a vague one makes a confident wrong one.
+
+2. **Let AI draft, then change it in small steps.** Ask for the happy path, then for each group of exceptions separately. Small, focused changes are easier to review and, as the research above suggests, more reliable.
+
+3. **Lint and deploy.** Run the linter and deploy to a local engine. Fix everything that is refused before a person spends time on the model.
+
+4. **Review the structure with a person who knows the process.** The questions in the table above, asked by someone who knows how the work really happens, catch what no tool does.
+
+5. **Keep the model as the source of truth.** Once reviewed, the BPMN file goes into version control with the code. Later changes are made to that file, by a person or an assistant, and reviewed like any other change.
+
+</Steps>
+
+<Compare wrong="One prompt, one finished diagram" right="A draft, small changes, the engine and a reviewer">
+  <div slot="weaker">
+    <p>"Model our complaint process" produces a tidy diagram that goes straight into the project. It looks complete, so nobody asks what happens when the customer does not answer, and the first missing path is discovered in production.</p>
+  </div>
+  <div slot="better">
+    <p>The draft is a starting point. Exceptions are added one group at a time, the engine refuses what cannot run, and a person who handles complaints every day reviews the result. The diagram took an hour instead of a day, and it is right.</p>
+  </div>
+</Compare>
+
+<Rule>
+A generated diagram is a draft until the engine has deployed it and a person who knows the work has reviewed it.
+</Rule>
+
+## Sources
+
+- [Camunda: BPMN Copilot](https://docs.camunda.io/docs/components/early-access/alpha/bpmn-copilot/)
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction) and [Flowable 2026.1 release](https://www.flowable.com/blog/releases/2026-1)
+- [SAP: Signavio launches AI process modeler text-to-process](https://news.sap.com/2025/03/sap-signavio-launches-ai-process-modeler-text-to-process/) (March 2025)
+- [BPMN Assistant: an LLM-based approach to business process modeling](https://arxiv.org/abs/2509.24592) (arXiv, 2025)
+- [Camunda skills repository](https://github.com/camunda/skills)
