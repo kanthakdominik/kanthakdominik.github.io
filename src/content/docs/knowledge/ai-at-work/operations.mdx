@@ -1,0 +1,87 @@
+---
+title: "Operations and incidents"
+description: "Working with running processes through AI: how assistants reach a cluster (MCP servers, command-line tools, APIs), what the Camunda 8.10 cluster MCP server and the c8ctl CLI allowed a read-only and an admin user to do, incident analysis, and the permissions such access needs."
+sidebar:
+  order: 7
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Operating process applications means reading a lot: incidents and their messages, variables of stuck instances, logs, metrics, the model version that was running when something went wrong. Language models read quickly and are good at spotting that forty incidents share one cause. That makes operations an attractive place for AI, and also the most dangerous one on this list, because here the assistant does not work on a copy in a repository. It works on live cases, real customer data and commands that cannot be undone.
+
+## How an assistant reaches a running engine
+
+| Way | What it gives the assistant | Examples, December 2026 |
+| --- | --- | --- |
+| The engine's own MCP server | A fixed set of tools, chosen by the vendor, with descriptions the model reads | Camunda 8's cluster MCP server (18 tools); Operaton's MCP server (over 100 tools); Temporal's execution MCP server (read-only, pre-release); Flowable Work's MCP server (enterprise, off by default) |
+| A command-line tool | Everything the CLI can do, through the assistant's shell | Camunda's `c8ctl`, the Temporal CLI, `kubectl` for the platform |
+| The REST API directly | Everything the API allows for the credentials used | Any engine with an API; the assistant writes the requests itself |
+| Logs, metrics and traces | Reading only, but often the richest source | Prometheus metrics, application logs, an observability platform's own AI assistant |
+
+The choice matters less than the credentials behind it. A narrow MCP server used with an administrator account and a broad CLI used with a read-only account end up in very different places.
+
+## What a read-only and an admin user could do
+
+I enabled the cluster MCP server on a Camunda 8.10 cluster with authorizations switched on, created a user with the built-in read-only administrator role next to the demo administrator, and started an instance that immediately raised an incident. Then I used both accounts through the MCP server and through `c8ctl` 4.7.0, the way an assistant would.
+
+| Observation | Result on Camunda 8.10 |
+| --- | --- |
+| Tools offered by the cluster MCP server | 18: fourteen marked read-only, four that change state (resolve an incident, create an instance, assign and complete a user task); none to change variables, cancel or modify instances |
+| Read-only user: search incidents, read variables | Allowed, with full variable values, including a customer's name and bank account number stored in the instance |
+| Read-only user: resolve an incident, cancel an instance | Refused with a clear message naming the missing permission (`UPDATE_PROCESS_INSTANCE`, `CANCEL_PROCESS_INSTANCE`) |
+| Admin user: resolve the incident through MCP | "Resolved", and a new identical incident appeared at once, because the missing variable was still missing |
+| Admin user: cancel an instance with `c8ctl`, no terminal attached | Cancelled without any confirmation prompt; the instance was terminated a second later |
+| `c8ctl` with `--dry-run` | Printed the request it would send, without sending it |
+
+Three lessons follow. First, the engine's permissions work: a read-only account really is read-only, through every interface. Second, read-only still means reading everything, and whatever the assistant reads is sent to the model provider; on production that is personal data. Third, an assistant with write access will happily "fix" an incident by resolving it, which only creates the next one. Resolving is the last step of a repair, after the cause has been fixed, and a model that sees a tool called `resolveIncident` next to an incident does not know that.
+
+<Rule>
+The account decides what an assistant can do to production, not the tool. Give it a read-only account by default and the write actions through a person.
+</Rule>
+
+## Incident analysis
+
+Incident messages in modern engines are detailed. The one from the test above named the expression, said the result was null instead of boolean, and listed the warning "no variable found with name 'amount'". For an assistant that can also read the model and the instance's variables, that is enough to explain the cause in one sentence. Where AI adds most is in volume: grouping hundreds of incidents by cause, matching a sudden spike to the deployment that preceded it, or comparing a failing instance with a healthy one.
+
+<Steps>
+
+1. **Collect the facts with read-only access.** The incident message, the element, the variables of the instance, the deployed model version and the most recent deployments. An assistant can do this through MCP, a CLI or the API.
+
+2. **Ask for the cause and the evidence, not for a fix.** "Which of these incidents share a cause, and what in the data or the model shows it?" Ask it to quote the message and the variable values it relied on.
+
+3. **Decide the repair as a person.** Fixing data, deploying a corrected model, retrying jobs, migrating instances to a new version or cancelling them are business decisions with consequences for real cases.
+
+4. **Let the assistant prepare the commands, then run them yourself.** A dry run, a script or a list of API calls that someone reviews before running. For many instances, the batch operations of the engine leave an audit trail that a loop of single commands does not.
+
+5. **Turn the incident into a test.** The case that failed in production is the best test case you will get. Add it to the process tests, as described on [testing processes with AI](/knowledge/ai-at-work/testing/).
+
+</Steps>
+
+## Permissions and safety
+
+| Environment | What to give the assistant | Why |
+| --- | --- | --- |
+| Local engine and test clusters | Full access | Mistakes cost nothing and the feedback is fast |
+| Shared development or staging cluster | Read and write for its own processes, no administrative rights | Other people's data and work live there too (see the test run that wiped a cluster on the testing page) |
+| Production, reading | A read-only account, with tenants and processes limited to what the task needs; personal data masked or kept out of variables where possible | Everything read leaves the company with the prompt |
+| Production, changing | Nothing directly; the assistant proposes, a person runs the command | Cancelling, modifying or migrating instances cannot be undone, and the audit log should show a person |
+
+Two configuration details help. Camunda 8.10 records commands by user in its audit log when authentication is on, so a separate account for the assistant makes its actions visible; with an unprotected API the log stays empty. And MCP tools carry hints that mark them as read-only or not, which some clients use to ask before calling a tool that changes something; do not rely on the hint alone, because the permission check on the server is what actually stops a command.
+
+<Compare wrong="An assistant with the admin account" right="A read-only account and a person for changes">
+  <div slot="weaker">
+    <p>The assistant sees forty incidents, resolves them all and reports success. Forty new incidents appear within a second, the audit log shows the shared admin account, and nobody knows which customer data went into the prompt.</p>
+  </div>
+  <div slot="better">
+    <p>The assistant reads with its own read-only account, groups the incidents into two causes and shows the evidence. A person fixes the data, the assistant prepares a batch retry with a dry run, and the person runs it. The audit log shows who did what.</p>
+  </div>
+</Compare>
+
+## Sources
+
+- [Camunda: Orchestration Cluster MCP server](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-mcp/orchestration-cluster-api-mcp-overview/)
+- [Camunda 8 CLI (c8ctl)](https://docs.camunda.io/docs/apis-tools/c8ctl/getting-started/)
+- [Model Context Protocol: tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
+- [Operaton MCP server](https://github.com/operaton/operaton-mcp)

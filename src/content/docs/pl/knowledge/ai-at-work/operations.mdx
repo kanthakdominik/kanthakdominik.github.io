@@ -1,0 +1,87 @@
+---
+title: "Operacje i incydenty"
+description: "Praca z działającymi procesami przez AI: jak asystenci docierają do klastra (serwery MCP, narzędzia wiersza poleceń, API), na co serwer MCP klastra Camundy 8.10 i CLI c8ctl pozwoliły użytkownikowi tylko do odczytu i administratorowi, analiza incydentów i uprawnienia, których taki dostęp wymaga."
+sidebar:
+  order: 7
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Utrzymanie aplikacji procesowych to dużo czytania: incydenty i ich komunikaty, zmienne zablokowanych instancji, logi, metryki, wersja modelu, która działała, gdy coś poszło źle. Modele językowe czytają szybko i dobrze zauważają, że czterdzieści incydentów ma jedną przyczynę. Przez to operacje są kuszącym miejscem dla AI, a zarazem najniebezpieczniejszym na tej liście, bo tu asystent nie pracuje na kopii w repozytorium. Pracuje na żywych sprawach, prawdziwych danych klientów i poleceniach, których nie da się cofnąć.
+
+## Jak asystent dociera do działającego silnika
+
+| Droga | Co daje asystentowi | Przykłady, grudzień 2026 |
+| --- | --- | --- |
+| Własny serwer MCP silnika | Stały zestaw narzędzi wybranych przez producenta, z opisami, które czyta model | Serwer MCP klastra Camundy 8 (18 narzędzi); serwer MCP Operatona (ponad 100 narzędzi); serwer MCP wykonań Temporala (tylko odczyt, przedpremierowy); serwer MCP Flowable Work (enterprise, domyślnie wyłączony) |
+| Narzędzie wiersza poleceń | Wszystko, co potrafi CLI, przez powłokę asystenta | `c8ctl` Camundy, Temporal CLI, `kubectl` dla platformy |
+| Bezpośrednio REST API | Wszystko, na co API pozwala z użytymi poświadczeniami | Każdy silnik z API; asystent sam pisze zapytania |
+| Logi, metryki i ślady | Tylko odczyt, ale często najbogatsze źródło | Metryki Prometheusa, logi aplikacji, własny asystent AI platformy obserwowalności |
+
+Wybór drogi ma mniejsze znaczenie niż poświadczenia za nią. Wąski serwer MCP użyty z kontem administratora i szerokie CLI użyte z kontem tylko do odczytu prowadzą w zupełnie różne miejsca.
+
+## Co mógł użytkownik tylko do odczytu, a co administrator
+
+Włączyłem serwer MCP klastra na Camundzie 8.10 z włączonymi autoryzacjami, utworzyłem użytkownika z wbudowaną rolą administratora tylko do odczytu obok administratora demo i uruchomiłem instancję, która od razu zgłosiła incydent. Potem użyłem obu kont przez serwer MCP i przez `c8ctl` 4.7.0, tak jak zrobiłby to asystent.
+
+| Obserwacja | Wynik w Camundzie 8.10 |
+| --- | --- |
+| Narzędzia oferowane przez serwer MCP klastra | 18: czternaście oznaczonych jako tylko do odczytu, cztery zmieniające stan (rozwiązanie incydentu, utworzenie instancji, przypisanie i zakończenie zadania użytkownika); żadnego do zmiany zmiennych, anulowania ani modyfikacji instancji |
+| Użytkownik tylko do odczytu: wyszukanie incydentów, odczyt zmiennych | Dozwolone, z pełnymi wartościami zmiennych, łącznie z nazwiskiem klienta i numerem konta bankowego zapisanymi w instancji |
+| Użytkownik tylko do odczytu: rozwiązanie incydentu, anulowanie instancji | Odmowa z jasnym komunikatem wskazującym brakujące uprawnienie (`UPDATE_PROCESS_INSTANCE`, `CANCEL_PROCESS_INSTANCE`) |
+| Administrator: rozwiązanie incydentu przez MCP | „Resolved”, a od razu pojawił się nowy, identyczny incydent, bo brakującej zmiennej nadal brakowało |
+| Administrator: anulowanie instancji przez `c8ctl` bez podłączonego terminala | Anulowane bez żadnego pytania o potwierdzenie; sekundę później instancja była zakończona |
+| `c8ctl` z `--dry-run` | Wypisało zapytanie, które by wysłało, nie wysyłając go |
+
+Wynikają z tego trzy lekcje. Po pierwsze, uprawnienia silnika działają: konto tylko do odczytu naprawdę jest tylko do odczytu, przez każdy interfejs. Po drugie, tylko do odczytu wciąż znaczy czytanie wszystkiego, a wszystko, co asystent przeczyta, trafia do dostawcy modelu; na produkcji to dane osobowe. Po trzecie, asystent z prawem zapisu chętnie „naprawi” incydent, rozwiązując go, co tylko tworzy następny. Rozwiązanie incydentu to ostatni krok naprawy, po usunięciu przyczyny, a model, który widzi narzędzie `resolveIncident` obok incydentu, tego nie wie.
+
+<Rule>
+To konto, a nie narzędzie, decyduje, co asystent może zrobić produkcji. Domyślnie daj mu konto tylko do odczytu, a zmiany przeprowadzaj przez człowieka.
+</Rule>
+
+## Analiza incydentów
+
+Komunikaty incydentów we współczesnych silnikach są szczegółowe. Ten z testu powyżej wskazywał wyrażenie, mówił, że wynik był nullem zamiast wartości logicznej, i podawał ostrzeżenie „no variable found with name 'amount'”. Dla asystenta, który może też przeczytać model i zmienne instancji, to wystarczy, żeby wyjaśnić przyczynę jednym zdaniem. Najwięcej AI wnosi przy dużej skali: grupuje setki incydentów według przyczyny, wiąże nagły skok z wdrożeniem, które go poprzedziło, albo porównuje instancję, która zawodzi, ze zdrową.
+
+<Steps>
+
+1. **Zbierz fakty z dostępem tylko do odczytu.** Komunikat incydentu, element, zmienne instancji, wdrożona wersja modelu i ostatnie wdrożenia. Asystent zrobi to przez MCP, CLI albo API.
+
+2. **Pytaj o przyczynę i dowody, a nie o naprawę.** „Które z tych incydentów mają wspólną przyczynę i co w danych albo modelu to pokazuje?” Poproś, żeby zacytował komunikat i wartości zmiennych, na których się oparł.
+
+3. **O naprawie decyduje człowiek.** Poprawienie danych, wdrożenie poprawionego modelu, ponowienie jobów, migracja instancji do nowej wersji albo ich anulowanie to decyzje biznesowe z konsekwencjami dla prawdziwych spraw.
+
+4. **Niech asystent przygotuje polecenia, a uruchom je sam.** Przebieg próbny, skrypt albo lista wywołań API, które ktoś przejrzy przed uruchomieniem. Przy wielu instancjach operacje zbiorcze silnika zostawiają ślad audytowy, którego pętla pojedynczych poleceń nie zostawia.
+
+5. **Zamień incydent w test.** Sprawa, która zawiodła na produkcji, to najlepszy przypadek testowy, jaki dostaniesz. Dodaj ją do testów procesu, jak opisuje strona [Testowanie procesów z AI](/pl/knowledge/ai-at-work/testing/).
+
+</Steps>
+
+## Uprawnienia i bezpieczeństwo
+
+| Środowisko | Co dać asystentowi | Dlaczego |
+| --- | --- | --- |
+| Lokalny silnik i klastry testowe | Pełny dostęp | Błędy nic nie kosztują, a informacja zwrotna jest szybka |
+| Wspólny klaster deweloperski albo przedprodukcyjny | Odczyt i zapis dla własnych procesów, bez praw administracyjnych | Są tam też dane i praca innych ludzi (patrz przebieg testów, który wyczyścił klaster, na stronie o testowaniu) |
+| Produkcja, odczyt | Konto tylko do odczytu, z tenantami i procesami ograniczonymi do tego, czego wymaga zadanie; dane osobowe zamaskowane albo, gdzie się da, trzymane poza zmiennymi | Wszystko, co zostanie przeczytane, opuszcza firmę razem z promptem |
+| Produkcja, zmiany | Nic bezpośrednio; asystent proponuje, człowiek uruchamia polecenie | Anulowania, modyfikacji ani migracji instancji nie da się cofnąć, a log audytowy powinien pokazywać człowieka |
+
+Pomagają dwa szczegóły konfiguracji. Camunda 8.10 zapisuje polecenia z nazwą użytkownika w logu audytowym, gdy uwierzytelnianie jest włączone, więc osobne konto dla asystenta sprawia, że jego działania są widoczne; przy niezabezpieczonym API log pozostaje pusty. Narzędzia MCP mają też podpowiedzi, które oznaczają je jako tylko do odczytu albo nie, a niektórzy klienci na tej podstawie pytają przed wywołaniem narzędzia, które coś zmienia; nie polegaj na samej podpowiedzi, bo polecenie zatrzymuje dopiero sprawdzenie uprawnień na serwerze.
+
+<Compare wrong="Asystent z kontem administratora" right="Konto tylko do odczytu i człowiek do zmian">
+  <div slot="weaker">
+    <p>Asystent widzi czterdzieści incydentów, rozwiązuje wszystkie i melduje sukces. W ciągu sekundy pojawia się czterdzieści nowych, log audytowy pokazuje wspólne konto administratora, a nikt nie wie, jakie dane klientów trafiły do promptu.</p>
+  </div>
+  <div slot="better">
+    <p>Asystent czyta własnym kontem tylko do odczytu, grupuje incydenty w dwie przyczyny i pokazuje dowody. Człowiek poprawia dane, asystent przygotowuje zbiorcze ponowienie z przebiegiem próbnym, a człowiek je uruchamia. Log audytowy pokazuje, kto co zrobił.</p>
+  </div>
+</Compare>
+
+## Źródła
+
+- [Camunda: serwer MCP Orchestration Cluster](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-mcp/orchestration-cluster-api-mcp-overview/)
+- [CLI Camundy 8 (c8ctl)](https://docs.camunda.io/docs/apis-tools/c8ctl/getting-started/)
+- [Model Context Protocol: adnotacje narzędzi](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
+- [Serwer MCP Operatona](https://github.com/operaton/operaton-mcp)
