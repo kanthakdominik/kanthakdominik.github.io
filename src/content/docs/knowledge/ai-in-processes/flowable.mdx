@@ -1,0 +1,104 @@
+---
+title: "Flowable and AI"
+description: "How Flowable brings AI agents into BPMN processes and CMMN cases: agents as their own versioned models, eight agent types, the orchestrator agent on cases, guardrails and evaluators, MCP and A2A, and what is open source and what is not."
+sidebar:
+  order: 4
+---
+
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Flowable took a different route to AI than Camunda. Where Camunda builds an agent out of BPMN elements, an ad-hoc sub-process whose children are the tools, Flowable treats an agent as a model of its own, next to processes, cases, decisions and forms. A process or a case calls the agent through an agent task, and the agent definition says which model it uses, which prompts, which knowledge and which tools. The idea fits Flowable's history: its strength has always been case management with CMMN, and the most distinctive AI feature is an agent that works on a case rather than in a process.
+
+<AtAGlance symbol="task-service" facts={[
+  { term: 'Agent in the model', value: 'An <strong>agent task</strong> in BPMN or CMMN that calls a separately versioned <strong>agent model</strong>' },
+  { term: 'Agent types', value: 'Utility, knowledge, document, orchestrator, external, A2A, guardrail and evaluator' },
+  { term: 'Models', value: 'OpenAI, Anthropic and Azure OpenAI built in; any Spring AI provider or a compatible API, also self-hosted' },
+  { term: 'Edition', value: 'Commercial: the Agentic Case Platform. The open-source engine 8.0 has no AI features' },
+]} />
+
+## An agent is a model, not an element
+
+The central design choice is that agent definitions are deployed and versioned like any other model in a Flowable app. An agent task in a process refers to an agent model, either the one deployed in the same app or always the newest one. Because the agent receives only the data that the task passes to it, the modeller decides explicitly what leaves the process, which is a good default for privacy.
+
+This has two practical consequences. The same agent can be used from several processes and cases, and it can be changed without redeploying them, which is convenient but also means that a process can start behaving differently without any change to its own model. And the BPMN model stays simple: an agent task looks like any other task, and the routing after it is done with ordinary gateways in BPMN or sentries in CMMN.
+
+## Eight agent types
+
+Flowable groups agents by what they are for. The types are worth knowing even outside Flowable, because they are a good checklist of the roles that AI plays in processes.
+
+| Type | What it does | Typical use |
+| --- | --- | --- |
+| Utility | One prompt-based task with structured input and output | Summarise, classify, draft a reply |
+| Knowledge | Answers from a knowledge base built from your documents (retrieval-augmented generation) | Questions about policies, products or procedures |
+| Document | Classifies documents and extracts their data | Incoming mail, invoices, claim forms |
+| Orchestrator | Works on a whole case: keeps the context, suggests or starts next steps | Complex cases with many optional activities |
+| External | Calls an agent that runs elsewhere, such as Salesforce Agentforce, AWS Bedrock or Azure AI Foundry | Reusing agents another team already built |
+| A2A | Talks to a remote agent over the Agent2Agent protocol | Delegating to agents of partners or other departments |
+| Guardrail | Checks input or output against policies, deterministically, through a service or with a model as judge | Blocking personal data, unsafe content or off-topic answers |
+| Evaluator | Scores an agent's output after the run | Ongoing quality measurement |
+
+The guardrail and evaluator types arrived in the 2026.1 release, published in July 2026, together with a dashboard of agent operations that shows calls, token usage, token cost, duration, tool calls and guardrail violations per agent and per model. An input guardrail can stop a request before the model is called at all, which saves cost as well as risk.
+
+## Agents in processes and agents on cases
+
+The difference between BPMN and CMMN matters more for AI than for anything else in Flowable.
+
+<Compare kind="options" wrong="Agent task in a BPMN process" right="Orchestrator agent on a CMMN case">
+  <div slot="weaker">
+    <p>The process decides the order of steps. The agent task is one step with an input and an output, and gateways route on its result. This is the right shape for AI as a function: classify the document, extract the data, draft the letter, then continue on a fixed path.</p>
+  </div>
+  <div slot="better">
+    <p>The case is a set of possible activities with rules about when they become available. The orchestrator agent looks at the case as it develops and suggests which activity to start next, or starts it itself when AI activation is switched on. This is the right shape when a person handles a complex case and AI should help them choose.</p>
+  </div>
+</Compare>
+
+The orchestrator agent is available for CMMN cases only. That is a sensible limit: a case model already describes a space of allowed actions and the conditions under which they are allowed, which is exactly the frame an agent needs. On the range described on the page [Determinism and freedom](/knowledge/ai-in-processes/determinism/), it covers level 4, suggestions in a case, and moves to level 3 when activities are started automatically.
+
+## MCP, A2A and design-time AI
+
+Flowable uses MCP in both directions. Agents can call tools of external MCP servers, and since 2026.1 Flowable itself offers two MCP servers: one for the runtime, called the Work MCP server, with ten tools for reading and acting on work, tasks, users and data, and one for modelling, called the Design MCP server. The Work MCP server is off by default, uses the same authentication and permissions as the Work REST API, and needs a valid AI Connector licence. A2A is covered by its own agent type. The page [MCP and A2A](/knowledge/ai-in-processes/protocols/) compares this with the other engines.
+
+At design time, Flowable Design has an AI chat for modelling, a wizard that generates an app from a prompt or a requirements document, and assistance for scripts and REST services. These belong to the second module, [AI at work with processes](/knowledge/ai-at-work/modelling/).
+
+## Open source and commercial
+
+This is the point to check first in a project. Every AI feature described on this page belongs to Flowable's commercial products, sold as the Agentic Case Platform. The open-source engine, version 8.0.0 from February 2026, contains no AI packages at all. A team on open-source Flowable calls a language model the way it calls any other service: from a Java delegate or a Spring bean, typically with Spring AI or LangChain4j, and it builds the loop, the limits and the audit itself.
+
+| | Open-source Flowable 8.0 | Flowable Agentic Case Platform 2026.1 |
+| --- | --- | --- |
+| Agent task and agent models | No | Yes |
+| Knowledge bases and document agents | No | Yes |
+| Guardrails, evaluators, agent dashboard | No | Yes |
+| MCP and A2A | No | Yes |
+| Calling a model from a service task | Yes, with your own code | Yes |
+
+## Compared with Camunda
+
+Both vendors aim at the same goal, AI inside governed processes, and both describe it with similar words. The differences are in where the agent lives and how it is licensed.
+
+| | Flowable 2026.1 | Camunda 8.10 |
+| --- | --- | --- |
+| Where the agent is defined | A separate agent model, called by an agent task | In the process: AI Agent Sub-process or AI Agent Task |
+| Tools | Agent configuration, MCP tools, case activities | BPMN elements of an ad-hoc sub-process, MCP tools |
+| Strongest shape | Agent on a CMMN case, suggesting or starting activities | Agent as a bounded step of a BPMN process |
+| Built-in roles | Guardrail and evaluator agent types | Patterns built from BPMN; tests with a model as judge |
+| Visibility | Agent exchanges in Hub and through APIs, agent operations dashboard | Agent state, conversation and tokens in Operate; dashboard in Optimize |
+| Licence of the AI features | Commercial product | Part of Camunda 8; production use needs a Camunda licence as for the rest of the platform |
+
+<Rule>
+With Flowable, check the edition before you design: the agent features exist only in the commercial platform, not in the open-source engine.
+</Rule>
+
+For the engine itself, see the page [Flowable](/knowledge/engines/flowable/) in the engines section and the [Flowable course](/courses/flowable/), which covers the open-source engine.
+
+## Sources
+
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)
+- [Flowable: AI orchestration](https://documentation.flowable.com/latest/ai/ai-orchestration)
+- [Flowable: AI agent task in CMMN](https://documentation.flowable.com/latest/reactmodel/cmmn/reference/ai-agent)
+- [Flowable: Work MCP server](https://documentation.flowable.com/latest/ai/ai-work-mcp-server)
+- [Flowable 2026.1 release](https://www.flowable.com/blog/releases/2026-1) (July 2026)
+- [Flowable products](https://flowable.com/products)
+- [Flowable 8.0.0 Javadocs](https://flowable.com/open-source/docs/all-javadocs/)

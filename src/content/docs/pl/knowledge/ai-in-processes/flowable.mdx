@@ -1,0 +1,104 @@
+---
+title: "Flowable i AI"
+description: "Jak Flowable wprowadza agentów AI do procesów BPMN i spraw CMMN: agenci jako osobne, wersjonowane modele, osiem typów agentów, agent orkiestrujący na sprawach, guardrails i evaluatory, MCP i A2A oraz co jest open source, a co nie."
+sidebar:
+  order: 4
+---
+
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Flowable poszedł do AI inną drogą niż Camunda. Camunda buduje agenta z elementów BPMN, z podprocesu ad-hoc, którego dzieci są narzędziami, a Flowable traktuje agenta jako osobny model, obok procesów, spraw, decyzji i formularzy. Proces albo sprawa wywołuje agenta przez zadanie agentowe, a definicja agenta mówi, jakiego modelu językowego używa, jakich promptów, jakiej wiedzy i jakich narzędzi. Ten pomysł pasuje do historii Flowable: jego siłą zawsze było zarządzanie sprawami w CMMN, a najbardziej charakterystyczną funkcją AI jest agent, który pracuje na sprawie, a nie w procesie.
+
+<AtAGlance symbol="task-service" facts={[
+  { term: 'Agent w modelu', value: '<strong>Zadanie agentowe</strong> w BPMN albo CMMN, które wywołuje osobno wersjonowany <strong>model agenta</strong>' },
+  { term: 'Typy agentów', value: 'Utility, knowledge, document, orchestrator, external, A2A, guardrail i evaluator' },
+  { term: 'Modele', value: 'Wbudowane OpenAI, Anthropic i Azure OpenAI; dowolny dostawca Spring AI albo zgodne API, także na własnej infrastrukturze' },
+  { term: 'Edycja', value: 'Komercyjna: Agentic Case Platform. Silnik open source 8.0 nie ma funkcji AI' },
+]} />
+
+## Agent to model, a nie element
+
+Kluczowa decyzja projektowa polega na tym, że definicje agentów są wdrażane i wersjonowane jak każdy inny model w aplikacji Flowable. Zadanie agentowe w procesie wskazuje model agenta: albo ten wdrożony w tej samej aplikacji, albo zawsze najnowszy. Ponieważ agent dostaje tylko dane, które przekaże mu zadanie, modelujący jawnie decyduje, co opuszcza proces, a to dobre ustawienie domyślne z punktu widzenia prywatności.
+
+Ma to dwie praktyczne konsekwencje. Tego samego agenta można używać z wielu procesów i spraw, a zmieniać go bez ponownego wdrażania ich, co jest wygodne, ale oznacza też, że proces może zacząć zachowywać się inaczej bez żadnej zmiany we własnym modelu. Model BPMN pozostaje przy tym prosty: zadanie agentowe wygląda jak każde inne zadanie, a kierowanie po nim odbywa się zwykłymi bramkami w BPMN albo sentry w CMMN.
+
+## Osiem typów agentów
+
+Flowable grupuje agentów według przeznaczenia. Warto znać te typy także poza Flowable, bo są dobrą listą kontrolną ról, jakie AI pełni w procesach.
+
+| Typ | Co robi | Typowe użycie |
+| --- | --- | --- |
+| Utility | Jedno zadanie oparte na prompcie, z ustrukturyzowanym wejściem i wyjściem | Streszczenie, klasyfikacja, szkic odpowiedzi |
+| Knowledge | Odpowiada na podstawie bazy wiedzy zbudowanej z własnych dokumentów (generowanie wspomagane wyszukiwaniem) | Pytania o polityki, produkty albo procedury |
+| Document | Klasyfikuje dokumenty i wyciąga z nich dane | Poczta przychodząca, faktury, formularze szkód |
+| Orchestrator | Pracuje na całej sprawie: trzyma kontekst, podpowiada albo uruchamia następne kroki | Złożone sprawy z wieloma czynnościami opcjonalnymi |
+| External | Wywołuje agenta działającego gdzie indziej, na przykład Salesforce Agentforce, AWS Bedrock albo Azure AI Foundry | Ponowne użycie agentów zbudowanych przez inny zespół |
+| A2A | Rozmawia ze zdalnym agentem przez protokół Agent2Agent | Przekazywanie pracy agentom partnerów albo innych działów |
+| Guardrail | Sprawdza wejście albo wyjście względem zasad: deterministycznie, przez usługę albo z modelem w roli sędziego | Blokowanie danych osobowych, niebezpiecznych treści albo odpowiedzi nie na temat |
+| Evaluator | Ocenia wynik agenta po zakończeniu | Bieżący pomiar jakości |
+
+Typy guardrail i evaluator pojawiły się w wydaniu 2026.1, opublikowanym w lipcu 2026, razem z pulpitem operacji agentów, który pokazuje wywołania, zużycie i koszt tokenów, czas trwania, wywołania narzędzi i naruszenia zasad dla każdego agenta i każdego modelu. Guardrail na wejściu może zatrzymać żądanie, zanim w ogóle zostanie wywołany model, co oszczędza zarówno koszt, jak i ryzyko.
+
+## Agenci w procesach i agenci na sprawach
+
+Różnica między BPMN a CMMN ma we Flowable większe znaczenie dla AI niż dla czegokolwiek innego.
+
+<Compare kind="options" wrong="Zadanie agentowe w procesie BPMN" right="Agent orkiestrujący na sprawie CMMN">
+  <div slot="weaker">
+    <p>Proces decyduje o kolejności kroków. Zadanie agentowe to jeden krok z wejściem i wyjściem, a bramki kierują na podstawie jego wyniku. To właściwy kształt dla AI jako funkcji: sklasyfikuj dokument, wyciągnij dane, napisz szkic pisma, a potem idź dalej ustaloną ścieżką.</p>
+  </div>
+  <div slot="better">
+    <p>Sprawa to zbiór możliwych czynności z regułami, kiedy stają się dostępne. Agent orkiestrujący przygląda się sprawie w miarę jej rozwoju i podpowiada, którą czynność uruchomić następną, albo uruchamia ją sam, gdy włączona jest aktywacja przez AI. To właściwy kształt, gdy złożoną sprawę prowadzi człowiek, a AI ma mu pomagać w wyborze.</p>
+  </div>
+</Compare>
+
+Agent orkiestrujący jest dostępny tylko dla spraw CMMN. To rozsądne ograniczenie: model sprawy już opisuje przestrzeń dozwolonych działań i warunki, w których są dozwolone, czyli dokładnie te ramy, których potrzebuje agent. Na skali opisanej na stronie [Determinizm i swoboda](/pl/knowledge/ai-in-processes/determinism/) odpowiada poziomowi 4, podpowiedziom w sprawie, i przechodzi na poziom 3, gdy czynności są uruchamiane automatycznie.
+
+## MCP, A2A i AI przy modelowaniu
+
+Flowable używa MCP w obu kierunkach. Agenci mogą wywoływać narzędzia zewnętrznych serwerów MCP, a od wersji 2026.1 sam Flowable oferuje dwa serwery MCP: jeden dla środowiska uruchomieniowego, nazwany Work MCP server, z dziesięcioma narzędziami do odczytu i działań na pracy, zadaniach, użytkownikach i danych, oraz jeden do modelowania, nazwany Design MCP server. Work MCP server jest domyślnie wyłączony, korzysta z tego samego uwierzytelniania i uprawnień co Work REST API i wymaga ważnej licencji AI Connector. A2A obsługuje osobny typ agenta. Strona [MCP i A2A](/pl/knowledge/ai-in-processes/protocols/) porównuje to z innymi silnikami.
+
+Przy modelowaniu Flowable Design ma czat AI, kreator, który generuje aplikację z promptu albo dokumentu wymagań, oraz pomoc przy skryptach i usługach REST. To temat drugiego modułu, [AI w pracy z procesami](/pl/knowledge/ai-at-work/modelling/).
+
+## Open source i wersja komercyjna
+
+To pierwsza rzecz do sprawdzenia w projekcie. Każda funkcja AI opisana na tej stronie należy do komercyjnych produktów Flowable, sprzedawanych jako Agentic Case Platform. Silnik open source, wersja 8.0.0 z lutego 2026, nie zawiera żadnych pakietów AI. Zespół na otwartym Flowable wywołuje model językowy tak jak każdą inną usługę: z delegata Javy albo beana Springa, zwykle przez Spring AI albo LangChain4j, a pętlę, limity i audyt buduje sam.
+
+| | Flowable open source 8.0 | Flowable Agentic Case Platform 2026.1 |
+| --- | --- | --- |
+| Zadanie agentowe i modele agentów | Nie | Tak |
+| Bazy wiedzy i agenci dokumentów | Nie | Tak |
+| Guardrails, evaluatory, pulpit agentów | Nie | Tak |
+| MCP i A2A | Nie | Tak |
+| Wywołanie modelu z zadania serwisowego | Tak, własnym kodem | Tak |
+
+## Porównanie z Camundą
+
+Obaj dostawcy dążą do tego samego celu, AI wewnątrz kontrolowanych procesów, i obaj opisują go podobnymi słowami. Różnice dotyczą miejsca, w którym żyje agent, i licencji.
+
+| | Flowable 2026.1 | Camunda 8.10 |
+| --- | --- | --- |
+| Gdzie jest definiowany agent | W osobnym modelu agenta, wywoływanym przez zadanie agentowe | W procesie: AI Agent Sub-process albo AI Agent Task |
+| Narzędzia | Konfiguracja agenta, narzędzia MCP, czynności sprawy | Elementy BPMN podprocesu ad-hoc, narzędzia MCP |
+| Najmocniejszy kształt | Agent na sprawie CMMN, podpowiadający albo uruchamiający czynności | Agent jako ograniczony krok procesu BPMN |
+| Wbudowane role | Typy agentów guardrail i evaluator | Wzorce budowane z BPMN; testy z modelem w roli sędziego |
+| Widoczność | Wymiany z agentem w Hub i przez API, pulpit operacji agentów | Stan agenta, rozmowa i tokeny w Operate; pulpit w Optimize |
+| Licencja funkcji AI | Produkt komercyjny | Część Camundy 8; użycie produkcyjne wymaga licencji Camundy jak reszta platformy |
+
+<Rule>
+Przy Flowable sprawdź edycję, zanim zaczniesz projektować: funkcje agentowe istnieją tylko w platformie komercyjnej, a nie w silniku open source.
+</Rule>
+
+O samym silniku piszę na stronie [Flowable](/pl/knowledge/engines/flowable/) w sekcji silników, a [kurs Flowable](/pl/courses/flowable/) omawia silnik open source.
+
+## Źródła
+
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)
+- [Flowable: AI orchestration](https://documentation.flowable.com/latest/ai/ai-orchestration)
+- [Flowable: AI agent task in CMMN](https://documentation.flowable.com/latest/reactmodel/cmmn/reference/ai-agent)
+- [Flowable: Work MCP server](https://documentation.flowable.com/latest/ai/ai-work-mcp-server)
+- [Flowable 2026.1 release](https://www.flowable.com/blog/releases/2026-1) (lipiec 2026)
+- [Flowable products](https://flowable.com/products)
+- [Flowable 8.0.0 Javadocs](https://flowable.com/open-source/docs/all-javadocs/)
