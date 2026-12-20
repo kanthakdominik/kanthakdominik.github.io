@@ -1,0 +1,70 @@
+---
+title: "Good practices and pitfalls"
+description: "Where AI goes wrong in process work and how to protect against it: invented XML and APIs, outdated version knowledge, silent nulls, client data in prompts, instructions hidden in process data, review fatigue, and when not to use AI at all."
+sidebar:
+  order: 9
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The pages of this module each tested AI output on a real engine and found the same shape of problem: what fails loudly is cheap, what runs quietly is expensive. This page collects those findings into one list, adds the risks that are not about correctness at all, such as client data and responsibility, and ends with the cases where the right amount of AI is none.
+
+## Ten pitfalls
+
+| Pitfall | What happens | How to avoid it |
+| --- | --- | --- |
+| Invented or mixed-up syntax | Camunda 7 expressions in a Camunda 8 model, JavaScript operators in FEEL, `camunda:` attributes where `zeebe:` belong | Deploy to a local engine before review; ten of eleven such mistakes were refused at deployment on Camunda 8.10 ([modelling](/knowledge/ai-at-work/modelling/)) |
+| Outdated APIs | Code for the old Zeebe client or Spring Zeebe, whose last releases are 8.9 and 8.5 | Give the assistant the versions and a vendor skill; let the build fail fast ([coding assistants](/knowledge/ai-at-work/coding-assistants/)) |
+| Mistakes that become null | `items[0]`, `size(name)`, an unquoted string in a DMN cell: no error, a `null` result, the process moves on | Test results with realistic data, not only syntax ([decisions and expressions](/knowledge/ai-at-work/decisions-and-expressions/)) |
+| A guessed contract | A job type, a variable name or the meaning of a failure guessed by the model; the worker runs and does the wrong thing | Write the contract first ([workers and connectors](/knowledge/ai-at-work/code/)) |
+| Tests that prove nothing | Expectations copied from the code, everything mocked, only the happy path | Scenarios from the model and the policy; read the coverage report ([testing](/knowledge/ai-at-work/testing/)) |
+| A tool used with too many rights | A test run purged a shared cluster; an admin account resolved incidents without fixing them | Separate accounts, read-only by default, no write access to production ([operations](/knowledge/ai-at-work/operations/)) |
+| Client data in prompts | Variables, logs and documents with personal or confidential data sent to a model provider | Check the contract and the provider's terms first; mask, pseudonymise or keep the data out |
+| Instructions hidden in process data | An email or a document read by an assistant or an agent contains text that tells it to do something else | Treat process data as data; limit what the tool can do; keep a person before actions with consequences |
+| Plausibility mistaken for correctness | A tidy diagram or a confident explanation is accepted because it looks finished | Review against the source: the policy, the transcript, the engine's answer |
+| Review fatigue | Twenty generated changes a day, each reviewed a little less carefully than the last | Smaller changes, automated checks before human review, and a limit on how much one person approves |
+
+## Version knowledge is the quiet problem
+
+Most of the mistakes above have one root: a language model knows the engine as it was in the texts it learned from, and process engines change quickly. Camunda 8.10 removed the old Java client, the Spring Zeebe SDK and the version 1 APIs of Operate and Tasklist; Temporal and Flowable ship several releases a year; both Camunda 7 forks moved to Spring Boot 4 within a year of their first release. A model does not know which of its memories are out of date, and it does not say so.
+
+<Steps>
+
+1. **State the versions in every task.** Engine, client library, framework and Java version, in the prompt or in a project file the assistant always reads.
+
+2. **Give it current sources.** A vendor skill, a documentation MCP server or the relevant release notes beat the model's memory every time.
+
+3. **Make the engine the judge.** A local engine of the exact version you run answers questions about syntax and behaviour better than any model, and assistants that can run commands can ask it.
+
+4. **Distrust confident answers about new features.** Anything released in the last year is where models are most likely to invent details. Ask for the source.
+
+</Steps>
+
+## Client data and responsibility
+
+For consultants and anyone working on someone else's systems, the questions before using AI are contractual before they are technical. Does the contract or the non-disclosure agreement allow sending code, models or data to an external service? Which provider, in which region, with what retention and training terms? Is personal data involved, and is there a legal basis for processing it this way? Many companies answer these with an approved list of tools and settings; where they have not, ask before the first prompt, not after.
+
+Responsibility does not move to the tool either. A model that wrote a wrong decision table did not sign the change; the person who merged it did. If the process itself uses AI to make decisions about people, the EU AI Act adds its own obligations, described on [AI in production](/knowledge/ai-in-processes/production/).
+
+<Rule>
+The person who accepts AI output owns it. Use AI where you can check its work, and check it where the result matters.
+</Rule>
+
+## When not to use AI
+
+<Compare wrong="AI fits" right="AI does not fit" kind="options">
+  <div slot="weaker">
+    <p>The output can be checked cheaply: by deploying, by running tests, by comparing with a source. The work is repetitive or large: hundreds of models to convert, a test suite to write, a transcript to structure. Mistakes are caught before they reach anyone: on a branch, on a local engine, in review.</p>
+  </div>
+  <div slot="better">
+    <p>Nobody can check the result, because the knowledge needed to judge it is missing. The step changes production directly and cannot be undone. The data may not leave the company, or the contract forbids it. The task is a decision about people or money that someone has to stand behind. Or it is faster to write the three lines yourself than to explain them.</p>
+  </div>
+</Compare>
+
+## Sources
+
+- [Camunda 8.10 announcements](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/)
+- [OWASP Top 10 for LLM applications: prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+- [European Commission: AI Act](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai)

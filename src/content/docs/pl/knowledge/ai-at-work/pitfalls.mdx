@@ -1,0 +1,70 @@
+---
+title: "Dobre praktyki i pułapki"
+description: "Gdzie AI myli się w pracy z procesami i jak się przed tym chronić: wymyślony XML i API, przestarzała wiedza o wersjach, ciche nulle, dane klientów w promptach, polecenia ukryte w danych procesu, zmęczenie przeglądami i sytuacje, w których AI w ogóle nie należy używać."
+sidebar:
+  order: 9
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Każda strona tego modułu sprawdzała wyniki AI na prawdziwym silniku i znajdowała problem o tym samym kształcie: to, co zawodzi głośno, jest tanie, a to, co działa po cichu, jest drogie. Ta strona zbiera te ustalenia w jedną listę, dodaje ryzyka, które w ogóle nie dotyczą poprawności, takie jak dane klientów i odpowiedzialność, i kończy się przypadkami, w których właściwa ilość AI to zero.
+
+## Dziesięć pułapek
+
+| Pułapka | Co się dzieje | Jak jej uniknąć |
+| --- | --- | --- |
+| Wymyślona albo pomieszana składnia | Wyrażenia z Camundy 7 w modelu Camundy 8, operatory JavaScriptu w FEEL, atrybuty `camunda:` tam, gdzie powinny być `zeebe:` | Wdróż na lokalny silnik przed przeglądem; dziesięć z jedenastu takich błędów Camunda 8.10 odrzuciła przy wdrożeniu ([modelowanie](/pl/knowledge/ai-at-work/modelling/)) |
+| Przestarzałe API | Kod dla starego klienta Zeebe albo Spring Zeebe, których ostatnie wydania to 8.9 i 8.5 | Podaj asystentowi wersje i skill producenta; niech build szybko się wywraca ([asystenci kodowania](/pl/knowledge/ai-at-work/coding-assistants/)) |
+| Błędy, które stają się nullem | `items[0]`, `size(name)`, niecytowany tekst w komórce DMN: bez błędu, wynik `null`, proces idzie dalej | Testuj wyniki na realistycznych danych, nie tylko składnię ([decyzje i wyrażenia](/pl/knowledge/ai-at-work/decisions-and-expressions/)) |
+| Zgadnięty kontrakt | Typ joba, nazwa zmiennej albo znaczenie porażki zgadnięte przez model; worker działa i robi złą rzecz | Najpierw napisz kontrakt ([workery i konektory](/pl/knowledge/ai-at-work/code/)) |
+| Testy, które niczego nie dowodzą | Oczekiwania przepisane z kodu, wszystko na atrapach, tylko ścieżka szczęśliwa | Scenariusze z modelu i regulaminu; czytaj raport pokrycia ([testowanie](/pl/knowledge/ai-at-work/testing/)) |
+| Narzędzie z za dużymi uprawnieniami | Przebieg testów wyczyścił wspólny klaster; konto administratora rozwiązywało incydenty bez usuwania przyczyny | Osobne konta, domyślnie tylko do odczytu, bez zapisu na produkcji ([operacje](/pl/knowledge/ai-at-work/operations/)) |
+| Dane klientów w promptach | Zmienne, logi i dokumenty z danymi osobowymi albo poufnymi wysłane do dostawcy modelu | Najpierw sprawdź umowę i warunki dostawcy; maskuj, pseudonimizuj albo trzymaj dane z daleka |
+| Polecenia ukryte w danych procesu | Mail albo dokument czytany przez asystenta lub agenta zawiera tekst, który każe mu zrobić coś innego | Traktuj dane procesu jak dane; ogranicz, co narzędzie może zrobić; zostaw człowieka przed działaniami z konsekwencjami |
+| Wiarygodność wzięta za poprawność | Schludny diagram albo pewne siebie wyjaśnienie zostaje przyjęte, bo wygląda na skończone | Przeglądaj względem źródła: regulaminu, transkrypcji, odpowiedzi silnika |
+| Zmęczenie przeglądami | Dwadzieścia wygenerowanych zmian dziennie, każda przejrzana trochę mniej uważnie niż poprzednia | Mniejsze zmiany, automatyczne sprawdzenia przed przeglądem człowieka i limit tego, ile jedna osoba zatwierdza |
+
+## Wiedza o wersjach to cichy problem
+
+Większość powyższych błędów ma jeden korzeń: model językowy zna silnik takim, jaki był w tekstach, na których się uczył, a silniki procesów szybko się zmieniają. Camunda 8.10 usunęła starego klienta Javy, Spring Zeebe SDK i API w wersji 1 dla Operate i Tasklist; Temporal i Flowable wydają kilka wersji rocznie; oba forki Camundy 7 przeszły na Spring Boot 4 w ciągu roku od pierwszego wydania. Model nie wie, które z jego wspomnień są nieaktualne, i tego nie mówi.
+
+<Steps>
+
+1. **Podawaj wersje w każdym zadaniu.** Silnik, biblioteka klienta, framework i wersja Javy, w prompcie albo w pliku projektu, który asystent zawsze czyta.
+
+2. **Daj mu aktualne źródła.** Skill producenta, serwer MCP z dokumentacją albo odpowiednie informacje o wydaniu zawsze wygrywają z pamięcią modelu.
+
+3. **Niech sędzią będzie silnik.** Lokalny silnik w dokładnie tej wersji, której używasz, odpowiada na pytania o składnię i zachowanie lepiej niż jakikolwiek model, a asystenci, którzy mogą uruchamiać polecenia, potrafią go zapytać.
+
+4. **Nie ufaj pewnym siebie odpowiedziom o nowych funkcjach.** Wszystko, co wyszło w ostatnim roku, to obszar, w którym modele najczęściej zmyślają szczegóły. Proś o źródło.
+
+</Steps>
+
+## Dane klientów i odpowiedzialność
+
+Dla konsultantów i każdego, kto pracuje na cudzych systemach, pytania przed użyciem AI są najpierw umowne, a dopiero potem techniczne. Czy umowa albo umowa o poufności pozwala wysyłać kod, modele albo dane do zewnętrznej usługi? Który dostawca, w jakim regionie, z jakimi warunkami przechowywania i trenowania? Czy w grę wchodzą dane osobowe i czy jest podstawa prawna, by przetwarzać je w ten sposób? Wiele firm odpowiada na to zatwierdzoną listą narzędzi i ustawień; tam, gdzie tego nie zrobiły, zapytaj przed pierwszym promptem, a nie po nim.
+
+Odpowiedzialność też nie przechodzi na narzędzie. Model, który napisał błędną tabelę decyzyjną, nie podpisał zmiany; podpisała ją osoba, która ją scaliła. Jeśli sam proces używa AI do podejmowania decyzji o ludziach, unijny AI Act dokłada własne obowiązki, opisane na stronie [AI na produkcji](/pl/knowledge/ai-in-processes/production/).
+
+<Rule>
+Kto przyjmuje wynik AI, ten za niego odpowiada. Używaj AI tam, gdzie możesz sprawdzić jego pracę, i sprawdzaj ją tam, gdzie wynik ma znaczenie.
+</Rule>
+
+## Kiedy nie używać AI
+
+<Compare wrong="AI pasuje" right="AI nie pasuje" kind="options">
+  <div slot="weaker">
+    <p>Wynik da się tanio sprawdzić: wdrożeniem, testami, porównaniem ze źródłem. Praca jest powtarzalna albo duża: setki modeli do konwersji, zestaw testów do napisania, transkrypcja do uporządkowania. Błędy zostają wyłapane, zanim do kogokolwiek dotrą: na gałęzi, na lokalnym silniku, przy przeglądzie.</p>
+  </div>
+  <div slot="better">
+    <p>Nikt nie potrafi sprawdzić wyniku, bo brakuje wiedzy potrzebnej do jego oceny. Krok zmienia produkcję bezpośrednio i nie da się go cofnąć. Dane nie mogą opuścić firmy albo zabrania tego umowa. Zadanie to decyzja o ludziach albo pieniądzach, za którą ktoś musi stanąć. Albo szybciej napisać te trzy linie samemu, niż je wytłumaczyć.</p>
+  </div>
+</Compare>
+
+## Źródła
+
+- [Camunda 8.10: ogłoszenia](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/)
+- [OWASP Top 10 dla aplikacji LLM: prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+- [Komisja Europejska: AI Act](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai)
