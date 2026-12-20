@@ -1,0 +1,88 @@
+---
+title: "Migracja z AI"
+description: "Co AI przyspiesza, a czego nie zastąpi przy przenoszeniu procesów z Camundy 7 do Camundy 8, na fork albo do innego silnika: najpierw narzędzia deterministyczne, AI na ich ustaleniach, i różnice, które nadal wymagają przeprojektowania, z wynikami z prawdziwych migracji."
+sidebar:
+  order: 6
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Migracja to miejsce, w którym AI najbardziej zmienia rachunek. Środowisko Camundy 7 z dwustoma modelami procesów, kilkuset delegatami i latami testów oznaczało kiedyś miesiące powtarzalnej konwersji, a duża część tej pracy to dokładnie to, co asystenci kodowania robią dobrze: odczytać wzorzec, zastosować go tysiąc razy, uruchomić testy, naprawić to, co się zepsuło. Sama Camunda opublikowała w sierpniu 2026 agentowy skill migracyjny do przejścia z 7 na 8. Czego AI nie zmienia, to trudnej części migracji, która nigdy nie polegała na pisaniu: miejsc, w których oba silniki zachowują się inaczej i proces trzeba przemyśleć od nowa.
+
+Samą migrację opisuje rozdział [Migracja z Camundy 7 do 8](/pl/knowledge/camunda/migration/), przejście na fork strona [Forki Camundy 7](/pl/knowledge/engines/camunda-7-forks/), a przejścia między innymi silnikami strona [Przejście między silnikami](/pl/knowledge/engines/switching/).
+
+## Trzy migracje, trzy różne zadania dla AI
+
+| Migracja | Czym naprawdę jest | W czym AI pomaga | W czym nie pomaga |
+| --- | --- | --- | --- |
+| Camunda 7 na fork (Operaton, CIB seven) | Głównie zmiana nazw: pakiety, artefakty, prefiksy konfiguracji, do tego aktualizacje frameworków | Naprawa tego, co receptury przepisujące zostawiają zepsute; aktualizacja Spring Boota i Jacksona przy okazji | Jest niewiele do przeprojektowania, więc większość pracy robią deterministyczne receptury |
+| Camunda 7 do Camundy 8 | Nowa architektura: zdalne workery zamiast delegatów w procesie, FEEL zamiast JUEL, brak wspólnej transakcji, inne dane | Zamiana delegatów na workery, wyrażeń na FEEL, testów na Camunda Process Test; objaśnianie ustaleń konwertera | Decyzja, czym zastąpić granice transakcji, listenery i wzorce, które nie mają odpowiednika |
+| Między innymi silnikami | Ponowna implementacja: inne modele, API i często inny paradygmat | Tłumaczenie kodu i modeli, pisanie nowych testów na podstawie starych | Wybór nowego projektu; stary może w ogóle nie pasować do nowego silnika |
+
+## Najpierw narzędzia deterministyczne, AI na ich ustaleniach
+
+Każda ścieżka migracji ma dziś narzędzia deterministyczne: Diagram Converter z Camundy 7 do 8 dla modeli, receptury OpenRewrite dla kodu, Data Migrator dla działających instancji i receptury przepisujące obu forków. Za każdym razem robią to samo i mówią, czego nie dały rady zrobić. Ta lista ustaleń to najlepszy możliwy materiał dla asystenta, dużo lepszy niż „zmigruj to repozytorium”.
+
+W uruchomieniach do kursów te narzędzia okazały się przydatne i niedoskonałe w sposób, który pokazuje, dlaczego potrzebne są obie połowy.
+
+| Narzędzie i przebieg | Co zrobiło | Co zostawiło człowiekowi albo asystentowi |
+| --- | --- | --- |
+| Diagram Converter 8.10 na typowym modelu Camundy 7 | Przekształcił wyrażenia (`${x}` na `=x`), zamienił delegate expressions na typy jobów z nagłówkami, przeniósł grupy kandydatów, priorytet i termin | 3 zadania (komunikat bez klucza korelacji, osadzony formularz, zbieranie wyników wielu instancji) i 9 pozycji do przeglądu, każda z powodem |
+| Receptury konwersji kodu Camundy 8.10 | Dostępne w Maven Central | Zależą od artefaktów Enterprise, więc bez dostępu do repozytorium Enterprise się nie uruchomiły |
+| Receptura migracyjna Operatona | Podmieniła BOM i prefiks konfiguracji, zmieniła nazwę pliku service loadera | Po podbiciu wersji testy się nie kompilowały, bo klasy pomocnicze testów zmieniły pakiety |
+| Receptura migracyjna CIB seven | Podmieniła artefakty i wersje | Wybrała startery Spring Boot 4 dla aplikacji na Spring Boot 3.5, więc aplikacja się skompilowała i padła przy starcie; nie zmieniła nazwy pliku service loadera, więc konfiguracja JSON była po cichu ignorowana |
+| Data Migrator 8.10 z pięcioma działającymi instancjami | Przeniósł instancje w stanach oczekiwania, zamienił business key na business ID | Pominął instancje, których zmienne były listami JSON albo serializowanymi obiektami Javy; przeniesiona data wywołała incydent przy terminie zadania; timer zaczął liczyć od nowa od chwili migracji |
+
+Żadne z tych ustaleń nie jest trudne dla asystenta, który ma listę i może uruchomić build i testy. Większość byłaby niewidoczna dla asystenta, którego po prostu poproszono o migrację projektu, bo nie wiedziałby, co narzędzie po cichu zostawiło.
+
+## Co nadal wymaga przeprojektowania
+
+Niektóre różnice w ogóle nie są problemami konwersji. Asystent może każdą objaśnić, ale decyzja należy do kogoś, kto wie, co proces musi gwarantować.
+
+| Różnica | Camunda 7 | Camunda 8 | Decyzja |
+| --- | --- | --- | --- |
+| Transakcje | Delegat działa w transakcji silnika; porażka wycofuje stan silnika | Workery działają na zewnątrz; silnik i skutki uboczne workera nigdy nie są w jednej transakcji | Gdzie wycofanie zastąpi idempotencja, kompensacja albo outbox |
+| Wyrażenia w kodzie | `${bean.method()}` wywołuje beany Springa z modelu | FEEL nie może wywołać kodu | Która logika przechodzi do workerów, a która zostaje danymi |
+| Listenery | Listenery wykonania i zadań uruchamiają kod Javy w silniku | Listenery wykonania i zadań to joby dla workerów, z mniejszą liczbą rodzajów zdarzeń | Które listenery stają się workerami, które elementami modelu, a które znikają |
+| Kompensacja | W odwrotnej kolejności zakończenia, jak opisuje specyfikacja BPMN | W teście na 8.10 wszystkie handlery kompensacji ruszyły jednocześnie | Czy kolejność ma znaczenie, a jeśli tak, jak zamodelować ją wprost |
+| Zmienne | Serializowane obiekty Javy, JSON ze Spin, daty jako obiekty | Tylko JSON; daty jako tekst | Model danych dla nowego silnika i migracja do niego starych danych |
+
+<Steps>
+
+1. **Najpierw inwentaryzacja.** Uruchom konwerter albo [sprawdzanie modelu](/pl/playground/model-checker/), które oznacza każdy element Camundy 7 jako automatyczny, wymagający przeglądu albo wymagający przeprojektowania. Inwentaryzacja mówi, ile w migracji jest pisania, a ile myślenia.
+
+2. **Uruchom narzędzia deterministyczne.** Konwerter dla modeli, receptury dla kodu, na gałęzi, bez żadnego AI. Zachowaj ich raporty.
+
+3. **Przekaż ustalenia asystentowi, grupa po grupie.** „Tych dziewięć pozycji do przeglądu, tu przekonwertowany model i oryginał” to zadanie, które asystent robi dobrze; „zmigruj projekt” już nie.
+
+4. **Traktuj stare testy jako specyfikację.** Testy, które przechodzą na Camundzie 7, opisują, co proces musi robić. Przeniesione do biblioteki testowej nowego silnika, ręcznie albo skillem migracyjnym, pokazują, czy zmigrowany proces nadal to robi.
+
+5. **Decyzje o przeprojektowaniu podejmuj z ludźmi.** Dla każdego wiersza tabeli powyżej, który cię dotyczy, zapisz decyzję, zanim ktokolwiek, człowiek czy asystent, napisze do niej kod.
+
+6. **Przećwicz migrację danych.** Uruchom Data Migrator na kopii danych produkcyjnych i przeczytaj listę pominiętych instancji. Każda pominięta instancja to format zmiennej, element modelu albo stan, którego plan jeszcze nie obejmuje.
+
+</Steps>
+
+<Compare wrong="Jedna prośba: zmigruj projekt" right="Narzędzia, ustalenia, testy, potem decyzje">
+  <div slot="weaker">
+    <p>Asystent konwertuje dwieście modeli i ich delegaty w jedno popołudnie. Wszystko się kompiluje. Transakcji, która chroniła razem płatność i rezerwację, już nie ma, nikt nie zdecydował, co ją zastąpi, a pierwsza nieudana rezerwacja po wdrożeniu obciąża klienta za nic.</p>
+  </div>
+  <div slot="better">
+    <p>Konwerter i receptury robią część mechaniczną i wypisują, czego nie dały rady zrobić. Asystent przerabia te listy, mierząc się starymi testami. Nieliczne prawdziwe pytania projektowe, takie jak para płatność i rezerwacja, najpierw rozstrzygają ludzie, a dopiero potem powstaje kod.</p>
+  </div>
+</Compare>
+
+<Rule>
+Niech narzędzia deterministyczne robią to, co deterministyczne. Asystentowi daj ich ustalenia, a nie całe repozytorium, a ludziom daj decyzje.
+</Rule>
+
+Kurs [migracji z Camundy 7 na Operaton albo CIB seven](/pl/courses/camunda-7-forks/) przeprowadza krok po kroku migrację działającej aplikacji na fork, łącznie z opisanymi wyżej problemami receptur.
+
+## Źródła
+
+- [Camunda: narzędzia migracji, w tym skill migracyjny, Diagram Converter, konwersja kodu i Data Migrator](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/)
+- [Repozytorium narzędzi migracji Camundy 7 do 8](https://github.com/camunda/camunda-7-to-8-migration-tooling)
+- [Operaton: migracja z Camundy](https://docs.operaton.org/docs/documentation/update/camunda-to-operaton/) i [receptura migracyjna Operatona](https://github.com/operaton/migrate-from-camunda-recipe)
+- [Receptura migracyjna CIB seven](https://github.com/cibseven/cibseven-migration)

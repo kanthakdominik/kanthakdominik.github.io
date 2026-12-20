@@ -1,0 +1,88 @@
+---
+title: "Migration with AI"
+description: "What AI speeds up and what it cannot replace when moving processes from Camunda 7 to Camunda 8, to a fork or to another engine: deterministic tools first, AI on their findings, and the differences that still need redesign, with results from real migration runs."
+sidebar:
+  order: 6
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Migration is where AI changes the economics most. A Camunda 7 estate with two hundred process models, a few hundred delegates and years of tests used to mean months of repetitive conversion, and much of that work is exactly what coding assistants do well: read a pattern, apply it a thousand times, run the tests, fix what broke. Camunda itself published an agentic migration skill in August 2026 for the move from 7 to 8. What AI does not change is the hard part of a migration, which was never the typing: the places where the two engines behave differently and the process has to be rethought.
+
+The migration itself is described in the [Camunda 7 to 8 migration](/knowledge/camunda/migration/) chapter, the move to a fork on the [Camunda 7 forks](/knowledge/engines/camunda-7-forks/) page, and moves between other engines on [switching engines](/knowledge/engines/switching/).
+
+## Three migrations, three different jobs for AI
+
+| Migration | What it really is | Where AI helps | Where it does not |
+| --- | --- | --- | --- |
+| Camunda 7 to a fork (Operaton, CIB seven) | Mostly renaming: packages, artifacts, configuration prefixes, plus framework upgrades | Fixing what the rewrite recipes leave broken; upgrading Spring Boot and Jackson along the way | Little to redesign, so the deterministic recipes do most of the work |
+| Camunda 7 to Camunda 8 | A new architecture: remote workers instead of in-process delegates, FEEL instead of JUEL, no shared transaction, different data | Converting delegates to workers, expressions to FEEL, tests to Camunda Process Test; explaining converter findings | Deciding how to replace transaction boundaries, listeners and patterns that have no equivalent |
+| Between other engines | A re-implementation: different models, APIs and often a different paradigm | Translating code and models, writing the new tests from the old ones | Choosing the new design; the old one may not fit the new engine at all |
+
+## Deterministic tools first, AI on the findings
+
+Every migration path now has deterministic tools: the Camunda 7 to 8 Diagram Converter for models, OpenRewrite recipes for code, the Data Migrator for running instances, and rewrite recipes from both forks. They do the same thing every time and say what they could not do. That list of findings is the best possible input for an assistant, much better than "migrate this repository".
+
+On the course runs, these tools were useful and imperfect in ways that show why both halves are needed.
+
+| Tool and run | What it did | What it left for a person or an assistant |
+| --- | --- | --- |
+| Diagram Converter 8.10 on a typical Camunda 7 model | Converted expressions (`${x}` to `=x`), turned delegate expressions into job types with headers, mapped candidate groups, priority and due date | 3 tasks (a message without a correlation key, an embedded form, a multi-instance result collection) and 9 review items, each with a reason |
+| Camunda's code conversion recipes 8.10 | Available on Maven Central | Depend on Enterprise artifacts, so they did not run without access to the Enterprise repository |
+| Operaton's migration recipe | Replaced the BOM and the configuration prefix, renamed the service loader file | The tests did not compile after a version bump, because test helpers had moved packages |
+| CIB seven's migration recipe | Replaced artifacts and versions | Chose Spring Boot 4 starters for a Spring Boot 3.5 application, so the application compiled and failed at startup; left the service loader file unrenamed, so a JSON configuration was silently ignored |
+| Data Migrator 8.10 with five running instances | Moved instances in wait states, turned the business key into a business ID | Skipped instances whose variables were JSON lists or serialized Java objects; a migrated date caused an incident on the task due date; a timer started counting again from the moment of migration |
+
+None of these findings is hard for an assistant once it has the list and can run the build and the tests. Most of them would be invisible to an assistant that was simply asked to migrate the project, because it would not know what the tool had silently left behind.
+
+## What still needs redesign
+
+Some differences are not conversion problems at all. An assistant can explain each of them, but the decision belongs to someone who knows what the process must guarantee.
+
+| Difference | Camunda 7 | Camunda 8 | The decision |
+| --- | --- | --- | --- |
+| Transactions | A delegate runs inside the engine transaction; a failure rolls back the engine state | Workers run outside; the engine and the worker's side effects are never in one transaction | Where idempotency, compensation or an outbox replaces the rollback |
+| Expressions in code | `${bean.method()}` calls Spring beans from the model | FEEL cannot call code | Which logic moves into workers and which stays as data |
+| Listeners | Execution and task listeners run Java code in the engine | Execution and task listeners are jobs for workers, with fewer event types | Which listeners become workers, which become model elements, which disappear |
+| Compensation | In reverse order of completion, as the BPMN specification describes | All compensation handlers ran at the same time in a test on 8.10 | Whether the order matters, and if so, how to model it explicitly |
+| Variables | Serialized Java objects, Spin JSON, dates as objects | JSON only; dates as text | A data model for the new engine, and a migration of the old data into it |
+
+<Steps>
+
+1. **Inventory first.** Run the converter or the [model checker](/playground/model-checker/), which marks each Camunda 7 element as automatic, needing review or needing redesign. The inventory tells you how much of the migration is typing and how much is thinking.
+
+2. **Run the deterministic tools.** Converter for models, recipes for code, on a branch, without any AI. Keep their reports.
+
+3. **Give the findings to the assistant, one group at a time.** "These nine review items, here is the converted model and the original" is a task an assistant does well; "migrate the project" is not.
+
+4. **Keep the old tests as the specification.** Tests that pass on Camunda 7 describe what the process must do. Converted to the new engine's test library, by hand or by the migration skill, they show whether the migrated process still does it.
+
+5. **Decide the redesign items with people.** For each row of the table above that applies to you, write down the decision before anyone, human or assistant, writes the code for it.
+
+6. **Rehearse the data migration.** Run the Data Migrator on a copy of production data and read the list of skipped instances. Every skipped instance is a variable format, a model element or a state that the plan has not covered yet.
+
+</Steps>
+
+<Compare wrong="One request: migrate the project" right="Tools, findings, tests, then decisions">
+  <div slot="weaker">
+    <p>An assistant converts two hundred models and their delegates in an afternoon. Everything compiles. The transaction that used to protect the payment and the booking together is gone, nobody decided what replaces it, and the first failed booking after go-live charges a customer for nothing.</p>
+  </div>
+  <div slot="better">
+    <p>The converter and the recipes do the mechanical part and list what they could not do. The assistant works through those lists with the old tests as the measure. The few real design questions, such as the payment and booking pair, are decided by people first and implemented after.</p>
+  </div>
+</Compare>
+
+<Rule>
+Let deterministic tools do what is deterministic. Give the assistant their findings, not the whole repository, and give people the decisions.
+</Rule>
+
+The course on [migrating from Camunda 7 to Operaton or CIB seven](/courses/camunda-7-forks/) walks through a fork migration of a running application step by step, including the recipe problems listed above.
+
+## Sources
+
+- [Camunda: migration tooling, including the migration skill, Diagram Converter, code conversion and Data Migrator](https://docs.camunda.io/docs/guides/migrating-from-camunda-7/)
+- [Camunda 7 to 8 migration tooling repository](https://github.com/camunda/camunda-7-to-8-migration-tooling)
+- [Operaton: migrating from Camunda](https://docs.operaton.org/docs/documentation/update/camunda-to-operaton/) and [Operaton migration recipe](https://github.com/operaton/migrate-from-camunda-recipe)
+- [CIB seven migration recipe](https://github.com/cibseven/cibseven-migration)
