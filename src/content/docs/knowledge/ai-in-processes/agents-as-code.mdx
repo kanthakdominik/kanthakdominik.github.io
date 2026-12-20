@@ -1,0 +1,155 @@
+---
+title: "Agents as code on durable engines"
+description: "Why agent frameworks turn to durable execution, how an agent runs as a Temporal workflow with model calls and tools as activities, what happened when I killed the worker in the middle of an agent's work, and how Restate, Dapr and Azure Durable Task do the same."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../components/AtAGlance.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Most AI agents are written in code, with a framework such as the OpenAI Agents SDK, LangGraph or Pydantic AI, and they run as an ordinary program. That works until the agent's work takes longer than a few seconds: a process restarts during a deploy, a model provider returns a rate-limit error in the fifth step, a tool waits for a person who answers the next morning. Each of these loses the agent's state, and starting again means paying again for every model call that was already made. This is exactly the problem that durable execution engines were built for, long before AI, and in 2025 and 2026 they became one of the main ways to run agents in production.
+
+<AtAGlance facts={[
+  { term: 'Idea', value: 'The agent loop is a workflow; every model call and every tool is a recorded step' },
+  { term: 'After a crash', value: 'Completed steps are taken from history, only the interrupted one runs again' },
+  { term: 'Engines', value: 'Temporal, Restate, Dapr Agents, Azure Durable Task with Microsoft Agent Framework' },
+  { term: 'Compared with BPMN', value: 'No diagram and no business-readable model; full freedom in code' },
+]} />
+
+## Why an agent needs durable execution
+
+An agent is a loop: call the model, run the tools it asks for, add the results to the conversation, call the model again. Every pass through the loop is slow, costs money and talks to systems outside your control. The table shows what goes wrong in a plain program and what a durable engine changes.
+
+| What happens | In a plain program | On a durable engine |
+| --- | --- | --- |
+| The process restarts in step 5 of 8 | State is lost; the agent starts again and repeats four model calls | The workflow resumes; the four results come from history |
+| The model provider returns a rate-limit error | Your own retry code, or a failed request | The model call is an activity with a retry policy |
+| A tool needs a person's approval | A thread waits, or you build your own persistence | The workflow waits for a signal, for hours or days, without holding resources |
+| Someone asks what the agent did | Logs, if they were written | The event history lists every model call and tool call with inputs and outputs |
+| The agent loops forever | Nothing stops it except your own counter | Timeouts on the workflow and the activities, plus your own limit |
+
+## An agent as a Temporal workflow
+
+Temporal does not add an agent element. Instead it offers integrations that let an agent framework run inside a workflow, with the model calls and the tools executed as activities. The documentation lists integrations for the OpenAI Agents SDK, LangGraph, Pydantic AI, Google ADK, Strands Agents, the Claude Agent SDK, Microsoft Agent Framework, the Vercel AI SDK, Mastra and Spring AI, among others. The example below uses the OpenAI Agents SDK with the Python integration, because that is the one I ran; the shape is the same for the others.
+
+```python
+from datetime import timedelta
+from temporalio import activity, workflow
+
+with workflow.unsafe.imports_passed_through():
+    from agents import Agent, Runner
+    from temporalio.openai_agents.workflow import activity_as_tool
+
+@activity.defn
+async def get_order(order_id: str) -> str:
+    """Look up an order by its id."""
+    return await orders_service.find(order_id)   # real I/O belongs in an activity
+
+@workflow.defn
+class RefundAgent:
+    @workflow.run
+    async def run(self, prompt: str) -> str:
+        agent = Agent(
+            name="Refunds",
+            instructions="Decide refunds according to the policy.",
+            tools=[activity_as_tool(get_order, start_to_close_timeout=timedelta(seconds=5))],
+        )
+        result = await Runner.run(agent, input=prompt)
+        return result.final_output
+```
+
+The worker registers the plugin, which turns every model call into an activity with its own timeout and retry policy:
+
+```python
+client = await Client.connect("localhost:7233", plugins=[OpenAIAgentsPlugin(
+    model_params=ModelActivityParameters(start_to_close_timeout=timedelta(seconds=30)))])
+worker = Worker(client, task_queue="agents", workflows=[RefundAgent], activities=[get_order])
+```
+
+The code reads like an ordinary agent. The difference is invisible until something fails: the workflow function is replayed from history after a crash, so it must be deterministic, and everything that talks to the outside world, the model and the tools, has to be an activity.
+
+## What happened when I killed the worker
+
+I ran the example above on a local Temporal dev server (server 1.32.3) with temporalio 1.38.0, temporalio-openai-agents 2.0.0 and openai-agents 0.24.0. Instead of a real model I used a small scripted server that speaks the OpenAI chat completions API and answers the first call with a tool call and the second with a final answer. The tool slept for fifteen seconds, and three seconds after the start I killed the worker process with `kill -9` and started a new one.
+
+<Steps>
+
+1. **The first model call was not repeated.** It had completed before the crash, so its result was in the event history. The scripted model received exactly two calls in the whole run, one before and one after the crash.
+
+2. **The interrupted tool ran again.** The tool activity had a five-second start-to-close timeout. Six seconds after the first attempt started, the second attempt began on the new worker and completed.
+
+3. **The workflow continued after about ten seconds.** The history shows a workflow task that timed out because it was still assigned to the dead worker; after that the new worker picked the workflow up, replayed it and made the second model call.
+
+4. **The history told the whole story.** Twenty-five events, with the model calls recorded as an activity named `invoke_model_activity` and the tool as `get_order`, each with its timeout.
+
+</Steps>
+
+For an agent, the first point is the valuable one: model calls are the slow and expensive part, and a durable engine pays for each of them once. The second point is the one to design for: the tool ran twice, so tools must be idempotent, exactly like activities in any Temporal workflow.
+
+## Waiting for a person
+
+Approval of an irreversible action is a few lines of ordinary Temporal code. The agent proposes, the workflow waits for a signal, and only then runs the action. The wait costs nothing while it lasts, and it survives restarts.
+
+```python
+@workflow.defn
+class RefundWithApproval:
+    def __init__(self) -> None:
+        self.approved: bool | None = None
+
+    @workflow.signal
+    def decide(self, approved: bool) -> None:
+        self.approved = approved
+
+    @workflow.run
+    async def run(self, prompt: str) -> str:
+        proposal = (await Runner.run(proposal_agent, input=prompt)).final_output
+        await workflow.wait_condition(lambda: self.approved is not None, timeout=timedelta(days=3))
+        if not self.approved:
+            return "rejected"
+        return await workflow.execute_activity(issue_refund, proposal, start_to_close_timeout=timedelta(seconds=30))
+```
+
+This is the same pattern as [gated tools](/knowledge/ai-in-processes/patterns/#gated-tools) in BPMN, written in code. Everything that a BPMN engine shows in a diagram, the wait, the timeout and the two outcomes, is here in the workflow function.
+
+## Other durable engines
+
+Temporal is the best known, but not the only engine that agent teams use. The ones below all record each model and tool call as a durable step and resume after a failure without repeating completed work.
+
+| Engine | How agents run on it | Status, December 2026 |
+| --- | --- | --- |
+| [Temporal](/knowledge/engines/temporal/) | Integrations for many agent frameworks; model calls and tools as activities | OpenAI Agents SDK integration generally available since May 2026; some others newer |
+| [Restate](/knowledge/engines/workflow-as-code/restate/) | Integrations for the Vercel AI SDK, OpenAI Agents SDK, Google ADK, Pydantic AI and LangChain; agents can suspend while waiting, also on serverless platforms | Available; the UI shows each model and tool call and lets you pause or restart an agent |
+| [Dapr Agents](/knowledge/engines/workflow-as-code/dapr-workflow/) | A Python framework for agents built on Dapr workflows and state | Version 1.0 generally available since 23 March 2026 |
+| [Azure Durable Task](/knowledge/engines/workflow-as-code/durable-functions/) | Durable agents in Microsoft Agent Framework: each agent session is a durable entity, multi-agent workflows checkpoint each step | Documented for .NET and Python, on Azure Functions or own compute |
+
+## Agent as code or agent in BPMN
+
+The two approaches solve the same reliability problem and differ in who can read the result and who owns the rules.
+
+<Compare kind="options" wrong="Agent as code on a durable engine" right="Agent inside a BPMN model">
+  <div slot="weaker">
+    <p>Developers write the agent with the framework they like and get retries, state and long waits from the engine. Everything is code, so everything is possible, and code review is the only governance. It fits product teams that build AI features and want no modelling tool in between.</p>
+  </div>
+  <div slot="better">
+    <p>The agent is one element of a process that analysts can read. Rules, approvals and limits are visible in the model, and the engine records the agent's work next to the rest of the case. It fits organisations where the business must see and sign off how decisions are made.</p>
+  </div>
+</Compare>
+
+Both can live in one company. A common shape is an agent written as code on a durable engine, offered to a BPMN process as a tool, or a BPMN process offered to a coded agent as an MCP tool, as described on the page [MCP and A2A](/knowledge/ai-in-processes/protocols/).
+
+<Rule>
+Durable execution makes an agent reliable, not safe: limits, approvals and checks still have to be written by someone.
+</Rule>
+
+For a full introduction to Temporal itself, see the [Temporal course](/courses/temporal/).
+
+## Sources
+
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Temporal: OpenAI Agents SDK integration (Python)](https://docs.temporal.io/develop/python/integrations/openai-agents-sdk)
+- [Restate: AI agents](https://docs.restate.dev/ai)
+- [CNCF: General availability of Dapr Agents](https://www.cncf.io/announcements/2026/03/23/general-availability-of-dapr-agents-delivers-production-reliability-for-enterprise-ai/) (March 2026)
+- [Microsoft: Durable agents with Microsoft Agent Framework](https://learn.microsoft.com/azure/durable-task/sdks/durable-agents-microsoft-agent-framework)

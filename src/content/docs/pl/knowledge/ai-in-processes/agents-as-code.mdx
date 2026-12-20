@@ -1,0 +1,155 @@
+---
+title: "Agenci jako kod na trwałych silnikach"
+description: "Dlaczego frameworki agentowe sięgają po trwałe wykonanie, jak agent działa jako workflow Temporala z wywołaniami modelu i narzędziami jako aktywnościami, co się stało, gdy zabiłem workera w trakcie pracy agenta, oraz jak to samo robią Restate, Dapr i Azure Durable Task."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import AtAGlance from '../../../../../components/AtAGlance.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Większość agentów AI jest pisana w kodzie, z frameworkiem takim jak OpenAI Agents SDK, LangGraph czy Pydantic AI, i działa jak zwykły program. To wystarcza, dopóki praca agenta nie trwa dłużej niż kilka sekund: proces restartuje się podczas wdrożenia, dostawca modelu zwraca błąd limitu w piątym kroku, narzędzie czeka na człowieka, który odpowie następnego ranka. Każda z tych sytuacji gubi stan agenta, a rozpoczęcie od nowa oznacza ponowne płacenie za każde wywołanie modelu, które już się odbyło. Dokładnie do tego problemu zbudowano silniki trwałego wykonania, długo przed AI, i w latach 2025 i 2026 stały się one jednym z głównych sposobów uruchamiania agentów na produkcji.
+
+<AtAGlance facts={[
+  { term: 'Idea', value: 'Pętla agenta jest workflow; każde wywołanie modelu i każde narzędzie to zapisany krok' },
+  { term: 'Po awarii', value: 'Zakończone kroki są brane z historii, ponownie wykonuje się tylko przerwany' },
+  { term: 'Silniki', value: 'Temporal, Restate, Dapr Agents, Azure Durable Task z Microsoft Agent Framework' },
+  { term: 'W porównaniu z BPMN', value: 'Brak diagramu i modelu czytelnego dla biznesu; pełna swoboda w kodzie' },
+]} />
+
+## Dlaczego agent potrzebuje trwałego wykonania
+
+Agent to pętla: wywołaj model, uruchom narzędzia, o które prosi, dodaj wyniki do rozmowy, wywołaj model ponownie. Każde przejście pętli jest wolne, kosztuje i rozmawia z systemami, nad którymi nie masz kontroli. Tabela pokazuje, co idzie źle w zwykłym programie i co zmienia trwały silnik.
+
+| Co się dzieje | W zwykłym programie | Na trwałym silniku |
+| --- | --- | --- |
+| Proces restartuje się w kroku 5 z 8 | Stan przepada; agent zaczyna od nowa i powtarza cztery wywołania modelu | Workflow wznawia pracę; cztery wyniki pochodzą z historii |
+| Dostawca modelu zwraca błąd limitu | Własny kod ponawiania albo nieudane żądanie | Wywołanie modelu jest aktywnością z polityką ponowień |
+| Narzędzie wymaga akceptacji człowieka | Wątek czeka albo budujesz własną trwałość | Workflow czeka na sygnał, godzinami lub dniami, nie zajmując zasobów |
+| Ktoś pyta, co zrobił agent | Logi, jeśli zostały zapisane | Historia zdarzeń wymienia każde wywołanie modelu i narzędzia z wejściem i wyjściem |
+| Agent zapętla się bez końca | Nic go nie zatrzyma poza własnym licznikiem | Limity czasu na workflow i aktywnościach, plus własny limit |
+
+## Agent jako workflow Temporala
+
+Temporal nie dodaje elementu agenta. Zamiast tego oferuje integracje, dzięki którym framework agentowy działa wewnątrz workflow, a wywołania modelu i narzędzia wykonują się jako aktywności. Dokumentacja wymienia integracje m.in. dla OpenAI Agents SDK, LangGraph, Pydantic AI, Google ADK, Strands Agents, Claude Agent SDK, Microsoft Agent Framework, Vercel AI SDK, Mastra i Spring AI. Przykład poniżej używa OpenAI Agents SDK z integracją dla Pythona, bo tę uruchomiłem; dla pozostałych kształt jest taki sam.
+
+```python
+from datetime import timedelta
+from temporalio import activity, workflow
+
+with workflow.unsafe.imports_passed_through():
+    from agents import Agent, Runner
+    from temporalio.openai_agents.workflow import activity_as_tool
+
+@activity.defn
+async def get_order(order_id: str) -> str:
+    """Look up an order by its id."""
+    return await orders_service.find(order_id)   # real I/O belongs in an activity
+
+@workflow.defn
+class RefundAgent:
+    @workflow.run
+    async def run(self, prompt: str) -> str:
+        agent = Agent(
+            name="Refunds",
+            instructions="Decide refunds according to the policy.",
+            tools=[activity_as_tool(get_order, start_to_close_timeout=timedelta(seconds=5))],
+        )
+        result = await Runner.run(agent, input=prompt)
+        return result.final_output
+```
+
+Worker rejestruje wtyczkę, która zamienia każde wywołanie modelu w aktywność z własnym limitem czasu i polityką ponowień:
+
+```python
+client = await Client.connect("localhost:7233", plugins=[OpenAIAgentsPlugin(
+    model_params=ModelActivityParameters(start_to_close_timeout=timedelta(seconds=30)))])
+worker = Worker(client, task_queue="agents", workflows=[RefundAgent], activities=[get_order])
+```
+
+Kod wygląda jak zwykły agent. Różnica jest niewidoczna, dopóki coś nie zawiedzie: po awarii funkcja workflow jest odtwarzana z historii, więc musi być deterministyczna, a wszystko, co rozmawia ze światem zewnętrznym, czyli model i narzędzia, musi być aktywnością.
+
+## Co się stało, gdy zabiłem workera
+
+Uruchomiłem powyższy przykład na lokalnym serwerze deweloperskim Temporala (serwer 1.32.3) z temporalio 1.38.0, temporalio-openai-agents 2.0.0 i openai-agents 0.24.0. Zamiast prawdziwego modelu użyłem małego skryptowanego serwera, który mówi API chat completions OpenAI i na pierwsze wywołanie odpowiada wywołaniem narzędzia, a na drugie ostateczną odpowiedzią. Narzędzie spało piętnaście sekund, a trzy sekundy po starcie zabiłem proces workera poleceniem `kill -9` i uruchomiłem nowy.
+
+<Steps>
+
+1. **Pierwsze wywołanie modelu nie zostało powtórzone.** Zakończyło się przed awarią, więc jego wynik był w historii zdarzeń. Skryptowany model dostał w całym przebiegu dokładnie dwa wywołania, jedno przed awarią i jedno po niej.
+
+2. **Przerwane narzędzie wykonało się ponownie.** Aktywność narzędzia miała pięciosekundowy limit start-to-close. Sześć sekund po rozpoczęciu pierwszej próby na nowym workerze ruszyła druga i zakończyła się sukcesem.
+
+3. **Workflow ruszył dalej po około dziesięciu sekundach.** Historia pokazuje zadanie workflow, które przekroczyło czas, bo wciąż było przypisane do martwego workera; potem nowy worker przejął workflow, odtworzył go i wykonał drugie wywołanie modelu.
+
+4. **Historia opowiedziała całą sprawę.** Dwadzieścia pięć zdarzeń, z wywołaniami modelu zapisanymi jako aktywność `invoke_model_activity`, a narzędziem jako `get_order`, każde z limitem czasu.
+
+</Steps>
+
+Dla agenta cenny jest pierwszy punkt: wywołania modelu są wolną i drogą częścią, a trwały silnik płaci za każde z nich raz. Drugi punkt trzeba uwzględnić w projekcie: narzędzie wykonało się dwa razy, więc narzędzia muszą być idempotentne, dokładnie jak aktywności w każdym workflow Temporala.
+
+## Czekanie na człowieka
+
+Akceptacja nieodwracalnego działania to kilka linii zwykłego kodu Temporala. Agent proponuje, workflow czeka na sygnał i dopiero wtedy wykonuje działanie. Czekanie nic nie kosztuje, dopóki trwa, i przetrwa restarty.
+
+```python
+@workflow.defn
+class RefundWithApproval:
+    def __init__(self) -> None:
+        self.approved: bool | None = None
+
+    @workflow.signal
+    def decide(self, approved: bool) -> None:
+        self.approved = approved
+
+    @workflow.run
+    async def run(self, prompt: str) -> str:
+        proposal = (await Runner.run(proposal_agent, input=prompt)).final_output
+        await workflow.wait_condition(lambda: self.approved is not None, timeout=timedelta(days=3))
+        if not self.approved:
+            return "rejected"
+        return await workflow.execute_activity(issue_refund, proposal, start_to_close_timeout=timedelta(seconds=30))
+```
+
+To ten sam wzorzec co [narzędzia za zatwierdzeniem](/pl/knowledge/ai-in-processes/patterns/#narzędzia-za-zatwierdzeniem) w BPMN, zapisany w kodzie. Wszystko, co silnik BPMN pokazuje na diagramie, czekanie, limit czasu i dwa wyniki, jest tu w funkcji workflow.
+
+## Inne trwałe silniki
+
+Temporal jest najbardziej znany, ale nie jest jedynym silnikiem, którego używają zespoły budujące agentów. Wszystkie poniższe zapisują każde wywołanie modelu i narzędzia jako trwały krok i po awarii wznawiają pracę bez powtarzania zakończonych kroków.
+
+| Silnik | Jak działają na nim agenci | Stan, grudzień 2026 |
+| --- | --- | --- |
+| [Temporal](/pl/knowledge/engines/temporal/) | Integracje dla wielu frameworków agentowych; wywołania modelu i narzędzia jako aktywności | Integracja z OpenAI Agents SDK ogólnie dostępna od maja 2026; niektóre inne nowsze |
+| [Restate](/pl/knowledge/engines/workflow-as-code/restate/) | Integracje dla Vercel AI SDK, OpenAI Agents SDK, Google ADK, Pydantic AI i LangChain; agenci mogą się wstrzymać na czas oczekiwania, także na platformach serverless | Dostępne; interfejs pokazuje każde wywołanie modelu i narzędzia i pozwala wstrzymać albo zrestartować agenta |
+| [Dapr Agents](/pl/knowledge/engines/workflow-as-code/dapr-workflow/) | Framework dla agentów w Pythonie, zbudowany na workflow i stanie Dapr | Wersja 1.0 ogólnie dostępna od 23 marca 2026 |
+| [Azure Durable Task](/pl/knowledge/engines/workflow-as-code/durable-functions/) | Trwali agenci w Microsoft Agent Framework: każda sesja agenta to trwała encja, workflow wieloagentowe zapisują każdy krok | Opisane dla .NET i Pythona, na Azure Functions albo własnej infrastrukturze |
+
+## Agent jako kod czy agent w BPMN
+
+Oba podejścia rozwiązują ten sam problem niezawodności, a różnią się tym, kto może przeczytać wynik i do kogo należą reguły.
+
+<Compare kind="options" wrong="Agent jako kod na trwałym silniku" right="Agent wewnątrz modelu BPMN">
+  <div slot="weaker">
+    <p>Programiści piszą agenta w wybranym frameworku i dostają od silnika ponowienia, stan i długie oczekiwanie. Wszystko jest kodem, więc wszystko jest możliwe, a jedyną formą nadzoru jest przegląd kodu. To pasuje do zespołów produktowych, które budują funkcje AI i nie chcą narzędzia do modelowania pośrodku.</p>
+  </div>
+  <div slot="better">
+    <p>Agent jest jednym elementem procesu, który potrafią przeczytać analitycy. Reguły, akceptacje i limity są widoczne w modelu, a silnik zapisuje pracę agenta obok reszty sprawy. To pasuje do organizacji, w których biznes musi widzieć i zatwierdzać sposób podejmowania decyzji.</p>
+  </div>
+</Compare>
+
+Oba mogą żyć w jednej firmie. Częsty układ to agent napisany jako kod na trwałym silniku, oferowany procesowi BPMN jako narzędzie, albo proces BPMN oferowany agentowi w kodzie jako narzędzie MCP, jak opisuje strona [MCP i A2A](/pl/knowledge/ai-in-processes/protocols/).
+
+<Rule>
+Trwałe wykonanie czyni agenta niezawodnym, a nie bezpiecznym: limity, akceptacje i kontrole nadal ktoś musi napisać.
+</Rule>
+
+Pełne wprowadzenie do samego Temporala daje [kurs Temporala](/pl/courses/temporal/).
+
+## Źródła
+
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Temporal: OpenAI Agents SDK integration (Python)](https://docs.temporal.io/develop/python/integrations/openai-agents-sdk)
+- [Restate: AI agents](https://docs.restate.dev/ai)
+- [CNCF: General availability of Dapr Agents](https://www.cncf.io/announcements/2026/03/23/general-availability-of-dapr-agents-delivers-production-reliability-for-enterprise-ai/) (marzec 2026)
+- [Microsoft: Durable agents with Microsoft Agent Framework](https://learn.microsoft.com/azure/durable-task/sdks/durable-agents-microsoft-agent-framework)
