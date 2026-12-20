@@ -1,0 +1,120 @@
+---
+title: "Workers, connectors and delegates"
+description: "Generating the code around a process with AI: the contract a model needs before it writes a job worker, seven typical mistakes in generated worker code checked on Camunda 8.10, connectors and element templates, and the traps that differ between engines."
+sidebar:
+  order: 4
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The code around a process is ordinary code: a class that receives a few variables, calls a system and returns a result. That makes it the part of a process project where coding assistants are most useful, and also the part where their mistakes are hardest to see, because the code compiles, the worker starts and the process moves on. What goes wrong is almost never the Java. It is the contract between the code and the model: the job type, the variable names and types, what counts as a failure and what happens when the same job arrives twice.
+
+## The contract comes first
+
+A model that sees only "write a worker for the reserve stock task" has to guess the contract, and it guesses confidently. A model that is given the contract writes code that fits it. Before asking for a worker, write down the following, in the task description, in a comment next to the BPMN file or in a short contract file the assistant can read.
+
+| Part of the contract | Example | Why the model needs it |
+| --- | --- | --- |
+| Job type | `reserve-stock`, as in the BPMN file | A different string means the worker never receives a job |
+| Input variables, names and types | `orderId` (text), `items` (list of `{sku, quantity}`) | Variable names are case-sensitive; a wrong one arrives as `null` |
+| Output variables | `reservationId` (text) | Anything else the worker returns lands in the process too |
+| Business outcomes | "Out of stock" is BPMN error `OUT_OF_STOCK`, caught in the model | Business outcomes need a BPMN error; technical failures need a retry |
+| Technical failures | Warehouse API down: retry three times, 30 seconds apart | Decides between throwing, failing with retries and backoff, or a BPMN error |
+| Idempotency | Key `orderId` + `reserve-stock`; a repeated job returns the first result | Engines deliver a job at least once, so it can arrive twice |
+| Versions | Camunda 8.10, Spring Boot 4.1, `camunda-spring-boot-starter` | Models default to the APIs they saw most often, which are older |
+
+The engine-specific pages on this site describe these rules in more depth: [development with Camunda 8](/knowledge/camunda/camunda-8/development/), [reliability](/knowledge/camunda/camunda-8/reliability/) and [integrations](/knowledge/camunda/camunda-8/integrations/).
+
+## Seven mistakes in generated worker code
+
+I wrote a small Spring Boot 4.1 application with `camunda-spring-boot-starter` 8.10.13, put into it the mistakes I see most often in generated worker code, and ran it against a Camunda 8.10 cluster. Three of the results come from earlier runs for the Camunda 8 course on the same versions.
+
+| Mistake | What happened | How visible |
+| --- | --- | --- |
+| Imports from the old Zeebe client or Spring Zeebe (`io.camunda.zeebe.spring.client.annotation.JobWorker`) | Compilation failed: "package does not exist". On Maven Central the old Java client and the Spring SDK end at 8.9, and Spring Zeebe at 8.5 | Loud |
+| `@JobWorker` without `type` on a method called `reserveStock`, while the model says `reserve-stock` | The worker subscribed to the type `reserveStock` (one line in the startup log); the task waited for ever, without an incident | **Silent** |
+| `@Variable String orderID` while the process variable is `orderId` | The parameter was `null`, the worker returned `"order null"`, the process stored it and moved on | **Silent** |
+| A manual `newCompleteCommand` inside a worker that also completes automatically | The job completed with the manual variables; nothing appeared in the log at the default level | Silent, harmless here, confusing later |
+| An exception thrown for a temporary outage, with no retry settings | The job was retried immediately, three times in a row, then an incident with the stack trace | Visible, but the retries were useless because there was no backoff |
+| Every failure turned into a BPMN error, including "API down" | The process took the business error path for a technical outage | **Silent**, a wrong business outcome |
+| Slow jobs and the default worker settings | One execution thread by default: one hundred jobs of 200 ms took 21 seconds; eight threads took 3.5 | Silent, shows up as slowness |
+
+The pattern is the same as with FEEL: the mistakes the compiler or the engine reject are cheap, and the costly ones are the ones that run. All four silent rows would have been caught by a single process test that checks the output variables and the path taken, which is the subject of [the next page](/knowledge/ai-at-work/testing/).
+
+<Compare wrong="The model decides what a failure is" right="The contract decides, the code follows">
+  <div slot="weaker">
+    <pre style={{overflowX: 'auto'}}><code class="language-java">{`try {
+    warehouse.reserve(orderId, items);
+} catch (Exception e) {
+    // every failure handled alike
+    throw CamundaError.bpmnError(
+        "RESERVATION_FAILED", e.getMessage());
+}`}</code></pre>
+    <p>A network timeout now looks to the process like a rejected order.</p>
+  </div>
+  <div slot="better">
+    <pre style={{overflowX: 'auto'}}><code class="language-java">{`try {
+    var id = warehouse.reserve(orderId, items);
+    return Map.of("reservationId", id);
+} catch (OutOfStockException e) {
+    throw CamundaError.bpmnError(
+        "OUT_OF_STOCK", e.getMessage());
+} catch (WarehouseDownException e) {
+    throw CamundaError.jobError(
+        "warehouse down", Map.of(),
+        job.getRetries() - 1,
+        Duration.ofSeconds(30));
+}`}</code></pre>
+    <p>The business outcome goes to the model, the outage goes to retries with a pause.</p>
+  </div>
+</Compare>
+
+<Rule>
+Write the contract first and generate the code second. A model that has to guess the contract writes code that runs and does the wrong thing.
+</Rule>
+
+## Connectors and element templates
+
+Custom connectors and element templates are a good fit for assistants, because they are mostly repetitive declarations: an input class with validation annotations, a function, a JSON template that describes the fields in the modeler. Two facts from the Camunda 8 course runs shape how to use that help. First, the engine does not check templates at all: a task that points to a template version that does not exist deploys and runs, so a template generated with wrong field names fails only in the modeler, or not at all. Second, Camunda ships a Maven plugin that generates the template from the connector's annotated input class, which is more reliable than asking a model to keep a JSON file in step with the Java by hand. Let the assistant write the connector and its input class, and let the plugin write the template.
+
+A connector also adds a step that generated code often forgets: the registration file that lets the runtime find it. Without that file the connector compiles and never runs, which an assistant can only notice if it starts the runtime and looks for the connector in the log.
+
+## The trap differs by engine
+
+<Tabs syncKey="engine">
+  <TabItem label="Camunda 8">
+    The code is a job worker that pulls work over the network. Typical generated mistakes are outdated client APIs (the old Zeebe client and Spring Zeebe were removed), mismatched job types and variable names, and missing idempotency. A Camunda skill in the coding assistant prevents most of the API mistakes; the rest need tests.
+  </TabItem>
+  <TabItem label="Camunda 7">
+    The code is usually a `JavaDelegate` running inside the engine's transaction, or an external task worker. Models mix the two styles, and they rarely think about the transaction: a delegate that calls a remote system and then fails rolls back the engine state but not the remote call. Async continuations, set in the model, decide where the transaction ends.
+  </TabItem>
+  <TabItem label="Flowable">
+    Service tasks call Java classes or Spring beans through expressions, or external workers in newer versions. Generated code often uses Activiti package names, which is the family history of Flowable, or mixes `flowable:class` with `flowable:delegateExpression`. Version-specific examples matter even more because Flowable's AI features are enterprise-only and its open-source documentation is thinner.
+  </TabItem>
+  <TabItem label="Temporal">
+    The process itself is code, so the main trap is not the contract but determinism: workflow code must not call the clock, random numbers, the network or the file system directly, because it is replayed. Models write such calls inside the workflow by habit. The SDK's replay tests and the workflow sandbox catch many of them; review the rest.
+  </TabItem>
+</Tabs>
+
+## A way of working with an assistant
+
+<Steps>
+
+1. **Point the assistant at the model and the contract.** Give it the BPMN file, the contract table and the engine and library versions, not only a description of the task.
+
+2. **Ask for the worker and its test together.** A process test that runs the real worker against the real model checks the job type, the variable names and the path in one go.
+
+3. **Run it on a local engine.** Starting the application shows which job types the workers subscribed to, and a test instance shows the variables they wrote. An assistant that can run commands can do both and read the result.
+
+4. **Review the failure handling by hand.** Which exceptions become BPMN errors, which become retries, and what happens when the same job arrives twice. This is the part a model is least likely to get right without being told.
+
+</Steps>
+
+## Sources
+
+- [Camunda: Spring Boot starter and job workers](https://docs.camunda.io/docs/apis-tools/camunda-spring-boot-starter/getting-started/)
+- [Camunda: custom connectors](https://docs.camunda.io/docs/components/connectors/custom-built-connectors/connector-sdk/) and [element template generator](https://github.com/camunda/connectors/tree/main/element-template-generator)
+- [Camunda 8.10 announcements](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/)
+- [Temporal: deterministic workflow constraints](https://docs.temporal.io/workflow-definition#deterministic-constraints)

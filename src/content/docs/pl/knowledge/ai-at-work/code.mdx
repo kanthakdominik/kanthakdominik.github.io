@@ -1,0 +1,120 @@
+---
+title: "Job workery, konektory i delegaty"
+description: "Generowanie kodu wokół procesu z pomocą AI: kontrakt, którego model potrzebuje, zanim napisze job worker, siedem typowych błędów w wygenerowanym kodzie workerów sprawdzonych na Camundzie 8.10, konektory i szablony elementów oraz pułapki, które różnią się między silnikami."
+sidebar:
+  order: 4
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Kod wokół procesu to zwykły kod: klasa, która dostaje kilka zmiennych, wywołuje jakiś system i zwraca wynik. Dlatego właśnie w tej części projektu procesowego asystenci kodowania są najbardziej przydatni i dlatego tu ich błędy najtrudniej zauważyć: kod się kompiluje, worker startuje, a proces idzie dalej. To, co się psuje, prawie nigdy nie jest Javą. Psuje się kontrakt między kodem a modelem: typ joba, nazwy i typy zmiennych, to, co uznajemy za porażkę, i to, co się dzieje, gdy ten sam job przyjdzie dwa razy.
+
+## Najpierw kontrakt
+
+Model, który widzi tylko „napisz worker do zadania rezerwacji towaru”, musi kontrakt zgadnąć, i zgaduje z pełnym przekonaniem. Model, który kontrakt dostanie, pisze kod, który do niego pasuje. Zanim poprosisz o worker, zapisz poniższe rzeczy: w opisie zadania, w komentarzu obok pliku BPMN albo w krótkim pliku z kontraktem, który asystent może przeczytać.
+
+| Część kontraktu | Przykład | Dlaczego model tego potrzebuje |
+| --- | --- | --- |
+| Typ joba | `reserve-stock`, tak jak w pliku BPMN | Inny napis oznacza, że worker nigdy nie dostanie joba |
+| Zmienne wejściowe, nazwy i typy | `orderId` (tekst), `items` (lista `{sku, quantity}`) | Wielkość liter w nazwach ma znaczenie; zła nazwa przychodzi jako `null` |
+| Zmienne wyjściowe | `reservationId` (tekst) | Wszystko inne, co worker zwróci, też trafi do procesu |
+| Wyniki biznesowe | „Brak towaru” to błąd BPMN `OUT_OF_STOCK`, łapany w modelu | Wynik biznesowy wymaga błędu BPMN; awaria techniczna wymaga ponowienia |
+| Awarie techniczne | API magazynu nie działa: trzy ponowienia co 30 sekund | Rozstrzyga między wyjątkiem, porażką z ponowieniami i przerwą a błędem BPMN |
+| Idempotencja | Klucz `orderId` + `reserve-stock`; powtórzony job zwraca pierwszy wynik | Silniki dostarczają job co najmniej raz, więc może przyjść dwa razy |
+| Wersje | Camunda 8.10, Spring Boot 4.1, `camunda-spring-boot-starter` | Modele domyślnie piszą pod API, które widziały najczęściej, a to są starsze API |
+
+Strony o konkretnych silnikach opisują te zasady dokładniej: [programowanie z Camundą 8](/pl/knowledge/camunda/camunda-8/development/), [niezawodność](/pl/knowledge/camunda/camunda-8/reliability/) i [integracje](/pl/knowledge/camunda/camunda-8/integrations/).
+
+## Siedem błędów w wygenerowanym kodzie workerów
+
+Napisałem małą aplikację Spring Boot 4.1 z `camunda-spring-boot-starter` 8.10.13, wstawiłem do niej błędy, które najczęściej widzę w wygenerowanym kodzie workerów, i uruchomiłem ją na klastrze Camunda 8.10. Trzy wyniki pochodzą z wcześniejszych uruchomień do kursu Camundy 8 na tych samych wersjach.
+
+| Błąd | Co się stało | Jak widoczne |
+| --- | --- | --- |
+| Importy ze starego klienta Zeebe albo Spring Zeebe (`io.camunda.zeebe.spring.client.annotation.JobWorker`) | Kompilacja się nie udała: „package does not exist”. W Maven Central stary klient Javy i Spring SDK kończą się na 8.9, a Spring Zeebe na 8.5 | Głośno |
+| `@JobWorker` bez `type` na metodzie `reserveStock`, podczas gdy model mówi `reserve-stock` | Worker zasubskrybował typ `reserveStock` (jedna linia w logu startowym); zadanie czekało w nieskończoność, bez incydentu | **Po cichu** |
+| `@Variable String orderID`, podczas gdy zmienna procesu to `orderId` | Parametr miał wartość `null`, worker zwrócił `"order null"`, proces to zapisał i poszedł dalej | **Po cichu** |
+| Ręczne `newCompleteCommand` w workerze, który i tak kończy job automatycznie | Job zakończył się ze zmiennymi z ręcznego wywołania; w logu na domyślnym poziomie nic się nie pojawiło | Po cichu, tu nieszkodliwie, później myli |
+| Wyjątek rzucony przy chwilowej awarii, bez ustawień ponowień | Job został ponowiony od razu, trzy razy z rzędu, a potem powstał incydent ze stosem wywołań | Widoczne, ale ponowienia były bezużyteczne, bo nie było przerwy |
+| Każda porażka zamieniona na błąd BPMN, także „API nie działa” | Proces poszedł ścieżką błędu biznesowego z powodu awarii technicznej | **Po cichu**, zły wynik biznesowy |
+| Wolne joby i domyślne ustawienia workera | Domyślnie jeden wątek wykonawczy: sto jobów po 200 ms trwało 21 sekund; osiem wątków 3,5 sekundy | Po cichu, widać to jako powolność |
+
+Wzór jest ten sam co przy FEEL: błędy odrzucane przez kompilator albo silnik są tanie, drogie są te, które działają. Wszystkie cztery ciche wiersze wyłapałby jeden test procesu, który sprawdza zmienne wyjściowe i wybraną ścieżkę; o tym jest [następna strona](/pl/knowledge/ai-at-work/testing/).
+
+<Compare wrong="Model decyduje, czym jest porażka" right="Decyduje kontrakt, kod za nim idzie">
+  <div slot="weaker">
+    <pre style={{overflowX: 'auto'}}><code class="language-java">{`try {
+    warehouse.reserve(orderId, items);
+} catch (Exception e) {
+    // każda porażka tak samo
+    throw CamundaError.bpmnError(
+        "RESERVATION_FAILED", e.getMessage());
+}`}</code></pre>
+    <p>Przekroczenie czasu w sieci wygląda teraz dla procesu jak odrzucone zamówienie.</p>
+  </div>
+  <div slot="better">
+    <pre style={{overflowX: 'auto'}}><code class="language-java">{`try {
+    var id = warehouse.reserve(orderId, items);
+    return Map.of("reservationId", id);
+} catch (OutOfStockException e) {
+    throw CamundaError.bpmnError(
+        "OUT_OF_STOCK", e.getMessage());
+} catch (WarehouseDownException e) {
+    throw CamundaError.jobError(
+        "warehouse down", Map.of(),
+        job.getRetries() - 1,
+        Duration.ofSeconds(30));
+}`}</code></pre>
+    <p>Wynik biznesowy trafia do modelu, awaria do ponowień z przerwą.</p>
+  </div>
+</Compare>
+
+<Rule>
+Najpierw napisz kontrakt, potem generuj kod. Model, który musi kontrakt zgadywać, pisze kod, który działa i robi złą rzecz.
+</Rule>
+
+## Konektory i szablony elementów
+
+Własne konektory i szablony elementów dobrze nadają się dla asystentów, bo to w większości powtarzalne deklaracje: klasa wejściowa z adnotacjami walidacji, funkcja i szablon JSON, który opisuje pola w modelerze. Dwa fakty z uruchomień do kursu Camundy 8 wyznaczają, jak z tej pomocy korzystać. Po pierwsze, silnik w ogóle nie sprawdza szablonów: zadanie wskazujące nieistniejącą wersję szablonu wdraża się i działa, więc szablon wygenerowany ze złymi nazwami pól zawiedzie dopiero w modelerze albo wcale. Po drugie, Camunda dostarcza wtyczkę Mavena, która generuje szablon z klasy wejściowej konektora z adnotacjami, a to jest pewniejsze niż proszenie modelu, żeby ręcznie trzymał plik JSON w zgodzie z Javą. Niech asystent napisze konektor i jego klasę wejściową, a szablon niech napisze wtyczka.
+
+Konektor dodaje też krok, o którym wygenerowany kod często zapomina: plik rejestracji, dzięki któremu środowisko uruchomieniowe go znajduje. Bez tego pliku konektor się kompiluje i nigdy nie działa, a asystent zauważy to tylko wtedy, gdy uruchomi runtime i poszuka konektora w logu.
+
+## Pułapka zależy od silnika
+
+<Tabs syncKey="engine">
+  <TabItem label="Camunda 8">
+    Kod to job worker, który pobiera pracę przez sieć. Typowe błędy w wygenerowanym kodzie to przestarzałe API klienta (stary klient Zeebe i Spring Zeebe zostały usunięte), niezgodne typy jobów i nazwy zmiennych oraz brak idempotencji. Skill Camundy w asystencie kodowania zapobiega większości błędów API; reszta wymaga testów.
+  </TabItem>
+  <TabItem label="Camunda 7">
+    Kod to zwykle `JavaDelegate` działający w transakcji silnika albo worker zadań zewnętrznych. Modele mieszają oba style i rzadko myślą o transakcji: delegat, który wywoła zdalny system, a potem zawiedzie, wycofa stan silnika, ale nie zdalne wywołanie. To asynchroniczne kontynuacje ustawione w modelu decydują, gdzie kończy się transakcja.
+  </TabItem>
+  <TabItem label="Flowable">
+    Zadania serwisowe wywołują klasy Javy albo beany Springa przez wyrażenia, a w nowszych wersjach także zewnętrzne workery. Wygenerowany kod często używa nazw pakietów Activiti, z których wywodzi się Flowable, albo miesza `flowable:class` z `flowable:delegateExpression`. Przykłady dla konkretnej wersji są tu jeszcze ważniejsze, bo funkcje AI Flowable są tylko w wersji enterprise, a otwarta dokumentacja jest uboższa.
+  </TabItem>
+  <TabItem label="Temporal">
+    Sam proces jest kodem, więc główną pułapką nie jest kontrakt, tylko determinizm: kod workflow nie może bezpośrednio sięgać po zegar, liczby losowe, sieć ani system plików, bo jest odtwarzany. Modele z przyzwyczajenia wstawiają takie wywołania do workflow. Testy odtwarzania w SDK i piaskownica workflow wyłapują wiele z nich; resztę trzeba przejrzeć.
+  </TabItem>
+</Tabs>
+
+## Sposób pracy z asystentem
+
+<Steps>
+
+1. **Wskaż asystentowi model i kontrakt.** Daj mu plik BPMN, tabelę kontraktu oraz wersje silnika i bibliotek, a nie tylko opis zadania.
+
+2. **Poproś o worker i jego test jednocześnie.** Test procesu, który uruchamia prawdziwy worker na prawdziwym modelu, sprawdza za jednym razem typ joba, nazwy zmiennych i ścieżkę.
+
+3. **Uruchom to na lokalnym silniku.** Start aplikacji pokazuje, jakie typy jobów zasubskrybowały workery, a instancja testowa pokazuje, jakie zmienne zapisały. Asystent, który może uruchamiać polecenia, zrobi jedno i drugie i przeczyta wynik.
+
+4. **Obsługę porażek przejrzyj ręcznie.** Które wyjątki stają się błędami BPMN, które ponowieniami i co się dzieje, gdy ten sam job przyjdzie dwa razy. To ta część, której model najrzadziej trafi bez wskazówek.
+
+</Steps>
+
+## Źródła
+
+- [Camunda: starter Spring Boot i job workery](https://docs.camunda.io/docs/apis-tools/camunda-spring-boot-starter/getting-started/)
+- [Camunda: własne konektory](https://docs.camunda.io/docs/components/connectors/custom-built-connectors/connector-sdk/) i [generator szablonów elementów](https://github.com/camunda/connectors/tree/main/element-template-generator)
+- [Camunda 8.10: ogłoszenia](https://docs.camunda.io/docs/reference/announcements-release-notes/8100/8100-announcements/)
+- [Temporal: ograniczenia determinizmu workflow](https://docs.temporal.io/workflow-definition#deterministic-constraints)
