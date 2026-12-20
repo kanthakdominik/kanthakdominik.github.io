@@ -64,6 +64,13 @@ src/content/docs/
     engines/                    bonita, flowable, jbpm, activiti, temporal, spiffworkflow, imixs-workflow, switching, comparison;
                                 workflow-as-code/ (cadence, conductor, step-functions, durable-functions, restate, dapr-workflow, littlehorse), low-code/ (pega, appian, ibm-baw, power-automate, logic-apps, servicenow, bizagi, processmaker; sub-group labels and their
                                 PL translations come from groupLabels in src/routeData.ts)
+  knowledge/ai-in-processes/    module "AI in processes" (since 2026-12-20): index, determinism, patterns, protocols,
+                                flowable, agents-as-code, other-engines, production, comparison
+  knowledge/ai-at-work/         module "AI at work with processes": index, coding-assistants, modelling,
+                                decisions-and-expressions, code, testing, migration, operations, discovery, pitfalls,
+                                toolkit (written generally, not as a personal tool list). Plan: Claude Doc
+                                "Moduł „AI w automatyzacji procesów”: szkielet tematów". camunda/camunda-8/ai-agents/
+                                stays the detailed C8 reference; the AI modules link to it instead of repeating it.
   playground/                   index (overview), bpmn-viewer, dmn-viewer, decision-table-tester, feel,
                                 token-simulation, token-quiz, spot-the-error, model-checker, timer-tester,
                                 modeler

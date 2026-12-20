@@ -1,5 +1,5 @@
 ---
-/** Home page: four module cards (same primary-to-accent stripe on each) and a row of smaller links. */
+/** Home page: six module cards (same primary-to-accent stripe on each) and a row of smaller links. */
 interface Props { lang?: 'en' | 'pl' }
 const pl = Astro.props.lang === 'pl';
 const p = pl ? '/pl' : '';
@@ -8,12 +8,16 @@ const modules = pl
 			{ k: 'Moduł · 12 rozdziałów', t: 'BPMN', d: 'Sam standard, rozdział po rozdziale, od tokenów po antywzorce.', h: `${p}/knowledge/bpmn/` },
 			{ k: 'Moduł · C7 i C8', t: 'Camunda', d: 'Obie platformy, migracja z 7 do 8, DMN i FEEL, wybór rozwiązania.', h: `${p}/knowledge/camunda/` },
 			{ k: 'Moduł · silniki i forki', t: 'Inne silniki', d: 'Flowable, jBPM, Bonita, Activiti, Temporal i pięć forków Camundy 7, opisane jednakowo i porównane.', h: `${p}/knowledge/engines/` },
+			{ k: 'Moduł · AI', t: 'AI w procesach', d: 'Agenci AI jako część wykonywanego procesu: wzorce, MCP i A2A, Camunda, Flowable, Temporal i inne, produkcja.', h: `${p}/knowledge/ai-in-processes/` },
+			{ k: 'Moduł · AI', t: 'AI w pracy z procesami', d: 'Jak AI zmienia modelowanie, kod, testy, migrację i utrzymanie procesów, z czego korzystać i gdzie uważać.', h: `${p}/knowledge/ai-at-work/` },
 			{ k: 'Moduł · kursy', t: 'Kursy', d: 'Kursy Camundy 8, Camundy 7, Flowable i Temporala, moduł po module, z zapisanym postępem.', h: `${p}/courses/` },
 		]
 	: [
 			{ k: 'Module · 12 chapters', t: 'BPMN', d: 'The standard itself, chapter by chapter, from tokens to anti-patterns.', h: '/knowledge/bpmn/' },
 			{ k: 'Module · C7 and C8', t: 'Camunda', d: 'Both platforms, migration from 7 to 8, DMN and FEEL, decisions.', h: '/knowledge/camunda/' },
 			{ k: 'Module · engines and forks', t: 'Other engines', d: 'Flowable, jBPM, Bonita, Activiti, Temporal and five Camunda 7 forks, described the same way and compared.', h: '/knowledge/engines/' },
+			{ k: 'Module · AI', t: 'AI in processes', d: 'AI agents as part of a running process: patterns, MCP and A2A, Camunda, Flowable, Temporal and others, production.', h: '/knowledge/ai-in-processes/' },
+			{ k: 'Module · AI', t: 'AI at work with processes', d: 'How AI changes modelling, code, testing, migration and operations of processes, what to use and where to be careful.', h: '/knowledge/ai-at-work/' },
 			{ k: 'Module · courses', t: 'Courses', d: 'Camunda 8, Camunda 7, Flowable and Temporal courses, module by module, with saved progress.', h: '/courses/' },
 		];
 const small = pl
@@ -49,7 +53,7 @@ const small = pl
 	.home-modules { margin-bottom: 3rem; }
 	.mods, .small {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(3, 1fr);
 		gap: 1.25rem;
 	}
 	.small { margin-top: 1.25rem; grid-template-columns: 1fr; }

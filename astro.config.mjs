@@ -302,6 +302,16 @@ export default defineConfig({
 					items: [{ autogenerate: { directory: 'knowledge/engines' } }],
 				},
 				{
+					label: 'AI in processes',
+					translations: { pl: 'AI w procesach' },
+					items: [{ autogenerate: { directory: 'knowledge/ai-in-processes' } }],
+				},
+				{
+					label: 'AI at work',
+					translations: { pl: 'AI w pracy z procesami' },
+					items: [{ autogenerate: { directory: 'knowledge/ai-at-work' } }],
+				},
+				{
 					label: 'Courses',
 					translations: { pl: 'Kursy' },
 					items: [

@@ -7,14 +7,16 @@ sidebar:
 
 import ElementCards from '../../../../components/ElementCards.astro';
 
-Baza wiedzy to część referencyjna tej strony. Jest pisana tak, żeby czytać ją stronami, kiedy potrzebna jest odpowiedź, a nie od początku do końca, i każda strona odsyła do stron powiązanych. Składa się z trzech części, które na sobie budują: notacji, produktu, z którym pracuję na co dzień, i innych silników, które zespół wybierający platformę zwykle bierze pod uwagę.
+Baza wiedzy to część referencyjna tej strony. Jest pisana tak, żeby czytać ją stronami, kiedy potrzebna jest odpowiedź, a nie od początku do końca, i każda strona odsyła do stron powiązanych. Składa się z pięciu części: notacji, produktu, z którym pracuję na co dzień, innych silników, które zespół wybierający platformę zwykle bierze pod uwagę, oraz dwóch części o AI, jednej o agentach AI wewnątrz procesów i drugiej o tym, jak AI zmienia pracę wokół nich.
 
 <ElementCards items={[
   { href: '/pl/knowledge/bpmn/', symbol: 'gateway-exclusive', title: 'BPMN', text: 'BPMN 2.0 jako standard niezależny od dostawców: elementy, semantyka wykonania, wzorce, dobre praktyki i antywzorce, w dwunastu rozdziałach ze słownikiem.' },
   { href: '/pl/knowledge/camunda/', symbol: 'task-service', title: 'Camunda', text: 'Camunda 7 i Camunda 8 w praktyce: architektura, programowanie, utrzymanie, DMN i FEEL oraz migracja z 7 na 8.' },
   { href: '/pl/knowledge/engines/', symbol: 'subprocess', title: 'Inne silniki', text: 'Flowable, Temporal, jBPM i kilkanaście innych silników i pakietów, każdy opisany według tych samych nagłówków i porównany z Camundą.' },
+  { href: '/pl/knowledge/ai-in-processes/', symbol: 'ad-hoc', title: 'AI w procesach', text: 'Agenci AI jako kroki wykonywanego procesu: gdzie pasują, wzorce agentowe w BPMN, MCP i A2A, co oferują Camunda, Flowable, Temporal i inne oraz czego wymaga produkcja.' },
+  { href: '/pl/knowledge/ai-at-work/', symbol: 'task-script', title: 'AI w pracy z procesami', text: 'Jak AI zmienia modelowanie, programowanie, testowanie, migrację i utrzymanie procesów, czego używać do jakiego zadania i gdzie AI się myli.' },
 ]} />
 
-Jeśli dopiero zaczynasz z automatyzacją procesów, zacznij od sekcji BPMN, bo dwie pozostałe zakładają, że umiesz czytać diagram. Jeśli już modelujesz procesy i chcesz wiedzieć, jak silnik je wykonuje, przejdź od razu do sekcji Camunda. Sekcja o silnikach przydaje się najbardziej przy wyborze platformy albo przejściu z jednej na drugą.
+Jeśli dopiero zaczynasz z automatyzacją procesów, zacznij od sekcji BPMN, bo dwie pozostałe zakładają, że umiesz czytać diagram. Jeśli już modelujesz procesy i chcesz wiedzieć, jak silnik je wykonuje, przejdź od razu do sekcji Camunda. Sekcja o silnikach przydaje się najbardziej przy wyborze platformy albo przejściu z jednej na drugą. Dwa moduły o AI zakładają znajomość podstaw BPMN i przynajmniej jednego silnika.
 
 Bazę wiedzy uzupełniają dwa inne moduły. [Kursy](/pl/courses/) uczą jednego silnika naraz w uporządkowanym ciągu lekcji z quizami, a [playground](/pl/playground/) pozwala otworzyć, zasymulować i sprawdzić własne modele w przeglądarce.
