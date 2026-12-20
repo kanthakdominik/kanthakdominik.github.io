@@ -1,0 +1,86 @@
+---
+title: "AI w procesach"
+description: "Jak silniki procesów i workflow pozwalają modelowi językowemu brać udział w wykonywanym procesie: trzy podejścia, miejsce Camundy, Flowable, Temporala i pozostałych oraz układ tego modułu."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Do niedawna silnik procesów i model językowy żyły w osobnych światach. Silnik wykonywał narysowany przez człowieka model krok po kroku, a jedyną „inteligencją” był w nim warunek na bramce albo tabela DMN. W latach 2025 i 2026 niemal każdy silnik na rynku dodał sposób na umieszczenie w procesie agenta AI: kroku, który dostaje cel, zestaw narzędzi i kontekst, a następnie sam decyduje, co zrobić dalej. Ten moduł wyjaśnia, co to oznacza w praktyce, czym różnią się silniki i o czym trzeba pomyśleć, zanim agent zetknie się z prawdziwymi klientami i prawdziwymi pieniędzmi.
+
+Moduł dotyczy AI *wewnątrz* wykonywanego procesu. To, jak AI zmienia pracę ludzi, którzy procesy modelują, budują i utrzymują, jest tematem drugiego modułu, [AI w pracy z procesami](/pl/knowledge/ai-at-work/).
+
+## Trzy sposoby łączenia silnika z AI
+
+Kiedy przyjrzeć się produktom, wyraźnie widać trzy podejścia. Nie są to etapy dojrzałości: każde odpowiada na inne pytanie, a duża organizacja może bez trudu używać dwóch z nich jednocześnie.
+
+| | Agent w modelu BPMN | Agent jako kod na trwałym silniku | Proces wewnątrz platformy agentowej |
+| --- | --- | --- | --- |
+| **Co prowadzi** | Model procesu; agent jest jednym z jego kroków | Kod; pętla agenta jest funkcją workflow | Agent; „proces” to graf kroków agenta |
+| **Gdzie działa pętla agenta** | W silniku, jako instancje elementów (wywołania narzędzi to zadania) | W silniku, jako aktywności workflow | We frameworku agentowym, z jego własnymi punktami kontrolnymi |
+| **Typowe produkty** | Camunda 8, Flowable, Bonita, CIB seven, IBM BAMOE | Temporal, Restate, Dapr Workflow, Azure Durable Functions | LangGraph, CrewAI, OpenAI Agents SDK używane samodzielnie |
+| **Kto czyta przepływ** | Analitycy i programiści, z diagramu | Programiści, z kodu | Programiści, z kodu albo z widoku grafu we frameworku |
+| **Mocna strona** | Reguły, akceptacje, audyt i agent w jednym, widocznym modelu | Każdy framework agentowy dostaje ponowienia, stan i długie oczekiwanie bez dodatkowej pracy | Najszybsza droga do zbudowania sprawnego agenta |
+| **Słaba strona** | Funkcje agentowe zależą od szablonów i edycji dostawcy | Brak modelu czytelnego dla biznesu; nadzór to własny kod | Punkty kontrolne są, ale wielotygodniowe oczekiwanie, wersjonowanie trwających spraw, audyt i utrzymanie to własna praca |
+
+Pierwsze podejście jest naturalnym miejscem tej strony. Camunda nazywa je [orkiestracją agentową](/pl/knowledge/camunda/camunda-8/ai-agents/), a Flowable i Bonita zbudowały podobne funkcje: model BPMN wyznacza granice, a agent działa swobodnie tylko wewnątrz jednego elementu. Drugie podejście wywodzi się ze świata workflow jako kodu, gdzie zwłaszcza Temporal stał się środowiskiem uruchomieniowym, do którego podłącza się wiele frameworków agentowych. Od trzeciego podejścia zaczyna większość zespołów AI i warto je rozumieć, bo takie zespoły często pytają, po co im w ogóle silnik procesów.
+
+<Compare wrong="Agent, który jest całym procesem" right="Agent, który jest jednym krokiem procesu">
+  <div slot="weaker">
+    <p>Agent dostaje całą sprawę i decyduje o wszystkim: które systemy wywołać, kiedy zapytać człowieka, kiedy sprawa jest zakończona. Na pokazie to działa. Na produkcji nikt nie potrafi powiedzieć, jakie reguły zastosowano, agent może pominąć akceptację, o której przeczytał w prompcie, a awaria w środku trzydniowej sprawy gubi stan.</p>
+  </div>
+  <div slot="better">
+    <p>Proces ustala to, co musi zdarzyć się zawsze: kontrole, akceptacje, limity, kolejność nieodwracalnych działań. Agent dostaje wąski cel i zestaw narzędzi wewnątrz tych ram. Jego decyzje są zapisywane, proces może go zatrzymać, a kroki wokół niego są takie same dla każdej sprawy.</p>
+  </div>
+</Compare>
+
+<Rule>
+Proces decyduje, co musi się wydarzyć; agent decyduje tylko o tym, jak dojść do celu w granicach, które wyznacza proces.
+</Rule>
+
+## Co oferują silniki, grudzień 2026
+
+Wszystkie liczące się komercyjnie silniki BPMN mają już jakiś krok agentowy, ale realizują go na różne sposoby i z różną dojrzałością. Tabela jest krótką mapą; każdy silnik ma własną stronę w tym module albo odnośnik do szczegółowego rozdziału.
+
+| Silnik | Jak AI wchodzi do procesu |
+| --- | --- |
+| Camunda 8.10 | AI Agent Sub-process i AI Agent Task; narzędzia to elementy podprocesu ad-hoc; MCP jako klient, jako serwer i jako start procesu; klienci A2A we wczesnym dostępie; widok agenta w Operate; testy agentów w Camunda Process Test |
+| Flowable 2026.1 | Agenci AI jako zadania w procesach BPMN i sprawach CMMN, osiem typów agentów, w tym agenci wiedzy, dokumentów, guardrail i evaluator; MCP w obie strony; A2A; edycja enterprise |
+| Temporal | Brak elementu agenta; integracje, dzięki którym frameworki agentowe (OpenAI Agents SDK, LangGraph, Pydantic AI, Spring AI i inne) wykonują wywołania modelu i narzędzia jako trwałe aktywności |
+| Bonita 10.2+ | Konektor AI Agent (beta) z narzędziami definiowanymi przez użytkownika i opcjonalnym zatwierdzaniem wywołań narzędzi |
+| IBM BAMOE 9.3.1 | Węzeł AI Agent, który wywołuje agentów albo przepływy zbudowane w Langflow |
+| CIB seven 2.2+ (fork Camundy 7) | Konektor AI Agent oparty na LangChain4j dla dowolnego API zgodnego z OpenAI, z narzędziami w Javie, narzędziami MCP, bazą wiedzy w pgvector i, w wersji beta, agentowym podprocesem ad-hoc |
+| Operaton (fork Camundy 7) | Brak kroku agentowego; serwer MCP publikowany przez projekt pozwala asystentom AI pracować z API REST silnika |
+| Camunda 7 | Brak funkcji agentowych; agenta wywołuje się jak każdą inną usługę z delegata Javy albo z zadania zewnętrznego |
+
+## Jak czytać ten moduł
+
+Strony są ułożone od ogólnych do szczegółowych. Pierwsze trzy nie zależą od żadnego produktu: wyjaśniają, kiedy w ogóle oddać krok agentowi, jakie wzorce sprawdzają się w BPMN oraz czym są dwa protokoły łączące agentów z procesami, MCP i A2A. Potem przychodzą silniki: Camunda ma własny rozdział, a pozostałe są opisane tutaj. Moduł kończy się tym, czego wymaga produkcja, oraz porównaniem.
+
+<ElementCards items={[
+  { href: '/pl/knowledge/ai-in-processes/determinism/', symbol: 'gateway-exclusive', title: 'Determinizm i swoboda', text: 'Kiedy krok powinien być regułą, a kiedy agentem, oraz zakres możliwości między sztywnym przepływem a swobodnym agentem.' },
+  { href: '/pl/knowledge/ai-in-processes/patterns/', symbol: 'ad-hoc', title: 'Wzorce agentowe w BPMN', text: 'Pętla narzędzi, krok decyzji, wybór ścieżki, człowiek w pętli, nadzór i kompensacja po błędnej decyzji.' },
+  { href: '/pl/knowledge/ai-in-processes/protocols/', symbol: 'task-send', title: 'MCP i A2A', text: 'Proces jako narzędzie agenta, agent jako narzędzie procesu i agenci rozmawiający ze sobą.' },
+  { href: '/pl/knowledge/camunda/camunda-8/ai-agents/', symbol: 'task-service', title: 'Camunda 8: orkiestracja agentowa', text: 'Szczegółowy rozdział o szablonach AI Agent, MCP i projektowaniu agentów w Camundzie 8.10.' },
+  { href: '/pl/knowledge/ai-in-processes/flowable/', symbol: 'task-service', title: 'Flowable i AI', text: 'Agenci w BPMN i CMMN, model sprawy jako uprząż agenta i funkcje wersji enterprise.' },
+  { href: '/pl/knowledge/ai-in-processes/agents-as-code/', symbol: 'task-script', title: 'Agenci jako kod', text: 'Dlaczego frameworki agentowe sięgają po trwałe wykonanie i jak agent działa jako workflow Temporala.' },
+  { href: '/pl/knowledge/ai-in-processes/other-engines/', symbol: 'subprocess', title: 'Inne silniki i pakiety', text: 'Bonita, CIB seven, Operaton, IBM BAMOE i pakiety low-code.' },
+  { href: '/pl/knowledge/ai-in-processes/production/', symbol: 'task-user', title: 'Zaufanie i kontrola na produkcji', text: 'Guardrails, limity kosztów, audyt, wersje promptów, testy, monitoring i przepisy.' },
+  { href: '/pl/knowledge/ai-in-processes/comparison/', symbol: 'gateway-parallel', title: 'Porównanie silników pod kątem AI', text: 'Silniki obok siebie i który pasuje do jakiego zastosowania AI.' },
+]} />
+
+Tam, gdzie stwierdzenie zależy od zachowania silnika, zostało w miarę możliwości sprawdzone na działającym silniku: zachowanie Camundy 8.10 opisane w tym module pochodzi z uruchomień na lokalnym klastrze ze skryptowaną atrapą modelu językowego, tą samą, której użyto w [kursie Camundy 8](/pl/courses/camunda-8/).
+
+## Źródła
+
+- [Camunda: AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Bonita: AI Agent connector](https://documentation.ofelia.com/bonita/next/process/ai-agent-connector)
+- [CIB seven: AI Agent Connector](https://docs.cibseven.org/manual/latest/reference/connect/ai-agent-connector/)
+- [Operaton MCP server](https://glama.ai/mcp/servers/operaton/operaton-mcp)
+- [IBM BAMOE: AI Agent Task](https://community.ibm.com/community/user/blogs/adarsh-v-k/2025/11/28/introducing-ai-agent-task-advanced-ai-integration)

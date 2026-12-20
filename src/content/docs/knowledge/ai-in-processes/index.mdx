@@ -1,0 +1,86 @@
+---
+title: "AI in processes"
+description: "How process and workflow engines let a language model take part in a running process: the three approaches, where Camunda, Flowable, Temporal and the others stand, and how this module is organised."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import ElementCards from '../../../../components/ElementCards.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Until recently a process engine and a language model lived in different worlds. The engine executed a model that a person had drawn, step by step, and the only "intelligence" in it was a condition on a gateway or a DMN table. In 2025 and 2026 almost every engine on the market added a way to put an AI agent inside a process: a step that receives a goal, a set of tools and some context, and decides by itself what to do next. This module explains what that means in practice, how the engines differ, and what you need to think about before an agent touches real customers and real money.
+
+The module is about AI *inside* a running process. How AI changes the work of the people who model, build and run processes is the subject of the second module, [AI at work with processes](/knowledge/ai-at-work/).
+
+## Three ways to combine an engine with AI
+
+When you look at the products, three approaches stand out. They are not stages of maturity: each one answers a different question, and a large organisation can easily use two of them side by side.
+
+| | Agent inside a BPMN model | Agent as code on a durable engine | Process inside an agent platform |
+| --- | --- | --- | --- |
+| **What leads** | The process model; the agent is one of its steps | Code; the agent loop is a workflow function | The agent; "process" is a graph of agent steps |
+| **Where the agent's loop runs** | In the engine, as element instances (tool calls are tasks) | In the engine, as activities of a workflow | In the agent framework, with its own checkpointing |
+| **Typical products** | Camunda 8, Flowable, Bonita, CIB seven, IBM BAMOE | Temporal, Restate, Dapr Workflow, Azure Durable Functions | LangGraph, CrewAI, OpenAI Agents SDK on their own |
+| **Who reads the flow** | Analysts and developers, from a diagram | Developers, from code | Developers, from code or a framework's graph view |
+| **Strong side** | Rules, approvals, audit and the agent in one visible model | Any agent framework gets retries, state and long waits for free | Fastest way to build a capable agent |
+| **Weak side** | Agent features depend on the vendor's templates and editions | No business-readable model; governance is your own code | Checkpoints exist, but weeks-long waits, versioning of running cases, audit and operations are your own work |
+
+The first approach is the natural home of this site. It is what Camunda calls [agentic orchestration](/knowledge/camunda/camunda-8/ai-agents/), and Flowable and Bonita built similar features: the BPMN model draws the boundaries, and an agent works freely only inside one element. The second approach comes from the workflow-as-code world, where Temporal in particular has become the runtime that many agent frameworks plug into. The third approach is where most AI teams start, and it is useful to understand it, because these teams will often ask why they would need a process engine at all.
+
+<Compare wrong="An agent that is the whole process" right="An agent that is one step of a process">
+  <div slot="weaker">
+    <p>The agent receives the whole case and decides everything: which systems to call, when to ask a person, when the case is finished. It works in a demo. In production nobody can say which rules were applied, the agent can skip an approval it was told about in the prompt, and a crash in the middle of a three-day case loses the state.</p>
+  </div>
+  <div slot="better">
+    <p>The process fixes what must always happen: checks, approvals, limits, the order of irreversible actions. The agent gets a narrow goal and a set of tools inside that frame. Its decisions are recorded, the process can stop it, and the steps around it are the same for every case.</p>
+  </div>
+</Compare>
+
+<Rule>
+The process decides what must happen; the agent decides only how to get there inside the boundaries the process sets.
+</Rule>
+
+## What the engines offer, December 2026
+
+All the BPMN engines that matter commercially now have some kind of agent step, but they do it in different ways and with different maturity. The table is a short map; each engine has its own page in this module or a link to the detailed chapter.
+
+| Engine | How AI enters a process |
+| --- | --- |
+| Camunda 8.10 | AI Agent Sub-process and AI Agent Task; tools are elements of an ad-hoc sub-process; MCP as client, as server and as a process start; A2A clients in early access; agent view in Operate; agent tests in Camunda Process Test |
+| Flowable 2026.1 | AI agents as tasks in BPMN processes and CMMN cases, eight agent types including knowledge, document, guardrail and evaluator agents; MCP in both directions; A2A; enterprise edition |
+| Temporal | No agent element; integrations that make agent frameworks (OpenAI Agents SDK, LangGraph, Pydantic AI, Spring AI and others) run their model calls and tools as durable activities |
+| Bonita 10.2+ | An AI Agent connector (beta) with user-defined tools and optional approval of tool calls |
+| IBM BAMOE 9.3.1 | An AI Agent node that calls agents or flows built in Langflow |
+| CIB seven 2.2+ (Camunda 7 fork) | An AI Agent connector on LangChain4j for any OpenAI-compatible API, with Java tools, MCP tools, a pgvector knowledge base and, in beta, an agentic ad-hoc sub-process |
+| Operaton (Camunda 7 fork) | No agent step; an MCP server published by the project lets AI assistants work with the engine's REST API |
+| Camunda 7 | No agent features; an agent is called like any other service from a Java delegate or an external task |
+
+## How to read this module
+
+The pages are ordered from the general to the specific. The first three are independent of any product: they explain when a step should be left to an agent at all, the patterns that work in BPMN, and the two protocols, MCP and A2A, that connect agents with processes. Then come the engines, with Camunda covered by its own chapter and the others here. The module ends with what production needs and a comparison.
+
+<ElementCards items={[
+  { href: '/knowledge/ai-in-processes/determinism/', symbol: 'gateway-exclusive', title: 'Determinism and freedom', text: 'When a step should be a rule and when an agent, and the range of options between a fixed flow and a free agent.' },
+  { href: '/knowledge/ai-in-processes/patterns/', symbol: 'ad-hoc', title: 'Agent patterns in BPMN', text: 'The tool loop, the decision step, routing, human in the loop, supervision and compensation after a wrong decision.' },
+  { href: '/knowledge/ai-in-processes/protocols/', symbol: 'task-send', title: 'MCP and A2A', text: 'A process as a tool for an agent, an agent as a tool for a process, and agents talking to each other.' },
+  { href: '/knowledge/camunda/camunda-8/ai-agents/', symbol: 'task-service', title: 'Camunda 8: agentic orchestration', text: 'The detailed chapter on the AI Agent templates, MCP and agent design in Camunda 8.10.' },
+  { href: '/knowledge/ai-in-processes/flowable/', symbol: 'task-service', title: 'Flowable and AI', text: 'Agents in BPMN and CMMN, a case model as the harness of an agent, and the enterprise features.' },
+  { href: '/knowledge/ai-in-processes/agents-as-code/', symbol: 'task-script', title: 'Agents as code', text: 'Why agent frameworks turn to durable execution, and how an agent runs as a Temporal workflow.' },
+  { href: '/knowledge/ai-in-processes/other-engines/', symbol: 'subprocess', title: 'Other engines and suites', text: 'Bonita, CIB seven, Operaton, IBM BAMOE and the low-code suites.' },
+  { href: '/knowledge/ai-in-processes/production/', symbol: 'task-user', title: 'Trust and control in production', text: 'Guardrails, cost limits, audit, prompt versions, tests, monitoring and regulation.' },
+  { href: '/knowledge/ai-in-processes/comparison/', symbol: 'gateway-parallel', title: 'Engines compared for AI', text: 'The engines side by side, and which one fits which kind of AI use.' },
+]} />
+
+Where a statement depends on how an engine behaves, it was checked on a running engine where possible: the Camunda 8.10 behaviour described in this module comes from runs against a local cluster with a scripted stand-in for the language model, the same setup used in the [Camunda 8 course](/courses/camunda-8/).
+
+## Sources
+
+- [Camunda: AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/)
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Bonita: AI Agent connector](https://documentation.ofelia.com/bonita/next/process/ai-agent-connector)
+- [CIB seven: AI Agent Connector](https://docs.cibseven.org/manual/latest/reference/connect/ai-agent-connector/)
+- [Operaton MCP server](https://glama.ai/mcp/servers/operaton/operaton-mcp)
+- [IBM BAMOE: AI Agent Task](https://community.ibm.com/community/user/blogs/adarsh-v-k/2025/11/28/introducing-ai-agent-task-advanced-ai-integration)
