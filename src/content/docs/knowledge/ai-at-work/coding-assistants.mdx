@@ -1,0 +1,84 @@
+---
+title: "Coding assistants and skills"
+description: "How coding assistants with engine-specific skills, documentation servers and a local engine help with process projects, which vendor skills exist in December 2026, how to set up a project for them, and how to review what they produce."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Most of the AI work around processes now goes through coding assistants: tools that read a repository, edit files, run commands and iterate until the tests pass. Some run in the terminal, such as Claude Code, Codex CLI, Gemini CLI or the GitHub Copilot CLI; others live in the editor, such as Cursor, Copilot in VS Code or the assistants in JetBrains IDEs. For a process project they can write a BPMN file, a job worker, a test and a Maven configuration, deploy the result to a local engine and read the error when it fails. How well they do it depends much less on the assistant than on what it knows about your engine.
+
+## Why general knowledge is not enough
+
+Language models learn from public text up to a cut-off date, and process engines change quickly. Camunda 8.10 removed the old Zeebe Java client, the Spring Zeebe SDK and the v1 APIs of Operate and Tasklist; Temporal and Flowable release several versions a year. A model that learned mostly from 2023 examples writes code for APIs that no longer exist, and it does so with complete confidence. Three things close the gap.
+
+| Source of knowledge | What it is | Examples, December 2026 |
+| --- | --- | --- |
+| Skills | Packages of instructions, references and scripts that the assistant loads when a task needs them | Camunda's official skills; Camunda's migration skill; Temporal's skills plugin |
+| Documentation servers | MCP servers that let the assistant search current documentation and samples | Temporal's documentation MCP server; Camunda's documentation skill |
+| A running engine | The engine itself, started locally, so the assistant can deploy, run and read real errors | Camunda 8 Run or the Docker image, a Temporal dev server, Flowable REST in Docker |
+
+The format of skills is an open standard. Anthropic published Agent Skills as an open specification in December 2025 and donated it to the Agentic AI Foundation in October 2026; by then more than seventy agent platforms, including ChatGPT, Cursor, GitHub Copilot and VS Code, could load them. A skill is a folder with a `SKILL.md` file and optional references and scripts, so the same skill works across assistants.
+
+## What the engine vendors publish
+
+**Camunda** publishes a set of skills for Camunda 8 in the repository `camunda/skills`, under the Apache 2.0 licence and marked as a technical preview. They cover modelling (BPMN, DMN, FEEL, forms), integration (connectors, custom connectors, job workers in Java, Spring Boot and TypeScript, and a skill that chooses between a connector, a template and a worker), agents (the AI Agent connector and its tools), operations (the `c8ctl` command-line tool, deployment, inspection and incident resolution), testing with Camunda Process Test and a documentation lookup. Most cluster work assumes Camunda 8.8 or later. A separate **migration skill**, published in August 2026, guides a Camunda 7 project to Camunda 8; it is described on the page [Migration with AI](/knowledge/ai-at-work/migration/).
+
+**Temporal** publishes a plugin with skills for development, observability, operations, serverless workers and cloud setup, an MCP server with its documentation, samples and forum answers, and a read-only MCP server, still pre-release, that lets an assistant inspect workflow executions and their histories.
+
+**Flowable** puts its AI into Flowable Design rather than into external assistants, and offers a Design MCP server in the commercial platform. For the open-source engine, an assistant relies on the documentation and on a running engine.
+
+## Setting up a project for an assistant
+
+<Steps>
+
+1. **Write a context file.** Most assistants read a file in the repository root, such as `AGENTS.md` or `CLAUDE.md`, before they start. State the engine and its exact version, the client library, the build tool, where the models live, how to run the tests and the conventions the team follows. One paragraph about versions prevents most outdated code.
+
+2. **Install the vendor's skills.** For Camunda 8, the official skills; for a migration, the migration skill; for Temporal, its plugin. Skills are loaded only when relevant, so they do not slow down unrelated work.
+
+3. **Give the assistant a local engine.** A Docker Compose file or a short script that starts the engine lets the assistant deploy a model and see the real error message, instead of guessing. On Camunda 8.10 an invalid model is refused at deployment with the file and the element named, which is exactly the feedback an assistant needs.
+
+4. **Make the tests easy to run.** One command that runs the process tests is the assistant's most valuable tool. When it can run them, it fixes its own mistakes before you see them.
+
+5. **Keep it away from production.** The assistant works on a branch, against a local engine, with credentials that cannot reach production. Reading production data or operating a cluster is a separate decision, described on the page [Operations and incidents](/knowledge/ai-at-work/operations/).
+
+</Steps>
+
+<Compare wrong="An assistant with only its training" right="An assistant with skills, context and an engine">
+  <div slot="weaker">
+    <p>Asked for a job worker, it uses the client from an older version, a property name that was renamed and an annotation that no longer exists. The code compiles with a few changes, fails at run time, and the assistant explains confidently why it should work.</p>
+  </div>
+  <div slot="better">
+    <p>It reads the context file, loads the job worker skill for the right version, writes the worker, deploys the model to the local engine, runs the test and fixes the variable mapping it got wrong the first time. What reaches review is code that has already run.</p>
+  </div>
+</Compare>
+
+## Reviewing what the assistant produced
+
+Review generated process work like a pull request from a capable colleague who has never seen your system. The table lists what I look at first, because these are the places where generated code is most often plausible and wrong.
+
+| Look at | Why |
+| --- | --- |
+| Library and API versions | Outdated clients and removed APIs are the most frequent error |
+| Variable names between model and code | A typo in a variable name is not a compile error; it is a null at run time |
+| Error handling in workers | Generated workers often catch everything and complete the job, hiding failures from the engine |
+| Idempotency | A worker can run twice for the same job; generated code rarely considers it |
+| Expressions in the model | FEEL, JUEL and JavaScript are easily confused; the engine decides, not the assistant |
+| Tests that test nothing | A test that mocks the thing it claims to test passes and proves nothing |
+| Secrets and URLs | Keys and endpoints written into code or models instead of configuration |
+
+<Rule>
+An assistant is only as current as the knowledge you give it: name the version, install the vendor's skills and let it run the engine.
+</Rule>
+
+## Sources
+
+- [Anthropic: Donating Agent Skills to the Agentic AI Foundation](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation) (October 2026)
+- [Camunda skills repository](https://github.com/camunda/skills)
+- [Camunda: From weeks to days, what Camunda's AI skills saved me](https://camunda.com/blog/2026/08/from-weeks-to-days-what-camundas-ai-skills-actually-saved-me/) (August 2026)
+- [Camunda: The Camunda migration skill](https://camunda.com/blog/2026/08/the-camunda-migration-skill-a-faster-way-to-move-from-camunda-7-to-camunda-8/) (August 2026)
+- [Temporal: Develop with AI](https://docs.temporal.io/with-ai)
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)

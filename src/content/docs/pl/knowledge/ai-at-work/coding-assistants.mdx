@@ -1,0 +1,84 @@
+---
+title: "Asystenci kodowania i skille"
+description: "Jak asystenci kodowania ze skillami dla konkretnego silnika, serwerami dokumentacji i lokalnym silnikiem pomagają w projektach procesowych, jakie skille producentów istnieją w grudniu 2026, jak przygotować dla nich projekt i jak przeglądać ich pracę."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Większość pracy z AI wokół procesów przechodzi dziś przez asystentów kodowania: narzędzia, które czytają repozytorium, edytują pliki, uruchamiają polecenia i powtarzają próby, aż testy przejdą. Niektóre działają w terminalu, jak Claude Code, Codex CLI, Gemini CLI czy GitHub Copilot CLI; inne żyją w edytorze, jak Cursor, Copilot w VS Code albo asystenci w IDE JetBrains. W projekcie procesowym potrafią napisać plik BPMN, job worker, test i konfigurację Mavena, wdrożyć wynik na lokalny silnik i przeczytać błąd, gdy coś zawiedzie. Jak dobrze to robią, zależy znacznie mniej od asystenta niż od tego, co wie o twoim silniku.
+
+## Dlaczego ogólna wiedza nie wystarcza
+
+Modele językowe uczą się z publicznych tekstów do określonej daty, a silniki procesów szybko się zmieniają. Camunda 8.10 usunęła starego klienta Zeebe dla Javy, Spring Zeebe SDK i API v1 Operate oraz Tasklist; Temporal i Flowable wydają kilka wersji rocznie. Model, który uczył się głównie na przykładach z 2023 roku, pisze kod dla API, które już nie istnieją, i robi to z pełnym przekonaniem. Lukę zamykają trzy rzeczy.
+
+| Źródło wiedzy | Czym jest | Przykłady, grudzień 2026 |
+| --- | --- | --- |
+| Skille | Pakiety instrukcji, materiałów i skryptów, które asystent ładuje, gdy zadanie ich wymaga | Oficjalne skille Camundy; skill migracyjny Camundy; wtyczka ze skillami Temporala |
+| Serwery dokumentacji | Serwery MCP, przez które asystent przeszukuje aktualną dokumentację i przykłady | Serwer MCP z dokumentacją Temporala; skill dokumentacji Camundy |
+| Działający silnik | Sam silnik uruchomiony lokalnie, żeby asystent mógł wdrażać, uruchamiać i czytać prawdziwe błędy | Camunda 8 Run albo obraz Dockera, serwer deweloperski Temporala, Flowable REST w Dockerze |
+
+Format skilli jest otwartym standardem. Anthropic opublikował Agent Skills jako otwartą specyfikację w grudniu 2025 i przekazał ją Agentic AI Foundation w październiku 2026; do tego czasu skille potrafiło ładować ponad siedemdziesiąt platform agentowych, w tym ChatGPT, Cursor, GitHub Copilot i VS Code. Skill to folder z plikiem `SKILL.md` oraz opcjonalnymi materiałami i skryptami, więc ten sam skill działa w różnych asystentach.
+
+## Co publikują producenci silników
+
+**Camunda** publikuje zestaw skilli dla Camundy 8 w repozytorium `camunda/skills`, na licencji Apache 2.0 i z oznaczeniem technical preview. Obejmują modelowanie (BPMN, DMN, FEEL, formularze), integrację (konektory, własne konektory, job workery w Javie, Spring Boot i TypeScripcie oraz skill, który wybiera między konektorem, szablonem a workerem), agentów (konektor AI Agent i jego narzędzia), utrzymanie (narzędzie wiersza poleceń `c8ctl`, wdrażanie, przeglądanie i rozwiązywanie incydentów), testy z Camunda Process Test i wyszukiwanie w dokumentacji. Większość pracy z klastrem zakłada Camundę 8.8 lub nowszą. Osobny **skill migracyjny**, opublikowany w sierpniu 2026, prowadzi projekt z Camundy 7 do Camundy 8; opisuje go strona [Migracja z AI](/pl/knowledge/ai-at-work/migration/).
+
+**Temporal** publikuje wtyczkę ze skillami do programowania, obserwowalności, utrzymania, workerów serverless i konfiguracji chmury, serwer MCP z dokumentacją, przykładami i odpowiedziami z forum oraz serwer MCP tylko do odczytu, wciąż przedpremierowy, który pozwala asystentowi przeglądać wykonania workflow i ich historie.
+
+**Flowable** umieszcza swoją AI we Flowable Design, a nie w zewnętrznych asystentach, i oferuje w platformie komercyjnej serwer Design MCP. Przy silniku open source asystent opiera się na dokumentacji i działającym silniku.
+
+## Jak przygotować projekt dla asystenta
+
+<Steps>
+
+1. **Napisz plik kontekstu.** Większość asystentów przed rozpoczęciem pracy czyta plik w katalogu głównym repozytorium, taki jak `AGENTS.md` albo `CLAUDE.md`. Zapisz w nim silnik i jego dokładną wersję, bibliotekę klienta, narzędzie budowania, miejsce modeli, sposób uruchamiania testów i konwencje zespołu. Jeden akapit o wersjach zapobiega większości przestarzałego kodu.
+
+2. **Zainstaluj skille producenta.** Dla Camundy 8 oficjalne skille; przy migracji skill migracyjny; dla Temporala jego wtyczkę. Skille są ładowane tylko wtedy, gdy są potrzebne, więc nie spowalniają innej pracy.
+
+3. **Daj asystentowi lokalny silnik.** Plik Docker Compose albo krótki skrypt uruchamiający silnik pozwala asystentowi wdrożyć model i zobaczyć prawdziwy komunikat błędu, zamiast zgadywać. Na Camundzie 8.10 niepoprawny model jest odrzucany przy wdrożeniu z nazwą pliku i elementu, a to dokładnie ta informacja zwrotna, której potrzebuje asystent.
+
+4. **Ułatw uruchamianie testów.** Jedno polecenie uruchamiające testy procesu to najcenniejsze narzędzie asystenta. Kiedy może je uruchomić, poprawia własne błędy, zanim je zobaczysz.
+
+5. **Trzymaj go z dala od produkcji.** Asystent pracuje na gałęzi, na lokalnym silniku, z danymi dostępowymi, które nie sięgają produkcji. Odczyt danych produkcyjnych albo operowanie klastrem to osobna decyzja, opisana na stronie [Operacje i incydenty](/pl/knowledge/ai-at-work/operations/).
+
+</Steps>
+
+<Compare wrong="Asystent wyłącznie z wiedzą z treningu" right="Asystent ze skillami, kontekstem i silnikiem">
+  <div slot="weaker">
+    <p>Poproszony o job worker używa klienta ze starszej wersji, nazwy właściwości, którą zmieniono, i adnotacji, która już nie istnieje. Kod kompiluje się po kilku poprawkach, zawodzi w czasie działania, a asystent z przekonaniem tłumaczy, dlaczego powinien działać.</p>
+  </div>
+  <div slot="better">
+    <p>Czyta plik kontekstu, ładuje skill job workera dla właściwej wersji, pisze worker, wdraża model na lokalny silnik, uruchamia test i poprawia mapowanie zmiennych, które za pierwszym razem zrobił źle. Do przeglądu trafia kod, który już działał.</p>
+  </div>
+</Compare>
+
+## Przeglądanie tego, co wyprodukował asystent
+
+Wygenerowaną pracę procesową warto przeglądać jak pull request od zdolnego współpracownika, który nigdy nie widział twojego systemu. Tabela wymienia, na co patrzę najpierw, bo w tych miejscach wygenerowany kod najczęściej wygląda wiarygodnie i jest błędny.
+
+| Na co patrzeć | Dlaczego |
+| --- | --- |
+| Wersje bibliotek i API | Przestarzali klienci i usunięte API to najczęstszy błąd |
+| Nazwy zmiennych między modelem a kodem | Literówka w nazwie zmiennej nie jest błędem kompilacji; jest nullem w czasie działania |
+| Obsługa błędów w workerach | Wygenerowane workery często łapią wszystko i kończą zadanie, ukrywając awarie przed silnikiem |
+| Idempotencja | Worker może wykonać się dwa razy dla tego samego zadania; wygenerowany kod rzadko to uwzględnia |
+| Wyrażenia w modelu | FEEL, JUEL i JavaScript łatwo pomylić; rozstrzyga silnik, a nie asystent |
+| Testy, które niczego nie testują | Test, który mockuje to, co rzekomo testuje, przechodzi i niczego nie dowodzi |
+| Sekrety i adresy | Klucze i punkty dostępu wpisane w kod albo model zamiast w konfigurację |
+
+<Rule>
+Asystent jest tak aktualny, jak wiedza, którą mu dasz: podaj wersję, zainstaluj skille producenta i pozwól mu uruchomić silnik.
+</Rule>
+
+## Źródła
+
+- [Anthropic: Donating Agent Skills to the Agentic AI Foundation](https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation) (październik 2026)
+- [Camunda skills repository](https://github.com/camunda/skills)
+- [Camunda: From weeks to days, what Camunda's AI skills saved me](https://camunda.com/blog/2026/08/from-weeks-to-days-what-camundas-ai-skills-actually-saved-me/) (sierpień 2026)
+- [Camunda: The Camunda migration skill](https://camunda.com/blog/2026/08/the-camunda-migration-skill-a-faster-way-to-move-from-camunda-7-to-camunda-8/) (sierpień 2026)
+- [Temporal: Develop with AI](https://docs.temporal.io/with-ai)
+- [Flowable: AI introduction](https://documentation.flowable.com/latest/ai/ai-introduction)
