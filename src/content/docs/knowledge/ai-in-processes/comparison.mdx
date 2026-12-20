@@ -1,0 +1,78 @@
+---
+title: "Engines compared for AI"
+description: "Process and workflow engines side by side for AI in processes: agent step, tools, human approval, MCP in three directions, A2A, guardrails, visibility, testing and licensing, followed by which engine fits which kind of AI use."
+sidebar:
+  order: 8
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Rule from '../../../../components/Rule.astro';
+
+This page puts together what the other pages of the module say, on one screen. It is a summary of the state in December 2026, and the details, versions and sources are on the linked pages. The symbols mean: ● supported as a built-in feature, ◐ partly, in preview or beta, or only through own code with some help from the product, ○ not available.
+
+## Features side by side
+
+<Tabs>
+<TabItem label="BPMN engines">
+
+| | [Camunda 8.10](/knowledge/camunda/camunda-8/ai-agents/) | [Flowable 2026.1](/knowledge/ai-in-processes/flowable/) | [CIB seven 2.2+](/knowledge/ai-in-processes/other-engines/#cib-seven) | [Bonita](/knowledge/ai-in-processes/other-engines/#bonita) | [IBM BAMOE 9.3.1](/knowledge/ai-in-processes/other-engines/#apache-kie-and-ibm-bamoe) | [Operaton](/knowledge/ai-in-processes/other-engines/#operaton-and-camunda-7) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Agent step in the model | ● | ● | ● | ◐ beta | ● | ○ |
+| Tool loop run by the engine | ● ad-hoc sub-process | ● agent configuration, case activities | ◐ ad-hoc sub-process in beta | ● inside the connector | ○ agent runs in Langflow | ○ |
+| Approval of tool calls | ● AI Agent Task with a modelled check | ◐ through the case or process around the agent | ○ | ● approval mode | ○ | ○ |
+| Process as MCP client | ● | ● | ● | ○ | ○ | ○ |
+| Process as MCP tool | ● | ◐ through the Work MCP server | ○ | ○ | ○ | ○ |
+| Engine as MCP server | ● | ● | ○ | ○ | ○ | ● |
+| A2A | ◐ early access | ● | ○ | ○ | ○ | ○ |
+| Built-in guardrails and evaluators | ◐ patterns and test judges | ● | ○ | ◐ approval mode | ○ | ○ |
+| Agent visibility | ● Operate, agent API, Optimize | ● Hub, agent dashboard | ◐ chat log variable | ◐ execution trace | ◐ process variables | ○ |
+| Testing support for agents | ● Camunda Process Test | ● tests in Design | ○ | ○ | ◐ test in the property panel | ○ |
+| AI in the open-source edition | ○ licence needed for production | ○ commercial only | ● | ● | ○ commercial | not applicable |
+
+</TabItem>
+<TabItem label="Durable engines">
+
+| | [Temporal](/knowledge/ai-in-processes/agents-as-code/) | [Restate](/knowledge/ai-in-processes/agents-as-code/#other-durable-engines) | [Dapr Agents](/knowledge/ai-in-processes/agents-as-code/#other-durable-engines) | [Azure Durable Task](/knowledge/ai-in-processes/agents-as-code/#other-durable-engines) |
+| --- | --- | --- | --- | --- |
+| Agent framework integrations | ● many, incl. OpenAI Agents SDK, LangGraph, Spring AI | ● Vercel AI SDK, OpenAI Agents SDK, ADK, Pydantic AI, LangChain | ● own framework | ● Microsoft Agent Framework |
+| Model calls as durable steps | ● | ● | ● | ● |
+| Waiting for a person | ● signals | ● suspension | ● | ● |
+| MCP | ◐ MCP servers in the OpenAI Agents integration; read-only server for executions | ◐ through frameworks | ◐ through the framework | ◐ through the framework |
+| Business-readable model | ○ | ○ | ○ | ○ |
+| Licence | MIT, paid cloud | BSL 1.1 server | Apache 2.0 | MIT extension, Azure billing |
+
+</TabItem>
+</Tabs>
+
+## Which engine for which kind of AI use
+
+The features matter less than the fit between the engine and the way AI is used in the process. The table starts from the use and names the engines that suit it best.
+
+| Kind of AI use | Good fit | Why |
+| --- | --- | --- |
+| AI as a function in a fixed process (classify, extract, draft) | Any engine, including Camunda 7 and open-source Flowable | One service call; no agent features are needed |
+| A bounded agent inside a governed process | Camunda 8, Flowable, CIB seven | The agent's tools and limits are part of the model, and the history records its work |
+| A person handles complex cases, AI suggests steps | Flowable on CMMN, Camunda 8 with ad-hoc sub-processes | Optional activities and the person's choice are first-class in the model |
+| A product team builds AI features in code | Temporal, Restate, Dapr Agents | Any agent framework, with durable state and retries |
+| External assistants should start governed business processes | Camunda 8, Flowable | Processes can be offered as MCP tools with their checks and audit |
+| The organisation already runs a low-code suite | That suite's own agents | Data, users and processes are already there |
+
+## Narrowing the choice
+
+<Steps>
+
+1. **Name the use, not the technology.** Write down, for each candidate step, which level from the page [Determinism and freedom](/knowledge/ai-in-processes/determinism/) it needs. Many projects discover here that they need AI as a function in three places and a real agent in one.
+
+2. **Check what the current platform already offers.** An organisation on Camunda 7 or open-source Flowable can add AI as a function with its own code today. A real agent with engine support needs Camunda 8, the commercial Flowable platform, or a fork such as CIB seven.
+
+3. **Decide who must read the flow.** If business owners, auditors or regulators must see how decisions are made, choose an agent inside a BPMN or CMMN model. If only developers will, an agent as code on a durable engine is simpler.
+
+4. **Check the licence and where the model runs.** Agent features are often in commercial editions only, and the model provider is a data processor. Both can rule out an option before any technical comparison.
+
+5. **Try the failure cases, not the demo.** Build a small prototype and provoke the failures from the page [Trust and control in production](/knowledge/ai-in-processes/production/): an unreachable model, a loop, a wrong tool, a timeout. How the engine behaves then is the real comparison.
+
+</Steps>
+
+<Rule>
+Choose the engine for how the process must be governed; the agent features of all serious engines are converging, the governance models are not.
+</Rule>

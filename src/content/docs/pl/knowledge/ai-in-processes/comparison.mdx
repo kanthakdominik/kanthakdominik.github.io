@@ -1,0 +1,78 @@
+---
+title: "Porównanie silników pod kątem AI"
+description: "Silniki procesów i workflow obok siebie pod kątem AI w procesach: krok agenta, narzędzia, akceptacja człowieka, MCP w trzech kierunkach, A2A, zabezpieczenia, widoczność, testy i licencje, a potem który silnik pasuje do jakiego zastosowania AI."
+sidebar:
+  order: 8
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Rule from '../../../../../components/Rule.astro';
+
+Ta strona zbiera na jednym ekranie to, co mówią pozostałe strony modułu. To podsumowanie stanu z grudnia 2026, a szczegóły, wersje i źródła są na stronach, do których prowadzą odnośniki. Symbole oznaczają: ● wspierane jako funkcja wbudowana, ◐ częściowo, w wersji preview lub beta albo tylko własnym kodem z pewną pomocą produktu, ○ niedostępne.
+
+## Funkcje obok siebie
+
+<Tabs>
+<TabItem label="Silniki BPMN">
+
+| | [Camunda 8.10](/pl/knowledge/camunda/camunda-8/ai-agents/) | [Flowable 2026.1](/pl/knowledge/ai-in-processes/flowable/) | [CIB seven 2.2+](/pl/knowledge/ai-in-processes/other-engines/#cib-seven) | [Bonita](/pl/knowledge/ai-in-processes/other-engines/#bonita) | [IBM BAMOE 9.3.1](/pl/knowledge/ai-in-processes/other-engines/#apache-kie-i-ibm-bamoe) | [Operaton](/pl/knowledge/ai-in-processes/other-engines/#operaton-i-camunda-7) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Krok agenta w modelu | ● | ● | ● | ◐ beta | ● | ○ |
+| Pętla narzędzi prowadzona przez silnik | ● podproces ad-hoc | ● konfiguracja agenta, czynności sprawy | ◐ podproces ad-hoc w wersji beta | ● wewnątrz konektora | ○ agent działa w Langflow | ○ |
+| Akceptacja wywołań narzędzi | ● AI Agent Task z wymodelowaną kontrolą | ◐ przez sprawę albo proces wokół agenta | ○ | ● tryb zatwierdzania | ○ | ○ |
+| Proces jako klient MCP | ● | ● | ● | ○ | ○ | ○ |
+| Proces jako narzędzie MCP | ● | ◐ przez Work MCP server | ○ | ○ | ○ | ○ |
+| Silnik jako serwer MCP | ● | ● | ○ | ○ | ○ | ● |
+| A2A | ◐ wczesny dostęp | ● | ○ | ○ | ○ | ○ |
+| Wbudowane zabezpieczenia i oceny | ◐ wzorce i sędziowie w testach | ● | ○ | ◐ tryb zatwierdzania | ○ | ○ |
+| Widoczność agenta | ● Operate, API agentów, Optimize | ● Hub, pulpit agentów | ◐ zmienna z dziennikiem rozmowy | ◐ ślad wykonania | ◐ zmienne procesu | ○ |
+| Wsparcie testów agentów | ● Camunda Process Test | ● testy w Design | ○ | ○ | ◐ test w panelu właściwości | ○ |
+| AI w edycji open source | ○ produkcja wymaga licencji | ○ tylko komercyjnie | ● | ● | ○ komercyjnie | nie dotyczy |
+
+</TabItem>
+<TabItem label="Trwałe silniki">
+
+| | [Temporal](/pl/knowledge/ai-in-processes/agents-as-code/) | [Restate](/pl/knowledge/ai-in-processes/agents-as-code/#inne-trwałe-silniki) | [Dapr Agents](/pl/knowledge/ai-in-processes/agents-as-code/#inne-trwałe-silniki) | [Azure Durable Task](/pl/knowledge/ai-in-processes/agents-as-code/#inne-trwałe-silniki) |
+| --- | --- | --- | --- | --- |
+| Integracje z frameworkami agentowymi | ● wiele, m.in. OpenAI Agents SDK, LangGraph, Spring AI | ● Vercel AI SDK, OpenAI Agents SDK, ADK, Pydantic AI, LangChain | ● własny framework | ● Microsoft Agent Framework |
+| Wywołania modelu jako trwałe kroki | ● | ● | ● | ● |
+| Czekanie na człowieka | ● sygnały | ● wstrzymanie | ● | ● |
+| MCP | ◐ serwery MCP w integracji z OpenAI Agents; serwer tylko do odczytu dla wykonań | ◐ przez frameworki | ◐ przez framework | ◐ przez framework |
+| Model czytelny dla biznesu | ○ | ○ | ○ | ○ |
+| Licencja | MIT, płatna chmura | serwer BSL 1.1 | Apache 2.0 | rozszerzenie MIT, rozliczenie Azure |
+
+</TabItem>
+</Tabs>
+
+## Który silnik do jakiego zastosowania AI
+
+Funkcje znaczą mniej niż dopasowanie silnika do sposobu, w jaki AI jest używana w procesie. Tabela zaczyna od zastosowania i wskazuje silniki, które pasują do niego najlepiej.
+
+| Rodzaj zastosowania AI | Dobre dopasowanie | Dlaczego |
+| --- | --- | --- |
+| AI jako funkcja w ustalonym procesie (klasyfikacja, ekstrakcja, szkic) | Każdy silnik, łącznie z Camundą 7 i otwartym Flowable | Jedno wywołanie usługi; funkcje agentowe nie są potrzebne |
+| Ograniczony agent wewnątrz kontrolowanego procesu | Camunda 8, Flowable, CIB seven | Narzędzia i limity agenta są częścią modelu, a historia zapisuje jego pracę |
+| Człowiek prowadzi złożone sprawy, AI podpowiada kroki | Flowable na CMMN, Camunda 8 z podprocesami ad-hoc | Czynności opcjonalne i wybór człowieka są pełnoprawną częścią modelu |
+| Zespół produktowy buduje funkcje AI w kodzie | Temporal, Restate, Dapr Agents | Dowolny framework agentowy, z trwałym stanem i ponowieniami |
+| Zewnętrzni asystenci mają uruchamiać kontrolowane procesy biznesowe | Camunda 8, Flowable | Procesy można oferować jako narzędzia MCP z ich kontrolami i audytem |
+| Organizacja już korzysta z pakietu low-code | Agenci tego pakietu | Dane, użytkownicy i procesy już tam są |
+
+## Jak zawęzić wybór
+
+<Steps>
+
+1. **Nazwij zastosowanie, a nie technologię.** Dla każdego kandydującego kroku zapisz, którego poziomu ze strony [Determinizm i swoboda](/pl/knowledge/ai-in-processes/determinism/) potrzebuje. Wiele projektów odkrywa w tym miejscu, że potrzebuje AI jako funkcji w trzech miejscach i prawdziwego agenta w jednym.
+
+2. **Sprawdź, co oferuje obecna platforma.** Organizacja na Camundzie 7 albo otwartym Flowable może już dziś dodać AI jako funkcję własnym kodem. Prawdziwy agent ze wsparciem silnika wymaga Camundy 8, komercyjnej platformy Flowable albo forka takiego jak CIB seven.
+
+3. **Zdecyduj, kto musi czytać przepływ.** Jeśli właściciele biznesowi, audytorzy albo regulatorzy muszą widzieć, jak zapadają decyzje, wybierz agenta w modelu BPMN albo CMMN. Jeśli tylko programiści, prostszy jest agent jako kod na trwałym silniku.
+
+4. **Sprawdź licencję i miejsce działania modelu.** Funkcje agentowe są często tylko w edycjach komercyjnych, a dostawca modelu jest podmiotem przetwarzającym dane. Jedno i drugie może wykluczyć opcję przed jakimkolwiek porównaniem technicznym.
+
+5. **Wypróbuj przypadki awarii, a nie pokaz.** Zbuduj mały prototyp i wywołaj awarie ze strony [Zaufanie i kontrola na produkcji](/pl/knowledge/ai-in-processes/production/): nieosiągalny model, pętlę, złe narzędzie, przekroczenie czasu. Zachowanie silnika w tych sytuacjach to prawdziwe porównanie.
+
+</Steps>
+
+<Rule>
+Wybieraj silnik według tego, jak proces musi być nadzorowany; funkcje agentowe poważnych silników się zbliżają, modele nadzoru nie.
+</Rule>
