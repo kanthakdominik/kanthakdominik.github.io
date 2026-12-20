@@ -1,0 +1,68 @@
+---
+title: "Inne silniki i pakiety"
+description: "Co Bonita, CIB seven, Operaton, Camunda 7, IBM BAMOE i Apache KIE oraz pakiety low-code Pega, Appian, ServiceNow, IBM BAW, Bizagi, ProcessMaker, Power Automate i Logic Apps oferują dla AI w procesach, grudzień 2026."
+sidebar:
+  order: 6
+---
+
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Camunda, Flowable i Temporal mają w tym module własne strony. Ta strona omawia pozostałe w krótszej formie, w dwóch grupach: silniki BPMN open source i oparte na Javie, które zespół Camundy zwykle spotyka, oraz pakiety low-code, które konkurują o te same budżety. Dla każdego opisuję, co istnieje w grudniu 2026 i jak pasuje do podejść z [przeglądu](/pl/knowledge/ai-in-processes/). Pełny opis każdego produktu jest na jego stronie w [sekcji silników](/pl/knowledge/engines/).
+
+## Silniki BPMN open source i oparte na Javie
+
+### Bonita
+
+Bonita, której producent zmienił w czerwcu 2026 nazwę z Bonitasoft na Ofelia i sprzedaje teraz obok niej produkt agentowy Ofelia Agentic, ma **konektor AI Agent**. Uruchamia on agenta z narzędziami wewnątrz procesu Bonity i oferuje pięć operacji: wykonanie, wznowienie po zatwierdzeniu narzędzia, odczyt statusu, walidację definicji narzędzi i odczyt śladu wykonania. Narzędzia użytkownik definiuje jako listę JSON, a tryb zatwierdzania narzędzi z wartościami none, always i dangerous decyduje, które wywołania czekają na człowieka. Obsługuje OpenAI, Anthropic, Google, Azure OpenAI i własne punkty dostępu. Konektor jest oznaczony jako beta i opisany w dokumentacji nadchodzącego wydania 2027.1, ze zgodnością wstecz do Bonity 10.2. To czysty przykład wzorca [narzędzi za zatwierdzeniem](/pl/knowledge/ai-in-processes/patterns/#narzędzia-za-zatwierdzeniem) wbudowanego w konektor.
+
+### CIB seven
+
+CIB seven, jeden z dwóch utrzymywanych forków Camundy 7, jest jedynym potomkiem Camundy 7 z własnym agentem. Od wersji 2.2 oferuje **konektor AI Agent** zbudowany na LangChain4j: zadanie serwisowe wysyła wiadomość i prompt systemowy do dowolnego API zgodnego z OpenAI, co obejmuje Azure OpenAI, OpenRouter, Ollamę i bramy na własnej infrastrukturze, i zwraca odpowiedź procesowi. Narzędzia to klasy Javy oznaczone `@Tool` albo serwery MCP, a wbudowane narzędzie potrafi uruchomić inny proces CIB seven. Konektor zasilający bazę wiedzy wypełnia bazę PostgreSQL z rozszerzeniem pgvector na potrzeby odpowiedzi wspomaganych wyszukiwaniem, domyślnie z małym lokalnym modelem embeddingów. Każda wymiana trafia do zmiennej z dziennikiem rozmowy na czynności i jest oznaczana jako wygenerowana przez AI. Agentowy podproces ad-hoc, w którym agent wybiera, które czynności uruchomić, jest w wersji beta. Dla zespołu Camundy 7, który zostaje na forku, to najkrótsza droga do agenta bez zmiany platformy.
+
+### Operaton i Camunda 7
+
+Operaton, drugi utrzymywany fork, nie ma kroku agentowego. Projekt publikuje **serwer MCP**, który udostępnia API REST silnika asystentom AI jako 105 narzędzi, obejmujących definicje, wdrożenia, instancje, zadania, joby, incydenty, historię, decyzje i migrację. To kierunek 1 ze strony [MCP i A2A](/pl/knowledge/ai-in-processes/protocols/): przydatny dla programistów i administratorów, ale niebędący częścią procesu biznesowego. Sama Camunda 7, której edycja community zakończyła się w październiku 2025, nie ma funkcji AI; agenta wywołuje się jak każdą inną usługę, z delegata Javy albo workera zadań zewnętrznych, przez Spring AI albo LangChain4j we własnym kodzie.
+
+### Apache KIE i IBM BAMOE
+
+Otwarte Apache KIE 10.2, dom jBPM, nie ma własnego węzła agenta. Komercyjna dystrybucja IBM, **IBM BAMOE**, dodała w wersji 9.3.1 węzeł AI Agent: przy modelowaniu łączy się instancję Langflow, wybiera agenta albo przepływ, mapuje zmienne procesu na jego wejścia i wyjścia i próbuje go na przykładowych danych; w czasie działania obsługa elementu pracy na Quarkusie albo Spring Boot wywołuje przepływ i zapisuje wynik z powrotem w procesie. Sam agent żyje w Langflow, więc to kształt „agenta zewnętrznego”: proces wywołuje agenta zbudowanego i uruchomionego gdzie indziej.
+
+## Pakiety low-code i BPM
+
+Wszystkie pakiety poszły w latach 2025 i 2026 w tym samym kierunku: AI generująca aplikacje przy projektowaniu, agenci działający wewnątrz procesów i spraw w czasie wykonania, a ostatnio także serwery MCP, przez które zewnętrzni agenci mogą korzystać z platformy. Ich funkcje AI są częścią subskrypcji i ściśle związane z własnymi modelami i warstwą danych dostawcy, co jest wygodne, a jednocześnie jest głównym źródłem uzależnienia od dostawcy.
+
+| Pakiet | AI w procesach, grudzień 2026 |
+| --- | --- |
+| [Pega](/pl/knowledge/engines/low-code/pega/) Infinity 26 | Pega Blueprint proponuje projekt sprawy z opisu problemu; AI generatywna głównie przy projektowaniu, a AI w czasie działania rozliczana stałą opłatą za rozwiązaną sprawę („przewidywalna AI”) |
+| [Appian](/pl/knowledge/engines/low-code/appian/) 26.x | Agenci AI i umiejętności jako obiekty projektowe obok modeli procesów, Composer do generowania aplikacji, możliwe modele prywatne |
+| [ServiceNow](/pl/knowledge/engines/low-code/servicenow/) Brazil | AI Agent Studio dla agentów działających na rekordach i wywołujących przepływy; Now Assist i Build Agent generują przepływy i aplikacje; serwery MCP i playbooki z MCP od wydania z listopada 2026 |
+| [IBM BAW](/pl/knowledge/engines/low-code/ibm-baw/) 26.0 | Zadania z AI generatywną w procesach, asystent modelowania, Workplace Assistant dla użytkowników i serwery MCP, przez które agenci mogą uruchamiać i obsługiwać przepływy, sprawy i zadania |
+| [Bizagi](/pl/knowledge/engines/low-code/bizagi/) Spring 2026 | Agenci i asystenci AI w procesach, wsparcie MCP, Bizagi Maker do generowania rozwiązań, Orchestration Manager do dzielenia pracy między ludzi i AI w etapie sprawy |
+| [ProcessMaker](/pl/knowledge/engines/low-code/processmaker/) 2026 | FlowGenie generuje procesy i działa w nich jako agent, ze wsparciem MCP; pakiety komercyjne na rdzeniu AGPL |
+| [Power Automate](/pl/knowledge/engines/low-code/power-automate/) | Copilot tworzy i zmienia przepływy z opisu; funkcje agentowe coraz częściej przez Copilot Studio i jego kredyty |
+| [Logic Apps](/pl/knowledge/engines/low-code/logic-apps/) | Przepływy agentowe, w których model językowy wybiera, które akcje wywołać |
+
+Z perspektywy praktyka Camundy pakiety stawiają to samo pytanie co przed erą AI, tylko ostrzej. Jeśli organizacja już korzysta z jednego z nich, a proces żyje właśnie tam, jego agenci są naturalnym wyborem. Jeśli proces obejmuje wiele systemów i zespołów, silnik BPMN z agentami wewnątrz modelu utrzymuje reguły na widoku i pozwala wymienić dostawcę, a serwer MCP pakietu nadal może być jednym z narzędzi agenta.
+
+<Rule>
+Przy każdym produkcie zapytaj, gdzie definiuje się agenta, gdzie zapisywane są jego decyzje i do kogo należy model, na którym działa; odpowiedzi znaczą więcej niż lista funkcji.
+</Rule>
+
+<ElementCards items={[
+  { href: '/pl/knowledge/ai-in-processes/comparison/', symbol: 'gateway-parallel', title: 'Porównanie silników pod kątem AI', text: 'Wszystkie silniki i pakiety obok siebie.' },
+  { href: '/pl/knowledge/engines/comparison/', symbol: 'subprocess', title: 'Porównanie silników', text: 'Ogólne porównanie silników, bez perspektywy AI.' },
+]} />
+
+## Źródła
+
+- [Bonita: AI Agent connector](https://documentation.ofelia.com/bonita/next/process/ai-agent-connector)
+- [CIB seven: AI Agent Connector](https://docs.cibseven.org/manual/latest/reference/connect/ai-agent-connector/)
+- [Operaton MCP server](https://glama.ai/mcp/servers/operaton/operaton-mcp)
+- [IBM BAMOE: AI Agent Task](https://community.ibm.com/community/user/blogs/adarsh-v-k/2025/11/28/introducing-ai-agent-task-advanced-ai-integration)
+- [Pega Infinity 26 now available](https://www.businesswire.com/news/home/20260714981812/en/Pega-Infinity-26-Now-Available-to-Deliver-Predictable-Outcomes-with-Predictable-AI-Costs) (lipiec 2026)
+- [Appian 26.10 release notes](https://docs.appian.com/suite/help/26.10/Appian_Release_Notes.html)
+- [ServiceNow Brazil release guide](https://www.servicenow.com/community/upgrades-and-patching-blogs/blog-1-kickstart-your-servicenow-brazil-release-guide/ba-p/3617254)
+- [IBM Business Automation Workflow 26.0.0.0](https://community.ibm.com/community/user/blogs/aliannah-muzaffar/2026/07/29/product-release-ibm-business-automation-workflow) (lipiec 2026)
+- [Bizagi Spring 2026 release notes](https://releasenotes.bizagi.com/en/release-notes/releases/spring-2026)
+- [ProcessMaker release notes 2026](https://docs.processmaker.com/docs/release-notes-2026)
