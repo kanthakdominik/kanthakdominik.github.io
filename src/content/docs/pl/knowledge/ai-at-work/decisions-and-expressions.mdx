@@ -1,0 +1,99 @@
+---
+title: "Decyzje i wyrażenia"
+description: "Pisanie tabel DMN i wyrażeń FEEL z pomocą AI: co modele językowe robią dobrze, a co źle, dziewiętnaście typowych błędów sprawdzonych na Camundzie 8.10 (większość groźnych przechodzi po cichu) i jak testować tabele i wyrażenia, zanim trafią do procesu."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Tabele decyzyjne i wyrażenia wyglądają na najłatwiejsze miejsce do użycia AI. Reguły często są już spisane w jakimś regulaminie, tabele są małe, a wyrażenia FEEL mają jedną linię. Model językowy zamienia zdanie „zamówienia powyżej 5000 wymagają zarządu, od 1000 kierownika, reszta przechodzi automatycznie” w tabelę DMN w kilka sekund. Kłopot w tym, że decyzje są dokładnie tym miejscem, w którym mały błąd nie wygląda na błąd: granica, która nie należy do żadnej reguły, tekst, który miał być liczbą, funkcja pożyczona z JavaScriptu. Ta strona pokazuje, które błędy silnik wyłapuje, które przepuszcza bez słowa i jak sprawdzić jedne i drugie, zanim tabela albo wyrażenie trafią do procesu.
+
+Same języki opisują rozdziały [DMN](/pl/knowledge/camunda/dmn/) i [FEEL](/pl/knowledge/camunda/feel/) w sekcji o Camundzie.
+
+## Dlaczego modele potykają się na FEEL
+
+FEEL to mały język z niewielką liczbą publicznych przykładów w porównaniu z JavaScriptem, Javą czy SQL, a przy tym pożycza słowa od nich wszystkich i nadaje im trochę inne znaczenie. Modele piszą więc wyrażenia, które programiście wydają się wiarygodne: `&&` zamiast `and`, `items[0]` dla pierwszego elementu, `size(list)`, `"Total: " + amount`. Projekty z Camundą 7 dokładają drugie źródło zamieszania, bo wyrażenia były tam w JUEL (`${amount > 100}`), a wiele przykładów w sieci wciąż pokazuje ten styl. Model, który widział oba, pisze ich mieszankę.
+
+W reakcjach silnika jest pewien wzór i liczy się on bardziej niż którykolwiek pojedynczy błąd. Błędy **składni** są odrzucane głośno, przy wdrożeniu albo przy obliczaniu. Błędy **znaczenia** zwykle dają `null` z ostrzeżeniem, którego nikt nie widzi, a proces idzie dalej.
+
+## Dziewiętnaście błędów sprawdzonych na Camundzie 8.10
+
+Każde z poniższych wyrażeń obliczyłem własnym silnikiem FEEL klastra (endpoint `/v2/expression/evaluation` w Camundzie 8.10), a każdą tabelę wdrożyłem na ten sam klaster. Zmienne to `amount = 150`, `name = "Anna"`, lista `items` z dwiema cenami, lista `tags` i data `orderDate`.
+
+### Wyrażenia FEEL
+
+| Co napisał model | Co miał na myśli | Wynik w Camundzie 8.10 |
+| --- | --- | --- |
+| `amount > 100 && vip` | logiczne „i” | Odrzucone: błąd parsowania |
+| `vip ? 1 : 0` | warunek | Odrzucone: błąd parsowania; FEEL używa `if vip then 1 else 0` |
+| `if vip then 1` | warunek bez „else” | Odrzucone: błąd parsowania; `else` jest obowiązkowe |
+| `!vip`, `x == null` | negacja, równość | Odrzucone: błąd parsowania; FEEL używa `not(vip)` i `x = null` |
+| `name.toUpperCase()` | wywołanie metody | Błąd przy obliczaniu: „Expected context”; FEEL używa `upper case(name)` |
+| `contains(tags, "a")` | czy element jest na liście | **`null`**: `contains` działa na tekstach; dla list jest `list contains(tags, "a")` |
+| `size(name)` | długość tekstu | **`null`**: nie ma takiej funkcji; FEEL używa `string length(name)` |
+| `items[0].price` | pierwszy element | **`null`**: FEEL liczy od 1, więc pierwszy element to `items[1]` |
+| `substring(name, 0, 2)` | pierwsze dwie litery | **`""`**, nawet bez ostrzeżenia; `substring(name, 1, 2)` daje `"An"` |
+| `"Total: " + amount` | sklejenie tekstu i liczby | **`null`**: FEEL nie konwertuje; działa `"Total: " + string(amount)` |
+| `date(orderDate) + 30` | trzydzieści dni później | **`null`**: działa `date(orderDate) + duration("P30D")` |
+| `date(orderDate) < now()` | czy data już minęła | **`null`**: daty nie da się porównać z datą i godziną; użyj `today()` |
+
+Sześć pogrubionych wierszy to te groźne. Żeby zobaczyć, dokąd trafia taki `null`, wstawiłem `"Total: " + amount` do zadania skryptowego działającego procesu. Zadanie się zakończyło, zmienna `label` dostała wartość `null`, a incydentu nie było. Ten sam `null` w warunku bramki przynajmniej zatrzymałby proces incydentem; w mapowaniu albo skrypcie płynie dalej po cichu, aż ktoś zajrzy do danych.
+
+<Rule>
+Błąd FEEL, który parser przyjmie, staje się nullem, a null nie podnosi alarmu. Testuj wynik, nie tylko składnię.
+</Rule>
+
+### Tabele DMN
+
+| Błąd w wygenerowanej tabeli | Wdrożenie | Obliczenie |
+| --- | --- | --- |
+| Zakres zapisany jako `1000..5000` | Odrzucone: błąd parsowania testu jednoargumentowego | |
+| Polityka Unique, ale reguły `>= 1000` i `>= 5000` się nakładają | Wdrożone | Zawodzi tylko dla wejść, które trafiają w obie reguły („multiple values aren't allowed for UNIQUE”); w procesie to incydent, dla wszystkich innych wejść tabela działa |
+| Reguły `< 1000` i `> 1000`, więc 1000 nie należy do żadnej | Wdrożone | **Żadna reguła nie pasuje, wynik `null`, bez błędu** |
+| Wyjście zapisane jako `auto` zamiast `"auto"` | Wdrożone | **Reguła pasuje, wyjście `null`**, bo `auto` jest czytane jako nazwa zmiennej |
+| Wejście zapisane jako `PL` zamiast `"PL"` | Wdrożone | **Zła reguła**: `PL` to zmienna (null), więc dopasowała się reguła `not(PL)` i klienta z Polski potraktowano jako zagranicznego |
+| Kwota przychodzi jako tekst `"500"`, tabela z regułą „wszystko inne” na końcu | Wdrożone | **Wygrywa reguła „wszystko inne”**, bez błędu, więc małe zamówienie trafiło do ręcznej weryfikacji |
+| Wejście zapisane jako pełne wyrażenie, `amount < 1000` | Wdrożone | Zadziałało w Camundzie 8.10, bo silnik przyjmuje w komórce wyrażenie logiczne; inne silniki DMN mogą tego nie robić, więc lepiej pisać zwykłe `< 1000` |
+
+Tylko jeden z siedmiu błędów został odrzucony przy wdrożeniu. Tabele zawodzą na granicach i typach danych, dlatego następna sekcja jest o przypadkach testowych, a nie o składni.
+
+## Jak dobrze poprosić o tabelę
+
+<Compare wrong="Prośba o tabelę" right="Prośba o tabelę, jej założenia i przypadki testowe">
+  <div slot="weaker">
+    <p>„Zamień te reguły akceptacji na tabelę DMN.” Tabela wygląda porządnie. Nikt nie zauważa, że regulamin mówił „od 1000”, a model napisał „powyżej 1000”, ani że brakujący kod kraju wpada teraz do wiersza „wszystko inne”.</p>
+  </div>
+  <div slot="better">
+    <p>„Zamień te reguły na tabelę DMN. Wypisz każde założenie o granicach i brakujących wartościach, wybierz politykę trafień i uzasadnij wybór, a potem daj tabelę przypadków testowych z każdą wartością graniczną, jednym przypadkiem na regułę i jednym z każdym brakującym wejściem.” Założenia pokazują, gdzie regulamin był niejasny, a przypadki testowe są tym, co uruchamiasz.</p>
+  </div>
+</Compare>
+
+Warto też powiedzieć, w czym modele są w tej pracy dobre. Dobrze wyłapują luki i sprzeczności w regulaminie, gdy ten zostanie rozpisany na tabelę, dobrze objaśniają różnice między politykami trafień na przykładzie twoich reguł i dobrze piszą przypadki graniczne, o których ludzie zapominają. Używaj ich do tego, a ostateczną tabelę trzymaj pod testami.
+
+## Sprawdzenie, zanim trafi do procesu
+
+<Steps>
+
+1. **Obliczaj wyrażenia na silniku, którego używasz.** Camunda 8.10 oblicza wyrażenie FEEL z twoimi zmiennymi przez `/v2/expression/evaluation` i zwraca ostrzeżenia obok wyniku; [playground FEEL](/pl/playground/feel/) na tej stronie robi to samo w przeglądarce silnikiem feelin, otwartym silnikiem FEEL, którego wyniki mogą się w drobiazgach różnić od klastra (dla `0.1 + 0.2` daje `0.30000000000000004`, klaster `0.3`). Czytaj ostrzeżenia: to w nich wyniki `null` same się tłumaczą.
+
+2. **Uruchom każdy przypadek testowy na tabeli.** Camunda 8.10 oblicza wdrożoną decyzję przez `/v2/decision-definitions/evaluation` i zwraca dopasowane reguły, więc widać, który wiersz odpowiedział. [Tester tabel decyzyjnych](/pl/playground/decision-table-tester/) uruchamia plik DMN na scenariuszach w przeglądarce.
+
+3. **Celowo sprawdź granice i typy.** Każda wartość, która pojawia się w komórce, krok poniżej i krok powyżej niej, brak wartości i ta sama wartość jako tekst. To właśnie przypadki z tabel powyżej, które przeszły wdrożenie.
+
+4. **Zachowaj przypadki jako testy automatyczne.** Trzymaj przypadki testowe obok pliku DMN i uruchamiaj je w buildzie, na przykład z Camunda Process Test albo zwykłym testem, który oblicza decyzję. Gdy asystent zmieni później tabelę, te same przypadki powiedzą, czy coś zepsuł.
+
+5. **Daj założenia do przeczytania osobie, która odpowiada za regulamin.** Lista założeń z promptu powyżej jest krótka i napisana zwykłym językiem, więc to ją, a nie XML, powinien zatwierdzić właściciel biznesowy.
+
+</Steps>
+
+Narzędzia do modelowania dodają pomoc właśnie do tej pracy. FEEL Copilot w webowym modelerze Camundy pisze i objaśnia wyrażenia (alfa, SaaS, grudzień 2026), a asystenci kodowania ze skillami Camundy znają nazwy funkcji FEEL. Jedno i drugie zmniejsza liczbę błędów składni; żadne nie zna twoich danych, więc powyższe kroki pozostają takie same.
+
+## Źródła
+
+- [Camunda: FEEL](https://docs.camunda.io/docs/components/modeler/feel/what-is-feel/) i [funkcje wbudowane](https://docs.camunda.io/docs/components/modeler/feel/builtin-functions/feel-built-in-functions-introduction/)
+- [Camunda: polityki trafień DMN](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/)
+- [REST API Camundy 8: obliczanie wyrażenia](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/evaluate-expression/) i [obliczanie decyzji](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/evaluate-decision/)
+- [Camunda: FEEL Copilot](https://docs.camunda.io/docs/components/early-access/alpha/feel-copilot/)

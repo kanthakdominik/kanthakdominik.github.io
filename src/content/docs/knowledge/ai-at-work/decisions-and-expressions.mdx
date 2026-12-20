@@ -1,0 +1,99 @@
+---
+title: "Decisions and expressions"
+description: "Writing DMN tables and FEEL expressions with AI: what language models get right and wrong, nineteen typical mistakes checked on Camunda 8.10 (most of the dangerous ones fail silently), and how to test tables and expressions before they reach a process."
+sidebar:
+  order: 3
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+Decision tables and expressions look like the easiest place to use AI. The rules are often already written down in a policy document, the tables are small, and FEEL expressions are one line long. A language model turns "orders over 5,000 need the board, orders from 1,000 need a manager, the rest are automatic" into a DMN table in seconds. The trouble is that decisions are exactly the place where a small mistake does not look like a mistake: a boundary that belongs to no rule, a text that should have been a number, a function borrowed from JavaScript. This page shows which mistakes the engine catches, which ones it lets through without a word, and how to check both before a table or an expression is used in a process.
+
+For the languages themselves, see the [DMN](/knowledge/camunda/dmn/) and [FEEL](/knowledge/camunda/feel/) chapters in the Camunda section.
+
+## Why models stumble on FEEL
+
+FEEL is a small language with few public examples compared with JavaScript, Java or SQL, and it borrows words from all of them while meaning something slightly different. Models therefore write expressions that look plausible to a programmer: `&&` instead of `and`, `items[0]` for the first element, `size(list)`, `"Total: " + amount`. Camunda 7 projects add a second source of confusion, because their expressions were JUEL (`${amount > 100}`) and many examples on the web still show that style. A model that has seen both writes a mixture of them.
+
+There is a pattern in how the engine reacts, and it matters more than any single mistake. Mistakes in **syntax** are refused loudly, at deployment or at evaluation. Mistakes in **meaning** usually produce `null` with a warning that nobody sees, and the process carries on.
+
+## Nineteen mistakes checked on Camunda 8.10
+
+I evaluated each expression below with the cluster's own FEEL engine (the `/v2/expression/evaluation` endpoint of Camunda 8.10) and deployed each table to the same cluster. The variables were `amount = 150`, `name = "Anna"`, a list `items` of two prices, a list `tags` and a date `orderDate`.
+
+### FEEL expressions
+
+| What the model wrote | What it meant | Result on Camunda 8.10 |
+| --- | --- | --- |
+| `amount > 100 && vip` | logical and | Refused: parse error |
+| `vip ? 1 : 0` | conditional | Refused: parse error; FEEL uses `if vip then 1 else 0` |
+| `if vip then 1` | conditional without else | Refused: parse error; `else` is required |
+| `!vip`, `x == null` | negation, equality | Refused: parse error; FEEL uses `not(vip)` and `x = null` |
+| `name.toUpperCase()` | method call | Failed at evaluation: "Expected context"; FEEL uses `upper case(name)` |
+| `contains(tags, "a")` | is the item in the list | **`null`**: `contains` works on strings; lists need `list contains(tags, "a")` |
+| `size(name)` | length of a text | **`null`**: no such function; FEEL uses `string length(name)` |
+| `items[0].price` | first element | **`null`**: FEEL counts from 1, so the first element is `items[1]` |
+| `substring(name, 0, 2)` | first two letters | **`""`**, without even a warning; `substring(name, 1, 2)` gives `"An"` |
+| `"Total: " + amount` | joining text and a number | **`null`**: FEEL does not convert; `"Total: " + string(amount)` works |
+| `date(orderDate) + 30` | thirty days later | **`null`**: `date(orderDate) + duration("P30D")` works |
+| `date(orderDate) < now()` | is the date in the past | **`null`**: a date cannot be compared with a date and time; use `today()` |
+
+The six rows in bold are the dangerous ones. To see where such a `null` goes, I put `"Total: " + amount` into a script task of a running process. The task completed, the variable `label` was set to `null`, and no incident was raised. The same `null` in a gateway condition would at least stop the process with an incident; in a mapping or a script it travels on quietly until someone reads the data.
+
+<Rule>
+A FEEL mistake that the parser accepts becomes null, and null does not raise an alarm. Test the result, not only the syntax.
+</Rule>
+
+### DMN tables
+
+| Mistake in the generated table | Deployment | Evaluation |
+| --- | --- | --- |
+| Range written as `1000..5000` | Refused: unary test parse error | |
+| Hit policy Unique, but rules `>= 1000` and `>= 5000` overlap | Deployed | Fails only for inputs that hit both rules ("multiple values aren't allowed for UNIQUE"); in a process this is an incident, for every other input the table works |
+| Rules `< 1000` and `> 1000`, so 1000 belongs to no rule | Deployed | **No rule matches, result `null`, no error** |
+| Output written as `auto` instead of `"auto"` | Deployed | **Rule matches, output `null`**, because `auto` is read as a variable name |
+| Input entry written as `PL` instead of `"PL"` | Deployed | **Wrong rule**: `PL` is a variable (null), so the rule `not(PL)` matched and the customer from Poland was treated as foreign |
+| Amount arrives as the text `"500"`, table with a catch-all last row | Deployed | **Catch-all rule wins** without an error, so a small order went to manual review |
+| Input entry written as a full expression, `amount < 1000` | Deployed | Worked on Camunda 8.10, because the engine accepts a boolean expression in a cell; other DMN engines may not, so prefer the plain `< 1000` |
+
+Only one of seven was refused at deployment. Tables fail at the boundaries and on data types, which is why the next section is about test cases rather than syntax.
+
+## Asking for a table the right way
+
+<Compare wrong="Ask for a table" right="Ask for a table, its assumptions and its test cases">
+  <div slot="weaker">
+    <p>"Turn these approval rules into a DMN table." The table looks clean. Nobody notices that the policy said "from 1,000" and the model wrote "over 1,000", or that a missing country code now falls into the catch-all row.</p>
+  </div>
+  <div slot="better">
+    <p>"Turn these rules into a DMN table. List every assumption you made about boundaries and missing values, choose and justify the hit policy, and give a table of test cases with every boundary value, one case per rule and one with each input missing." The assumptions are where the policy was unclear, and the test cases are what you run.</p>
+  </div>
+</Compare>
+
+What models do well in this work deserves a word too. They are good at spotting that a policy has gaps or contradictions once it is laid out as a table, at explaining the difference between hit policies in the context of your rules, and at writing the boundary test cases that people forget. Use them for that, and keep the final table under test.
+
+## Checking before it reaches a process
+
+<Steps>
+
+1. **Evaluate expressions on the engine you run.** Camunda 8.10 evaluates a FEEL expression with your variables through `/v2/expression/evaluation` and returns the warnings next to the result; the [FEEL playground](/playground/feel/) on this site does the same in the browser with feelin, an open-source FEEL engine whose results can differ in small details from the cluster (it gives `0.30000000000000004` for `0.1 + 0.2`, the cluster gives `0.3`). Read the warnings: they are where the `null` results explain themselves.
+
+2. **Run every test case against the table.** Camunda 8.10 evaluates a deployed decision through `/v2/decision-definitions/evaluation` and returns the matched rules, so you can see which row answered. The [decision table tester](/playground/decision-table-tester/) runs a DMN file against scenarios in the browser.
+
+3. **Check the boundaries and the types on purpose.** Every value that appears in a cell, one step below and one step above it, a missing value, and the same value as text. These are the cases from the tables above that passed deployment.
+
+4. **Keep the cases as automated tests.** Put the test cases next to the DMN file and run them in the build, for example with Camunda Process Test or a plain test that evaluates the decision. When an assistant changes the table later, the same cases tell you whether it broke something.
+
+5. **Have a person who owns the policy read the assumptions.** The list of assumptions from the prompt above is short and written in plain language, which makes it the right document for the business owner to approve, rather than the XML.
+
+</Steps>
+
+Modelling tools are adding help for exactly this work. Camunda's FEEL Copilot in the web modeler writes and explains expressions (alpha, SaaS, December 2026), and coding assistants with Camunda's skills know the FEEL function names. Both reduce the syntax mistakes; neither knows your data, so the steps above stay the same.
+
+## Sources
+
+- [Camunda: FEEL](https://docs.camunda.io/docs/components/modeler/feel/what-is-feel/) and [built-in functions](https://docs.camunda.io/docs/components/modeler/feel/builtin-functions/feel-built-in-functions-introduction/)
+- [Camunda: DMN hit policies](https://docs.camunda.io/docs/components/modeler/dmn/decision-table-hit-policy/)
+- [Camunda 8 REST API: evaluate an expression](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/evaluate-expression/) and [evaluate a decision](https://docs.camunda.io/docs/apis-tools/orchestration-cluster-api-rest/specifications/evaluate-decision/)
+- [Camunda: FEEL Copilot](https://docs.camunda.io/docs/components/early-access/alpha/feel-copilot/)
