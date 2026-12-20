@@ -52,7 +52,71 @@ def claim_good():
     return D('AiClaimGood', nodes, flows)
 
 
+def gated_tools():
+    nodes = [
+        dict(id='Start', type='startEvent', name=N('Request received', 'Wniosek otrzymany'), x=152, y=202),
+        dict(id='Agent', type='serviceTask', name=N('AI agent decides next step', 'Agent AI wybiera następny krok'), x=230, y=180),
+        dict(id='Gw', type='exclusiveGateway', name=N('Tool calls?', 'Wywołania narzędzi?'), x=385, y=195, lbl=(360, 166, 100)),
+        dict(id='Gw2', type='exclusiveGateway', name=N('Irreversible tool?', 'Narzędzie nieodwracalne?'), x=505, y=195, lbl=(485, 150, 90)),
+        dict(id='Approve', type='userTask', name=N('Approve tool call', 'Zatwierdź wywołanie'), x=590, y=290),
+        dict(id='Join', type='exclusiveGateway', x=735, y=195),
+        dict(id='Tools', type='adHocSubProcess', collapsed=True, name=N('Run tools', 'Wykonaj narzędzia'), x=830, y=180, w=100, h=80),
+        dict(id='Done', type='endEvent', name=N('Answer ready', 'Odpowiedź gotowa'), x=392, y=362),
+    ]
+    flows = fl(('Start', 'Agent'), ('Agent', 'Gw'), ('Gw', 'Gw2'), ('Gw', 'Done'), ('Gw2', 'Join'), ('Gw2', 'Approve'),
+               ('Approve', 'Join'), ('Join', 'Tools'), ('Tools', 'Agent'))
+    flows[2].update(name=YES, lbl=(440, 225, 25), cond=True)
+    flows[3].update(name=NO, lbl=(415, 300, 25), cond=True, wp=[(410, 245), (410, 362)])
+    flows[4].update(name=NO, lbl=(600, 200, 25), cond=True)
+    flows[5].update(name=YES, lbl=(515, 300, 25), cond=True)
+    flows[8]['wp'] = [(880, 180), (880, 120), (280, 120), (280, 180)]
+    flows[6]['wp'] = [(690, 330), (760, 330), (760, 245)]
+    return D('AiGatedTools', nodes, flows)
+
+
+def guardrail_sandwich():
+    nodes = [
+        dict(id='Start', type='startEvent', def_='message', name=N('Question received', 'Pytanie otrzymane'), x=152, y=202),
+        dict(id='Redact', type='serviceTask', name=N('Check and mask input', 'Sprawdź i zamaskuj dane'), x=230, y=180),
+        dict(id='Agent', type='adHocSubProcess', collapsed=True, name=N('Draft answer (AI agent)', 'Przygotuj odpowiedź (agent AI)'), x=380, y=180, w=100, h=80),
+        dict(id='Timer', type='boundaryEvent', def_='timer', attached='Agent', name=N('10 min', '10 min'), x=412, y=242, lbl=(445, 275, 40)),
+        dict(id='Review', type='businessRuleTask', name=N('Check answer', 'Sprawdź odpowiedź'), x=530, y=180),
+        dict(id='Gw', type='exclusiveGateway', name=N('Answer acceptable?', 'Odpowiedź do przyjęcia?'), x=685, y=195, lbl=(650, 166, 120)),
+        dict(id='Send', type='sendTask', name=N('Send answer', 'Wyślij odpowiedź'), x=930, y=180),
+        dict(id='Human', type='userTask', name=N('Answer by a person', 'Odpowiedź przez człowieka'), x=780, y=320),
+        dict(id='End', type='endEvent', name=N('Answered', 'Odpowiedziano'), x=1082, y=202),
+    ]
+    flows = fl(('Start', 'Redact'), ('Redact', 'Agent'), ('Agent', 'Review'), ('Review', 'Gw'), ('Gw', 'Send'), ('Gw', 'Human'),
+               ('Human', 'Send'), ('Send', 'End'), ('Timer', 'Human'))
+    flows[4].update(name=YES, lbl=(760, 200, 25), cond=True)
+    flows[5].update(name=NO, lbl=(715, 300, 25), cond=True)
+    flows[6]['wp'] = [(880, 360), (980, 360), (980, 260)]
+    flows[8]['wp'] = [(430, 278), (430, 370), (780, 370)]
+    return D('AiGuardrails', nodes, flows)
+
+
+def router():
+    nodes = [
+        dict(id='Start', type='startEvent', def_='message', name=N('E-mail received', 'E-mail otrzymany'), x=152, y=222),
+        dict(id='Classify', type='serviceTask', name=N('Classify request (AI)', 'Sklasyfikuj zgłoszenie (AI)'), x=230, y=200),
+        dict(id='Gw', type='exclusiveGateway', name=N('Category and confidence', 'Kategoria i pewność'), x=385, y=215, lbl=(300, 292, 110)),
+        dict(id='Invoice', type='callActivity', name=N('Invoice question', 'Pytanie o fakturę'), x=580, y=80),
+        dict(id='Complaint', type='callActivity', name=N('Complaint', 'Reklamacja'), x=580, y=200),
+        dict(id='Triage', type='userTask', name=N('Triage manually', 'Przydziel ręcznie'), x=580, y=320),
+        dict(id='End1', type='endEvent', x=732, y=102), dict(id='End2', type='endEvent', x=732, y=222), dict(id='End3', type='endEvent', x=732, y=342),
+    ]
+    flows = fl(('Start', 'Classify'), ('Classify', 'Gw'), ('Gw', 'Invoice'), ('Gw', 'Complaint'), ('Gw', 'Triage'),
+               ('Invoice', 'End1'), ('Complaint', 'End2'), ('Triage', 'End3'))
+    flows[2].update(name=N('invoice, sure', 'faktura, pewne'), lbl=(440, 95, 110), cond=True)
+    flows[3].update(name=N('complaint, sure', 'reklamacja, pewne'), lbl=(450, 200, 110), cond=True)
+    flows[4].update(name=N('unsure or other', 'niepewne lub inne'), lbl=(440, 340, 110), cond=True)
+    return D('AiRouter', nodes, flows)
+
+
 if __name__ == '__main__':
     claim_weak().write(OUT, 'claim-agent-weak')
     claim_good().write(OUT, 'claim-agent-good')
+    gated_tools().write(OUT, 'gated-tools')
+    guardrail_sandwich().write(OUT, 'guardrail-sandwich')
+    router().write(OUT, 'ai-router')
     print('ok')

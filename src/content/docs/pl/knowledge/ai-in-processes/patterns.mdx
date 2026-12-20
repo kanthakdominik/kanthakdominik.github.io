@@ -1,0 +1,99 @@
+---
+title: "Wzorce agentowe w BPMN"
+description: "Siedem powtarzalnych sposobów umieszczania AI w modelach BPMN: AI jako funkcja i rozdzielacz, ograniczona pętla narzędzi, narzędzia za zatwierdzeniem, kanapka zabezpieczeń, agent nadzorujący, podpowiedzi w sprawie i kompensacja po błędnej decyzji."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import BpmnSymbol from '../../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Wzorce z tej strony nie są przywiązane do jednego silnika. Są narysowane w zwykłym BPMN, a każda sekcja mówi, jak wspierają je silniki z funkcjami agentowymi. Większość prawdziwych procesów łączy dwa albo trzy z nich: rozdzielacz na wejściu, ograniczonego agenta w środku i zabezpieczenia wokół niego. [Poprzednia strona](/pl/knowledge/ai-in-processes/determinism/) wyjaśnia, jak zdecydować, gdzie AI w ogóle pasuje; ta pokazuje, jak to wymodelować, kiedy decyzja już zapadła.
+
+| Wzorzec | Kiedy go użyć | Rdzeń w BPMN |
+| --- | --- | --- |
+| AI jako funkcja i rozdzielacz | Wystarczy jedno wywołanie modelu: klasyfikacja, ekstrakcja, streszczenie | Zadanie serwisowe, a po nim bramka ze ścieżką awaryjną |
+| Ograniczona pętla narzędzi | Możliwych następnych kroków jest zbyt wiele, żeby je wymodelować | Podproces ad-hoc, którego elementy są narzędziami agenta |
+| Narzędzia za zatwierdzeniem | Niektóre narzędzia są nieodwracalne albo drogie | Pętla narysowana jawnie, z akceptacją przed wybranymi narzędziami |
+| Kanapka zabezpieczeń | Wejście albo wyjście niesie ryzyko (dane osobowe, błędne odpowiedzi) | Kontrole przed agentem i po nim, człowiek jako zabezpieczenie, timer |
+| Agent nadzorujący | Zadanie dzieli się na wyspecjalizowane części | Agent, którego narzędzia to call activity, a w każdym inny agent |
+| Podpowiedzi w sprawie | Prowadzi człowiek, AI pomaga | Czynności opcjonalne, które AI proponuje, a człowiek uruchamia |
+| Kompensacja po AI | Działanie wywołane przez AI może okazać się błędne | Obsługa kompensacji na działaniach, wyzwalana późniejszą kontrolą |
+
+## AI jako funkcja i rozdzielacz
+
+<BpmnSymbol name="task-service" size={28} /> Najprostszy wzorzec to jedno wywołanie modelu w zadaniu serwisowym albo konektorze: wejściem jest dokument lub wiadomość, wyjściem wartość, a proces idzie dalej zwykłymi bramkami. Najczęściej służy do rozdzielania na wejściu procesu, gdzie przychodzące e-maile, zgłoszenia albo dokumenty trafiają do procesów, które je obsługują.
+
+<BpmnViewer src="/diagrams/ai/ai-router-pl.bpmn" title="Rozdzielacz: AI klasyfikuje, bramka kieruje, niejasne sprawy trafiają do człowieka" height="360px" markers={[{ element: 'Classify', n: 1 }, { element: 'Gw', n: 2 }, { element: 'Triage', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Jedno wywołanie, ustrukturyzowany wynik.', text: 'Model zwraca kategorię i pewność, najlepiej jako JSON ze stałym zbiorem dozwolonych wartości. O niczym innym nie decyduje.' },
+  { n: 2, title: 'Bramka czyta wynik.', text: 'Warunki porównują kategorię i pewność z progiem. Próg jest w modelu, gdzie można go zmienić i przetestować.' },
+  { n: 3, title: 'Niejasne sprawy trafiają do człowieka.', text: 'Każdy rozdzielacz potrzebuje ścieżki dla „nie wiem” i „żadne z powyższych”. Bez niej błędny strzał po cichu uruchamia niewłaściwy proces.' },
+]} />
+
+Dwa szczegóły sprawiają, że ten wzorzec jest niezawodny. Pierwszy: prosić model o stałą strukturę i mimo to ją sprawdzać. W moich uruchomieniach na Camundzie 8.10 AI Agent przekazywał modelowi schemat JSON w trybie strict, ale nie walidował otrzymanej odpowiedzi, więc dodatkowe pole przeszło niezauważone. Drugi: zapisywać kategorię i pewność w zmiennych procesu, dzięki czemu łatwo później zmierzyć, jak często model miał rację.
+
+## Ograniczona pętla narzędzi
+
+<BpmnSymbol name="ad-hoc" size={28} /> Kiedy agent musi wybierać spośród wielu możliwych działań, silniki wspierające agentów w BPMN używają podprocesu ad-hoc: jego elementy nie mają między sobą przepływów sekwencji, a każdy jest narzędziem, które agent może wywołać. Silnik wykonuje narzędzia jak zwykłe czynności BPMN, z ponowieniami, incydentami i historią, i oddaje wyniki modelowi, aż ten poda ostateczną odpowiedź. To rdzeń [AI Agent Sub-process w Camundzie](/pl/knowledge/camunda/camunda-8/ai-agents/), agentowego podprocesu ad-hoc w CIB seven (w wersji beta) oraz, z elementami planu CMMN jako narzędziami, agentów Flowable na sprawach.
+
+Słowo *ograniczona* znaczy więcej niż sama pętla. Ograniczenie to coś poza agentem, co go zatrzymuje:
+
+- limit liczby wywołań modelu, który w Camundzie 8.10 po osiągnięciu kończy agenta incydentem, żeby człowiek mógł się mu przyjrzeć;
+- zdarzenie brzegowe czasowe na agencie, które kończy go po ustalonym czasie, łącznie z zadaniem użytkownika otwartym przez agenta jako narzędzie;
+- zestaw narzędzi zawierający tylko to, czego ten krok potrzebuje, opisanych precyzyjnie, bo opis to jedyne, co model wie o narzędziu.
+
+Jedno zachowanie zasługuje na ostrzeżenie. W moich uruchomieniach na Camundzie 8.10 model, który poprosił o nieistniejące narzędzie, nie wywołał incydentu: zadanie wracało po kilku minutach, a model był wołany ponownie z tego samego stanu, raz za razem. Limit wywołań modelu i timer nie są więc dodatkami, lecz jedynymi rzeczami, które zatrzymują taką pętlę.
+
+## Narzędzia za zatwierdzeniem
+
+Kiedy niektóre narzędzia są nieodwracalne, na przykład wysłanie wiążącej oferty albo zmiana danych klienta, agent powinien móc je zaproponować, ale nie uruchomić samodzielnie. Ten wzorzec rysuje pętlę agenta jawnie, żeby proces mógł obejrzeć każdą porcję wywołań narzędzi, zanim zostaną wykonane.
+
+<BpmnViewer src="/diagrams/ai/gated-tools-pl.bpmn" title="Narzędzia za zatwierdzeniem: pętla jest narysowana, a nieodwracalne wywołania czekają na akceptację" height="400px" markers={[{ element: 'Agent', n: 1 }, { element: 'Gw2', n: 2 }, { element: 'Approve', n: 3 }, { element: 'Tools', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Agent zwraca wywołania narzędzi.', text: 'Zamiast samemu uruchamiać narzędzia, krok agenta kończy się listą wywołań, które chce wykonać, albo ostateczną odpowiedzią.' },
+  { n: 2, title: 'Proces je sprawdza.', text: 'Bramka sprawdza, czy któreś z żądanych narzędzi jest na liście nieodwracalnych. Lista jest częścią modelu, a nie promptu.' },
+  { n: 3, title: 'Człowiek zatwierdza.', text: 'Zadanie użytkownika pokazuje wywołanie i jego argumenty. Odrzucenie wraca do agenta jako wynik narzędzia, żeby mógł zmienić plan.' },
+  { n: 4, title: 'Narzędzia działają jako BPMN.', text: 'Zatwierdzone wywołania są wykonywane w podprocesie ad-hoc, a wyniki wracają do agenta na następną rundę.' },
+]} />
+
+Silniki oferują to w różnych kształtach. W Camundzie 8 to powód istnienia AI Agent Task, który zwraca wywołania narzędzi procesowi zamiast je uruchamiać, podczas gdy AI Agent Sub-process wykonuje je od razu. Konektor AI Agent w Bonicie ma tryb zatwierdzania narzędzi z wartościami none, always i dangerous oraz osobną operację wznowienia agenta po akceptacji. W Temporalu ta sama idea jest zapisana w kodzie: workflow czeka na sygnał od człowieka, zanim wykona aktywność.
+
+## Kanapka zabezpieczeń
+
+Wiele zagrożeń związanych z agentem leży na jego krawędziach: w tym, co wchodzi (dane osobowe, instrukcje ukryte w tekście klienta), i w tym, co wychodzi (błędna, niegrzeczna albo niezgodna z przepisami odpowiedź). Kanapka zabezpieczeń stawia deterministyczny krok po obu stronach i człowieka za nimi.
+
+<BpmnViewer src="/diagrams/ai/guardrail-sandwich-pl.bpmn" title="Kanapka zabezpieczeń: kontrole przed i po, człowiek jako zabezpieczenie" height="400px" markers={[{ element: 'Redact', n: 1 }, { element: 'Timer', n: 2 }, { element: 'Review', n: 3 }, { element: 'Human', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Sprawdź i zamaskuj wejście.', text: 'Dane osobowe, których agent nie potrzebuje, są maskowane, zanim zobaczy je model, a oczywiście złośliwe dane są zatrzymywane już tutaj.' },
+  { n: 2, title: 'Timer ogranicza agenta.', text: 'Jeśli agent nie skończy na czas, sprawa trafia do człowieka, zamiast czekać.' },
+  { n: 3, title: 'Sprawdź odpowiedź.', text: 'Reguły sprawdzają to, co da się sprawdzić: wymagane pola, dozwolone wartości, kwoty, zakazane sformułowania. Drugi model w roli recenzenta może dodać ocenę tonu albo poprawności.' },
+  { n: 4, title: 'Człowiek jest zabezpieczeniem.', text: 'Każda nieudana kontrola i każde przekroczenie czasu kończą się u człowieka, który odpowiada klientowi. Agent nigdy nie ma ostatniego słowa w sprawie, z którą sobie nie poradził.' },
+]} />
+
+Drugi model jako recenzent jest przydatny, ale wciąż jest modelem. Flowable 2026.1 ma do tej roli osobne typy agentów, guardrail i evaluator; w innych silnikach to po prostu kolejny krok agentowy po pierwszym. Warto zostawić przynajmniej jedną kontrolę w postaci zwykłej reguły, żeby najważniejsze warunki w ogóle nie zależały od modelu.
+
+## Agent nadzorujący
+
+Kiedy zadanie naturalnie dzieli się na wyspecjalizowane części, na przykład sprawdzenie umowy, historii klienta i ceny rynkowej, jeden agent może koordynować pozostałych. W BPMN nadzorca to agent, którego narzędzia są call activity, a każdy wywoływany proces zawiera własnego, węższego agenta z własnymi narzędziami i limitami. Flowable ma do tego typ agenta orchestrator; w Camundzie i CIB seven to wzorzec podprocesu ad-hoc użyty dwa razy.
+
+Zaletą takiego modelowania, w porównaniu z jednym frameworkiem, jest to, że każdy podagent jest osobną instancją procesu: ma własną historię, własne incydenty i własną wersję, a można go testować i wymieniać niezależnie. Kosztem jest liczba wywołań modelu, która szybko się mnoży, więc limity są tu jeszcze ważniejsze niż przy pojedynczym agencie.
+
+## Podpowiedzi w sprawie
+
+Niektóra praca powinna zostać przy człowieku, a AI ma ją tylko przyspieszyć. W tym wzorcu sprawa jest wymodelowana z czynnościami opcjonalnymi, w CMMN albo w podprocesie ad-hoc, a AI proponuje, którą z nich uruchomić następną, z krótkim uzasadnieniem. Człowiek przyjmuje, zmienia albo ignoruje propozycję. Agenci Flowable na sprawach CMMN są zbudowani właśnie do tego, łącznie z ustawieniem, które pozwala agentowi samodzielnie uruchomić proponowaną czynność. Propozycje i wybory ludzi warto zapisywać, bo z czasem pokazują, gdzie AI można dać więcej samodzielności, a gdzie nie.
+
+## Kompensacja po AI
+
+Nawet z kontrolami działanie oparte na ocenie agenta może później okazać się błędne: zwrot wypłacony na podstawie źle odczytanego dokumentu, wizyta zarezerwowana na zły termin. BPMN od dawna ma na to odpowiedź. Każde działanie dostaje obsługę kompensacji, która je cofa, a późniejsza kontrola, na przykład przegląd przez człowieka albo uzgodnienie następnego dnia, wyzwala kompensację, gdy znajdzie problem. Szczegółowo opisuje to [wzorzec sagi](/pl/knowledge/bpmn/patterns/saga/). Z AI w procesie kompensacja jest po prostu używana częściej i warto ją wymodelować od początku dla każdego działania, które może wywołać wynik agenta.
+
+<Rule>
+Każdy agent potrzebuje trzech rzeczy poza sobą: limitu, który go zatrzyma, człowieka, który może przejąć sprawę, i sposobu na cofnięcie tego, co spowodował.
+</Rule>
+
+Produkcyjną stronę tych wzorców, w tym to, co zapisują silniki, i sposób testowania agentów, opisuje strona [Zaufanie i kontrola na produkcji](/pl/knowledge/ai-in-processes/production/).

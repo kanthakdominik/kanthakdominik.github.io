@@ -1,0 +1,99 @@
+---
+title: "Agent patterns in BPMN"
+description: "Seven recurring ways of placing AI in BPMN models: AI as a function and a router, the bounded tool loop, gated tools, the guardrail sandwich, a supervisor agent, suggestions in a case and compensation after a wrong decision."
+sidebar:
+  order: 2
+---
+
+import BpmnViewer from '../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import BpmnSymbol from '../../../../components/BpmnSymbol.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The patterns on this page are not tied to one engine. They are drawn in plain BPMN, and each section says how the engines that have agent features support them. Most real processes combine two or three: a router at the entry, a bounded agent in the middle and a guardrail around it. The [previous page](/knowledge/ai-in-processes/determinism/) explains how to decide where AI belongs at all; this one shows how to model it once you have decided.
+
+| Pattern | Use it when | The BPMN core |
+| --- | --- | --- |
+| AI as a function and router | One model call is enough: classify, extract, summarise | A service task followed by a gateway with a fallback |
+| Bounded tool loop | The number of possible next steps is too large to model | An ad-hoc sub-process whose elements are the agent's tools |
+| Gated tools | Some tools are irreversible or expensive | The loop drawn explicitly, with an approval before chosen tools |
+| Guardrail sandwich | Inputs or outputs carry risk (personal data, wrong answers) | Checks before and after the agent, a person as the fallback, a timer |
+| Supervisor agent | A task splits into specialised sub-tasks | An agent whose tools are call activities, each holding another agent |
+| Suggestions in a case | A person leads, AI helps | Optional activities that AI proposes and a person starts |
+| Compensation after AI | An AI-driven action can turn out wrong | Compensation handlers on the actions, triggered by a later check |
+
+## AI as a function and router
+
+<BpmnSymbol name="task-service" size={28} /> The simplest pattern is a single model call in a service task or a connector: the input is a document or a message, the output is a value, and the process continues with ordinary gateways. Its most common use is routing at the entry of a process, where incoming e-mails, tickets or documents are sorted into the processes that handle them.
+
+<BpmnViewer src="/diagrams/ai/ai-router.bpmn" title="A router: AI classifies, a gateway routes, unclear cases go to a person" height="360px" markers={[{ element: 'Classify', n: 1 }, { element: 'Gw', n: 2 }, { element: 'Triage', n: 3 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'One call, structured output.', text: 'The model returns a category and a confidence, ideally as JSON with a fixed set of allowed values. It does not decide anything else.' },
+  { n: 2, title: 'The gateway reads the result.', text: 'Conditions compare the category and the confidence with a threshold. The threshold is in the model, where it can be changed and tested.' },
+  { n: 3, title: 'Unclear cases go to a person.', text: 'Every router needs a path for "not sure" and "none of these". Without it, a wrong guess silently starts the wrong process.' },
+]} />
+
+Two details make this pattern reliable. The first is to ask the model for a fixed structure and still check it: in my runs on Camunda 8.10 the AI Agent passed a JSON schema to the model in strict mode, but did not validate the answer it got back, so an extra field went through unnoticed. The second is to record the category and the confidence as process variables, which makes it easy to measure later how often the model was right.
+
+## Bounded tool loop
+
+<BpmnSymbol name="ad-hoc" size={28} /> When the agent must choose among many possible actions, the engines that support agents in BPMN use an ad-hoc sub-process: its elements have no sequence flows between them, and each one is a tool the agent can call. The engine runs the tools as ordinary BPMN activities, with retries, incidents and history, and gives the results back to the model until it produces a final answer. This is the core of [Camunda's AI Agent Sub-process](/knowledge/camunda/camunda-8/ai-agents/), of the agentic ad-hoc sub-process in CIB seven (in beta), and, with CMMN plan items as tools, of Flowable's agents on cases.
+
+The word *bounded* matters more than the loop. A bound is something outside the agent that stops it:
+
+- a limit on the number of model calls, which in Camunda 8.10 ends the agent with an incident when it is reached, so a person can look at it;
+- a timer boundary event on the agent, which ends it after a fixed time, including any user task that the agent opened as a tool;
+- a set of tools that contains only what this step needs, described precisely, because the description is all the model knows about a tool.
+
+One behaviour deserves a warning. In my runs on Camunda 8.10, a model that asked for a tool that did not exist did not cause an incident: the job came back after a few minutes and the model was called again from the same state, again and again. A limit on model calls and a timer are therefore not optional extras, but the only things that stop such a loop.
+
+## Gated tools
+
+When some tools are irreversible, such as sending a binding offer or changing a customer's data, the agent should be able to propose them but not run them alone. The pattern draws the agent's loop explicitly, so that the process can look at each batch of tool calls before they run.
+
+<BpmnViewer src="/diagrams/ai/gated-tools.bpmn" title="Gated tools: the loop is drawn, and irreversible calls wait for approval" height="400px" markers={[{ element: 'Agent', n: 1 }, { element: 'Gw2', n: 2 }, { element: 'Approve', n: 3 }, { element: 'Tools', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'The agent returns tool calls.', text: 'Instead of running tools itself, the agent step ends with a list of calls it wants to make, or with a final answer.' },
+  { n: 2, title: 'The process inspects them.', text: 'A gateway checks whether any of the requested tools is on the list of irreversible ones. The list is part of the model, not of the prompt.' },
+  { n: 3, title: 'A person approves.', text: 'The user task shows the call and its arguments. A rejection goes back to the agent as a tool result, so it can change its plan.' },
+  { n: 4, title: 'The tools run as BPMN.', text: 'Approved calls are executed in the ad-hoc sub-process and the results go back to the agent for the next round.' },
+]} />
+
+The engines offer this in different shapes. In Camunda 8 it is the reason for the AI Agent Task, which returns the tool calls to the process instead of running them, while the AI Agent Sub-process runs them directly. Bonita's AI Agent connector has a tool approval mode with the values none, always and dangerous, and a separate operation to resume the agent after approval. In Temporal the same idea is written in code: the workflow waits for a signal from a person before it executes the activity.
+
+## Guardrail sandwich
+
+Many risks of an agent sit at its edges: what goes in (personal data, instructions hidden in a customer's text) and what comes out (a wrong, rude or non-compliant answer). The guardrail sandwich puts a deterministic step on each side and a person behind both.
+
+<BpmnViewer src="/diagrams/ai/guardrail-sandwich.bpmn" title="Guardrail sandwich: checks before and after, a person as the fallback" height="400px" markers={[{ element: 'Redact', n: 1 }, { element: 'Timer', n: 2 }, { element: 'Review', n: 3 }, { element: 'Human', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Check and mask the input.', text: 'Personal data the agent does not need is masked before the model sees it, and obviously malicious input is stopped here.' },
+  { n: 2, title: 'A timer bounds the agent.', text: 'If the agent has not finished in time, the case goes to a person instead of waiting.' },
+  { n: 3, title: 'Check the answer.', text: 'Rules check what can be checked: required fields, allowed values, amounts, forbidden phrases. A second model acting as a reviewer can add a judgement on tone or correctness.' },
+  { n: 4, title: 'A person is the fallback.', text: 'Every failed check and every timeout ends at a person, who answers the customer. The agent never has the last word on a case it could not handle.' },
+]} />
+
+A second model as a reviewer is useful, but it is still a model. Flowable 2026.1 has dedicated guardrail and evaluator agent types for this role; in other engines it is simply another agent step after the first. Keep at least one check that is a plain rule, so that the most important conditions do not depend on a model at all.
+
+## Supervisor agent
+
+When a task naturally splits into specialised parts, such as checking a contract, the customer's history and the market price, one agent can coordinate others. In BPMN the supervisor is an agent whose tools are call activities, and each called process contains its own, narrower agent with its own tools and limits. Flowable has an orchestrator agent type for this; in Camunda and CIB seven it is the ad-hoc sub-process pattern used twice.
+
+The benefit of modelling it this way, rather than inside one framework, is that every sub-agent is a separate process instance: it has its own history, its own incidents and its own version, and it can be tested and replaced on its own. The cost is the number of model calls, which multiplies quickly, so the limits matter even more here than for a single agent.
+
+## Suggestions in a case
+
+Some work should stay with a person, and AI only makes it faster. In this pattern the case is modelled with optional activities, in CMMN or in an ad-hoc sub-process, and AI proposes which of them to start next, with a short reason. The person accepts, changes or ignores the proposal. Flowable's agents on CMMN cases are built for exactly this, including a setting that lets an agent start a suggested activity automatically. The proposals and the person's choices are worth storing, because they show over time where the AI can be given more autonomy and where it should not.
+
+## Compensation after AI
+
+Even with checks, an action driven by an agent's assessment can later turn out to be wrong: a refund issued on a misread document, an appointment booked for the wrong date. BPMN has had the answer for a long time. Each action gets a compensation handler that undoes it, and a later check, such as a review by a person or a reconciliation the next day, triggers compensation when it finds a problem. The [saga pattern](/knowledge/bpmn/patterns/saga/) describes it in detail. With AI in the process, compensation is simply used more often, and it is worth modelling from the start for every action that an agent's result can trigger.
+
+<Rule>
+Every agent needs three things outside itself: a limit that stops it, a person who can take over, and a way to undo what it caused.
+</Rule>
+
+The production side of these patterns, including what the engines record and how to test agents, is on the page [Trust and control in production](/knowledge/ai-in-processes/production/).
