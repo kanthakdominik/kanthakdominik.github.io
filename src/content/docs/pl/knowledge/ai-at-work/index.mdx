@@ -1,0 +1,65 @@
+---
+title: "AI w pracy z procesami"
+description: "Jak AI zmienia codzienną pracę osób, które odkrywają, modelują, budują, testują, migrują i utrzymują procesy na silnikach BPMN i workflow: co robi dobrze na każdym etapie, co zostaje po stronie ludzi i jak zbudowany jest ten moduł."
+sidebar:
+  order: 0
+  label: "Przegląd"
+---
+
+import ElementCards from '../../../../../components/ElementCards.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Pierwszy moduł o AI na tej stronie dotyczy agentów wewnątrz wykonywanych procesów. Ten dotyczy ludzi wokół nich: analityków, którzy odkrywają i modelują procesy, programistów, którzy piszą workery i testy, konsultantów, którzy migrują platformy, oraz administratorów, którzy dbają o kondycję silnika. Od 2025 roku niemal każdy krok tej pracy można wykonać z asystentem AI u boku, a w 2026 roku sami producenci silników zaczęli dostarczać wiedzę dla tych asystentów: Camunda publikuje oficjalne skille dla asystentów kodowania i skill do migracji, Temporal publikuje skille i serwer MCP ze swoją dokumentacją, a Flowable, Camunda i SAP Signavio mają asystentów w swoich narzędziach do modelowania.
+
+Efektem jest prawdziwa zmiana tempa i prawdziwe ryzyko. Model w kilka sekund pisze wiarygodnie wyglądający plik BPMN, wyrażenie FEEL albo job worker. Czy jest poprawny dla wersji silnika, której używasz, dla twoich reguł i twoich danych, to inne pytanie, a odpowiadanie na nie jest teraz dużą częścią pracy.
+
+## AI w cyklu życia procesu
+
+| Etap | Co AI robi dziś dobrze | Co zostaje po stronie ludzi | Strona |
+| --- | --- | --- | --- |
+| Odkrywanie i analiza | Zamienia rozmowy, dokumenty i logi w pierwszy opis; streszcza dane procesowe | Decyzja, który proces zmienić i dlaczego; rozmowy z ludźmi, którzy wykonują pracę | [Odkrywanie i analiza procesów](/pl/knowledge/ai-at-work/discovery/) |
+| Modelowanie | Szkicuje diagram z tekstu; objaśnia istniejący model; proponuje ścieżki wyjątków | Poziom szczegółowości, granice, co jest automatyzowane, a co nie | [Modelowanie z AI](/pl/knowledge/ai-at-work/modelling/) |
+| Decyzje i wyrażenia | Pisze tabele DMN z reguł opisanych słowami i wyrażenia FEEL z opisów | Czy reguła jest właściwą regułą; przypadki brzegowe ważne dla biznesu | [Decyzje i wyrażenia](/pl/knowledge/ai-at-work/decisions-and-expressions/) |
+| Kod | Pisze job workery, delegaty, konektory i szablony elementów; składa projekt | Kontrakty między procesem a kodem, idempotencja, obsługa błędów, bezpieczeństwo | [Workery, konektory i delegaty](/pl/knowledge/ai-at-work/code/) |
+| Testy | Wyprowadza scenariusze z modelu; pisze testy procesu; ocenia wyniki agentów | Które scenariusze są ważne; czy zaliczony test cokolwiek dowodzi | [Testowanie procesów z AI](/pl/knowledge/ai-at-work/testing/) |
+| Migracja | Mechanicznie konwertuje modele i kod; przerabia długie listy uwag | Strategia migracji; wzorce wymagające przeprojektowania | [Migracja z AI](/pl/knowledge/ai-at-work/migration/) |
+| Utrzymanie | Znajduje instancje i incydenty; czyta stosy wywołań; proponuje poprawkę | Każda zmiana na produkcji; uprawnienia; przyczyny obejmujące wiele systemów | [Operacje i incydenty](/pl/knowledge/ai-at-work/operations/) |
+
+Dwie strony przecinają wszystkie etapy: [Asystenci kodowania i skille](/pl/knowledge/ai-at-work/coding-assistants/) objaśniają narzędzia, przez które przechodzi większość pracy, a [Dobre praktyki i pułapki](/pl/knowledge/ai-at-work/pitfalls/) zbierają błędy, które AI popełnia w pracy z procesami, i nawyki, które je wyłapują. Ostatnia strona, [Narzędzia według zadań](/pl/knowledge/ai-at-work/toolkit/), to krótka mapa rodzajów narzędzi dostępnych do każdego zadania.
+
+## Autor czy recenzent
+
+Asystenta można włączyć do pracy z procesami na dwa sposoby, a każdy pasuje do innych etapów.
+
+<Compare kind="options" wrong="AI jako autor" right="AI jako recenzent">
+  <div slot="weaker">
+    <p>Asystent pisze pierwszą wersję: diagram, worker, test. Człowiek przegląda i poprawia. To najszybsze przy pracy dobrze opisanej i mechanicznej, takiej jak konwersja modelu, worker dla znanego API albo lista scenariuszy testowych, i wymaga człowieka, który wie wystarczająco dużo, żeby zauważyć błąd.</p>
+  </div>
+  <div slot="better">
+    <p>Człowiek pisze, a asystent recenzuje: szuka brakujących ścieżek błędów, niespójnych nazw, wyrażeń, które zawiodą w czasie działania, nieprzetestowanych gałęzi. To bezpieczniejszy wybór tam, gdzie wartością jest osąd, na przykład przy strukturze procesu albo tabeli decyzyjnej, która zapisuje politykę biznesową.</p>
+  </div>
+</Compare>
+
+W obu przypadkach ostatecznymi sędziami są silnik, linter i testy, a nie model. Diagram, którego silnik nie chce wdrożyć, wyrażenie FEEL, które silnik oblicza inaczej, albo test, który nie przechodzi, to fakty; pewność siebie asystenta nim nie jest.
+
+<Rule>
+Niech asystent działa szybko, a o tym, czy miał rację, niech decydują silnik, linter i testy.
+</Rule>
+
+## Jak są pisane te strony
+
+Strony opisują rodzaje narzędzi i sposoby pracy, a nie recenzują produktów jeden po drugim, i wymieniają produkty tylko jako przykłady tego, co istnieje w grudniu 2026. Tam, gdzie stwierdzenie zależy od reakcji silnika na wygenerowaną pracę, na przykład od tego, czy przyjmie diagram bez układu albo jak obliczy wyrażenie FEEL, zostało sprawdzone na działającym silniku, głównie na lokalnych instalacjach Camundy 8.10 i Camundy 7.24 używanych w [kursach](/pl/courses/).
+
+<ElementCards items={[
+  { href: '/pl/knowledge/ai-at-work/coding-assistants/', symbol: 'task-script', title: 'Asystenci kodowania i skille', text: 'Asystenci w terminalu i w IDE, skille i serwery MCP od producentów silników oraz przeglądanie ich pracy.' },
+  { href: '/pl/knowledge/ai-at-work/modelling/', symbol: 'gateway-exclusive', title: 'Modelowanie z AI', text: 'Od tekstu do diagramu, copiloty w narzędziach do modelowania, BPMN XML w repozytorium i typowe błędy.' },
+  { href: '/pl/knowledge/ai-at-work/decisions-and-expressions/', symbol: 'task-business-rule', title: 'Decyzje i wyrażenia', text: 'Tabele DMN i wyrażenia FEEL pisane z AI i sprawdzane, zanim trafią do procesu.' },
+  { href: '/pl/knowledge/ai-at-work/code/', symbol: 'task-service', title: 'Workery, konektory i delegaty', text: 'Generowanie kodu wokół procesu i kontekst, którego potrzebuje model.' },
+  { href: '/pl/knowledge/ai-at-work/testing/', symbol: 'event-end', title: 'Testowanie procesów z AI', text: 'Scenariusze z modelu, testy procesu pisane z AI i ocena agentów.' },
+  { href: '/pl/knowledge/ai-at-work/migration/', symbol: 'call-activity', title: 'Migracja z AI', text: 'Camunda 7 do 8, na fork albo między silnikami: co AI przyspiesza, a co nadal wymaga przeprojektowania.' },
+  { href: '/pl/knowledge/ai-at-work/operations/', symbol: 'event-boundary-error', title: 'Operacje i incydenty', text: 'Dostęp do silników przez MCP, analiza incydentów i uprawnienia, jakich wymaga taki dostęp.' },
+  { href: '/pl/knowledge/ai-at-work/discovery/', symbol: 'data-store', title: 'Odkrywanie i analiza procesów', text: 'Od rozmów i dokumentów do pierwszego modelu, process mining i dane procesowe.' },
+  { href: '/pl/knowledge/ai-at-work/pitfalls/', symbol: 'event-boundary-escalation', title: 'Dobre praktyki i pułapki', text: 'Zmyślony XML i API, przestarzała wiedza o wersjach, dane klienta i kiedy nie używać AI.' },
+  { href: '/pl/knowledge/ai-at-work/toolkit/', symbol: 'group', title: 'Narzędzia według zadań', text: 'Rodzaje narzędzi dostępnych do każdego zadania i na co patrzeć przy wyborze.' },
+]} />

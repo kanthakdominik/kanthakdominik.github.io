@@ -1,0 +1,65 @@
+---
+title: "AI at work with processes"
+description: "How AI changes the everyday work of people who discover, model, build, test, migrate and run processes on BPMN and workflow engines: what it does well at each stage, what stays with people, and how this module is organised."
+sidebar:
+  order: 0
+  label: "Overview"
+---
+
+import ElementCards from '../../../../components/ElementCards.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The first AI module on this site is about agents inside running processes. This one is about the people around them: analysts who discover and model processes, developers who write workers and tests, consultants who migrate platforms, and operators who keep the engine healthy. Since 2025 almost every step of that work can be done with an AI assistant at your side, and in 2026 the engine vendors themselves started to ship knowledge for those assistants: Camunda publishes official skills for coding assistants and a migration skill, Temporal publishes skills and an MCP server with its documentation, and Flowable, Camunda and SAP Signavio have assistants inside their modelling tools.
+
+The result is a real change in speed, and a real risk. A model writes a plausible BPMN file, a FEEL expression or a job worker in seconds. Whether it is correct for the engine version you run, for your rules and for your data is a different question, and answering it is now a large part of the job.
+
+## AI across the life cycle of a process
+
+| Stage | What AI does well today | What stays with people | Page |
+| --- | --- | --- | --- |
+| Discovery and analysis | Turns interviews, documents and logs into a first description; summarises process data | Deciding which process to change and why; talking to the people who do the work | [Discovering and analysing processes](/knowledge/ai-at-work/discovery/) |
+| Modelling | Drafts a diagram from text; explains an existing model; proposes unhappy paths | The level of detail, the boundaries, what is automated and what is not | [Modelling with AI](/knowledge/ai-at-work/modelling/) |
+| Decisions and expressions | Writes DMN tables from rules in prose and FEEL expressions from descriptions | Whether the rule is the right rule; edge cases the business cares about | [Decisions and expressions](/knowledge/ai-at-work/decisions-and-expressions/) |
+| Code | Writes job workers, delegates, connectors and element templates; wires the project | Contracts between process and code, idempotency, error handling, security | [Workers, connectors and delegates](/knowledge/ai-at-work/code/) |
+| Testing | Derives scenarios from the model; writes process tests; scores agent output | Which scenarios matter; whether a passing test proves anything | [Testing processes with AI](/knowledge/ai-at-work/testing/) |
+| Migration | Converts models and code mechanically; works through long lists of findings | The migration strategy; patterns that need a redesign | [Migration with AI](/knowledge/ai-at-work/migration/) |
+| Operations | Finds instances and incidents; reads stack traces; proposes a fix | Any change to production; permissions; root causes that span systems | [Operations and incidents](/knowledge/ai-at-work/operations/) |
+
+Two pages cut across all stages: [Coding assistants and skills](/knowledge/ai-at-work/coding-assistants/) explains the tools that most of the work runs through, and [Good practices and pitfalls](/knowledge/ai-at-work/pitfalls/) collects the mistakes that AI makes in process work and the habits that catch them. The last page, [Tools by task](/knowledge/ai-at-work/toolkit/), is a short map of the kinds of tools available for each task.
+
+## Author or reviewer
+
+There are two ways to bring an assistant into process work, and they suit different stages.
+
+<Compare kind="options" wrong="AI as the author" right="AI as the reviewer">
+  <div slot="weaker">
+    <p>The assistant writes the first version: the diagram, the worker, the test. A person reviews and corrects it. This is fastest for work that is well described and mechanical, such as converting a model, writing a worker for a known API or listing test scenarios, and it needs a person who knows enough to spot what is wrong.</p>
+  </div>
+  <div slot="better">
+    <p>A person writes, and the assistant reviews: it looks for missing error paths, inconsistent names, expressions that will fail at run time, untested branches. This is the safer choice for work where the judgement is the value, such as the structure of a process or a decision table that encodes business policy.</p>
+  </div>
+</Compare>
+
+In both cases the engine, a linter and the tests are the final judges, not the model. A diagram that the engine refuses to deploy, a FEEL expression that the engine evaluates differently, or a test that fails are facts; the assistant's confidence is not.
+
+<Rule>
+Let the assistant go fast and let the engine, the linter and the tests decide whether it was right.
+</Rule>
+
+## How the pages are written
+
+The pages describe kinds of tools and ways of working rather than reviewing products one by one, and they name products only as examples of what exists in December 2026. Where a statement depends on how an engine reacts to generated work, for example whether it accepts a diagram without layout or how it evaluates a FEEL expression, it was checked on a running engine, mostly the local Camunda 8.10 and Camunda 7.24 setups used for the [courses](/courses/).
+
+<ElementCards items={[
+  { href: '/knowledge/ai-at-work/coding-assistants/', symbol: 'task-script', title: 'Coding assistants and skills', text: 'Assistants in the terminal and the IDE, skills and MCP servers from engine vendors, and how to review their work.' },
+  { href: '/knowledge/ai-at-work/modelling/', symbol: 'gateway-exclusive', title: 'Modelling with AI', text: 'From text to diagram, copilots in modelling tools, BPMN XML in a repository, and the typical mistakes.' },
+  { href: '/knowledge/ai-at-work/decisions-and-expressions/', symbol: 'task-business-rule', title: 'Decisions and expressions', text: 'DMN tables and FEEL expressions written with AI and checked before they reach a process.' },
+  { href: '/knowledge/ai-at-work/code/', symbol: 'task-service', title: 'Workers, connectors and delegates', text: 'Generating the code around a process and giving the model the context it needs.' },
+  { href: '/knowledge/ai-at-work/testing/', symbol: 'event-end', title: 'Testing processes with AI', text: 'Scenarios derived from the model, process tests written with AI, and evaluation of agents.' },
+  { href: '/knowledge/ai-at-work/migration/', symbol: 'call-activity', title: 'Migration with AI', text: 'Camunda 7 to 8, to a fork or between engines: what AI speeds up and what still needs a redesign.' },
+  { href: '/knowledge/ai-at-work/operations/', symbol: 'event-boundary-error', title: 'Operations and incidents', text: 'MCP access to engines, incident analysis and the permissions such access needs.' },
+  { href: '/knowledge/ai-at-work/discovery/', symbol: 'data-store', title: 'Discovering and analysing processes', text: 'From interviews and documents to a first model, process mining and process data.' },
+  { href: '/knowledge/ai-at-work/pitfalls/', symbol: 'event-boundary-escalation', title: 'Good practices and pitfalls', text: 'Hallucinated XML and APIs, outdated version knowledge, client data and when not to use AI.' },
+  { href: '/knowledge/ai-at-work/toolkit/', symbol: 'group', title: 'Tools by task', text: 'The kinds of tools available for each task and what to look for when choosing them.' },
+]} />
