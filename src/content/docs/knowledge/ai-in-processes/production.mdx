@@ -1,0 +1,109 @@
+---
+title: "Trust and control in production"
+description: "What it takes to run AI agents inside processes in production: limits and cost, the failures I saw on Camunda 8.10 and how to prevent them, versioning prompts with the model, testing in three layers, monitoring, personal data and the EU AI Act timeline."
+sidebar:
+  order: 7
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+A demo of an agent in a process takes an afternoon. Running the same process for a year, with thousands of cases, a monthly bill from a model provider and an auditor who asks questions, takes much more. This page collects what I check before an agent goes live: how it is stopped, what it costs, how it fails, how its prompts are versioned and tested, what is measured, and what data protection and regulation require. Many of the points come from running agents on a local Camunda 8.10 cluster with a scripted stand-in for the model, where failures can be provoked on purpose; the principles apply to every engine.
+
+## What to have in place
+
+| Area | The question it answers | What it looks like |
+| --- | --- | --- |
+| Limits | What stops the agent? | A maximum number of model calls, a timer on the agent, timeouts on every tool |
+| Cost | What does one case cost, and who notices when it doubles? | Token usage per case recorded and summed; an alert on the average |
+| Guardrails | What may go in and what may come out? | Masking of personal data before the agent, rule-based checks after it |
+| Audit | Why was this case decided this way? | The agent's result and reasoning stored with the case; the engine's history of tool calls |
+| Versions | Which prompt and which model handled this case? | Prompt and model name versioned and deployed with the process |
+| Tests | How do we know a change did not break it? | Deterministic process tests, scenario tests with a model, evaluation on real cases |
+| Monitoring | Is it still working as well as last month? | Rates of human takeover, guardrail failures, tool errors, incidents |
+| Regulation | Which rules apply to this use? | A classification of the use case under the EU AI Act and data protection law |
+
+## Failures I saw and how to prevent them
+
+The table lists behaviours I provoked on Camunda 8.10 with the AI Agent and a scripted model. Some of them are reasonable design choices, some are surprising, and all of them should be known before production. Other engines behave differently in detail, but each of these situations exists there too and deserves its own test.
+
+| What I did | What happened | How to prevent it |
+| --- | --- | --- |
+| Let the model keep calling tools | After the configured maximum of model calls the agent stopped with an incident | Keep the limit low enough to notice loops; route the incident to someone who owns the agent |
+| Made the model provider unreachable | Three attempts one second apart, then an incident; the agent's status kept saying "thinking" | Monitor incidents, not only the agent status; give the model call a retry policy that fits the provider's outages |
+| Let the model ask for a tool that does not exist | No incident; the job came back after a few minutes and the model was called again, in a loop | A limit on model calls and a timer on the agent are the only things that end this |
+| Set the context window to four messages | The user's original message dropped out of the conversation | Size the window for the longest expected conversation; keep essential facts in the system prompt |
+| Asked for JSON with a strict schema | The schema was sent to the model, but the answer was not validated; an extra field passed | Validate the agent's output in the process before using it |
+| Let the model pass the word "plenty" as an amount | The parameter arrived as null, without an error | Validate tool inputs in the tool, as for any external call |
+| Put the API key into the connector configuration directly | The key was readable as a process variable | Use secrets for keys, never literal values in the model |
+
+## Versioning prompts with the model
+
+A prompt is part of the program. A change of one sentence can change what the agent does in every case, so it deserves the same discipline as a change of a gateway condition.
+
+<Compare wrong="Prompt edited in a running configuration" right="Prompt deployed with the process">
+  <div slot="weaker">
+    <p>The system prompt lives in a configuration screen or a variable that anyone with access can edit. It changes without a deployment, without a review and without a version number. When a case from last month is questioned, nobody knows which prompt handled it.</p>
+  </div>
+  <div slot="better">
+    <p>The prompt is a versioned resource or a literal in the process model, deployed together with it. A change goes through review and tests, creates a new process version, and running cases keep the prompt they started with. The model name is pinned in the same way.</p>
+  </div>
+</Compare>
+
+The model itself is the harder part, because providers retire model versions on their own schedule. Pin an explicit model version rather than an alias that moves, record it with each case, and treat a model upgrade like a dependency upgrade: run the tests and the evaluation before switching.
+
+## Testing in three layers
+
+Agents cannot be tested only with exact assertions, because the same input can produce different wording. What works is three layers, from cheap and exact to expensive and statistical.
+
+<Steps>
+
+1. **Process tests without a model.** The agent's decisions are replaced by fixed answers, and the test checks how the process reacts: a tool call activates the right element, a timeout reaches a person, a rejected approval goes back to the agent. In Camunda Process Test a test can complete the agent's job with a chosen tool call and later with a final answer; in Temporal the model activity is mocked like any other activity. These tests run on every build.
+
+2. **Scenario tests with a real model.** A set of typical and difficult cases runs against the real model, and the results are judged by meaning rather than wording: semantic similarity to an expected answer, or a second model acting as a judge with a threshold. Camunda Process Test supports both since 8.10, and Flowable 2026.1 lets you write and run such tests in Flowable Design. They cost money and take minutes, so they run before releases or nightly.
+
+3. **Evaluation on real cases.** After go-live, a sample of finished cases is scored, by people or by an evaluator model, against what should have happened. Flowable has evaluator agents for this; elsewhere it is a scheduled process of its own. This is the only layer that notices slow drift, such as a model update that makes answers subtly worse.
+
+</Steps>
+
+## What to measure
+
+The engines record the agent's work in different places: Camunda 8.10 shows the agent's state, conversation, tool calls and token usage in Operate and offers an agent instance API with status, metrics and limits, plus a dashboard in Optimize; Flowable 2026.1 has an agent operations dashboard with calls, tokens, cost, duration, tool calls and guardrail violations per agent and model; Temporal keeps every model and tool call in the workflow history. Whatever the source, a handful of measures tell most of the story.
+
+| Measure | What a change in it usually means |
+| --- | --- |
+| Share of cases taken over by a person | The agent copes worse, or the inputs changed |
+| Guardrail and validation failures | The model's output drifted, or someone is probing the system |
+| Model calls and tokens per case | Loops, a longer prompt, or harder cases; directly drives cost |
+| Tool errors and incidents | A system behind a tool changed, or the model passes bad arguments |
+| Duration of the agent step | Provider latency, rate limiting, or more tool calls per case |
+
+## Personal data, secrets and regulation
+
+Three questions come up in every project with a client in the EU.
+
+**Which data reaches the model?** Pass the agent only what it needs, through explicit input mappings, and mask the rest before the call. Check where the model runs and under which contract, because a hosted model is a data processor like any other; self-hosted models or models offered inside your cloud region are often the answer for sensitive processes. Keys to model providers belong in the engine's secret store.
+
+**Which rules of the EU AI Act apply?** The act classifies uses, not technologies. An agent that drafts replies to customers carries mostly transparency duties; an agent that influences decisions on credit, insurance, employment or access to public services can fall into the high-risk category, with requirements for risk management, documentation, logging and human oversight. A process engine helps with exactly those last three, which is a good argument for keeping such agents inside a process. The dates moved in 2026: the Digital Omnibus on AI, adopted in July 2026, postponed the high-risk obligations.
+
+| Obligation | Applies from |
+| --- | --- |
+| Prohibited practices and AI literacy | 2 February 2025 |
+| Rules for general-purpose AI models | 2 August 2025 |
+| Transparency duties (Article 50) | 2 August 2026 |
+| High-risk uses listed in Annex III (credit, employment, essential services) | 2 December 2027 |
+| High-risk AI in products covered by Annex I | 2 August 2028 |
+
+**Who is accountable?** Name an owner for each agent, as for any production service: the person who receives its incidents, approves its prompt changes and reads its evaluation. An agent without an owner is the most common production problem I see, more common than any technical one.
+
+<Rule>
+Treat an agent like a new colleague on probation: give it narrow tasks, check its work, measure how it does, and widen its freedom only when the numbers allow it.
+</Rule>
+
+## Sources
+
+- [Camunda: AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/) and the chapter [Testing](/knowledge/camunda/camunda-8/testing/) on this site
+- [Flowable 2026.1 release](https://www.flowable.com/blog/releases/2026-1)
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Gibson Dunn: EU AI Act omnibus agreement](https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/) (May 2026) and [Digital Omnibus adopted](https://www.aiacto.eu/en/blog/digital-omnibus-ai-act-report-2027)

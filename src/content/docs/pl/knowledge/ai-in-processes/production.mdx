@@ -1,0 +1,109 @@
+---
+title: "Zaufanie i kontrola na produkcji"
+description: "Czego wymaga uruchomienie agentów AI w procesach na produkcji: limity i koszty, awarie zaobserwowane na Camundzie 8.10 i sposoby zapobiegania, wersjonowanie promptów razem z modelem, testy w trzech warstwach, monitoring, dane osobowe i harmonogram AI Act."
+sidebar:
+  order: 7
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Pokaz agenta w procesie to jedno popołudnie. Prowadzenie tego samego procesu przez rok, z tysiącami spraw, miesięcznym rachunkiem od dostawcy modelu i audytorem, który zadaje pytania, wymaga znacznie więcej. Ta strona zbiera to, co sprawdzam, zanim agent trafi na produkcję: jak się go zatrzymuje, ile kosztuje, jak zawodzi, jak wersjonuje się i testuje jego prompty, co się mierzy i czego wymagają ochrona danych oraz przepisy. Wiele punktów pochodzi z uruchomień agentów na lokalnym klastrze Camundy 8.10 ze skryptowaną atrapą modelu, gdzie awarie można wywołać celowo; zasady dotyczą każdego silnika.
+
+## Co musi być gotowe
+
+| Obszar | Na jakie pytanie odpowiada | Jak to wygląda |
+| --- | --- | --- |
+| Limity | Co zatrzymuje agenta? | Maksymalna liczba wywołań modelu, timer na agencie, limity czasu na każdym narzędziu |
+| Koszt | Ile kosztuje jedna sprawa i kto zauważy, gdy koszt się podwoi? | Zużycie tokenów na sprawę zapisywane i sumowane; alert na średniej |
+| Zabezpieczenia | Co może wejść, a co wyjść? | Maskowanie danych osobowych przed agentem, kontrole regułami po nim |
+| Audyt | Dlaczego ta sprawa została rozstrzygnięta w ten sposób? | Wynik i uzasadnienie agenta zapisane przy sprawie; historia wywołań narzędzi w silniku |
+| Wersje | Który prompt i który model obsłużyły tę sprawę? | Prompt i nazwa modelu wersjonowane i wdrażane razem z procesem |
+| Testy | Skąd wiemy, że zmiana niczego nie zepsuła? | Deterministyczne testy procesu, testy scenariuszy z modelem, ocena na prawdziwych sprawach |
+| Monitoring | Czy nadal działa tak dobrze jak w zeszłym miesiącu? | Odsetek przejęć przez człowieka, niezaliczonych kontroli, błędów narzędzi, incydentów |
+| Przepisy | Jakie reguły dotyczą tego zastosowania? | Klasyfikacja zastosowania według AI Act i prawa ochrony danych |
+
+## Awarie, które zaobserwowałem, i jak im zapobiegać
+
+Tabela wymienia zachowania, które wywołałem na Camundzie 8.10 z AI Agentem i skryptowanym modelem. Niektóre są rozsądnymi decyzjami projektowymi, inne zaskakują, a wszystkie warto znać przed produkcją. Inne silniki różnią się w szczegółach, ale każda z tych sytuacji istnieje także w nich i zasługuje na własny test.
+
+| Co zrobiłem | Co się stało | Jak temu zapobiec |
+| --- | --- | --- |
+| Pozwoliłem modelowi ciągle wołać narzędzia | Po skonfigurowanym maksimum wywołań modelu agent zatrzymał się z incydentem | Trzymać limit na tyle nisko, żeby zauważyć pętle; kierować incydent do właściciela agenta |
+| Uczyniłem dostawcę modelu nieosiągalnym | Trzy próby co sekundę, potem incydent; status agenta nadal mówił „myśli” | Monitorować incydenty, a nie tylko status agenta; dać wywołaniu modelu politykę ponowień pasującą do awarii dostawcy |
+| Pozwoliłem modelowi poprosić o nieistniejące narzędzie | Brak incydentu; zadanie wracało po kilku minutach, a model był wołany ponownie, w pętli | Tylko limit wywołań modelu i timer na agencie to kończą |
+| Ustawiłem okno kontekstu na cztery wiadomości | Pierwotna wiadomość użytkownika wypadła z rozmowy | Dobrać okno do najdłuższej spodziewanej rozmowy; kluczowe fakty trzymać w prompcie systemowym |
+| Poprosiłem o JSON ze ścisłym schematem | Schemat trafił do modelu, ale odpowiedź nie została zwalidowana; dodatkowe pole przeszło | Walidować wynik agenta w procesie przed użyciem |
+| Pozwoliłem modelowi podać jako kwotę słowo „dużo” | Parametr dotarł jako null, bez błędu | Walidować wejście narzędzia w narzędziu, jak przy każdym zewnętrznym wywołaniu |
+| Wpisałem klucz API wprost do konfiguracji konektora | Klucz był czytelny jako zmienna procesu | Klucze trzymać w sekretach, nigdy jako dosłowne wartości w modelu |
+
+## Wersjonowanie promptów razem z modelem
+
+Prompt jest częścią programu. Zmiana jednego zdania może zmienić to, co agent robi w każdej sprawie, więc zasługuje na tę samą dyscyplinę co zmiana warunku na bramce.
+
+<Compare wrong="Prompt edytowany w działającej konfiguracji" right="Prompt wdrażany razem z procesem">
+  <div slot="weaker">
+    <p>Prompt systemowy żyje w ekranie konfiguracji albo w zmiennej, którą może edytować każdy z dostępem. Zmienia się bez wdrożenia, bez przeglądu i bez numeru wersji. Kiedy ktoś zakwestionuje sprawę z zeszłego miesiąca, nikt nie wie, który prompt ją obsłużył.</p>
+  </div>
+  <div slot="better">
+    <p>Prompt jest wersjonowanym zasobem albo wartością w modelu procesu, wdrażaną razem z nim. Zmiana przechodzi przegląd i testy, tworzy nową wersję procesu, a trwające sprawy zachowują prompt, z którym wystartowały. Nazwa modelu jest przypięta w ten sam sposób.</p>
+  </div>
+</Compare>
+
+Trudniejszy jest sam model, bo dostawcy wycofują wersje modeli według własnego harmonogramu. Warto przypiąć jawną wersję modelu zamiast przesuwającego się aliasu, zapisywać ją przy każdej sprawie i traktować aktualizację modelu jak aktualizację zależności: przed przełączeniem uruchomić testy i ocenę.
+
+## Testy w trzech warstwach
+
+Agentów nie da się testować wyłącznie dokładnymi asercjami, bo te same dane mogą dać różne sformułowania. Sprawdzają się trzy warstwy, od tanich i dokładnych do drogich i statystycznych.
+
+<Steps>
+
+1. **Testy procesu bez modelu.** Decyzje agenta zastępuje się ustalonymi odpowiedziami, a test sprawdza reakcję procesu: wywołanie narzędzia aktywuje właściwy element, przekroczenie czasu trafia do człowieka, odrzucona akceptacja wraca do agenta. W Camunda Process Test test może zakończyć zadanie agenta wybranym wywołaniem narzędzia, a potem ostateczną odpowiedzią; w Temporalu aktywność modelu mockuje się jak każdą inną aktywność. Te testy biegną przy każdym buildzie.
+
+2. **Testy scenariuszy z prawdziwym modelem.** Zestaw typowych i trudnych spraw przechodzi przez prawdziwy model, a wyniki ocenia się według znaczenia, a nie sformułowań: podobieństwem semantycznym do oczekiwanej odpowiedzi albo drugim modelem w roli sędziego z progiem. Camunda Process Test wspiera oba sposoby od wersji 8.10, a Flowable 2026.1 pozwala pisać i uruchamiać takie testy we Flowable Design. Kosztują i trwają minuty, więc biegną przed wydaniami albo nocą.
+
+3. **Ocena na prawdziwych sprawach.** Po uruchomieniu próbka zakończonych spraw jest oceniana, przez ludzi albo przez model oceniający, względem tego, co powinno się wydarzyć. Flowable ma do tego agentów evaluator; gdzie indziej to osobny, zaplanowany proces. To jedyna warstwa, która zauważa powolny dryf, na przykład aktualizację modelu, po której odpowiedzi są nieco gorsze.
+
+</Steps>
+
+## Co mierzyć
+
+Silniki zapisują pracę agenta w różnych miejscach: Camunda 8.10 pokazuje stan agenta, rozmowę, wywołania narzędzi i zużycie tokenów w Operate i oferuje API instancji agentów ze statusem, metrykami i limitami, a do tego pulpit w Optimize; Flowable 2026.1 ma pulpit operacji agentów z wywołaniami, tokenami, kosztem, czasem trwania, wywołaniami narzędzi i naruszeniami zasad dla każdego agenta i modelu; Temporal przechowuje każde wywołanie modelu i narzędzia w historii workflow. Niezależnie od źródła kilka miar mówi najwięcej.
+
+| Miara | Co zwykle oznacza jej zmiana |
+| --- | --- |
+| Odsetek spraw przejętych przez człowieka | Agent radzi sobie gorzej albo zmieniły się dane wejściowe |
+| Niezaliczone kontrole i walidacje | Wyniki modelu się przesunęły albo ktoś sonduje system |
+| Wywołania modelu i tokeny na sprawę | Pętle, dłuższy prompt albo trudniejsze sprawy; bezpośrednio przekłada się na koszt |
+| Błędy narzędzi i incydenty | System za narzędziem się zmienił albo model przekazuje złe argumenty |
+| Czas trwania kroku agenta | Opóźnienia dostawcy, limity zapytań albo więcej wywołań narzędzi na sprawę |
+
+## Dane osobowe, sekrety i przepisy
+
+W każdym projekcie z klientem w UE pojawiają się trzy pytania.
+
+**Jakie dane trafiają do modelu?** Agentowi przekazuje się tylko to, czego potrzebuje, przez jawne mapowania wejścia, a resztę maskuje się przed wywołaniem. Trzeba sprawdzić, gdzie działa model i na podstawie jakiej umowy, bo model hostowany jest podmiotem przetwarzającym jak każdy inny; dla wrażliwych procesów odpowiedzią są często modele na własnej infrastrukturze albo oferowane w regionie własnej chmury. Klucze do dostawców modeli należą do magazynu sekretów silnika.
+
+**Które przepisy AI Act mają zastosowanie?** Rozporządzenie klasyfikuje zastosowania, a nie technologie. Agent, który przygotowuje szkice odpowiedzi dla klientów, niesie głównie obowiązki przejrzystości; agent, który wpływa na decyzje o kredycie, ubezpieczeniu, zatrudnieniu albo dostępie do usług publicznych, może trafić do kategorii wysokiego ryzyka, z wymaganiami dotyczącymi zarządzania ryzykiem, dokumentacji, rejestrowania zdarzeń i nadzoru człowieka. Silnik procesów pomaga dokładnie w trzech ostatnich, co jest dobrym argumentem za trzymaniem takich agentów wewnątrz procesu. Terminy przesunęły się w 2026: Digital Omnibus on AI, przyjęty w lipcu 2026, odroczył obowiązki dotyczące wysokiego ryzyka.
+
+| Obowiązek | Stosuje się od |
+| --- | --- |
+| Praktyki zakazane i kompetencje w zakresie AI | 2 lutego 2025 |
+| Zasady dla modeli AI ogólnego przeznaczenia | 2 sierpnia 2025 |
+| Obowiązki przejrzystości (art. 50) | 2 sierpnia 2026 |
+| Zastosowania wysokiego ryzyka z załącznika III (kredyt, zatrudnienie, usługi podstawowe) | 2 grudnia 2027 |
+| AI wysokiego ryzyka w produktach objętych załącznikiem I | 2 sierpnia 2028 |
+
+**Kto odpowiada?** Każdy agent potrzebuje właściciela, jak każda usługa produkcyjna: osoby, która dostaje jego incydenty, zatwierdza zmiany promptu i czyta jego ocenę. Agent bez właściciela to najczęstszy problem produkcyjny, jaki widzę, częstszy niż jakikolwiek techniczny.
+
+<Rule>
+Traktuj agenta jak nowego współpracownika na okresie próbnym: dawaj mu wąskie zadania, sprawdzaj jego pracę, mierz wyniki i poszerzaj swobodę dopiero wtedy, gdy pozwalają na to liczby.
+</Rule>
+
+## Źródła
+
+- [Camunda: AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/) oraz rozdział [Testowanie](/pl/knowledge/camunda/camunda-8/testing/) na tej stronie
+- [Flowable 2026.1 release](https://www.flowable.com/blog/releases/2026-1)
+- [Temporal: Durable AI](https://docs.temporal.io/ai)
+- [Gibson Dunn: EU AI Act omnibus agreement](https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/) (maj 2026) oraz [Digital Omnibus adopted](https://www.aiacto.eu/en/blog/digital-omnibus-ai-act-report-2027)
