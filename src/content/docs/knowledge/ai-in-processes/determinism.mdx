@@ -1,0 +1,95 @@
+---
+title: "Determinism and freedom"
+description: "When a step of a process should be a fixed rule and when it can be left to an AI agent, the five levels between a fixed flow and a free agent, and one claim process modelled in the weaker and the better way."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import BpmnViewer from '../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../components/DiagramLegend.astro';
+import Compare from '../../../../components/Compare.astro';
+import Rule from '../../../../components/Rule.astro';
+
+The most important decision in a process with AI is not which model or which framework to use. It is the decision, step by step, about who decides: the process model, a rule, a person or an agent. A process engine has always been a machine for determinism: the same input leads through the same path, every time, and the path can be shown to an auditor. A language model is the opposite: it handles inputs nobody anticipated, but it gives no guarantee that the same question gets the same answer, and providers do not promise identical outputs even with the same settings. Putting the two together works well only when each does what it is good at.
+
+## Five levels between a fixed flow and a free agent
+
+It helps to think of a range rather than a yes-or-no choice. Most real processes mix several levels: the overall flow stays at level 1, and one or two steps go higher.
+
+| Level | Who decides the next step | What AI does | Example | In the engines |
+| --- | --- | --- | --- | --- |
+| 1. Fixed flow | The model: gateways, conditions, DMN | Nothing | Credit decision by a scorecard | Every engine |
+| 2. AI as a function | The model; AI fills in one value | One call: classify, extract, summarise, draft | Read an invoice into fields; sort an e-mail into a category | A connector or a service task calling a model |
+| 3. Agent in a bounded step | The agent, but only inside one element and with a set of tools | Plans and calls tools until it has an answer | Gather the facts of a claim from the policy, the customer and the fraud service | Camunda AI Agent Sub-process, Flowable agent tasks, CIB seven agentic ad-hoc sub-process (beta) |
+| 4. Case with suggestions | A person, with AI suggesting or starting optional steps | Proposes the next action; may start it automatically | A case worker handles a complex complaint and AI proposes the next activity | Flowable agents on CMMN cases, ad-hoc sub-processes with a human choosing |
+| 5. Free agent | The agent, for the whole case | Everything | An assistant that "handles the claim" end to end | Agent frameworks without a process around them |
+
+Level 2 is underrated. Many tasks that are called "agentic" in a project are really one model call with a clear input and a clear output: read this document, put it in a category, write a first draft. Such a step needs no loop and no tools, its cost is predictable, and it is easy to test. Use a full agent only where the number of possible paths is really too large to model.
+
+## Questions to ask for each step
+
+When a team designs a process with AI, I go through the steps one by one and ask the same questions. The answers place the step on the range above.
+
+<Steps>
+
+1. **Are the rules known and stable?** If a domain expert can write the rule down, it belongs in a gateway or a DMN table, where it is cheap, fast and explainable. A model should not rediscover a rule that is already written down.
+
+2. **Is the action reversible?** Paying money, sending a binding letter or deleting data cannot be taken back. Such actions stay outside the agent, after a deterministic check, and often after a person.
+
+3. **Is the input structured?** Structured input (a form, a database record) rarely needs AI. Unstructured input (e-mails, scanned documents, free text from a customer) is where a model earns its cost.
+
+4. **What does a wrong answer cost, and who notices it?** A wrong category on an internal ticket is corrected the next day. A wrong rejection of an insurance claim can reach a regulator. The higher the cost, the narrower the agent's freedom and the stronger the checks after it.
+
+5. **Must the decision be explained?** Regulated decisions need a reason that can be shown to the customer and the auditor. A rule gives that reason directly; an agent's reasoning can be recorded, but it is a narrative, not a rule.
+
+6. **How many cases, how fast, at what price?** Every model call costs money and adds seconds. A step that runs a million times a month at level 3 may cost more than the people it was meant to help.
+
+</Steps>
+
+## One process, two designs
+
+The example is an insurance claim. In the weaker design, the whole claim is one agent: an ad-hoc sub-process whose tools include reading the policy, asking the customer, getting a fraud score, paying out and sending a rejection. The agent decides which of them to use and when.
+
+<BpmnViewer src="/diagrams/ai/claim-agent-weak.bpmn" title="Weaker: the agent handles the whole claim, including payment" height="380px" />
+
+This model looks tidy, and it will often work. The problem is what it allows: the agent may pay a claim without a fraud check because the customer's story sounded convincing, the limit above which a person must approve exists only as a sentence in the prompt, and an auditor who asks "why was this claim paid?" gets a conversation transcript instead of a rule.
+
+In the better design the agent does what it is good at, collecting and understanding the facts, and returns a structured assessment. Everything that must always hold is outside it.
+
+<BpmnViewer src="/diagrams/ai/claim-agent-good.bpmn" title="Better: the agent assesses, rules and people decide, payment is outside the agent" height="400px" markers={[{ element: 'Agent', n: 1 }, { element: 'Limit', n: 2 }, { element: 'Approve', n: 3 }, { element: 'Pay', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'The agent only reads and asks.', text: 'Its tools gather facts: the policy, the documents, the fraud score and questions to the customer. None of them changes anything outside the process. Its result is a structured assessment with a recommendation, not an action.' },
+  { n: 2, title: 'Rules turn the assessment into a decision.', text: 'A DMN table applies the payout rules, including the amount up to which a claim may be paid without a person. Changing the limit is a change of a table, visible and versioned, not of a prompt.' },
+  { n: 3, title: 'A person approves above the limit.', text: 'The user task gets the agent&apos;s assessment as its starting point, so the person reviews instead of starting from scratch. Their decision is recorded like any other task.' },
+  { n: 4, title: 'The irreversible action is outside the agent.', text: 'Payment can happen only on a path that passed the rules, and, above the limit, a person. The agent cannot reach it, whatever it concludes.' },
+]} />
+
+<Compare wrong="Boundaries in the prompt" right="Boundaries in the model">
+  <div slot="weaker">
+    <p>"Never pay more than 5,000 without approval" is written in the system prompt. The model will follow it most of the time. Nobody can prove that it followed it every time, and a cleverly worded customer message can talk it out of it.</p>
+  </div>
+  <div slot="better">
+    <p>The limit is a rule in a DMN table and a gateway in the model. The agent cannot pay at all, so the limit holds for every case, and a test can prove it. The prompt can still mention the limit, but only to help the agent write a useful recommendation.</p>
+  </div>
+</Compare>
+
+<Rule>
+Anything that must hold for every case belongs in the model or in a rule, never only in a prompt.
+</Rule>
+
+## What usually stays deterministic
+
+A short list that I use as a checklist when reviewing a process with an agent in it. Each of these can be supported by AI, for example by a recommendation, but the decision itself stays in the model.
+
+| Concern | Why it stays out of the agent | How it is modelled |
+| --- | --- | --- |
+| Limits and thresholds | They must hold for every case and change in a controlled way | DMN table or a gateway condition |
+| Approvals and the four-eyes principle | Regulation and internal controls require a named person | User task after the agent |
+| Irreversible actions | A wrong call cannot be undone | Service tasks on paths after checks |
+| Order of legally relevant steps | Some steps must happen before others, always | Sequence flows outside the agent |
+| Deadlines and escalations | They must fire even if the agent is stuck | Timer boundary events on the agent and on tasks |
+| Audit of who decided what | Must be answerable years later | Process history of the engine, with the agent's result stored as variables |
+
+The pages that follow build on this: [agent patterns in BPMN](/knowledge/ai-in-processes/patterns/) show how to model the boundaries, and [trust and control in production](/knowledge/ai-in-processes/production/) covers limits, tests and monitoring. For the Camunda 8 view of the same idea, see [agentic orchestration](/knowledge/camunda/camunda-8/ai-agents/).

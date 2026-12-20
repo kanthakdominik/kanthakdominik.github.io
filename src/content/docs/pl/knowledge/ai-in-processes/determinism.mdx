@@ -1,0 +1,95 @@
+---
+title: "Determinizm i swoboda"
+description: "Kiedy krok procesu powinien być stałą regułą, a kiedy można go oddać agentowi AI, pięć poziomów między sztywnym przepływem a swobodnym agentem oraz jeden proces szkody wymodelowany gorzej i lepiej."
+sidebar:
+  order: 1
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import BpmnViewer from '../../../../../components/BpmnViewer.astro';
+import DiagramLegend from '../../../../../components/DiagramLegend.astro';
+import Compare from '../../../../../components/Compare.astro';
+import Rule from '../../../../../components/Rule.astro';
+
+Najważniejsza decyzja w procesie z AI nie dotyczy wyboru modelu ani frameworku. To decyzja podejmowana krok po kroku: kto decyduje, model procesu, reguła, człowiek czy agent. Silnik procesów od zawsze był maszyną do determinizmu: te same dane prowadzą tą samą ścieżką, za każdym razem, a ścieżkę można pokazać audytorowi. Model językowy jest odwrotnością: radzi sobie z danymi, których nikt nie przewidział, ale nie gwarantuje, że to samo pytanie dostanie tę samą odpowiedź, a dostawcy nie obiecują identycznych wyników nawet przy tych samych ustawieniach. Połączenie obu działa dobrze tylko wtedy, gdy każde robi to, w czym jest dobre.
+
+## Pięć poziomów między sztywnym przepływem a swobodnym agentem
+
+Lepiej myśleć o skali niż o wyborze „tak albo nie”. Większość prawdziwych procesów łączy kilka poziomów: ogólny przepływ zostaje na poziomie 1, a jeden czy dwa kroki idą wyżej.
+
+| Poziom | Kto decyduje o następnym kroku | Co robi AI | Przykład | W silnikach |
+| --- | --- | --- | --- | --- |
+| 1. Sztywny przepływ | Model: bramki, warunki, DMN | Nic | Decyzja kredytowa według karty punktowej | Każdy silnik |
+| 2. AI jako funkcja | Model; AI uzupełnia jedną wartość | Jedno wywołanie: klasyfikacja, ekstrakcja, streszczenie, szkic | Odczytanie faktury do pól; przypisanie e-maila do kategorii | Konektor albo zadanie serwisowe wołające model |
+| 3. Agent w ograniczonym kroku | Agent, ale tylko wewnątrz jednego elementu i z zestawem narzędzi | Planuje i woła narzędzia, aż ma odpowiedź | Zebranie faktów o szkodzie z polisy, od klienta i z usługi antyfraudowej | AI Agent Sub-process w Camundzie, zadania agentowe we Flowable, agentowy podproces ad-hoc w CIB seven (beta) |
+| 4. Sprawa z podpowiedziami | Człowiek, a AI podpowiada albo uruchamia kroki opcjonalne | Proponuje następne działanie; może je uruchomić sama | Pracownik prowadzi złożoną reklamację, a AI proponuje kolejną czynność | Agenci Flowable na sprawach CMMN, podprocesy ad-hoc z wyborem człowieka |
+| 5. Swobodny agent | Agent, dla całej sprawy | Wszystko | Asystent, który „obsługuje szkodę” od początku do końca | Frameworki agentowe bez procesu wokół |
+
+Poziom 2 jest niedoceniany. Wiele zadań nazywanych w projekcie „agentowymi” to w rzeczywistości jedno wywołanie modelu z jasnym wejściem i jasnym wyjściem: odczytaj ten dokument, przypisz go do kategorii, napisz pierwszy szkic. Taki krok nie potrzebuje pętli ani narzędzi, jego koszt jest przewidywalny i łatwo go przetestować. Pełnego agenta warto używać tylko tam, gdzie liczba możliwych ścieżek naprawdę jest zbyt duża, żeby je wymodelować.
+
+## Pytania do zadania przy każdym kroku
+
+Kiedy zespół projektuje proces z AI, przechodzę kroki jeden po drugim i zadaję te same pytania. Odpowiedzi umieszczają krok na powyższej skali.
+
+<Steps>
+
+1. **Czy reguły są znane i stabilne?** Jeśli ekspert dziedzinowy potrafi zapisać regułę, jej miejsce jest w bramce albo w tabeli DMN, gdzie jest tania, szybka i wytłumaczalna. Model nie powinien odkrywać na nowo reguły, która już jest zapisana.
+
+2. **Czy działanie da się cofnąć?** Wypłaty pieniędzy, wysłania wiążącego pisma czy usunięcia danych nie da się odwrócić. Takie działania zostają poza agentem, za deterministyczną kontrolą, a często także za człowiekiem.
+
+3. **Czy dane wejściowe są ustrukturyzowane?** Dane ustrukturyzowane (formularz, rekord w bazie) rzadko potrzebują AI. Dane nieustrukturyzowane (e-maile, zeskanowane dokumenty, swobodny tekst od klienta) to miejsce, gdzie model zarabia na swój koszt.
+
+4. **Ile kosztuje błędna odpowiedź i kto ją zauważy?** Zła kategoria wewnętrznego zgłoszenia zostanie poprawiona następnego dnia. Błędna odmowa wypłaty odszkodowania może trafić do regulatora. Im wyższy koszt, tym węższa swoboda agenta i tym mocniejsze kontrole po nim.
+
+5. **Czy decyzję trzeba uzasadnić?** Decyzje regulowane wymagają uzasadnienia, które można pokazać klientowi i audytorowi. Reguła daje je wprost; rozumowanie agenta można zapisać, ale jest ono opowieścią, a nie regułą.
+
+6. **Ile spraw, jak szybko, za jaką cenę?** Każde wywołanie modelu kosztuje i dodaje sekundy. Krok wykonywany milion razy w miesiącu na poziomie 3 może kosztować więcej niż ludzie, którym miał pomóc.
+
+</Steps>
+
+## Jeden proces, dwa projekty
+
+Przykładem jest szkoda ubezpieczeniowa. W słabszym projekcie cała szkoda jest jednym agentem: podprocesem ad-hoc, którego narzędzia obejmują odczyt polisy, pytanie do klienta, pobranie oceny ryzyka oszustwa, wypłatę i wysłanie odmowy. Agent decyduje, których z nich użyć i kiedy.
+
+<BpmnViewer src="/diagrams/ai/claim-agent-weak-pl.bpmn" title="Słabiej: agent obsługuje całą szkodę, łącznie z wypłatą" height="380px" />
+
+Ten model wygląda schludnie i często będzie działał. Problemem jest to, na co pozwala: agent może wypłacić odszkodowanie bez kontroli antyfraudowej, bo historia klienta brzmiała przekonująco, limit, powyżej którego musi zatwierdzić człowiek, istnieje tylko jako zdanie w prompcie, a audytor, który zapyta „dlaczego ta szkoda została wypłacona?”, dostanie zapis rozmowy zamiast reguły.
+
+W lepszym projekcie agent robi to, w czym jest dobry, czyli zbiera i rozumie fakty, a następnie zwraca ustrukturyzowaną ocenę. Wszystko, co musi być spełnione zawsze, jest poza nim.
+
+<BpmnViewer src="/diagrams/ai/claim-agent-good-pl.bpmn" title="Lepiej: agent ocenia, reguły i ludzie decydują, wypłata jest poza agentem" height="400px" markers={[{ element: 'Agent', n: 1 }, { element: 'Limit', n: 2 }, { element: 'Approve', n: 3 }, { element: 'Pay', n: 4 }]} />
+
+<DiagramLegend items={[
+  { n: 1, title: 'Agent tylko czyta i pyta.', text: 'Jego narzędzia zbierają fakty: polisę, dokumenty, ocenę ryzyka oszustwa i pytania do klienta. Żadne z nich niczego nie zmienia poza procesem. Wynikiem jest ustrukturyzowana ocena z rekomendacją, a nie działanie.' },
+  { n: 2, title: 'Reguły zamieniają ocenę w decyzję.', text: 'Tabela DMN stosuje reguły wypłat, w tym kwotę, do której szkodę można wypłacić bez człowieka. Zmiana limitu to zmiana tabeli, widoczna i wersjonowana, a nie zmiana promptu.' },
+  { n: 3, title: 'Powyżej limitu zatwierdza człowiek.', text: 'Zadanie użytkownika dostaje ocenę agenta jako punkt wyjścia, więc człowiek weryfikuje, zamiast zaczynać od zera. Jego decyzja jest zapisana jak każde inne zadanie.' },
+  { n: 4, title: 'Nieodwracalne działanie jest poza agentem.', text: 'Wypłata może nastąpić tylko na ścieżce, która przeszła przez reguły, a powyżej limitu także przez człowieka. Agent nie może do niej dotrzeć, cokolwiek uzna.' },
+]} />
+
+<Compare wrong="Granice w prompcie" right="Granice w modelu">
+  <div slot="weaker">
+    <p>„Nigdy nie wypłacaj więcej niż 5000 bez zatwierdzenia” jest zapisane w prompcie systemowym. Model będzie się do tego stosował przez większość czasu. Nikt nie udowodni, że stosował się za każdym razem, a sprytnie sformułowana wiadomość klienta może go od tego odwieść.</p>
+  </div>
+  <div slot="better">
+    <p>Limit jest regułą w tabeli DMN i bramką w modelu. Agent w ogóle nie może wypłacać, więc limit obowiązuje w każdej sprawie, a test może to udowodnić. Prompt nadal może wspominać o limicie, ale tylko po to, żeby agent napisał użyteczną rekomendację.</p>
+  </div>
+</Compare>
+
+<Rule>
+Wszystko, co musi obowiązywać w każdej sprawie, należy do modelu albo do reguły, nigdy wyłącznie do promptu.
+</Rule>
+
+## Co zwykle zostaje deterministyczne
+
+Krótka lista, której używam jako listy kontrolnej przy przeglądzie procesu z agentem. Każdą z tych rzeczy AI może wspierać, na przykład rekomendacją, ale sama decyzja zostaje w modelu.
+
+| Obszar | Dlaczego zostaje poza agentem | Jak się go modeluje |
+| --- | --- | --- |
+| Limity i progi | Muszą obowiązywać w każdej sprawie i zmieniać się w kontrolowany sposób | Tabela DMN albo warunek na bramce |
+| Akceptacje i zasada czterech oczu | Przepisy i kontrola wewnętrzna wymagają wskazanej osoby | Zadanie użytkownika po agencie |
+| Działania nieodwracalne | Błędnej decyzji nie da się cofnąć | Zadania serwisowe na ścieżkach po kontrolach |
+| Kolejność kroków istotnych prawnie | Niektóre kroki muszą zawsze poprzedzać inne | Przepływy sekwencji poza agentem |
+| Terminy i eskalacje | Muszą zadziałać, nawet gdy agent utknie | Zdarzenia brzegowe czasowe na agencie i na zadaniach |
+| Audyt, kto co zdecydował | Odpowiedź musi być możliwa po latach | Historia procesu w silniku, z wynikiem agenta zapisanym w zmiennych |
+
+Kolejne strony rozwijają ten temat: [wzorce agentowe w BPMN](/pl/knowledge/ai-in-processes/patterns/) pokazują, jak modelować granice, a [zaufanie i kontrola na produkcji](/pl/knowledge/ai-in-processes/production/) omawia limity, testy i monitoring. Spojrzenie Camundy 8 na tę samą ideę opisuje rozdział [orkiestracja agentowa](/pl/knowledge/camunda/camunda-8/ai-agents/).

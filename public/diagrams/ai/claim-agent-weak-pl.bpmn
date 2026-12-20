@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_AiClaimWeak"
+                  targetNamespace="https://kanthakdominik.github.io/diagrams">
+  <bpmn:process id="Process_AiClaimWeak" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Szkoda zgłoszona">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Start_def" />
+    </bpmn:startEvent>
+    <bpmn:adHocSubProcess id="Agent" name="Obsłuż szkodę (agent AI)">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+      <bpmn:serviceTask id="Policy" name="Odczytaj polisę">
+      </bpmn:serviceTask>
+      <bpmn:userTask id="Ask" name="Zapytaj klienta">
+      </bpmn:userTask>
+      <bpmn:serviceTask id="Fraud" name="Pobierz ocenę oszustwa">
+      </bpmn:serviceTask>
+      <bpmn:serviceTask id="Pay" name="Wypłać odszkodowanie">
+      </bpmn:serviceTask>
+      <bpmn:sendTask id="Reject" name="Wyślij odmowę">
+      </bpmn:sendTask>
+    </bpmn:adHocSubProcess>
+    <bpmn:endEvent id="End" name="Szkoda zamknięta">
+      <bpmn:incoming>F2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Agent" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Agent" targetRef="End" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_AiClaimWeak">
+    <bpmndi:BPMNPlane id="Plane_AiClaimWeak" bpmnElement="Process_AiClaimWeak">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="152" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="254" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Agent_di" bpmnElement="Agent" isExpanded="true">
+        <dc:Bounds x="240" y="80" width="520" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Policy_di" bpmnElement="Policy">
+        <dc:Bounds x="280" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ask_di" bpmnElement="Ask">
+        <dc:Bounds x="420" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fraud_di" bpmnElement="Fraud">
+        <dc:Bounds x="560" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pay_di" bpmnElement="Pay">
+        <dc:Bounds x="350" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Reject_di" bpmnElement="Reject">
+        <dc:Bounds x="500" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+        <dc:Bounds x="822" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="790" y="254" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="188" y="230" />
+        <di:waypoint x="240" y="230" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="760" y="230" />
+        <di:waypoint x="822" y="230" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
